@@ -32,6 +32,16 @@ game/audio/
 - **Most specific wins:** region art over default art; `hero_<class>` over `hero`;
   `monster_hit_<key>` over `monster_hit`; `items/<name>` over `items/item`.
 
+Music and ambience can be `.ogg` or `.wav` (`.wav` is looked up first). They loop, except
+`defeat`, which plays once.
+
+## Placeholders
+
+`scripts/make-placeholders.py` writes a full set of stand-in art and sound so there is something
+to see and hear while developing. It never overwrites a file, and `--list` shows which files are
+still placeholders. Replace one by saving your file over it; if yours is `.ogg`, delete the
+placeholder `.wav` of the same name, or the `.wav` keeps winning.
+
 ## Wall autotiles
 
 `tiles/wall_autotile.png` is **128×128**: 16 pieces of 32×32 in a 4×4 grid. Each wall picks

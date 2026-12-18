@@ -5,7 +5,8 @@ extends Node
 ## file is silence, so sounds can be added one at a time.
 ##
 ##   audio/sfx/<event>.wav|ogg        variants: <event>_2, _3 … picked at random
-##   audio/music/explore.ogg, combat.ogg, victory.ogg, defeat.ogg   crossfaded
+##   audio/music/explore.ogg, combat.ogg, defeat.ogg   crossfaded; all loop but defeat
+##   (.wav works too)
 ##   audio/ambience/<room kind>.ogg   follows the room the focused hero is in
 
 const AUDIO_DIR := "res://audio/"
@@ -138,6 +139,17 @@ func _update_ambience() -> void:
 	_crossfade(_ambience, assets.sounds("ambience/" + kind))
 
 
+## Music and ambience repeat; a file's own loop setting is overridden.
+static func set_looping(stream: AudioStream, looping: bool) -> void:
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = looping
+	elif stream is AudioStreamWAV:
+		var w := stream as AudioStreamWAV
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD if looping else AudioStreamWAV.LOOP_DISABLED
+		w.loop_begin = 0
+		w.loop_end = roundi(w.get_length() * w.mix_rate) if looping else 0
+
+
 ## Fades the playing one of a pair out and the other in with `streams` (or to silence).
 func _crossfade(pair: Array[AudioStreamPlayer], streams: Array) -> void:
 	var out := pair[0] if pair[0].playing else pair[1]
@@ -150,6 +162,7 @@ func _crossfade(pair: Array[AudioStreamPlayer], streams: Array) -> void:
 		tw.chain().tween_callback(out.stop)
 	if not streams.is_empty():
 		into.stream = streams[_rng.randi() % streams.size()]
+		set_looping(into.stream, pair != _music or _music_track != "defeat")
 		into.volume_db = -60.0
 		into.play()
 		tw.tween_property(into, "volume_db", 0.0, CROSSFADE)

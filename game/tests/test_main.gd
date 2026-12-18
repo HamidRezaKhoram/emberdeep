@@ -34,6 +34,7 @@ func _ready() -> void:
 	_test_event_stream_complete()
 	_test_presenter_playback()
 	_test_sound_mapping()
+	_test_audio_looping()
 	_test_asset_library()
 	_test_map_tiles()
 	_test_save_roundtrip()
@@ -901,6 +902,22 @@ func _remove_tree(dir: String) -> void:
 	for sub in da.get_directories():
 		_remove_tree(dir.path_join(sub))
 	DirAccess.remove_absolute(dir)
+
+
+func _test_audio_looping() -> void:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 1000
+	var data := PackedByteArray()
+	data.resize(2000)
+	wav.data = data
+	AudioDirector.set_looping(wav, true)
+	check(wav.loop_mode == AudioStreamWAV.LOOP_FORWARD and wav.loop_end == 1000, "wav loops over its whole length")
+	AudioDirector.set_looping(wav, false)
+	check(wav.loop_mode == AudioStreamWAV.LOOP_DISABLED, "wav looping can be turned off")
+	var ogg := AudioStreamOggVorbis.new()
+	AudioDirector.set_looping(ogg, true)
+	check(ogg.loop, "ogg loops")
 
 
 func _test_asset_library() -> void:

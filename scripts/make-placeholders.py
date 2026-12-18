@@ -1,0 +1,404 @@
+#!/usr/bin/env python3
+"""Writes PLACEHOLDER art and sound so the game can be developed before the real
+content exists. Standard library only; the output is the same on every run.
+
+    scripts/make-placeholders.py          write missing files (never overwrites)
+    scripts/make-placeholders.py --list   show which files are still placeholders
+
+To replace one, save your own file over it (docs/ASSETS.md). To use .ogg for a
+sound, delete the placeholder .wav too: .wav is looked up first.
+"""
+import io
+import math
+import random
+import struct
+import sys
+import wave
+import zlib
+from pathlib import Path
+
+GAME = Path(__file__).resolve().parent.parent / "game"
+S = 32          # tile size, px
+RATE = 22050    # audio sample rate, Hz
+CLEAR = (0, 0, 0, 0)
+
+
+# --- images -------------------------------------------------------------------
+
+class Img:
+    def __init__(self, w=S, h=S, fill=CLEAR):
+        self.w, self.h = w, h
+        self.px = [[fill] * w for _ in range(h)]
+
+    def rect(self, x, y, w, h, c):
+        for j in range(max(y, 0), min(y + h, self.h)):
+            for i in range(max(x, 0), min(x + w, self.w)):
+                self.px[j][i] = c
+
+    def oval(self, cx, cy, rx, ry, c):
+        for j in range(self.h):
+            for i in range(self.w):
+                if ((i + 0.5 - cx) / rx) ** 2 + ((j + 0.5 - cy) / ry) ** 2 <= 1:
+                    self.px[j][i] = c
+
+    def speckle(self, seed, count, colors):
+        rng = random.Random(seed)
+        for _ in range(count):
+            x, y = rng.randrange(self.w), rng.randrange(self.h)
+            if self.px[y][x][3]:
+                self.px[y][x] = rng.choice(colors)
+
+    def outline(self, c=(16, 12, 14, 255)):
+        edge = [(x, y) for y in range(self.h) for x in range(self.w)
+                if not self.px[y][x][3] and any(
+                    0 <= x + dx < self.w and 0 <= y + dy < self.h and self.px[y + dy][x + dx][3]
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        for x, y in edge:
+            self.px[y][x] = c
+
+    def paste(self, other, ox, oy):
+        for y in range(other.h):
+            for x in range(other.w):
+                self.px[oy + y][ox + x] = other.px[y][x]
+
+    def png(self):
+        def chunk(tag, data):
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+        raw = b"".join(b"\0" + bytes(v for p in row for v in p) for row in self.px)
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", self.w, self.h, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def rgb(h):
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+
+
+def floor(seed):
+    im = Img(fill=rgb("3a3438"))
+    im.speckle(seed, 90, [rgb("433c40"), rgb("332e32")])
+    im.rect(0, 31, 32, 1, rgb("2c272b"))
+    im.rect(31, 0, 1, 32, rgb("2c272b"))
+    return im
+
+
+def stone(seed):
+    im = Img(fill=rgb("6b625c"))
+    im.speckle(seed, 110, [rgb("776d66"), rgb("5f5751")])
+    for row in range(4):
+        im.rect(0, row * 8 + 7, 32, 1, rgb("4a433f"))
+        for x in range(4 if row % 2 else 12, 32, 16):
+            im.rect(x, row * 8, 1, 7, rgb("4a433f"))
+    return im
+
+
+def autotile():
+    """4x4 sheet; piece m gets a lit or shadowed edge on each side with no wall."""
+    sheet = Img(128, 128)
+    for m in range(16):
+        im = stone("auto%d" % m)
+        for bit, box, c in ((1, (0, 0, 32, 3), "a1948a"), (2, (29, 0, 3, 32), "2a2523"),
+                            (4, (0, 27, 32, 5), "2a2523"), (8, (0, 0, 3, 32), "a1948a")):
+            if not m & bit:
+                im.rect(*box, rgb(c))
+        sheet.paste(im, m % 4 * S, m // 4 * S)
+    return sheet
+
+
+def door(is_open):
+    im = floor("door")
+    im.rect(0, 0, 5, 32, rgb("6b625c"))
+    im.rect(27, 0, 5, 32, rgb("6b625c"))
+    if is_open:
+        im.rect(5, 0, 4, 32, rgb("8a5a30"))
+    else:
+        im.rect(5, 2, 22, 28, rgb("8a5a30"))
+        for x in (10, 16, 22):
+            im.rect(x, 2, 1, 28, rgb("5e3b1f"))
+        for y in (7, 23):
+            im.rect(5, y, 22, 2, rgb("3b3b40"))
+        im.oval(22, 16, 2, 2, rgb("d9b24c"))
+    return im
+
+
+def rubble():
+    im = floor("rubble")
+    rng = random.Random("rubble")
+    for _ in range(14):
+        x, y, r = rng.uniform(5, 27), rng.uniform(5, 27), rng.uniform(2.5, 6)
+        im.oval(x, y + 1, r, r * 0.8, rgb("3f3935"))
+        im.oval(x, y, r, r * 0.8, rgb(rng.choice(["756b64", "867b72", "655d57"])))
+    return im
+
+
+def eyes(im, x1, x2, y, c="ffd94a"):
+    im.rect(x1, y, 2, 2, rgb(c))
+    im.rect(x2, y, 2, 2, rgb(c))
+
+
+def person(skin, body, eye="201418"):
+    im = Img()
+    im.rect(10, 15, 12, 11, rgb(body))
+    im.rect(7, 16, 3, 8, rgb(skin))
+    im.rect(22, 16, 3, 8, rgb(skin))
+    im.rect(11, 26, 4, 5, rgb(body))
+    im.rect(17, 26, 4, 5, rgb(body))
+    im.oval(16, 10, 7, 7, rgb(skin))
+    eyes(im, 13, 17, 9, eye)
+    im.outline()
+    return im
+
+
+def hero():
+    # greyscale: the game tints it with the player's color
+    im = person("d8d8d8", "b0b0b0", "303030")
+    im.rect(9, 2, 14, 5, rgb("f4f4f4"))     # helmet
+    im.rect(26, 5, 2, 20, rgb("f4f4f4"))    # sword
+    im.rect(23, 20, 8, 2, rgb("808080"))
+    im.outline()
+    return im
+
+
+def beast(fur, belly, eye, ear):
+    im = Img()
+    im.oval(14, 20, 11, 7, rgb(fur))
+    im.oval(14, 23, 8, 3, rgb(belly))
+    im.oval(23, 14, 7, 6, rgb(fur))
+    im.rect(19, 5, 3, ear, rgb(fur))
+    im.rect(25, 5, 3, ear, rgb(fur))
+    for x in (6, 11, 17, 21):
+        im.rect(x, 24, 3, 6, rgb(fur))
+    eyes(im, 22, 26, 12, eye)
+    im.outline()
+    return im
+
+
+def monsters():
+    rat = beast("8b6f62", "b99b8c", "ff5040", 4)
+    for x in range(1, 6):
+        rat.rect(x, 23 - x, 1, 2, rgb("d99a94"))    # tail
+    goblin = person("6fa346", "6b4a2b", "ffd94a")
+    for x, w in ((4, 6), (22, 6)):
+        goblin.rect(x, 8, w, 3, rgb("6fa346"))      # ears
+    goblin.outline()
+    skeleton = person("e6e0cc", "4a4550")
+    for y in (17, 20, 23):
+        skeleton.rect(11, y, 10, 1, rgb("e6e0cc"))  # ribs
+    zombie = person("8fa58a", "55604a", "e8e8c0")
+    zombie.rect(2, 16, 8, 3, rgb("8fa58a"))         # outstretched arm
+    zombie.rect(17, 19, 4, 4, rgb("6e2a2a"))
+    zombie.outline()
+    orc = person("5d7f4a", "59393a", "ff5040")
+    orc.rect(12, 13, 2, 3, rgb("f2ead0"))           # tusks
+    orc.rect(18, 13, 2, 3, rgb("f2ead0"))
+    orc.rect(27, 8, 2, 20, rgb("7a5030"))           # axe
+    orc.rect(23, 8, 7, 7, rgb("b8bcc4"))
+    orc.outline()
+    return {"giant_rat": rat, "goblin": goblin, "skeleton": skeleton, "zombie": zombie,
+            "wolf": beast("7d828c", "c4c8d0", "ffd94a", 6), "orc": orc}
+
+
+def items():
+    out = {}
+
+    def add(name):
+        out[name] = Img()
+        return out[name]
+
+    gold, steel, parch = rgb("e0b23c"), rgb("aab0ba"), rgb("d8c493")
+    im = add("item")
+    im.oval(16, 18, 7, 7, gold)
+    im.oval(16, 18, 3, 3, rgb("fff0a8"))
+    im = add("a_pouch_of_tarnished_coins")
+    im.oval(15, 20, 8, 7, rgb("8a5a30"))
+    im.rect(12, 9, 6, 5, rgb("8a5a30"))
+    im.rect(11, 13, 8, 2, gold)
+    im.oval(24, 25, 4, 4, gold)
+    im = add("a_potion_of_healing")
+    im.oval(16, 21, 8, 8, rgb("c8323c"))
+    im.rect(13, 8, 6, 7, rgb("bcd8e0"))
+    im.rect(13, 5, 6, 3, rgb("8a5a30"))
+    im.rect(11, 18, 3, 3, rgb("ff9a9a"))
+    im = add("a_rusted_key")
+    im.oval(10, 16, 6, 6, rgb("a2562e"))
+    im.oval(10, 16, 2.5, 2.5, CLEAR)
+    im.rect(15, 15, 13, 3, rgb("a2562e"))
+    im.rect(22, 18, 2, 4, rgb("a2562e"))
+    im.rect(26, 18, 2, 5, rgb("a2562e"))
+    im = add("a_torn_map_fragment")
+    im.rect(7, 8, 18, 17, parch)
+    im.rect(21, 8, 4, 4, CLEAR)
+    im.rect(7, 22, 6, 3, CLEAR)
+    for x, y in ((10, 12), (12, 14), (14, 15), (17, 16), (19, 18)):
+        im.rect(x, y, 2, 1, rgb("7a3a2a"))
+    im = add("a_silver_holy_symbol")
+    im.rect(14, 8, 4, 19, steel)
+    im.rect(8, 13, 16, 4, steel)
+    im = add("a_coil_of_hempen_rope")
+    im.oval(16, 18, 11, 9, rgb("b89a5a"))
+    im.oval(16, 18, 7, 5.5, rgb("8f7640"))
+    im.oval(16, 18, 3.5, 2.5, CLEAR)
+    for im in out.values():
+        im.outline()
+    return out
+
+
+def art():
+    files = {"tiles/floor": floor("a"), "tiles/floor_2": floor("b"), "tiles/floor_3": floor("c"),
+             "tiles/wall": stone("a"), "tiles/wall_2": stone("b"), "tiles/wall_autotile": autotile(),
+             "tiles/door_closed": door(False), "tiles/door_open": door(True),
+             "tiles/rubble": rubble(), "tokens/hero": hero()}
+    files.update({"monsters/" + k: v for k, v in monsters().items()})
+    files.update({"items/" + k: v for k, v in items().items()})
+    return {"art/%s.png" % k: v.png() for k, v in files.items()}
+
+
+# --- sound --------------------------------------------------------------------
+
+def wav(samples):
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, s)) * 32767)) for s in samples))
+    return buf.getvalue()
+
+
+def tone(freq, secs, vol=0.3, slide=1.0, shape="sine"):
+    """A note with a quick attack and fading tail; `slide` bends the end pitch."""
+    n = int(secs * RATE)
+    out, phase = [], 0.0
+    for i in range(n):
+        t = i / n
+        phase += freq * (1 + (slide - 1) * t) / RATE
+        v = math.sin(2 * math.pi * phase)
+        if shape == "square":
+            v = 0.5 if v >= 0 else -0.5
+        out.append(v * vol * min(1, i / 150) * (1 - t) ** 1.5)
+    return out
+
+
+def noise(seed, secs, vol=0.3, smooth=0.5):
+    """Fading noise; higher `smooth` sounds duller."""
+    rng, n, last, out = random.Random(seed), int(secs * RATE), 0.0, []
+    for i in range(n):
+        last = last * smooth + rng.uniform(-1, 1) * (1 - smooth)
+        out.append(last * vol * min(1, i / 60) * (1 - i / n) ** 2)
+    return out
+
+
+def seq(*parts):
+    return [s for p in parts for s in p]
+
+
+def mix(*parts):
+    out = [0.0] * max(len(p) for p in parts)
+    for p in parts:
+        for i, s in enumerate(p):
+            out[i] += s
+    return out
+
+
+def sfx():
+    def notes(freqs, secs=0.11, shape="sine", vol=0.3):
+        return seq(*[tone(f, secs, vol, shape=shape) for f in freqs])
+
+    return {
+        "step": noise("step", 0.07, 0.5, 0.85),
+        "door_open": mix(tone(110, 0.45, 0.25, 1.6, "square"), noise("door", 0.45, 0.3, 0.9)),
+        "door_blocked": mix(noise("rubble", 0.5, 0.9, 0.9), tone(70, 0.3, 0.4, 0.6)),
+        "combat_start": notes([196, 196, 294], 0.16, "square"),
+        "combat_end": notes([392, 494, 587], 0.16),
+        "turn_start": notes([660, 880], 0.08, vol=0.2),
+        "attack_hit": mix(noise("hit", 0.16, 0.8, 0.5), tone(150, 0.16, 0.4, 0.5)),
+        "attack_miss": noise("miss", 0.2, 0.3, 0.2),
+        "attack_crit": seq(noise("crit", 0.08, 0.8, 0.3), notes([880, 1175], 0.14, "square", 0.25)),
+        "monster_hit": mix(noise("mhit", 0.2, 0.7, 0.75), tone(95, 0.22, 0.45, 0.6)),
+        "monster_miss": noise("mmiss", 0.18, 0.35, 0.6),
+        "monster_die": tone(220, 0.55, 0.35, 0.25, "square"),
+        "hero_down": notes([330, 247, 165], 0.18),
+        "hero_die": notes([220, 208, 196, 147], 0.3),
+        "death_save_success": notes([523, 784]),
+        "death_save_fail": notes([233, 175], 0.2, "square", 0.25),
+        "check_success": notes([587, 740, 880], 0.08),
+        "check_fail": notes([370, 277], 0.14),
+        "pickup": notes([988, 1319], 0.07),
+        "woke": tone(180, 0.3, 0.35, 2.2, "square"),
+        "lost_track": tone(420, 0.35, 0.2, 0.6),
+        "stabilized": notes([440, 440, 554], 0.1),
+        "revived": notes([392, 523, 659, 784], 0.1),
+        "gm_speak": noise("quill", 0.25, 0.25, 0.1),
+    }
+
+
+def semitone(n):
+    return 220.0 * 2 ** (n / 12)
+
+
+def explore():
+    out = []
+    for root, third in ((0, 3), (-4, 0), (-2, 2), (-5, -2)):     # slow minor arpeggios
+        line = seq(*[tone(semitone(n), 0.5, 0.16) for n in (root, third, root + 7, root + 12) * 2])
+        out += mix(line, tone(semitone(root - 12), 4.0, 0.14))
+    return out
+
+
+def combat():
+    out = []
+    for root in (0, 0, -4, -2):
+        for i in range(8):                                       # 8 x 0.2 s per bar
+            beat = tone(semitone(root - 12), 0.2, 0.18, shape="square")
+            if i % 2 == 0:
+                beat = mix(beat, noise("drum%d" % i, 0.2, 0.6, 0.8))
+            out += mix(beat, tone(semitone(root + (0, 7, 3, 7)[i % 4]), 0.2, 0.12))
+    return out
+
+
+def ambience(kind, index):
+    """An 8 s seamless loop: a drone plus sparse drips, different for every room kind."""
+    rng = random.Random(kind)
+    secs = 8
+    n = secs * RATE
+    base = round((48 + index * 5) * secs) / secs    # whole cycles, so the loop has no click
+    out = [0.07 * math.sin(2 * math.pi * base * i / RATE)
+           + 0.035 * math.sin(2 * math.pi * base * 1.5 * i / RATE)
+           * (0.5 + 0.5 * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    for _ in range(3 + index % 4):
+        drip = tone(rng.uniform(500, 1500), 0.18, 0.07, 1.3)
+        at = rng.randrange(0, n - len(drip))
+        for i, s in enumerate(drip):
+            out[at + i] += s
+    return out
+
+
+def audio():
+    kinds = ["entrance_hall", "chamber", "hall", "shrine", "crypt", "storeroom", "cavern",
+             "library", "barracks", "well_room", "kennel"]
+    files = {"sfx/" + k: v for k, v in sfx().items()}
+    files["music/explore"] = explore()
+    files["music/combat"] = combat()
+    files["music/defeat"] = seq(*[tone(semitone(n), 0.9, 0.25) for n in (0, -2, -4, -5)],
+                                tone(semitone(-12), 2.5, 0.25))
+    files.update({"ambience/" + k: ambience(k, i) for i, k in enumerate(kinds)})
+    return {"audio/%s.wav" % k: wav(v) for k, v in files.items()}
+
+
+def main():
+    files = {**art(), **audio()}
+    if "--list" in sys.argv:
+        same = [p for p, data in files.items() if (GAME / p).is_file() and (GAME / p).read_bytes() == data]
+        print("\n".join(sorted(same)))
+        print("%d of %d files are still placeholders" % (len(same), len(files)))
+        return
+    written = 0
+    for path, data in files.items():
+        target = GAME / path
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            written += 1
+    print("wrote %d placeholder files, kept %d existing" % (written, len(files) - written))
+
+
+if __name__ == "__main__":
+    main()
