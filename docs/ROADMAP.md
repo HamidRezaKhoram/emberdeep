@@ -37,8 +37,8 @@ Each milestone ends with something playable. Tick items as they land.
 ## M1: A real session (vertical slice)
 
 - [ ] Character creation: 4 SRD classes (Fighter, Rogue, Cleric, Wizard), species, background, standard array
-- [ ] Skills + proficiency in checks; GM can ask for a *skill* (Perception, Stealth, Athletics...)
-- [ ] Advantage / disadvantage; the GM may grant it with a reason
+- [x] Skills + proficiency in checks; GM can ask for a *skill* (Perception, Stealth, Athletics...)
+- [x] Advantage / disadvantage on GM-requested ability checks; the GM may grant it with a reason
 - [x] Death saving throws, Stabilize (Wisdom (Medicine) DC 10)
 - [ ] Healing potions usable
 - [x] Local encounters: creatures sleep until seen, chase along real paths (bounded A*), lose track when cut off

@@ -16,6 +16,8 @@ func _ready() -> void:
 	_test_generator_layout()
 	_test_movement_and_ownership()
 	_test_gm_validation()
+	_test_gm_roll_modes()
+	_test_skill_checks()
 	_test_combat_terminates()
 	_test_kill_keeps_turn()
 	_test_snapshot_roundtrip()
@@ -75,6 +77,17 @@ func _test_rules() -> void:
 	check(Rules.ability_modifier(8) == -1, "mod(8) = -1")
 	check(Rules.ability_modifier(1) == -5, "mod(1) = -5")
 	check(Rules.proficiency_bonus(1) == 2 and Rules.proficiency_bonus(5) == 3 and Rules.proficiency_bonus(17) == 6, "proficiency bonus")
+	var trainee := {"level": 5, "abilities": {"wis": 12}, "skills": ["perception"]}
+	check(Rules.check_modifier(trainee, "wis", "perception") == 4, "trained skill check adds ability modifier and level-based proficiency")
+	check(Rules.check_modifier(trainee, "wis", "medicine") == 1 and Rules.check_modifier(trainee, "wis") == 1, "untrained and plain ability checks add only the ability modifier")
+	for roll_mode in [0, 1, -1]:
+		var twin := Dice.new(42)
+		var expected := twin.d20(roll_mode)
+		var r := Rules.ability_check(Dice.new(42), 2, 10, roll_mode)
+		check(r["rolls"] == expected["rolls"] and r["natural"] == expected["natural"], "ability check preserves d20 rolls for mode %d" % roll_mode)
+		if roll_mode != 0:
+			var picked: int = maxi(expected["rolls"][0], expected["rolls"][1]) if roll_mode > 0 else mini(expected["rolls"][0], expected["rolls"][1])
+			check(r["natural"] == picked and r["rolls"].size() == 2, "ability check keeps the correct die for mode %d" % roll_mode)
 	var d := Dice.new(1)
 	for i in 300:
 		var r := Rules.attack_roll(d, 0, 30)
@@ -192,6 +205,89 @@ func _test_gm_validation() -> void:
 	check("DC 30" in str(last["text"]), "DC is clamped to 30")
 	GameState.apply_gm_response({"narration": 42, "actions": "not a list"}, ev)
 	check(true, "malformed GM reply does not crash")
+
+
+func _test_gm_roll_modes() -> void:
+	var gm := GameMaster.new()
+	var action_schema: Dictionary = gm.build_schema()["properties"]["actions"]["items"]
+	check("mode" in action_schema["required"], "GM schema requires a roll mode on every action")
+	check(action_schema["properties"]["mode"]["enum"] == ["", "normal", "advantage", "disadvantage"], "GM schema exposes only valid roll modes")
+	gm.free()
+	GameState.new_game(654, ["Roll"], 1)
+	var id: String = GameState.player_order[0]
+	var ev := {"kind": "player_action", "text": "", "actor": id, "chain": 0}
+	for roll_mode in ["advantage", "disadvantage"]:
+		GameState.dice = Dice.new(94)
+		var twin := Dice.new(94)
+		var d20_mode := 1 if roll_mode == "advantage" else -1
+		var expected := twin.d20(d20_mode)
+		var chk := {"type": "ability_check", "ability": "dex", "dc": 10, "mode": roll_mode, "reason": "a test of the dice"}
+		GameState.apply_gm_response({"narration": "", "actions": [chk]}, ev)
+		var emitted: Dictionary = GameState.recent_events.back()
+		check(emitted["mode"] == roll_mode and emitted["natural"] == expected["natural"] and emitted["rolls"] == expected["rolls"], "GM %s uses the correct die and emits every roll" % roll_mode)
+		check(GameState.dice.rng.state == twin.rng.state, "GM %s advances the seeded RNG exactly once" % roll_mode)
+		check("with " + roll_mode in str(GameState.log_entries.back()["text"]) and str(expected["rolls"]) in str(GameState.log_entries.back()["text"]), "GM %s is explained in the roll log" % roll_mode)
+	var rng_before: int = GameState.dice.rng.state
+	var logs_before: int = GameState.log_entries.size()
+	GameState.apply_gm_response({"narration": "", "actions": [{"type": "ability_check", "ability": "dex", "dc": 10, "mode": "double", "reason": "invalid"}]}, ev)
+	check(GameState.dice.rng.state == rng_before and GameState.log_entries.size() == logs_before, "an unknown GM roll mode is rejected without rolling")
+	GameState.dice = Dice.new(95)
+	var normal_twin := Dice.new(95)
+	var normal := normal_twin.d20()
+	GameState.apply_gm_response({"narration": "", "actions": [{"type": "ability_check", "ability": "dex", "dc": 10, "reason": "older reply"}]}, ev)
+	var normal_event: Dictionary = GameState.recent_events.back()
+	check(normal_event["mode"] == "normal" and normal_event["natural"] == normal["natural"] and GameState.dice.rng.state == normal_twin.rng.state, "a missing mode stays compatible with older GM replies")
+	GameState.new_game(655, ["Replay"], 1)
+	id = GameState.player_order[0]
+	ev["actor"] = id
+	GameState.apply_gm_response({"narration": "", "actions": [{"type": "ability_check", "ability": "wis", "dc": 12, "mode": "advantage", "reason": "replay the roll"}]}, ev)
+	var rec := GameState.recording.duplicate(true)
+	rec["final_hash"] = GameState.state_hash()
+	var replayed := Replay.run(rec)
+	check(replayed["error"] == "" and replayed["matches"], "an advantage check replays to the identical state (%s)" % replayed["error"])
+
+
+func _test_skill_checks() -> void:
+	var gm := GameMaster.new()
+	var action_schema: Dictionary = gm.build_schema()["properties"]["actions"]["items"]
+	check("skill" in action_schema["required"], "GM schema requires a skill field on every action")
+	check(action_schema["properties"]["skill"]["enum"].size() == 19 and "perception" in action_schema["properties"]["skill"]["enum"], "GM schema exposes every SRD skill plus an empty value")
+	gm.free()
+	GameState.new_game(656, ["Scout"], 1)
+	var id: String = GameState.player_order[0]
+	var hero: Dictionary = GameState.players[id]
+	check(hero["skills"] == ["athletics", "perception"], "new heroes receive their class skill proficiencies")
+	check(GameState.summary_for_gm(id)["party"][0]["skills"] == hero["skills"], "the GM can see the acting hero's skill proficiencies")
+	var ev := {"kind": "player_action", "text": "", "actor": id, "chain": 0}
+	var cases := [
+		{"skill": "perception", "ability": "wis", "modifier": 3, "proficient": true, "label": "Wisdom (Perception)"},
+		{"skill": "athletics", "ability": "str", "modifier": 4, "proficient": true, "label": "Strength (Athletics)"},
+		{"skill": "stealth", "ability": "dex", "modifier": 2, "proficient": false, "label": "Dexterity (Stealth)"},
+	]
+	for c in cases:
+		GameState.dice = Dice.new(96)
+		var twin := Dice.new(96)
+		var expected := twin.d20()
+		var chk := {"type": "ability_check", "ability": "cha", "skill": c["skill"], "dc": 10, "mode": "normal", "reason": "use the right training"}
+		GameState.apply_gm_response({"narration": "", "actions": [chk]}, ev)
+		var emitted: Dictionary = GameState.recent_events.back()
+		var proficiency := 2 if c["proficient"] else 0
+		check(emitted["ability"] == c["ability"] and emitted["skill"] == c["skill"], "%s derives its ability from skill data, not GM input" % c["skill"])
+		check(emitted["modifier"] == c["modifier"] and emitted["proficient"] == c["proficient"] and emitted["proficiency"] == proficiency, "%s applies the correct proficiency modifier" % c["skill"])
+		check(emitted["natural"] == expected["natural"] and emitted["total"] == int(expected["natural"]) + int(c["modifier"]) and GameState.dice.rng.state == twin.rng.state, "%s rolls and totals deterministically" % c["skill"])
+		check(c["label"] in str(GameState.log_entries.back()["text"]) and ("(proficient)" in str(GameState.log_entries.back()["text"])) == c["proficient"], "%s is named accurately in the roll log" % c["skill"])
+	var rng_before: int = GameState.dice.rng.state
+	var logs_before: int = GameState.log_entries.size()
+	GameState.apply_gm_response({"narration": "", "actions": [{"type": "ability_check", "ability": "", "skill": "luck", "dc": 10, "mode": "normal", "reason": "invented skill"}]}, ev)
+	check(GameState.dice.rng.state == rng_before and GameState.log_entries.size() == logs_before, "an unknown GM skill is rejected without rolling")
+	GameState.new_game(657, ["Replay"], 1)
+	id = GameState.player_order[0]
+	ev["actor"] = id
+	GameState.apply_gm_response({"narration": "", "actions": [{"type": "ability_check", "ability": "", "skill": "perception", "dc": 12, "mode": "disadvantage", "reason": "replay training"}]}, ev)
+	var rec := GameState.recording.duplicate(true)
+	rec["final_hash"] = GameState.state_hash()
+	var replayed := Replay.run(rec)
+	check(replayed["error"] == "" and replayed["matches"], "a proficient skill check with disadvantage replays identically (%s)" % replayed["error"])
 
 
 func _test_combat_terminates() -> void:
@@ -485,6 +581,16 @@ func _test_stabilize() -> void:
 		GameState.handle_intent(1, {"type": "move", "dir": dir, "actor": a["id"]})
 	check(a["pos"] == start, "tending a dying ally does not step onto them")
 	check(int(b["hp"]) == 1 and not b["stable"], "stabilized out of combat, the ally comes to with 1 HP")
+	b["hp"] = 0
+	b["stable"] = false
+	a["skills"].append("medicine")
+	GameState._try_stabilize(a, b)
+	var medicine_event := {}
+	for e in GameState.recent_events:
+		if e.get("skill", "") == "medicine":
+			medicine_event = e
+	check(medicine_event.get("proficient", false) and int(medicine_event.get("proficiency", 0)) == 2 and int(medicine_event.get("modifier", 0)) == 3, "Medicine proficiency applies to stabilizing")
+	check(int(b["hp"]) == 1 and not b["stable"], "a trained Medicine check stabilizes and revives the ally")
 
 
 # --- replay: same seed + same inputs = same game -------------------------------------
@@ -621,7 +727,9 @@ func _test_game_data() -> void:
 	var errs := GameData.load_all()
 	check(errs.is_empty(), "shipped data files load without errors %s" % str(errs))
 	check(GameData.monsters.size() >= 6 and GameData.monsters.has("goblin"), "monsters loaded")
+	check(GameData.skills.size() == 18 and GameData.skill("perception").ability == "wis" and GameData.skill("athletics").ability == "str", "all 18 SRD skills loaded with their abilities")
 	check(GameData.hero_class("fighter").hp == 11, "fighter class loaded")
+	check(GameData.hero_class("fighter").skills == ["athletics", "perception"], "fighter starts proficient in Athletics and Perception")
 	check(GameData.fingerprint.length() == 64, "data fingerprint is a SHA-256")
 	# the validator reports precise problems and falls back to safe values
 	var bad: Array[String] = []
@@ -957,6 +1065,19 @@ func _test_save_files_and_versions() -> void:
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
 	check(SaveGame.check(good)["error"] == "", "a current save passes the checks")
+	var old := good.duplicate(true)
+	old["format"] = 1
+	var old_id: String = old["state"]["player_order"][0]
+	for hid in old["state"]["players"]:
+		old["state"]["players"][hid].erase("skills")
+	var migrated := SaveGame.check(old)
+	check(migrated["error"] == "" and int(migrated["data"]["format"]) == SaveGame.FORMAT and migrated["data"]["state"]["players"][old_id]["skills"] == ["athletics", "perception"], "format-1 saves gain the Fighter's skill proficiencies")
+	var old_load_error := GameState.load_save(migrated["data"]["state"])
+	check(old_load_error == "" and GameState.players[old_id]["skills"] == ["athletics", "perception"], "a migrated format-1 save loads into the game (%s)" % old_load_error)
+	var damaged_old := good.duplicate(true)
+	damaged_old["format"] = 1
+	damaged_old["state"] = "damaged"
+	check("no game state" in SaveGame.check(damaged_old)["error"], "a damaged format-1 save is refused safely during migration")
 	var newer := good.duplicate(true)
 	newer["format"] = SaveGame.FORMAT + 1
 	check("newer version" in SaveGame.check(newer)["error"], "a save from a newer game is refused")

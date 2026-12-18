@@ -16,7 +16,8 @@ Reply schema (enforced by the provider's structured-output mode, then validated 
   "narration": "string, 1-4 sentences, second person",
   "actions": [
     {"type": "ability_check|spawn_monster|place_item|none",
-     "ability": "|str|dex|con|int|wis|cha", "dc": 0, "monster": "|<allowed key>",
+     "ability": "|str|dex|con|int|wis|cha", "skill": "|<allowed skill id>", "dc": 0,
+     "mode": "|normal|advantage|disadvantage", "monster": "|<allowed key>",
      "count": 0, "item": "", "reason": ""}
   ]
 }
@@ -40,8 +41,13 @@ a creature the engine doesn't know.
 ## Validation (in `GameState._apply_gm_action`)
 
 - Max 4 actions per reply.
-- `ability_check`: ability must be one of the six; DC clamped to 5-30; rolled by the engine
-  with the acting hero's modifier; result logged and sent back as `check_result`.
+- `ability_check`: with `skill` empty, ability must be one of the six. With a known skill id, the
+  engine derives its ability from `data/srd/skills.json` and adds the acting hero's proficiency
+  bonus only if their `skills` list contains it. Unknown skills are rejected without rolling.
+  DC is clamped to 5-30; `mode` must be normal, advantage or disadvantage (an empty or missing
+  mode means normal for older recordings). Unknown modes are rejected without rolling. The
+  engine rolls two dice and keeps the higher/lower one for advantage/disadvantage, logs the dice,
+  modifier and proficiency, and sends `check_result`.
 - `spawn_monster`: key must be in the table; count clamped 1-3; at most 3 GM spawns per room in
   total; only inside a room (not corridors); starts combat.
 - `place_item`: name trimmed to 48 chars; placed on a free tile; flavor only for now.

@@ -18,13 +18,21 @@ static func proficiency_bonus(level: int) -> int:
 	return 2 + floori((maxi(level, 1) - 1) / 4.0)
 
 
+## Ability modifier plus proficiency when the hero is trained in the requested skill.
+static func check_modifier(hero: Dictionary, ability: String, skill_id: String = "") -> int:
+	var modifier := ability_modifier(int(hero["abilities"][ability]))
+	if skill_id != "" and skill_id in hero.get("skills", []):
+		modifier += proficiency_bonus(int(hero.get("level", 1)))
+	return modifier
+
+
 ## Ability check or saving throw. A natural 20 or 1 has no special effect here
 ## (in the 2024 rules only attack rolls treat them specially).
 static func ability_check(dice: Dice, modifier: int, dc: int, mode: int = 0) -> Dictionary:
 	var r := dice.d20(mode)
 	var natural: int = int(r["natural"])
 	var total: int = natural + modifier
-	return {"natural": natural, "modifier": modifier, "total": total, "dc": dc, "success": total >= dc}
+	return {"natural": natural, "rolls": r["rolls"], "modifier": modifier, "total": total, "dc": dc, "success": total >= dc}
 
 
 ## Attack roll against an Armor Class. A natural 20 always hits and is a

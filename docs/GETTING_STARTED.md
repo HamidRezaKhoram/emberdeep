@@ -87,8 +87,8 @@ Smallest and purest first, so each file builds on the last.
 1. Change a constant (e.g. `SPEED_TILES`) and watch tests/gameplay change. Revert.
 2. Add a monster to `game/data/srd/monsters.json` (check its stats against the SRD) — pure data, no code.
 3. Add a room kind + offline line (`ROOM_KINDS` in the generator, `ROOM_LINES` in `offline_provider.gd`).
-4. Add **advantage/disadvantage** to checks — `Dice.d20(mode)` already supports it; wire it through
-   (M1 item, touches rules + GM schema + validation + test, so it teaches the full GM-action checklist in `CLAUDE.md`).
-5. Then pick a real M1 item: skills & proficiency, or death saving throws.
+4. Add **advantage/disadvantage** to attack rolls — GM-requested ability checks already support
+   it, and `Dice.d20(mode)` does the roll; wire the condition through rules + events + tests.
+5. Then pick another real M1 item: usable healing potions, or short and long rests.
 
 Rule of thumb from `CLAUDE.md`: run `scripts/run-tests.sh` before and after every change.

@@ -194,10 +194,14 @@ Six abilities: Strength, Dexterity, Constitution, Intelligence, Wisdom, Charisma
 modifier = floor((score - 10) / 2)       8 → -1   10 → +0   14 → +2   16 → +3   18 → +4
 ```
 
-### Proficiency bonus
+### Proficiency bonus and skills
 
 A bonus for things your character is trained in (weapons, skills, some saves). It grows with level:
 +2 at levels 1-4, +3 at 5-8, +4 at 9-12, and so on. `Rules.proficiency_bonus(level)`.
+Each skill uses one ability (`data/srd/skills.json`); a trained hero adds both that ability's
+modifier and their proficiency bonus to the check. The pregenerated Fighter is trained in
+Athletics and Perception. The GM can request a skill by id, and the engine derives the ability
+and proficiency rather than trusting the model to calculate them.
 
 ### The d20 test, the core mechanic
 
@@ -214,7 +218,9 @@ Under the 2024 rules, natural 20s and 1s matter **only on attack rolls**: a 20 a
 **critical hit** (roll the damage dice twice), a 1 always misses. `rules.gd` follows this.
 
 **Advantage / disadvantage:** roll two d20s and keep the higher (advantage) or lower
-(disadvantage). They cancel out if you have both. `Dice.d20(mode)` already does it; nothing calls it with a mode yet.
+(disadvantage). They cancel out if you have both. `Dice.d20(mode)` implements the roll; the GM
+can request either mode for an ability check and must give a reason. Attack rolls are straight
+rolls for now.
 
 ### Combat
 

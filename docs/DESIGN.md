@@ -50,14 +50,15 @@ explore (free movement) -> open a door -> engine builds the room + rolls content
 
 ## Rules scope (SRD 5.2.1)
 
-Skeleton today: ability scores and modifiers, proficiency bonus, d20 tests, ability checks
-with DCs, attack rolls (natural 20 crits, natural 1 misses), damage dice with crits doubling the
-dice, AC, HP, initiative (Dexterity breaks ties), speed in 5-ft squares, death saving throws,
-stabilizing (Wisdom (Medicine) DC 10). One pregenerated level-1 Fighter.
+Skeleton today: ability scores and modifiers, proficiency bonus, all 18 SRD skills, ability
+and skill checks with DCs and advantage/disadvantage, attack rolls (natural 20 crits, natural 1
+misses), damage dice with crits doubling the dice, AC, HP, initiative (Dexterity breaks ties),
+speed in 5-ft squares, death saving throws, stabilizing (Wisdom (Medicine) DC 10). One
+pregenerated level-1 Fighter proficient in Athletics and Perception.
 
 Next, in order (see [ROADMAP.md](ROADMAP.md)): character creation (species, background,
-classes: Fighter, Rogue, Cleric, Wizard first), skills and proficiency, advantage/disadvantage
-from conditions, healing potions, short/long rests, opportunity attacks, ranged attacks
+classes: Fighter, Rogue, Cleric, Wizard first), healing potions, short/long rests,
+opportunity attacks, ranged attacks
 and cover, spells (a curated SRD subset), conditions, XP and levels 1-5, equipment and
 potions, stealth and surprise.
 

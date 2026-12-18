@@ -137,9 +137,9 @@ This is the heart of the game (617 lines). Read it in this order:
 **Do**
 1. Install [Ollama](https://ollama.com), run `ollama pull llama3.1:8b`, pick "Local LLM" in the menu and play a few rooms.
    Type odd things into the GM box. Note when the model breaks the rules.
-2. **First real feature: advantage/disadvantage on ability checks.** It touches every layer, and
-   `CLAUDE.md` lists the steps: a schema field in `build_schema()`, validation in `_apply_gm_action()`,
-   a line in `gm_system.md`, and a test. `Dice.d20(mode)` already supports it.
+2. **Next real feature: usable healing potions.** Skills and proficiency are already wired
+   through data, the GM schema, validation, rules, events and tests. Follow that path, then add
+   an inventory intent that heals through the engine and records every change for replay.
 
 **Check:** you can explain why the GM is treated as "untrusted input", and what the worst
 thing a broken model reply can do.

@@ -6,6 +6,7 @@
       "name": "Fighter",
       "level": 1,
       "abilities": {"str": 15, "dex": 14, "con": 13, "int": 10, "wis": 12, "cha": 8},
+      "skills": ["athletics", "perception"],
       "hp": 11,
       "ac": 16,
       "attack_bonus": 4,

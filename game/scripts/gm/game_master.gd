@@ -34,6 +34,8 @@ func build_schema() -> Dictionary:
 	monster_keys.append_array(GameData.monsters.keys())
 	var ability_keys: Array = [""]
 	ability_keys.append_array(Rules.ABILITIES)
+	var skill_keys: Array = [""]
+	skill_keys.append_array(GameData.skills.keys())
 	return {
 		"type": "object",
 		"additionalProperties": false,
@@ -46,11 +48,13 @@ func build_schema() -> Dictionary:
 				"items": {
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["type", "ability", "dc", "monster", "count", "item", "reason"],
+					"required": ["type", "ability", "skill", "dc", "mode", "monster", "count", "item", "reason"],
 					"properties": {
 						"type": {"type": "string", "enum": ["ability_check", "spawn_monster", "place_item", "none"]},
 						"ability": {"type": "string", "enum": ability_keys},
+						"skill": {"type": "string", "enum": skill_keys},
 						"dc": {"type": "integer"},
+						"mode": {"type": "string", "enum": ["", "normal", "advantage", "disadvantage"]},
 						"monster": {"type": "string", "enum": monster_keys},
 						"count": {"type": "integer"},
 						"item": {"type": "string"},

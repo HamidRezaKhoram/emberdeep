@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 1
+const FORMAT := 2
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -113,10 +113,21 @@ static func load_slot(slot: String) -> Dictionary:
 
 
 ## Upgrades older save layouts one format at a time. Add a case per format bump:
-##   1: (current)
+##   1: initial layout; 2 adds each hero's skill proficiencies
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
+			1:
+				GameData.ensure_loaded()
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY:
+					var heroes = state.get("players", {})
+					if typeof(heroes) == TYPE_DICTIONARY:
+						for id in heroes:
+							if typeof(heroes[id]) == TYPE_DICTIONARY and not heroes[id].has("skills"):
+								# Format 1 had only the pregenerated Fighter.
+								heroes[id]["skills"] = GameData.hero_class(GameData.default_class).skills.duplicate()
+				data["format"] = 2
 			_:
 				break
 	return data

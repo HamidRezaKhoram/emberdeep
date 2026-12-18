@@ -11,13 +11,15 @@ const BALANCE_PATH := "res://data/rules/balance.json"
 const DUNGEON_PATH := "res://data/rules/dungeon.json"
 const HEROES_PATH := "res://data/rules/heroes.json"
 const ITEMS_PATH := "res://data/rules/items.json"
+const SKILLS_PATH := "res://data/srd/skills.json"
 const MONSTERS_PATH := "res://data/srd/monsters.json"
-const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH]
+const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH]
 
 static var balance: Balance
 static var dungeon: DungeonRules
 static var classes: Dictionary = {}        # class id -> HeroClass
 static var default_class := ""
+static var skills: Dictionary = {}         # skill id -> SkillSpec
 static var monsters: Dictionary = {}       # monster key -> MonsterSpec, in file order
 static var flavor_items: Array[String] = []
 ## Problems found by the last load, as "file: key: what is wrong". Empty when all is well.
@@ -51,6 +53,7 @@ static func load_all() -> Array[String]:
 	fingerprint = ctx.finish().hex_encode()
 	balance = Balance.new(_Reader.new(raw[BALANCE_PATH], BALANCE_PATH, errors))
 	dungeon = DungeonRules.new(_Reader.new(raw[DUNGEON_PATH], DUNGEON_PATH, errors))
+	_load_skills(_Reader.new(raw[SKILLS_PATH], SKILLS_PATH, errors))
 	_load_heroes(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors))
 	_load_items(_Reader.new(raw[ITEMS_PATH], ITEMS_PATH, errors))
 	_load_monsters(_Reader.new(raw[MONSTERS_PATH], MONSTERS_PATH, errors))
@@ -65,9 +68,23 @@ static func hero_class(id: String) -> HeroClass:
 	return classes.get(id, classes.get(default_class))
 
 
+static func skill(id: String) -> SkillSpec:
+	ensure_loaded()
+	return skills.get(id)
+
+
 static func monster(key: String) -> MonsterSpec:
 	ensure_loaded()
 	return monsters.get(key)
+
+
+static func _load_skills(r: _Reader) -> void:
+	skills.clear()
+	var section := r.child("skills")
+	for id in section.keys():
+		skills[id] = SkillSpec.new(section.child(id))
+	if skills.is_empty():
+		r.fail("skills", "must not be empty")
 
 
 static func _load_heroes(r: _Reader) -> void:
@@ -174,10 +191,23 @@ class DungeonRules:
 		room_kinds = r.strings("room_kinds", ["chamber"])
 
 
+class SkillSpec:
+	var name: String
+	var ability: String
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "Skill")
+		ability = r.str_("ability", "str")
+		if not (ability in Rules.ABILITIES):
+			r.fail("ability", "'%s' is not one of the six abilities" % ability)
+			ability = "str"
+
+
 class HeroClass:
 	var name: String
 	var level: int
 	var abilities: Dictionary = {}   # "str".."cha" -> score
+	var skills: Array[String] = []
 	var hp: int
 	var ac: int
 	var attack_bonus: int
@@ -190,6 +220,14 @@ class HeroClass:
 		var ab := r.child("abilities")
 		for a in Rules.ABILITIES:
 			abilities[a] = ab.int_(a, 10, 1, 30)
+		for value in r.array("skills"):
+			var id := str(value)
+			if typeof(value) != TYPE_STRING or not GameData.skills.has(id):
+				r.fail("skills", "'%s' is not a known skill" % id)
+			elif id in skills:
+				r.fail("skills", "'%s' is repeated" % id)
+			else:
+				skills.append(id)
 		hp = r.int_("hp", 10, 1, 1000)
 		ac = r.int_("ac", 10, 0, 40)
 		attack_bonus = r.int_("attack_bonus", 0, -10, 30)

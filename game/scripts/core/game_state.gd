@@ -110,6 +110,7 @@ func add_player(hero_name: String, owner_peer: int) -> String:
 	var hero := {
 		"id": id, "name": hero_name.strip_edges().left(24), "owner": owner_peer,
 		"class": cls.name, "level": cls.level, "abilities": cls.abilities.duplicate(),
+		"skills": cls.skills.duplicate(),
 		"hp": cls.hp, "max_hp": cls.hp, "ac": cls.ac, "attack_bonus": cls.attack_bonus,
 		"damage": cls.damage, "weapon": cls.weapon,
 		"pos": Vector2i.ZERO, "moves_left": GameData.balance.speed_tiles, "has_action": true,
@@ -240,7 +241,7 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 	var party: Array = []
 	for id in player_order:
 		var h: Dictionary = players[id]
-		party.append({"id": id, "name": h["name"], "class": h["class"], "level": h["level"], "hp": "%d/%d" % [h["hp"], h["max_hp"]], "condition": hero_condition(h)})
+		party.append({"id": id, "name": h["name"], "class": h["class"], "level": h["level"], "hp": "%d/%d" % [h["hp"], h["max_hp"]], "condition": hero_condition(h), "skills": h.get("skills", [])})
 	var room_info := {}
 	if players.has(actor_id):
 		var rid := dungeon.room_at(players[actor_id]["pos"])
@@ -253,7 +254,7 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 		recent.append("[%s] %s" % [e["kind"], e["text"]])
 	return {
 		"mode": mode, "round": round_num, "acting_hero": actor_id, "party": party,
-		"location": room_info, "allowed_monsters": GameData.monsters.keys(), "recent_log": recent,
+		"location": room_info, "allowed_monsters": GameData.monsters.keys(), "allowed_skills": GameData.skills.keys(), "recent_log": recent,
 	}
 
 
@@ -392,6 +393,9 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 	players = d["players"].duplicate(true)
 	for id in players:
 		players[id]["owner"] = owner_peer
+		if not players[id].has("skills"):
+			# Replays that start from a format-1 save don't pass through SaveGame._migrate().
+			players[id]["skills"] = GameData.hero_class(GameData.default_class).skills.duplicate()
 	player_order = d["player_order"].duplicate()
 	monsters = d["monsters"].duplicate(true)
 	items = d["items"].duplicate(true)
@@ -855,12 +859,18 @@ func _try_stabilize(hero: Dictionary, ally: Dictionary) -> void:
 			add_log("system", "%s has already used their action this turn." % hero["name"])
 			return
 		hero["has_action"] = false
-	var mod := Rules.ability_modifier(int(hero["abilities"]["wis"]))
+	var mod := Rules.check_modifier(hero, "wis", "medicine")
+	var proficient: bool = "medicine" in hero.get("skills", [])
+	var proficiency := Rules.proficiency_bonus(int(hero["level"])) if proficient else 0
 	var dc := GameData.balance.stabilize_dc
 	var r := Rules.ability_check(dice, mod, dc)
-	_emit("check_success" if r["success"] else "check_fail", {"actor": hero["id"], "ability": "wis", "target": ally["id"]})
-	add_log("roll", "%s tends to %s: Wisdom (Medicine) check, rolled %d%+d = %d vs DC %d, %s." % [
-		hero["name"], ally["name"], r["natural"], mod, r["total"], dc, "SUCCESS" if r["success"] else "FAILURE"])
+	_emit("check_success" if r["success"] else "check_fail", {
+		"actor": hero["id"], "ability": "wis", "skill": "medicine", "modifier": mod, "target": ally["id"],
+		"mode": "normal", "proficient": proficient, "proficiency": proficiency,
+		"natural": r["natural"], "rolls": r["rolls"], "dc": dc, "total": r["total"],
+	})
+	add_log("roll", "%s tends to %s: Wisdom (Medicine)%s check, rolled %d%+d = %d vs DC %d, %s." % [
+		hero["name"], ally["name"], " (proficient)" if proficient else "", r["natural"], mod, r["total"], dc, "SUCCESS" if r["success"] else "FAILURE"])
 	if r["success"]:
 		ally["stable"] = true
 		add_log("combat", "%s is stable." % ally["name"])
@@ -974,16 +984,47 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 	match str(a.get("type", "none")):
 		"ability_check":
 			var ab := str(a.get("ability", ""))
-			if not (ab in Rules.ABILITIES):
+			var skill_id := str(a.get("skill", ""))
+			if skill_id != "":
+				if not GameData.skills.has(skill_id):
+					return
+				ab = GameData.skill(skill_id).ability
+			elif not (ab in Rules.ABILITIES):
 				return
+			var roll_mode := str(a.get("mode", "normal"))
+			var d20_mode := 0
+			match roll_mode:
+				"", "normal":
+					roll_mode = "normal"
+				"advantage":
+					d20_mode = 1
+				"disadvantage":
+					d20_mode = -1
+				_:
+					return
 			var dc := clampi(int(a.get("dc", 10)), GameData.balance.gm_dc_min, GameData.balance.gm_dc_max)
-			var mod := Rules.ability_modifier(int(hero["abilities"][ab]))
-			var r := Rules.ability_check(dice, mod, dc)
-			var text := "%s makes a %s check (DC %d) for \"%s\": rolled %d%+d = %d, %s." % [
-				hero["name"], Rules.ABILITY_NAMES[ab], dc, str(a.get("reason", "")).left(80),
-				r["natural"], mod, r["total"], "SUCCESS" if r["success"] else "FAILURE"]
+			var mod := Rules.check_modifier(hero, ab, skill_id)
+			var proficient: bool = skill_id != "" and skill_id in hero.get("skills", [])
+			var proficiency := Rules.proficiency_bonus(int(hero["level"])) if proficient else 0
+			var r := Rules.ability_check(dice, mod, dc, d20_mode)
+			var check_name: String = Rules.ABILITY_NAMES[ab]
+			if skill_id != "":
+				check_name += " (%s)" % GameData.skill(skill_id).name
+			var dice_text := str(r["natural"])
+			var mode_text := ""
+			if d20_mode != 0:
+				dice_text = "%s, keeping %d" % [str(r["rolls"]), r["natural"]]
+				mode_text = " with " + roll_mode
+			var proficiency_text := " (proficient)" if proficient else ""
+			var text := "%s makes a %s check%s%s (DC %d) for \"%s\": rolled %s%+d = %d, %s." % [
+				hero["name"], check_name, proficiency_text, mode_text, dc, str(a.get("reason", "")).left(80),
+				dice_text, mod, r["total"], "SUCCESS" if r["success"] else "FAILURE"]
 			add_log("roll", text)
-			_emit("check_success" if r["success"] else "check_fail", {"actor": actor_id, "ability": ab})
+			_emit("check_success" if r["success"] else "check_fail", {
+				"actor": actor_id, "ability": ab, "skill": skill_id, "modifier": mod, "mode": roll_mode,
+				"proficient": proficient, "proficiency": proficiency,
+				"natural": r["natural"], "rolls": r["rolls"], "dc": dc, "total": r["total"],
+			})
 			if chain < GameData.balance.gm_max_chain:
 				gm_event.emit({"kind": "check_result", "text": text, "actor": actor_id, "chain": chain + 1})
 		"spawn_monster":

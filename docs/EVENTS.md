@@ -42,7 +42,7 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `stabilized` | `actor` | 3 death-save successes, or an ally's Medicine check |
 | `hero_die` | `actor` | 3 death-save failures |
 | `revived` | `actor` | back to 1+ HP |
-| `check_success` / `check_fail` | `actor, ability, target?` | an ability check (GM-requested, or Medicine) |
+| `check_success` / `check_fail` | `actor, ability, skill?, target?, modifier?, proficient?, proficiency?, mode?, natural?, rolls?, dc?, total?` | an ability or skill check (GM-requested, or Medicine); roll details are included |
 | `pickup` | `actor, item, pos` | |
 | `party_fallen` | | no hero is conscious |
 

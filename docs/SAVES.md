@@ -24,7 +24,8 @@ having stopped.
 | `game_version` | `application/config/version` in `project.godot` | informational |
 
 **When you change the save layout:** bump `SaveGame.FORMAT`, add a migration step from the old
-format, and add a test that loads an old-format save.
+format, and add a test that loads an old-format save. Format 2 adds each hero's `skills` list;
+format-1 saves receive the pregenerated Fighter's proficiencies.
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety

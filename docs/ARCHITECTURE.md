@@ -65,7 +65,7 @@
 
 ## State shapes
 
-Hero: `{id, name, owner, class, level, abilities{str..cha}, hp, max_hp, ac, attack_bonus,
+Hero: `{id, name, owner, class, level, abilities{str..cha}, skills[], hp, max_hp, ac, attack_bonus,
 damage, weapon, pos: Vector2i, moves_left, has_action, inventory[], color,
 death_successes, death_failures, stable, dead}`
 
