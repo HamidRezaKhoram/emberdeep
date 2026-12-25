@@ -15,7 +15,38 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - **Hook tests** (`tests/test_resolve.gd`): every hook point fires where it says, and what a
   provider writes changes the roll, the damage, the healing or the turn, in the log and the events.
 
+- **Spells** (0.8.0 T2): the Cleric and the Wizard cast. 34 spells from the SRD 5.2.1 as data
+  (`data/srd/spells.json`, checked by a schema): the cantrips Fire Bolt, Sacred Flame, Guidance,
+  Spare the Dying, Light, Ray of Frost and Shocking Grasp; Bless, Cure Wounds, Guiding Bolt,
+  Healing Word, Shield of Faith, Inflict Wounds, Magic Missile, Shield, Sleep, Burning Hands,
+  Thunderwave, Mage Armor, Ray of Sickness; Aid, Hold Person, Lesser Restoration, Prayer of
+  Healing, Spiritual Weapon, Misty Step, Scorching Ray, Web, Shatter; Spirit Guardians, Mass
+  Healing Word, Revivify, Fireball and Lightning Bolt. Spell slots and prepared spells follow the
+  Cleric and Wizard tables at levels 1-5 (a Wizard keeps a spellbook); one slot a turn;
+  upcasting; Concentration, one spell at a time, kept with a Constitution save at DC 10 or half
+  the damage; Shield cast for you when it turns a hit into a miss; Light widens the hero's torch.
+  `scripts/core/spellcasting.gd` (`Spellcasting`); docs/DATA.md, Spells.
+- **Long rest** (0.8.0 T2): once per level of the deep, the whole party at the landing or by the
+  stairs down, out of a fight: every HP, Hit Point Die and spell slot back. One time in five,
+  wandering creatures from the level's table break it and a fight begins. The character sheet's
+  Long rest button; the GM hears of it.
+- **Arcane Recovery** (Wizard): on a short rest, once per long rest, slots back up to half the
+  Wizard level.
+- The hero creator and the character sheet have a **Spells** card (cantrips, spellbook and
+  prepared spells; slots, Concentration, each spell's numbers). **G** (a debug key until 0.8.0
+  T4's spell bar) aims the acting hero's spells. The dev panel's Heroes tab refills a caster's
+  slots (`spells` op); the gallery plays every spell event.
+- The playtest bot casts (`scripts/debug/spell_bot.gd`): healing, control, damage and buffs when a
+  slot is worth it, never on a lone weak foe; it long-rests before the stairs. `playtest.sh`
+  prints a Spells line. Seeds 1-25: 97 % of parties survive 8 rooms (0.7.0: 92 %), median fight
+  3 rounds (3), one-round fights 27 % (25 %), 7+ rounds 10 % (12 %), 3.0 levelled spells per
+  caster a game; seeds 101-125: 98 % (94 %), 3, 27 % (27 %), 8 % (10 %), 3.2.
+
 ### Changed
+- **Save format 10** and **protocol `emberdeep/7`** (spells): older saves load, their casters
+  with the spells their class picks and full slots; docs/SAVES.md, docs/NETWORKING.md. The 22
+  replay fixtures were re-recorded (the bot's casters now cast).
+- Two new hook points, `attack_rolled` (a Reaction to a hit: Shield) and `long_rest`.
 - **Internal: the rules' resolution moved out of `game_state.gd`** (0.8.0 T0, no behaviour change:
   the fixtures, `playtest.sh` seeds 1-25 and 101-125, the sound census, the smoke runs and the
   0.7.0 net-scenario host replays all match exactly). `scripts/core/resolve.gd` (`Resolve`) does
