@@ -656,6 +656,8 @@ static func _test_class_keys(t: Node) -> void:
 	var b: Dictionary = InputBindings.bindings
 	t.check(b.has("class_action_2") and "key:V" in b["class_action_2"], "class_action_2 is bound to V")
 	t.check(InputBindings.help_text().contains("C/V: class"), "the help line names both class keys")
+	_arena_at(["fighter"], 1)
+	t.check(GameState.class_action_intent(_hero(0), 2)["type"] == "dash", "a level-1 Fighter's V dashes (no Action Surge yet)")
 
 
 static func _test_restart_and_budget(t: Node) -> void:

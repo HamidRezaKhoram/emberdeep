@@ -1877,8 +1877,11 @@ func _spend_attack(hero: Dictionary) -> void:
 		hero["attacks_left"] = maxi(0, int(hero.get("attacks_left", 0)) - 1)
 
 
-## Steady Aim's Advantage, used up by this attack roll: 1, or 0 when it isn't up.
+## Steady Aim's Advantage, used up by this attack roll: 1, or 0 when it isn't up (it is
+## only ever taken in a fight; one left over when a fight ends is dropped).
 func _take_steady_aim(hero: Dictionary) -> int:
+	if hero.get("steady_aim", false) and mode != "combat":
+		hero["steady_aim"] = false
 	if hero.get("steady_aim", false):
 		hero["steady_aim"] = false
 		return 1
@@ -2113,13 +2116,13 @@ func _intent_divine_spark(hero: Dictionary, intent: Dictionary) -> void:
 ## What the class keys ask for (main.gd sends it as the intent): slot 1 (class_action, C):
 ## a Fighter's Second Wind, a Rogue's Steady Aim (level 3), a Cleric's Divine Spark (level 2,
 ## at divine_spark_target()); slot 2 (class_action_2, V): a Fighter's Action Surge (level 2),
-## anyone else's Dash (a Rogue's with Cunning Action, a bonus action). A class without the
-## feature yet gets the intent anyway, and the rules say why it can't.
+## anyone else's Dash (a Rogue's with Cunning Action, a bonus action; a level-1 Fighter's too).
+## On C, a class without its feature yet gets the intent anyway, and the rules say why it can't.
 func class_action_intent(hero: Dictionary, slot: int) -> Dictionary:
 	var id := str(hero["id"])
 	var cls := str(hero.get("class_id", ""))
 	if slot == 2:
-		if Character.action_surge_max(hero) > 0 or cls == "fighter":
+		if Character.action_surge_max(hero) > 0:
 			return {"type": "action_surge", "actor": id}
 		return {"type": "dash", "actor": id}
 	if Character.second_wind_max(hero) > 0:
