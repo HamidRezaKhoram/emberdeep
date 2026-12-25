@@ -24,6 +24,8 @@
     "item_chance": 0.3,
     "cr_budget_base": 0.25,
     "cr_budget_per_depth": 0.125,
-    "max_group": 4
+    "max_group": 4,
+    "_group_cr_factor_note": "A room's group of one kind of monster has total CR at most this x the depth's CR budget (cr_budget_base + cr_budget_per_depth x depth), and at least one creature. 2 keeps the old groups of CR 1/2 creatures and stops packs of four CR 1-2 creatures.",
+    "group_cr_factor": 2.0
   }
 }

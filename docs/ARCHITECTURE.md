@@ -59,7 +59,7 @@
 | `game/scripts/main.gd` | Menu and HUD, built in code; input actions → intents. |
 | `game/scripts/input/` | `InputBindings` (actions from `data/input/bindings.json` + player overrides), `MoveRepeater` (held-move repeat on the game clock). See [INPUT.md](INPUT.md). |
 | `game/data/rules/*.json` | Balance, dungeon generation, hero classes, items. |
-| `game/data/srd/monsters.json` | Stat blocks (placeholders until checked against SRD 5.2.1). |
+| `game/data/srd/monsters.json` | Stat blocks from SRD 5.2.1, simplified to one attack each ([DATA.md](DATA.md#monsters)). |
 | `game/data/prompts/gm_system.md` | The GM system prompt. |
 | `game/tests/` | Headless test scene (`scripts/run-tests.sh`). |
 

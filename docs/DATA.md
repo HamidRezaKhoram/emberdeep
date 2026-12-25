@@ -6,15 +6,56 @@ To tune the game, edit a file; no code changes needed.
 
 | File | What | Notes |
 |---|---|---|
-| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, CR budget by depth, items every new hero carries (`starting_items`) | safe to tune freely |
+| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, CR budget by depth and group CR cap (`group_cr_factor`), items every new hero carries (`starting_items`) | safe to tune freely |
 | `data/rules/dungeon.json` | room and corridor sizes, exit odds, room kinds, start room | **changes the map a seed makes**: bump `generator_version` |
 | `data/rules/heroes.json` | character classes and starting skill proficiencies (one Fighter for now) | SRD 5.2.1 derived |
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
 | `data/srd/skills.json` | skill ids, names and associated abilities | SRD 5.2.1 derived |
-| `data/srd/monsters.json` | monster stat blocks | SRD 5.2.1 derived; placeholders until checked |
+| `data/srd/monsters.json` | monster stat blocks (below) | SRD 5.2.1 derived, checked against the SRD; page per entry in `_srd` |
 | `data/prompts/gm_system.md` | the AI game master's instructions | |
 
 Keys starting with `_` (like `_note`) are comments and are ignored.
+
+## Monsters
+
+`data/srd/monsters.json` holds 23 creatures of CR 1/8 to 2 from the SRD 5.2.1 (CC-BY-4.0,
+[LEGAL.md](LEGAL.md)). Each entry has these fields, and `_srd` says where it came from:
+
+| Field | Meaning |
+|---|---|
+| `key` | id used by code, the GM (`allowed_monsters`), debug `/spawn` and art (`art/monsters/<key>.png`); lower_case; never renamed |
+| `name` | the SRD stat block's name |
+| `cr` | Challenge Rating as a number (1/8 = `0.125`) |
+| `ac`, `dex` | Armor Class and Dexterity score (Dexterity sets initiative) |
+| `hp` | the stat block's Hit Point dice (`2d8+4`), rolled per creature |
+| `speed` | in 5-ft squares (30 ft = 6); the fastest of its speeds, as the map has no flying or climbing yet |
+| `attack_bonus`, `damage` | the main melee attack, one per turn. Extra damage of the same die is folded in (Ghoul Bite 1d6+2 piercing plus 1d6 necrotic = `2d6+2`); other riders are left out |
+| `_srd` | `"p. NNN; ..."`: the SRD 5.2.1 page and what the engine leaves out (Multiattack, conditions, traits, other dice) |
+
+Only creatures that are in the SRD 5.2.1 may be added, with their SRD numbers; a creature
+of our own goes in with a note that it is not SRD. The test suite checks that every entry has
+every field, a page between 258 and 364 (the SRD's creature chapters), and numbers in the range of
+SRD creatures of CR 0-2 (AC 5-19, attack +0 to +7, average damage 1-20 …); raise those ranges when
+stronger creatures arrive.
+
+**Encounters** (`GameState.roll_monster_group`): 45% of new rooms (`monster_chance`) get a group
+of one kind of creature, picked evenly among those with CR at most `cr_budget_base +
+cr_budget_per_depth × depth` (1/4 at the start, 1 at depth 6, 2 at depth 14). The group has
+1 to `1 + depth / 2` creatures (at most `max_group`), and its total CR stays within
+`group_cr_factor × budget` (one creature always fits). With the shipped numbers, sampled over
+3000 rooms per depth (printed by the tests):
+
+| Depth | CR budget | Kinds | Largest group | Mean group CR |
+|---|---|---|---|---|
+| 0 | 1/4 | 12 | 1 | 0.20 |
+| 2 | 1/2 | 16 | 2 | 0.41 |
+| 4 | 3/4 | 16 | 3 | 0.54 |
+| 6 | 1 | 20 | 4 | 0.88 |
+| 8 | 1 1/4 | 20 | 4 | 0.83 |
+| 14 | 2 | 23 | 4 | 1.31 |
+
+Changing the list or the budget changes what a seed spawns (not the map): the data fingerprint
+changes with it, so old saves load with a warning and old replays report the mismatch.
 
 ## Validation
 

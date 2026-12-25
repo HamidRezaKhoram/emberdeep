@@ -8,6 +8,8 @@ var failures := 0
 
 func _ready() -> void:
 	_test_game_data()
+	_test_monster_stat_blocks()
+	_test_encounter_sampling()
 	_test_input_bindings()
 	_test_move_repeater()
 	_test_dice()
@@ -481,15 +483,15 @@ func _test_lose_track_ends_combat() -> void:
 	GameState.dungeon.tiles[pocket] = DungeonGenerator.Tile.FLOOR
 	var fake_room := {"id": -7, "rect": Rect2i(pocket, Vector2i.ONE), "entry": Vector2i.ZERO}
 	var rng := RandomNumberGenerator.new()
-	check(GameState._spawn_monster("orc", fake_room, rng, true), "spawned an awake orc in a sealed pocket")
+	check(GameState._spawn_monster("hobgoblin_warrior", fake_room, rng, true), "spawned an awake hobgoblin in a sealed pocket")
 	GameState._update_awareness()
 	check(GameState.mode == "combat", "an awake creature starts a fight")
 	for i in 6:
 		if GameState.mode != "combat":
 			break
 		GameState.handle_intent(1, {"type": "end_turn", "actor": hid})
-	check(GameState.mode == "explore", "the orc loses track and the fight ends")
-	check(GameState.monsters.size() == 1 and not GameState.monsters.values()[0]["awake"], "the orc is asleep again")
+	check(GameState.mode == "explore", "the hobgoblin loses track and the fight ends")
+	check(GameState.monsters.size() == 1 and not GameState.monsters.values()[0]["awake"], "the hobgoblin is asleep again")
 
 
 ## Initiative used to stop after 64 entries; big fights must still reach a hero's turn.
@@ -758,7 +760,7 @@ func _test_potion_replay() -> void:
 	var e: Dictionary = GameState.players[GameState.player_order[0]]
 	var f: Dictionary = GameState.players[GameState.player_order[1]]
 	# make the state reachable through inputs only: GM spawns, then the bots fight and drink
-	GameState.apply_gm_response({"narration": "", "actions": [{"type": "spawn_monster", "ability": "", "dc": 0, "monster": "orc", "count": 2, "item": "", "reason": ""}, {"type": "place_item", "ability": "", "dc": 0, "monster": "", "count": 0, "item": "a potion of healing", "reason": ""}]}, {"kind": "player_action", "text": "", "actor": e["id"], "chain": 0})
+	GameState.apply_gm_response({"narration": "", "actions": [{"type": "spawn_monster", "ability": "", "dc": 0, "monster": "hobgoblin_warrior", "count": 2, "item": "", "reason": ""}, {"type": "place_item", "ability": "", "dc": 0, "monster": "", "count": 0, "item": "a potion of healing", "reason": ""}]}, {"kind": "player_action", "text": "", "actor": e["id"], "chain": 0})
 	_bot_continue(250)
 	var used := 0
 	for ev in GameState.recent_events:
@@ -947,6 +949,120 @@ func _test_game_data() -> void:
 	check(bad2.size() >= 2 and "hp: 'lots' is not a dice expression" in "\n".join(bad2), "reports bad dice")
 
 
+## Average of a dice expression ("2d8+4" -> 13.0).
+func _dice_avg(expr: String) -> float:
+	var d := Dice.parse(expr)
+	return float(d["count"]) * (float(d["sides"]) + 1.0) / 2.0 + float(d["modifier"])
+
+
+## monsters.json holds SRD 5.2.1 stat blocks (docs/LEGAL.md): every entry has every field,
+## a source page, and numbers in the range the SRD gives creatures of CR 0-2.
+func _test_monster_stat_blocks() -> void:
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GameData.MONSTERS_PATH))
+	check(str(raw.get("_note", "")).contains("SRD 5.2.1") and str(raw.get("_note", "")).contains("CC-BY-4.0"), "monsters.json says it is SRD 5.2.1 (CC-BY-4.0) derived")
+	var list: Array = raw.get("monsters", [])
+	check(list.size() >= 20, "about 20 monsters (%d)" % list.size())
+	check(GameData.monsters.size() == list.size(), "every monster loads")
+	var required := ["key", "name", "cr", "ac", "hp", "speed", "dex", "attack_bonus", "damage", "_srd"]
+	var page_re := RegEx.new()
+	page_re.compile("^p\\. (\\d{3});")
+	var key_re := RegEx.new()
+	key_re.compile("^[a-z][a-z_]*$")
+	var names := {}
+	var problems: Array[String] = []
+	for entry in list:
+		var e: Dictionary = entry
+		var k := str(e.get("key", "?"))
+		var missing := required.filter(func(f): return not e.has(f))
+		if not missing.is_empty():
+			problems.append("%s: missing %s" % [k, str(missing)])
+			continue
+		if key_re.search(k) == null:
+			problems.append("%s: key is not lower_case (art file names use it)" % k)
+		if names.has(e["name"]):
+			problems.append("%s: name repeated" % k)
+		names[e["name"]] = true
+		var page := page_re.search(str(e["_srd"]))
+		if page == null or page.get_string(1).to_int() < 258 or page.get_string(1).to_int() > 364:
+			problems.append("%s: _srd must start with the SRD 5.2.1 page (\"p. 258;\" to \"p. 364;\"), got '%s'" % [k, e["_srd"]])
+		var cr := float(e["cr"])
+		if not (cr in [0.0, 0.125, 0.25, 0.5, 1.0, 2.0]):
+			problems.append("%s: CR %s is not an SRD CR of 0 to 2" % [k, cr])
+		if int(e["ac"]) < 5 or int(e["ac"]) > 19:
+			problems.append("%s: AC %d outside 5..19" % [k, e["ac"]])
+		var hp := _dice_avg(str(e["hp"]))
+		if hp < 1.0 or hp > 90.0:
+			problems.append("%s: average HP %.1f outside 1..90" % [k, hp])
+		if int(e["speed"]) < 1 or int(e["speed"]) > 12:
+			problems.append("%s: speed %d squares outside 1..12 (5-60 ft)" % [k, e["speed"]])
+		if int(e["dex"]) < 1 or int(e["dex"]) > 20:
+			problems.append("%s: Dex %d outside 1..20" % [k, e["dex"]])
+		# CR 0-4 creatures have proficiency +2 and an attack ability modifier of -5..+5
+		if int(e["attack_bonus"]) < 0 or int(e["attack_bonus"]) > 7:
+			problems.append("%s: attack bonus %+d outside +0..+7" % [k, e["attack_bonus"]])
+		var dmg := _dice_avg(str(e["damage"]))
+		if dmg < 1.0 or dmg > 20.0:
+			problems.append("%s: average damage %.1f outside 1..20" % [k, dmg])
+	check(problems.is_empty(), "every monster has all fields and SRD-sane numbers %s" % str(problems))
+	check(not GameData.monsters.has("orc"), "no creature that the SRD 5.2.1 leaves out (it has no Orc stat block)")
+	# spot checks against the SRD 5.2.1 stat blocks (fixed in M1: the rat had 5.1-era numbers)
+	var rat := GameData.monster("giant_rat")
+	check(rat.ac == 13 and rat.hp == "2d6" and rat.dex == 16 and rat.attack_bonus == 5 and rat.damage == "1d4+3" and rat.cr == 0.125, "Giant Rat matches SRD 5.2.1 p. 353")
+	var sk := GameData.monster("skeleton")
+	check(sk.ac == 14 and sk.hp == "2d8+4" and sk.speed == 6 and sk.attack_bonus == 5 and sk.damage == "1d6+3", "Skeleton matches SRD 5.2.1 p. 325")
+	var og := GameData.monster("ogre")
+	check(og != null and og.ac == 11 and og.hp == "8d10+24" and og.speed == 8 and og.attack_bonus == 6 and og.damage == "2d8+4" and og.cr == 2.0, "Ogre matches SRD 5.2.1 p. 312")
+
+
+## Samples many rooms at several depths through the real encounter roll and checks
+## that groups fit the CR budget, grow with depth and draw on the whole list.
+func _test_encounter_sampling() -> void:
+	var b := GameData.balance
+	var report: Array[String] = []
+	var bad: Array[String] = []
+	var kinds_at := {}
+	for depth: int in [0, 2, 4, 6, 8, 14]:
+		var budget: float = b.cr_budget_base + b.cr_budget_per_depth * depth
+		var rooms := 0
+		var kinds := {}
+		var most := 0
+		var total_cr := 0.0
+		for i in 3000:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash("sample:%d:%d" % [depth, i])
+			var g := GameState.roll_monster_group(rng, depth)
+			if g.is_empty():
+				continue
+			rooms += 1
+			var spec := GameData.monster(g["key"])
+			var n := int(g["count"])
+			kinds[g["key"]] = true
+			most = maxi(most, n)
+			total_cr += spec.cr * n
+			if spec.cr > budget:
+				bad.append("depth %d: %s CR %s over budget %s" % [depth, g["key"], spec.cr, budget])
+			if n < 1 or n > b.max_group or n > 1 + (depth >> 1):
+				bad.append("depth %d: group of %d" % [depth, n])
+			if n > 1 and spec.cr * n > b.group_cr_factor * budget + 0.0001:
+				bad.append("depth %d: %d x %s totals CR %s, over %s x budget" % [depth, n, g["key"], spec.cr * n, b.group_cr_factor])
+		kinds_at[depth] = kinds.size()
+		report.append("depth %d (CR budget %s): %d%% of rooms, %d kinds, up to %d, mean group CR %.2f" % [depth, budget, rooms * 100 / 3000, kinds.size(), most, total_cr / maxf(1.0, rooms)])
+		var share := float(rooms) / 3000.0
+		if absf(share - b.monster_chance) > 0.05:
+			bad.append("depth %d: %.0f%% of rooms have monsters, expected about %.0f%%" % [depth, share * 100.0, b.monster_chance * 100.0])
+	print("  encounter sampling:\n    " + "\n    ".join(report))
+	check(bad.is_empty(), "sampled encounters fit the CR budget and group limits %s" % str(bad.slice(0, 5)))
+	var options := func(d: int) -> int:
+		return GameData.monsters.values().filter(func(m): return m.cr <= b.cr_budget_base + b.cr_budget_per_depth * d).size()
+	check(kinds_at[0] == options.call(0) and kinds_at[14] == options.call(14), "every creature within the budget turns up (%d at depth 0, %d at depth 14)" % [kinds_at[0], kinds_at[14]])
+	check(kinds_at[0] < kinds_at[6] and kinds_at[6] <= kinds_at[14], "deeper rooms draw on more kinds of creature")
+	var r1 := RandomNumberGenerator.new()
+	r1.seed = 99
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = 99
+	check(GameState.roll_monster_group(r1, 6) == GameState.roll_monster_group(r2, 6), "the encounter roll is deterministic per seed")
+
+
 # --- input ---------------------------------------------------------------------------
 
 func _test_input_bindings() -> void:
@@ -1078,7 +1194,7 @@ func _test_presenter_playback() -> void:
 	check(t < 1.5, "a backlog of 30 moves catches up in %.2f s (< 1.5 s)" % t)
 	# kills keep the dead monster on screen until its death plays
 	pr.push({"seq": 50, "type": "attack", "attacker": "h1", "target": "m1", "hit": true, "crit": true, "damage": 9, "natural": 20})
-	pr.push({"seq": 51, "type": "monster_die", "actor": "m1", "key": "orc", "name": "Orc", "pos": Vector2i(5, 30)})
+	pr.push({"seq": 51, "type": "monster_die", "actor": "m1", "key": "hobgoblin_warrior", "name": "Hobgoblin Warrior", "pos": Vector2i(5, 30)})
 	truth.erase("m1")
 	check(pr.ghosts.has("m1"), "a dying monster is kept as a ghost")
 	for i in 30:
@@ -1215,7 +1331,7 @@ func _test_map_tiles() -> void:
 	mv.reload_art()
 	check(mv.hero_texture("Fighter")[1] == true and mv.hero_texture("Fighter")[0] != null, "grey hero.png, tinted per player")
 	check(mv.hero_texture("Wizard")[1] == false, "a class sprite is drawn as is")
-	check(mv.monster_texture("goblin", "m1") != null and mv.monster_texture("orc", "m2") == null, "monster sprites by key")
+	check(mv.monster_texture("goblin", "m1") != null and mv.monster_texture("ogre", "m2") == null, "monster sprites by key")
 	check(mv.item_texture("Old Coin") != null, "items fall back to the generic icon")
 	# too-small art is refused, and the fallback color is used
 	_write_png(TEST_ART + "tiles/door_closed.png", Vector2i(8, 8), Color.WHITE)
@@ -1354,15 +1470,15 @@ func _test_debug_commands() -> void:
 	GameState.debug_enabled = false
 	GameState.new_game(321, ["Dev", "Two"], 1)
 	var hid: String = GameState.player_order[0]
-	GameState.handle_intent(1, {"type": "debug", "op": "spawn", "key": "orc", "count": 2, "actor": hid})
+	GameState.handle_intent(1, {"type": "debug", "op": "spawn", "key": "hobgoblin_warrior", "count": 2, "actor": hid})
 	check(GameState.monsters.is_empty(), "debug commands do nothing unless enabled")
 	GameState.debug_enabled = true
 	GameState.new_game(321, ["Dev", "Two"], 1)
 	hid = GameState.player_order[0]
 	var other: String = GameState.add_player("Peer", 2)   # a LAN player's hero (recorded join)
-	GameState.handle_intent(2, {"type": "debug", "op": "spawn", "key": "orc", "count": 2, "actor": other})
+	GameState.handle_intent(2, {"type": "debug", "op": "spawn", "key": "hobgoblin_warrior", "count": 2, "actor": other})
 	check(GameState.monsters.is_empty(), "only the host's own player may use debug commands")
-	GameState.handle_intent(1, {"type": "debug", "op": "spawn", "key": "orc", "count": 2, "actor": hid})
+	GameState.handle_intent(1, {"type": "debug", "op": "spawn", "key": "hobgoblin_warrior", "count": 2, "actor": hid})
 	check(GameState.monsters.size() == 2 and GameState.mode == "combat", "debug spawn adds awake monsters and starts a fight")
 	GameState.handle_intent(1, {"type": "debug", "op": "spawn", "key": "dragon", "count": 1, "actor": hid})
 	check(GameState.monsters.size() == 2, "unknown monsters are refused")

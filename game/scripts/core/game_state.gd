@@ -1066,18 +1066,32 @@ func _revive(hero: Dictionary, hp: int) -> void:
 ## The GM gets these facts and narrates them (and may add a little, within budget).
 func _populate_room(room: Dictionary) -> void:
 	var rng := dungeon.rng_for("contents:%d" % room["id"])
-	var depth := int(room["depth"])
 	var b := GameData.balance
-	if rng.randf() < b.monster_chance:
-		var budget := b.cr_budget_base + b.cr_budget_per_depth * depth
-		var options: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].cr <= budget)
-		if not options.is_empty():
-			var key: String = options[rng.randi() % options.size()]
-			var count := rng.randi_range(1, clampi(1 + (depth >> 1), 1, b.max_group))
-			for i in count:
-				_spawn_monster(key, room, rng, false)   # asleep until a hero sees it
+	var group := roll_monster_group(rng, int(room["depth"]))
+	for i in group.get("count", 0):
+		_spawn_monster(group["key"], room, rng, false)   # asleep until a hero sees it
 	if rng.randf() < b.item_chance:
 		_place_item(GameData.flavor_items[rng.randi() % GameData.flavor_items.size()], room, rng)
+
+
+## What monsters a new room at `depth` holds: {key, count}, or {} for none.
+## One kind per room, any creature whose CR fits the depth's budget; the group's
+## size grows with depth, but its total CR stays within group_cr_factor x budget
+## (data/rules/balance.json), so a deep room holds a few strong creatures or more weak ones.
+func roll_monster_group(rng: RandomNumberGenerator, depth: int) -> Dictionary:
+	var b := GameData.balance
+	if rng.randf() >= b.monster_chance:
+		return {}
+	var budget := b.cr_budget_base + b.cr_budget_per_depth * depth
+	var options: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].cr <= budget)
+	if options.is_empty():
+		return {}
+	var key: String = options[rng.randi() % options.size()]
+	var most := clampi(1 + (depth >> 1), 1, b.max_group)
+	var cr: float = GameData.monsters[key].cr
+	if cr > 0.0:
+		most = clampi(int(floor(b.group_cr_factor * budget / cr + 0.0001)), 1, most)
+	return {"key": key, "count": rng.randi_range(1, most)}
 
 
 ## Places a creature in a room. `awake` creatures join (or start) the fight at once;

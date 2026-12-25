@@ -5,7 +5,7 @@ A personal on-ramp: what to install, what to learn, and what to read in this rep
 ## 0. Where the project stands
 
 - M0 skeleton is done: ~2,200 lines of GDScript, Godot 4.6.3, colored squares for art, one
-  Fighter, six monsters, AI GM with offline / local LLM / Claude providers, hot-seat + LAN.
+  Fighter, 23 SRD monsters, AI GM with offline / local LLM / Claude providers, hot-seat + LAN.
 - Research and engine choice are already in [RESEARCH.md](RESEARCH.md). No need to redo it.
 - Next milestone is **M1: a real session** ([ROADMAP.md](ROADMAP.md)).
 

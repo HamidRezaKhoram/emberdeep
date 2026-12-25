@@ -5,6 +5,19 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- 18 more SRD 5.2.1 creatures (23 in all, CR 1/8 to 2): Kobold Warrior, Stirge, Cultist, Bandit,
+  Giant Centipede, Giant Bat, Grimlock, Hobgoblin Warrior, Shadow, Gray Ooze, Darkmantle, Ghoul,
+  Giant Spider, Animated Armor, Bugbear Warrior, Ghast, Gelatinous Cube, Ogre, each with its SRD
+  page and a placeholder token.
+- `group_cr_factor` (balance.json): a room's monster group stays within twice the depth's CR budget.
+
+### Changed
+- Every monster checked against the SRD 5.2.1; the Giant Rat now has its SRD numbers (Dex 16, Bite +5, 1d4+3).
+
+### Removed
+- The placeholder Orc: the SRD 5.2.1 has no Orc stat block.
+
 ## [0.2.0] - 2026-12-25 - Play with friends
 
 ### Added
