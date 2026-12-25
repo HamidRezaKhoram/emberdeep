@@ -157,7 +157,7 @@ static func _load_heroes(r: _Reader) -> void:
 	if not classes.has(default_class):
 		r.fail("default_class", "'%s' is not one of the classes" % default_class)
 		if classes.is_empty():
-			classes[default_class] = HeroClass.new(_Reader.new({}, r.path + ": classes." + default_class, errors))
+			classes[default_class] = HeroClass.new(_Reader.new({}, r.path + ": classes." + default_class, r.errors))
 		else:
 			default_class = classes.keys()[0]
 	if species.is_empty():
@@ -181,7 +181,7 @@ static func _load_heroes(r: _Reader) -> void:
 		b.id = id
 	for id in classes:
 		var c: HeroClass = classes[id]
-		var cr := _Reader.new(section.data.get(id, {}), section.path + "." + id, errors)
+		var cr := _Reader.new(section.data.get(id, {}), section.path + "." + id, r.errors)
 		c.id = id
 		if not weapons.has(c.weapon):
 			cr.fail("weapon", "'%s' is not one of the weapons" % c.weapon)

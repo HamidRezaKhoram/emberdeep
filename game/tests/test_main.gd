@@ -1563,6 +1563,19 @@ func _test_character_data() -> void:
 	errs = []
 	var sp := GameData.SpeciesSpec.new(GameData._Reader.new({"name": "S", "speed": 33, "hp_per_level": 0, "skill_choices": [], "skill_count": 1, "feat": "", "lucky": false}, "h.json: species.s", errs))
 	check(sp.speed == 30 and sp.skill_count == 0 and "not a multiple of 5" in "\n".join(errs), "species speed must be in 5-foot steps; skill count clamped")
+	# A heroes file with broken references and empty sections still builds a playable hero.
+	errs = []
+	GameData._load_heroes(GameData._Reader.new({"default_class": "nope", "standard_array": [15, 14], "background_increases": [[5]],
+		"max_ability_score": 20, "unarmored_ac": 10, "feet_per_square": 5, "shield_ac": 2, "weapons": {}, "armor": {}, "feats": {},
+		"species": {}, "backgrounds": {}, "classes": {"x": {"name": "X", "note": "", "hit_die": 8,
+		"abilities": {"str": 15, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 8}, "ability_priority": ["str", "dex", "con", "int", "wis", "cha"],
+		"skill_choices": [], "skill_count": 0, "skill_preference": [], "expertise_count": 0, "weapon": "zz", "armor": "plate", "shield": false,
+		"armored_ac_bonus": 0, "sneak_attack": "", "suggested_species": "q", "suggested_background": "q"}}}, "h.json", errs))
+	joined = "\n".join(errs)
+	var fallback := Character.build({"class": "anything"})
+	check("weapon: 'zz' is not one of the weapons" in joined and "armor: 'plate'" in joined and "default_class: 'nope'" in joined and "suggested_species: 'q'" in joined, "broken references are reported (%d errors)" % errs.size())
+	check(fallback["class_id"] == "x" and fallback["hp"] >= 1 and Dice.parse(fallback["damage"]).size() == 3 and GameData.species.has(fallback["species"]), "and a hero still builds from the fallbacks")
+	check(GameData.load_all().is_empty(), "the shipped data reloads cleanly")
 	# Cross-references are checked by the loader on the shipped file (no errors above),
 	# and Character.choice() never hands out an id that isn't loaded.
 	for id in GameData.classes:
