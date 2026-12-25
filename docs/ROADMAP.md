@@ -85,5 +85,6 @@ Each milestone ends with something playable. Tick items as they land.
 ## M5: Release
 
 - [ ] Steam page, credits screen with the SRD attribution, store assets
-- [ ] AppImage / Flatpak / Steam depot for Linux; Windows build
+- [x] Linux, Windows and macOS (universal) builds from CI, attached to a GitHub Release on version tags ([RELEASING.md](RELEASING.md))
+- [ ] AppImage / Flatpak / Steam depot for Linux; code signing (Windows) and notarization (macOS)
 - [ ] Performance pass on low-end hardware (Steam Deck)

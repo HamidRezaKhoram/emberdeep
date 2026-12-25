@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -20,9 +21,9 @@ jobs:
       - name: Performance budgets
         run: scripts/bench.sh
 
-  build-linux:
-    # The executable build downloads ~1 GB of export templates, so it runs on
-    # version tags and manual runs only.
+  build:
+    # Builds Linux, Windows and macOS executables (all from Linux; see docs/RELEASING.md).
+    # The export templates are ~1 GB, so this runs on version tags and manual runs only.
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ubuntu-latest
@@ -35,8 +36,58 @@ jobs:
             ~/.local/share/godot/export_templates
           key: godot-templates-4.6.3
       - run: scripts/fetch-godot.sh --templates
-      - run: scripts/export-linux.sh
+      - name: Export all platforms
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="$GITHUB_REF_NAME"
+          else
+            VERSION="$(sed -n 's/^config\/version="\(.*\)"$/\1/p' game/project.godot)-dev.${GITHUB_SHA::7}"
+          fi
+          VERSION="$VERSION" scripts/export-all.sh --package
+      - name: Check the builds
+        run: |
+          file build/windows/Emberdeep.exe | grep -q 'PE32+ executable (GUI) x86-64'
+          unzip -l build/macos/Emberdeep.zip | grep -q 'Emberdeep.app/Contents/MacOS/Emberdeep$'
+          unzip -p build/macos/Emberdeep.zip Emberdeep.app/Contents/MacOS/Emberdeep > /tmp/emberdeep-macos
+          file /tmp/emberdeep-macos | grep -q 'Mach-O universal binary with 2 architectures'
+      - name: Smoke test the Linux build
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libxcursor1 libxinerama1 libxrandr2 libxi6
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" build/linux/emberdeep.x86_64 \
+            -- --smoke --shot=/tmp/smoke.png --steps=150 2>&1 | tee /tmp/smoke.log
+          grep -q '^SMOKE ' /tmp/smoke.log
       - uses: actions/upload-artifact@v4
         with:
           name: emberdeep-linux-x86_64
-          path: build/linux/emberdeep.x86_64
+          path: build/dist/*-linux-x86_64.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emberdeep-windows-x86_64
+          path: build/dist/*-windows-x86_64.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emberdeep-macos-universal
+          path: build/dist/*-macos-universal.zip
+          if-no-files-found: error
+
+  release:
+    # On a version tag, attach the three builds to a GitHub Release for that tag.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: ls -l dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
