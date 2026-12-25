@@ -3,7 +3,7 @@
 A top-down, tabletop-style dungeon crawl where an **AI game master** narrates, voices
 creatures and calls for rolls, and the **dungeon is built room by room as you open doors**.
 Rules follow the fifth-edition **SRD 5.2.1**. Play solo, hot-seat on one screen, or with
-friends over **LAN** (Steam lobbies planned). Built with **Godot 4.6** for a native Linux executable.
+friends over **LAN** (Steam lobbies planned). Built with **Godot 4.6**, with native executables for Linux, Windows and macOS.
 
 > Status: **skeleton (M0).** Everything below runs, but it is bare: colored squares for art,
 > one pregenerated Fighter, six monsters. See [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -19,12 +19,26 @@ scripts/bench.sh                  # performance budgets on a 300-room dungeon
 scripts/net-test.sh               # headless host + 2 friends play online on 127.0.0.1 and must agree
 ```
 
-Build the executable:
+## Build
 
 ```bash
 scripts/fetch-godot.sh --templates   # once: export templates (~1 GB)
-scripts/export-linux.sh              # -> build/linux/emberdeep.x86_64 (single file)
+scripts/export-all.sh                # Linux, Windows and macOS, all from one Linux or macOS machine
+scripts/export-linux.sh              # or just Linux
 ```
+
+| Platform | Output |
+|---|---|
+| Linux x86_64 | `build/linux/emberdeep.x86_64` (single file) |
+| Windows x86_64 | `build/windows/Emberdeep.exe` (single file, unsigned) |
+| macOS universal | `build/macos/Emberdeep.zip` (`Emberdeep.app`, ad-hoc signed, not notarized) |
+
+`scripts/export-all.sh --package` also puts share-ready copies in `build/dist/`. Pushing a `v*` tag
+makes CI build all three and attach them to a GitHub Release.
+The Windows and macOS builds are unsigned, so the first launch warns: on Windows choose
+**More info > Run anyway**; on macOS right-click the app > **Open** (macOS 15+: System Settings >
+Privacy & Security > **Open Anyway**), or run `xattr -dr com.apple.quarantine Emberdeep.app`.
+Details: [docs/RELEASING.md](docs/RELEASING.md).
 
 Dev (debug) build: `.tools/godot --headless --path game --export-debug Linux "$PWD/build/linux/emberdeep-dev.x86_64"`.
 Any build accepts `-- --smoke [--shot=out.png] [--steps=N]` for the bot run.
@@ -66,6 +80,7 @@ Docs:
 [Map generation](docs/MAP_GENERATION.md) ·
 [Networking](docs/NETWORKING.md) ·
 [Roadmap](docs/ROADMAP.md) ·
+[Releasing](docs/RELEASING.md) ·
 [Legal](docs/LEGAL.md)
 
 ## Repository layout
@@ -79,7 +94,7 @@ game/                  Godot project (open this in the editor)
   data/srd/            rules data (monster stat blocks)
   data/prompts/        GM system prompt
   tests/               headless test scene
-scripts/               fetch-godot, run-tests, export-linux
+scripts/               fetch-godot, run-tests, smoke, bench, export-all, export-linux
 docs/                  research, design and planning
 ```
 
