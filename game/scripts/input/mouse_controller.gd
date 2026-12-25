@@ -513,7 +513,7 @@ func tile_words(actor_id: String, tile: Vector2i) -> String:
 			if t == null:
 				return "A door with a trap someone found"
 			var careful := "\nCareful: a failed try springs it" if t.disarm_fail_triggers and t.disarm_dc > 0 else ""
-			return "A door with a %s someone found%s" % [t.name, careful]
+			return "A door with a trap someone found: %s%s" % [t.name, careful]
 		DungeonGenerator.Tile.STAIRS_DOWN:
 			return "Stairs down  ·  %s here takes the party down" % Hints.keys_for("search").get_slice(" ", 0)
 	return ""
