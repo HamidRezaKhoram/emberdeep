@@ -1517,7 +1517,7 @@ func _test_input_bindings() -> void:
 				clashes.append("%s: %s and %s" % [b, owner[b], action])
 			owner[b] = action
 		if not has_pad and not (InputBindings.pad_via.has(action) and InputBindings.slots(InputBindings.pad_via[action], "pad").size() > 0):
-			no_pad.append(action)   # Preserve Life: a pad reaches it through the second class feature
+			no_pad.append(action)   # pad_via: Preserve Life through the second class feature, the spell keys and Inspiration through the wheel
 	check(clashes.is_empty(), "no two actions share a key or a pad input %s" % str(clashes))
 	check(no_pad.is_empty(), "every game action has a controller input %s" % str(no_pad))
 	check(Hints.keys_for("sheet") == "I (right stick up)" and Hints.keys_for("search") == "E (right stick down)" and Hints.keys_for("class_action_2") == "V (pad left stick)",

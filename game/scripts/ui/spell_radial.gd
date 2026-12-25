@@ -203,16 +203,17 @@ func _draw() -> void:
 		var name := SpellBar.fit(font, str(e.get("name", "")), fs, cell * 0.92)
 		draw_string(font, at + Vector2(-cell * 0.5, fs * 0.36), name, HORIZONTAL_ALIGNMENT_CENTER, cell, fs, UiTheme.INK if ok else UiTheme.MUTED)
 		var lv := int(e.get("level", 0))
-		draw_string(font, at + Vector2(-cell * 0.5, -cell * 0.18), "cantrip" if lv == 0 else SpellUi.ORDINALS[lv], HORIZONTAL_ALIGNMENT_CENTER, cell, maxi(9, fs - 1), UiTheme.CANDLE if lv > 0 else UiTheme.MUTED)
+		var tag: String = "action" if e.has("action") else ("cantrip" if lv == 0 else SpellUi.ORDINALS[lv])
+		draw_string(font, at + Vector2(-cell * 0.5, -cell * 0.18), tag, HORIZONTAL_ALIGNMENT_CENTER, cell, maxi(9, fs - 1), UiTheme.CANDLE if lv > 0 and not e.has("action") else UiTheme.MUTED)
 		if not ok:
 			draw_line(at + Vector2(-cell * 0.3, cell * 0.3), at + Vector2(cell * 0.3, -cell * 0.3), Color(UiTheme.MUTED, 0.5), 1.5)
 	if index < 0 or index >= entries.size():
 		return
 	# the middle: the pointed spell's numbers, a tiny picture of its area, why not when it can't
 	var e: Dictionary = entries[index]
-	var lvl := int(states[index]["level"]) if index < states.size() and int(states[index]["level"]) >= 0 else int(e["level"])
+	var lvl := int(states[index]["level"]) if index < states.size() and int(states[index]["level"]) >= 0 else int(e.get("level", 0))
 	var w := r * 1.3
-	var lines := short_lines(e, lvl)
+	var lines: PackedStringArray = e["lines"] if e.has("lines") else short_lines(e, lvl)
 	var y := c.y - r * 0.42
 	draw_string(font, Vector2(c.x - w / 2.0, y), SpellBar.fit(font, str(e["name"]), UiTheme.px(UiTheme.FONT, ui_scale), w), HORIZONTAL_ALIGNMENT_CENTER, w, UiTheme.px(UiTheme.FONT, ui_scale), UiTheme.CANDLE)
 	y += fs * 1.5
@@ -223,6 +224,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(c.x - w / 2.0, y), "Not now: " + str(states[index]["why"]), HORIZONTAL_ALIGNMENT_CENTER, w, fs, UiTheme.MUTED)
 		y += fs * 1.3
 	var pic := Rect2(Vector2(c.x - r * 0.3, y), Vector2(r * 0.6, maxf(r * 0.26, 24.0)))
-	AreaPreview.draw_mini(self, e, pic)
+	if not e.has("action"):
+		AreaPreview.draw_mini(self, e, pic)
 	var keys := "%s: pick  ·  %s: back" % [Glyphs.name_for("end_turn"), Glyphs.name_for("cancel")]
 	draw_string(font, Vector2(c.x - w / 2.0, pic.end.y + fs * 1.4), keys, HORIZONTAL_ALIGNMENT_CENTER, w, fs, UiTheme.MUTED)

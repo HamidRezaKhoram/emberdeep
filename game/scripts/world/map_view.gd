@@ -701,8 +701,6 @@ class _EffectsLayer:
 				draw_rect(cell, Color(1.0, 0.85, 0.45, 0.35), false, 1.0)
 			else:
 				draw_rect(cell, Color(0.85, 0.6, 0.35, 0.18), false, 1.0)
-		for p in t.get("cells", []):   # a spell's area (the stopgap cast key; T4's area preview draws its own)
-			draw_rect(Rect2(Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-1), Color(1.0, 0.45, 0.2, 0.22))
 		for p in t.get("targets", []):   # foes in reach: a square ring (foes' shape, Palette)
 			draw_rect(Rect2(Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-1), Color(Palette.TARGET, 0.55), false, 1.5)
 		if t.has("selected"):

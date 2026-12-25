@@ -19,16 +19,16 @@ Defaults live in `game/data/input/bindings.json`.
 | `class_action` (the class feature: a Fighter's Second Wind, a bonus action; a Rogue's Steady Aim from level 3; a Cleric's Divine Spark from level 2, on the most hurt ally in reach) | C | left trigger (`joy_axis:left_trigger+`) |
 | `class_action_2` (the second: a Fighter's Action Surge from level 2; otherwise Dash, the action, or a Rogue's bonus action with Cunning Action) | V | left stick click (`left_stick`) |
 | `class_action_3` (the third: a Life Domain Cleric's Preserve Life from level 3. A Cleric's V is Turn Undead from level 2; on a pad, V gives Preserve Life when no Undead are in range and an ally is Bloodied) | T | through `class_action_2` (`pad_via`) |
-| `help_action` (in a fight, your action: Help an ally, Advantage on the next attack on the foe you stand by that the most allies are near) | Y | LB (`left_shoulder`, shared with `rest`: one is only in a fight, the other only out of one) |
+| `help_action` (in a fight, your action: Help an ally, Advantage on the next attack on the foe you stand by that the most allies are near) | Y | LB (`left_shoulder`, shared with `rest`, only out of a fight, and `spell_level_down`, only while casting) |
 | `shove` (in a fight, one attack: knock the creature next to you Prone, or push it 5 ft from the mouse's radial; it saves with Strength or Dexterity) | G | Start (shared with `restart`: only after a wipe) |
 | `disengage` (your action, or a Rogue's bonus action with Cunning Action from level 2: step away from foes without opportunity attacks this turn) | X | right stick click (`right_stick`) |
 | `sheet` (the character sheet and inventory; also a click on your own hero) | I | right stick up (`joy_axis:right_y-`) |
 | `search` (search the room you stand in for hidden doors and traps, each hero once, your action in a fight; on the stairs: take the party down, and press again within 4 s to lead everyone down when someone is elsewhere: only the host's counts) | E | right stick down (`joy_axis:right_y+`) |
 | `spell_1` ... `spell_9` (cast spell 1-9 of the spell bar: the cast mode, below; the same key again casts) | 1 ... 9 | none of its own: the spell wheel (`pad_via: spell_menu`) |
-| `spell_menu` (the spell wheel: your spells on a ring; pick one, then aim) | B | right stick left (`joy_axis:right_x-`) |
-| `spell_level_down` / `spell_level_up` (while casting: a lower or higher spell slot, to upcast) | - / = | LB / RB (shared with `rest` / `use_item`, which never listen while casting: `SHAREABLE`) |
+| `spell_menu` (the wheel: your spells on a ring, pick one, then aim; after them the actions a pad has no button for: Heroic Inspiration) | B | right stick left (`joy_axis:right_x-`) |
+| `spell_level_down` / `spell_level_up` (while casting: a lower or higher spell slot, to upcast) | - / = | LB / RB (shared with `rest` and `help_action` / `use_item`, which never listen while casting: the cast mode takes every key and button; `SHAREABLE`) |
 | `examine` (look closer at a creature or hero: the examine panel, below; also a right-click on it) | L | right stick right (`joy_axis:right_x+`) |
-| `inspiration` (Heroic Inspiration: ready it for your next failed d20 roll, or keep it for later; free, any time; it is ready as soon as it is gained) | H | right stick right (`joy_axis:right_x+`) |
+| `inspiration` (Heroic Inspiration: ready it for your next failed d20 roll, or keep it for later; free, any time; it is ready as soon as it is gained) | H | none of its own: the wheel (`pad_via: spell_menu`; its last entry, "Inspiration") |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
 | `pause` (the in-game menu: Resume, Settings, Credits, Leave game) | Escape | Back / View |
@@ -233,10 +233,14 @@ captured by position, like the defaults (WASD stays where it is on AZERTY).
 **Conflicts.** A key or button another action already uses is named ("Tab already does Switch
 hero. Use it for End turn?") with three choices: **Swap them** (the other action gets this slot's
 old binding), **Clear it there** (the other action loses it), **Cancel**. Leave text box and the
-menu may share Esc, rest and Help may share LB, a new delve and Shove may share Start: they never
-listen at the same time (`InputBindings.SHAREABLE`, `InputBindings.shareable()`). An action with
-`pad_via` in `bindings.json` (Preserve Life) has no pad button of its own: the pad reaches it
-through another action's button, so the controller test doesn't count it as unbound. Debug keys
+menu may share Esc; rest, Help and a lower spell slot may share LB, a potion and a higher slot RB
+(rest only out of a fight, Help only in one, the slots only while casting, when the cast mode
+takes every button); a new delve and Shove may share Start: they never listen at the same time
+(`InputBindings.SHAREABLE`, `InputBindings.shareable()`). An action with `pad_via` in
+`bindings.json` has no pad button of its own: the pad reaches it through another action's button
+(Preserve Life through the second class feature; the spell keys 1-9 and Heroic Inspiration through
+the wheel), so the controller test doesn't count it as unbound. The pad is full, so the wheel is
+where a rarely used action goes: `SpellView.wheel_actions()` lists them after the spells. Debug keys
 aren't conflicts.
 
 Every change goes into `settings.cfg` at once, in the `[input]` format below, and only for actions

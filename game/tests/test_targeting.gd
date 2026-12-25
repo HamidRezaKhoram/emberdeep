@@ -25,6 +25,7 @@ static func run(t: Node) -> void:
 	_test_examine_model(t)
 	await _test_spell_layout(t)
 	await _test_spells_in_the_game(t)
+	await _test_real_spells_in_the_game(t)
 	SpellShots.off()
 	Glyphs._set_device("keyboard", "xbox")
 
@@ -639,6 +640,76 @@ static func _test_spells_in_the_game(t: Node) -> void:
 	t.check(not main.hud.examine.visible, "examine: L again closes it")
 	t.check(sent.size() == 3, "nothing else was sent")
 	SpellShots.off()
+	Net.leave()
+	main.queue_free()
+	await t._settle()
+
+
+## The merged 0.8.0 (no fixtures): a Wizard's own spells from the spellcasting engine on the bar
+## (Spellcasting.ui_entries / ui_slots), a number key and F cast Magic Missile through the real
+## cast intent, the slot is spent and the spell_cast event is emitted; the pad's wheel holds
+## the spells and Heroic Inspiration, and picking it sends arm_inspiration.
+static func _test_real_spells_in_the_game(t: Node) -> void:
+	SpellShots.off()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	main.set("save_choices", false)
+	t.add_child(main)
+	await t._settle()
+	main.seed_edit.text = "4243"
+	main.heroes_spin.value = 1
+	var opt: OptionButton = main.title.class_option
+	for i in opt.item_count:
+		if str(opt.get_item_metadata(i)) == "wizard":
+			opt.select(i)
+	main._start_local()
+	await t._settle()
+	var id: String = main._acting_id()
+	var wiz: Dictionary = GameState.players[id]
+	t.check(str(wiz["class_id"]) == "wizard", "real spells: the hero is a Wizard")
+	main._on_state_changed()
+	for i in 5:
+		await t.get_tree().process_frame
+	var bar: Array = main.hud.spell_bar.entries
+	var ids: Array = bar.map(func(e): return str(e["id"]))
+	t.check(not bar.is_empty() and ids.all(func(x): return Spellcasting.knows(wiz, x)) and "magic_missile" in ids,
+		"real spells: the bar shows the Wizard's own spells from the engine %s" % str(ids))
+	t.check(SpellUi.slots(wiz) == Spellcasting.ui_slots(wiz) and SpellUi.slots(wiz).get(1, [0, 0])[0] == 2, "real spells: the bar's pips are the engine's slots %s" % str(SpellUi.slots(wiz)))
+	var spot := UiShots.far_floor(id, 3)
+	var gob := "m%d" % GameState._next_id
+	GameState._next_id += 1
+	var spec := GameData.monster("goblin")
+	GameState.monsters[gob] = {"id": gob, "key": "goblin", "name": spec.name, "pos": spot, "hp": 60, "max_hp": 60, "ac": spec.ac, "attack_bonus": spec.attack_bonus,
+		"damage": spec.damage, "speed": spec.speed, "dex": spec.dex, "awake": true, "room": -1, "lost_turns": 0, "has_reaction": true}
+	GameState._rebuild_indexes()
+	main._on_state_changed()
+	await t._settle()
+	var k: int = ids.find("magic_missile")
+	var fired: Array = []
+	var watch := func(ev: Dictionary): if str(ev.get("type", "")) == "spell_cast": fired.append(ev)
+	GameState.game_event.connect(watch)
+	await _key(t, KEY_1 + k)
+	t.check(main.spells.casting() and main.spells.cast.entry["id"] == "magic_missile", "real spells: key %d opens Magic Missile" % (k + 1))
+	await _key(t, KEY_F)
+	await t._settle()
+	GameState.game_event.disconnect(watch)
+	t.check(not fired.is_empty() and str(fired[0]["spell"]) == "magic_missile" and int(GameState.players[id]["slots"][0]) == 1,
+		"real spells: F casts it through the cast intent: spell_cast, a 1st-level slot spent (%s, slots %s)" % [str(fired), str(GameState.players[id]["slots"])])
+	t.check(int(GameState.monsters[gob]["hp"]) < 60 if GameState.monsters.has(gob) else true, "real spells: the darts hit the goblin")
+	# the pad's wheel: the spells and, for a hero with it, Heroic Inspiration
+	Inspiration.grant(GameState, GameState.players[id], "dev", "test")
+	main._on_state_changed()
+	var sent: Array = []
+	main.spells.send = func(intent: Dictionary): sent.append(intent)
+	Glyphs._set_device("xbox", "xbox")
+	await _stick(t, JOY_AXIS_RIGHT_X, -1.0)
+	var wheel: Array = main.hud.radial.entries
+	t.check(main.hud.radial.visible and wheel.size() == bar.size() + 1 and str(wheel[-1].get("action", "")) == "inspiration",
+		"pad: the wheel holds the spells and Heroic Inspiration (%d entries)" % wheel.size())
+	main.hud.radial.index = wheel.size() - 1
+	await _pad(t, JOY_BUTTON_A)
+	t.check(sent.size() == 1 and sent[0]["type"] == "arm_inspiration" and sent[0]["actor"] == id and sent[0]["on"] == false and not main.hud.radial.visible,
+		"pad: picking Inspiration in the wheel sends arm_inspiration (keep it: it was ready) %s" % str(sent))
+	Glyphs._set_device("keyboard", "xbox")
 	Net.leave()
 	main.queue_free()
 	await t._settle()

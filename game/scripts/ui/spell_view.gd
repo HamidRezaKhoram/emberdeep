@@ -28,7 +28,7 @@ func setup(the_hud: Hud, the_map: Node2D, acting_id: Callable, sender: Callable)
 	cast.shows = map_view.shows_creature
 	hud.examine.shows = map_view.shows_creature
 	hud.spell_bar.picked.connect(func(i: int): start(i))
-	hud.radial.picked.connect(func(i: int): start(i))
+	hud.radial.picked.connect(_on_wheel_pick)
 	GameState.game_event.connect(hud.examine.note_event)
 
 
@@ -82,12 +82,48 @@ func start(i: int) -> bool:
 	return true
 
 
-## Opens the pad's spell wheel on the acting hero's spells (nothing without spells).
+## Opens the pad's wheel on the acting hero's spells and the actions a pad has no button
+## for (wheel_actions(): Heroic Inspiration); nothing when there is neither.
 func open_radial() -> bool:
-	if hud.spell_bar.entries.is_empty():
+	var id: String = acting.call() if acting.is_valid() else ""
+	var extra := wheel_actions(GameState.players.get(id, {}))
+	if hud.spell_bar.entries.is_empty() and extra.is_empty():
 		return false
-	hud.radial.open(hud.spell_bar.entries, hud.spell_bar.states, maxi(0, cast.slot))
+	var states: Array = hud.spell_bar.states.duplicate()
+	while states.size() < hud.spell_bar.entries.size():
+		states.append({"ok": true, "why": "", "level": -1})
+	for a in extra:
+		states.append({"ok": true, "why": "", "level": -1})
+	hud.radial.open(hud.spell_bar.entries + extra, states, maxi(0, cast.slot))
 	return true
+
+
+## The wheel's actions after the spells, for a hero who has them (docs/INPUT.md, "Casting"):
+## [{id, name, action, lines, intent}]. Heroic Inspiration (no pad button of its own: ready it
+## for the next failed d20 roll, or keep it).
+static func wheel_actions(hero: Dictionary) -> Array:
+	var out: Array = []
+	if hero.is_empty() or not Inspiration.has(hero):
+		return out
+	var armed := Inspiration.armed(hero)
+	out.append({"id": "inspiration", "name": "Inspiration", "action": "inspiration",
+		"lines": PackedStringArray(["Heroic Inspiration: %s" % ("ready" if armed else "kept"),
+			"Pick: %s" % ("keep it for later" if armed else "ready it for your next failed d20 roll"), "free, any time"]),
+		"intent": {"type": "arm_inspiration", "actor": hero["id"], "on": not armed}})
+	return out
+
+
+## The wheel picked entry `i`: a spell (the cast mode opens) or one of wheel_actions() (its
+## intent goes).
+func _on_wheel_pick(i: int) -> void:
+	if i < hud.spell_bar.entries.size():
+		start(i)
+		return
+	var e: Dictionary = hud.radial.entries[i] if i < hud.radial.entries.size() else {}
+	if e.has("intent") and send.is_valid():
+		send.call(e["intent"])
+		if note_action.is_valid():
+			note_action.call(str(e["action"]))
 
 
 ## A key, button or stick while the wheel or the cast mode is open, or the spell and examine
