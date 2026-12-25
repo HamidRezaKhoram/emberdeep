@@ -189,7 +189,10 @@ static func saving_throw(gs: Node, creature: Dictionary, ability: String, dc: in
 ## mode from base_mode and the hook. Returns roll_test()'s keys.
 static func ability_check(gs: Node, hero: Dictionary, ability: String, skill: String, modifier: int, dc: int, base_mode: int = 0, base_why: String = "") -> Dictionary:
 	var test := check_test(gs, hero, ability, skill, dc, base_mode, base_why)
-	return roll_test(gs, modifier, dc, test, Character.is_lucky(hero))
+	var r := roll_test(gs, modifier, dc, test, Character.is_lucky(hero))
+	if Hooks.any("check_after"):
+		Hooks.run("check_after", gs, {"roller": hero, "ability": ability, "skill": skill, "test": test, "result": r})
+	return r
 
 
 ## What a creature adds to a saving throw (pure). A hero: the ability modifier, plus the
@@ -348,10 +351,12 @@ static func after_attack(gs: Node, attacker: Dictionary, target: Dictionary, att
 
 
 ## Weapon damage, with Savage Attacker (roll the weapon's dice twice, keep the higher).
-static func weapon_damage(gs: Node, hero: Dictionary, expr: String, crit: bool) -> int:
-	var dmg := Rules.damage(gs.dice, expr, crit)
+## Great Weapon Fighting (Character.min_damage_die): each die of a melee weapon counts at least 3.
+static func weapon_damage(gs: Node, hero: Dictionary, expr: String, crit: bool, weapon_id: String = "") -> int:
+	var low := Character.min_damage_die(hero, weapon_id) if weapon_id != "" else 1
+	var dmg := Rules.damage(gs.dice, expr, crit, low)
 	if Character.rerolls_damage(hero):
-		dmg = maxi(dmg, Rules.damage(gs.dice, expr, crit))
+		dmg = maxi(dmg, Rules.damage(gs.dice, expr, crit, low))
 	return dmg
 
 
@@ -406,7 +411,7 @@ static func hero_melee(gs: Node, hero: Dictionary, m: Dictionary, opportunity: b
 	elif roll_mode < 0:
 		luck_text += " with Disadvantage from %s (%s)" % [", ".join(test["disadvantage"]), str(r["rolls"])]
 	if r["hit"]:
-		dmg = weapon_damage(gs, hero, str(hero["damage"]), r["crit"])
+		dmg = weapon_damage(gs, hero, str(hero["damage"]), r["crit"], Character.weapon_id_named(str(hero["weapon"])))
 		sneak = sneak_attack(gs, hero, m, Character.sneak_attack_dice(hero), r["crit"], roll_mode)
 		dmg += sneak
 		extra = extra_damage(gs, hero, m, "melee", r, str(hero["weapon"]))
@@ -573,20 +578,31 @@ static func add_save_keys(ev: Dictionary, r: Dictionary, d: Dictionary) -> void:
 
 
 ## A creature's melee attack on a hero. opportunity: made with its Reaction as the hero leaves.
-## Uncanny Dodge may halve a hit.
-static func monster_melee(gs: Node, m: Dictionary, hero: Dictionary, opportunity: bool = false) -> void:
+## Uncanny Dodge may halve a hit. attack: one of its stat block's attacks (monsters.json
+## traits: {id, name, attack_bonus, damage, damage_type}; Traits picks it for a Multiattack
+## or a rider), else its stat line's. The hooks see the attack's id as `with` ("attack" for the stat line).
+static func monster_melee(gs: Node, m: Dictionary, hero: Dictionary, opportunity: bool = false, attack: Dictionary = _NO_ONE) -> void:
+	var with := str(attack.get("id", "attack"))
+	var bonus := int(attack.get("attack_bonus", m["attack_bonus"]))
 	var test := attack_test(gs, m, hero, "melee", _OPPORTUNITY if opportunity else _NO_ONE)
-	var r := roll_attack(gs, int(m["attack_bonus"]), int(hero["ac"]), test)
-	var type := str(m.get("damage_type", ""))
+	var r := roll_attack(gs, bonus, int(hero["ac"]), test)
+	var type := str(attack.get("damage_type", m.get("damage_type", "")))
 	var dmg := 0
 	var d := NO_ADJUST
+	var extra := NO_EXTRA
 	if r["hit"]:
-		var extra := extra_damage(gs, m, hero, "melee", r, "attack")
-		dmg = uncanny_dodge(gs, hero, m, Rules.damage(gs.dice, str(m["damage"]), r["crit"]) + int(extra["total"]))
-		d = adjust_damage(gs, hero, dmg, type, m)
+		extra = extra_damage(gs, m, hero, "melee", r, with)
+		var raw := Rules.damage(gs.dice, str(attack.get("damage", m["damage"])), r["crit"])
+		if not typed_extra(extra, type):
+			dmg = uncanny_dodge(gs, hero, m, raw + int(extra["total"]))
+			d = adjust_damage(gs, hero, dmg, type, m)
+		else:
+			d = adjust_parts(gs, hero, m, raw, type, extra)
 		dmg = int(d["amount"])
 	var ev := {"attacker": m["id"], "attacker_key": m["key"], "target": hero["id"], "hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"],
-		"bonus": int(m["attack_bonus"]) + int(test["flat"]), "total": r["total"], "ac": int(r["ac"])}
+		"bonus": bonus + int(test["flat"]), "total": r["total"], "ac": int(r["ac"])}
+	if with != "attack":
+		ev["with"] = with
 	if opportunity:
 		ev["opportunity"] = true
 	if int(test["mode"]) != 0:
@@ -598,12 +614,44 @@ static func monster_melee(gs: Node, m: Dictionary, hero: Dictionary, opportunity
 	gs._emit("attack", ev)
 	var how := " as %s pulls away" % hero["name"] if opportunity else ""
 	how += mode_words(test)
+	var what := ("'s %s" % str(attack["name"]).to_lower()) if attack.has("name") else ""
 	if r["hit"]:
-		gs.add_log("combat", "The %s hits %s%s for %d damage%s (rolled %d)." % [m["name"], hero["name"], how, dmg, (" (%s)" % d["adjust"]) if d["adjust"] != "" else "", r["natural"]])
+		gs.add_log("combat", "The %s%s hits %s%s for %d damage%s%s (rolled %d)." % [m["name"], what, hero["name"], how, dmg, extra_words(extra),
+			(" (%s)" % d["adjust"]) if d["adjust"] != "" else "", r["natural"]])
 		take_damage(gs, hero, dmg, type, m, r["crit"])
 	else:
-		gs.add_log("combat", "The %s misses %s%s (rolled %d)." % [m["name"], hero["name"], how, r["natural"]])
-	after_attack(gs, m, hero, "melee", r, dmg, "attack")
+		gs.add_log("combat", "The %s%s misses %s%s (rolled %d)." % [m["name"], what, hero["name"], how, r["natural"]])
+	after_attack(gs, m, hero, "melee", r, dmg, with)
+
+
+## Whether an attack's extra damage has a type of its own (a Ghoul's necrotic bite): then
+## each part is adjusted for its own type (adjust_parts()).
+static func typed_extra(extra: Dictionary, type: String) -> bool:
+	for p in extra["parts"]:
+		if str(p["type"]) != "" and str(p["type"]) != type:
+			return true
+	return false
+
+
+## A creature's hit on a hero made of parts of different types: Uncanny Dodge halves the
+## whole (each part, round down), then each part is adjusted for its own type (resistance,
+## vulnerability, immunity), the main part first. {amount, raw, type, adjust}.
+static func adjust_parts(gs: Node, hero: Dictionary, m: Dictionary, raw: int, type: String, extra: Dictionary) -> Dictionary:
+	var parts: Array = [[raw, type]]
+	var sum := raw
+	for p in extra["parts"]:
+		parts.append([int(p["amount"]), str(p["type"]) if str(p["type"]) != "" else type])
+		sum += int(p["amount"])
+	var halved := uncanny_dodge(gs, hero, m, sum) < sum
+	var out := {"amount": 0, "raw": sum, "type": type, "adjust": ""}
+	for part in parts:
+		@warning_ignore("integer_division")
+		var amount: int = int(part[0]) / 2 if halved else int(part[0])
+		var d := adjust_damage(gs, hero, amount, str(part[1]), m)
+		out["amount"] = int(out["amount"]) + int(d["amount"])
+		if out["adjust"] == "" and d["adjust"] != "":
+			out["adjust"] = d["adjust"]
+	return out
 
 
 ## A creature's ranged attack (monsters.json `ranged`) on a hero. Uncanny Dodge may halve a hit.
@@ -614,10 +662,15 @@ static func monster_ranged(gs: Node, m: Dictionary, hero: Dictionary) -> void:
 	var type := str(rg.get("damage_type", ""))
 	var dmg := 0
 	var d := NO_ADJUST
+	var extra := NO_EXTRA
 	if r["hit"]:
-		var extra := extra_damage(gs, m, hero, "ranged", r, str(rg["name"]))
-		dmg = uncanny_dodge(gs, hero, m, Rules.damage(gs.dice, str(rg["damage"]), r["crit"]) + int(extra["total"]))
-		d = adjust_damage(gs, hero, dmg, type, m)
+		extra = extra_damage(gs, m, hero, "ranged", r, str(rg["name"]))
+		var raw := Rules.damage(gs.dice, str(rg["damage"]), r["crit"])
+		if not typed_extra(extra, type):
+			dmg = uncanny_dodge(gs, hero, m, raw + int(extra["total"]))
+			d = adjust_damage(gs, hero, dmg, type, m)
+		else:
+			d = adjust_parts(gs, hero, m, raw, type, extra)
 		dmg = int(d["amount"])
 	var ev := {"attacker": m["id"], "attacker_key": m["key"], "target": hero["id"], "from": m["pos"], "to": hero["pos"],
 		"hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"], "rolls": r["rolls"], "mode": int(test["mode"]),
@@ -628,7 +681,8 @@ static func monster_ranged(gs: Node, m: Dictionary, hero: Dictionary) -> void:
 	gs._emit("ranged_attack", ev)
 	var how := mode_words(test)
 	if r["hit"]:
-		gs.add_log("combat", "The %s looses its %s at %s%s: %d damage%s (rolled %d)." % [m["name"], rg["name"], hero["name"], how, dmg, (" (%s)" % d["adjust"]) if d["adjust"] != "" else "", r["natural"]])
+		gs.add_log("combat", "The %s looses its %s at %s%s: %d damage%s%s (rolled %d)." % [m["name"], rg["name"], hero["name"], how, dmg, extra_words(extra),
+			(" (%s)" % d["adjust"]) if d["adjust"] != "" else "", r["natural"]])
 		take_damage(gs, hero, dmg, type, m, r["crit"])
 	else:
 		gs.add_log("combat", "The %s looses its %s at %s%s and misses (rolled %d)." % [m["name"], rg["name"], hero["name"], how, r["natural"]])
@@ -683,7 +737,7 @@ static func spring_trap(gs: Node, hero: Dictionary, p: Vector2i, trap_id: String
 static func heal(gs: Node, target: Dictionary, rolled: int, by: String, item: String, item_id: String, extra: Dictionary = {}) -> int:
 	var amount := rolled
 	if Hooks.any("healing"):
-		var ctx := {"target": target, "by": by, "item_id": item_id, "rolled": rolled, "amount": amount}
+		var ctx := {"target": target, "by": by, "item_id": item_id, "rolled": rolled, "amount": amount, "slot_level": int(extra.get("slot_level", 0))}
 		Hooks.run("healing", gs, ctx)
 		amount = maxi(0, int(ctx["amount"]))
 	var before := int(target["hp"])

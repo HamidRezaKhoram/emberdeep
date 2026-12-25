@@ -93,6 +93,20 @@ static func event_samples() -> Array:
 		[], )
 	add.call("Features", "Uncanny Dodge (uncanny_dodge)", {"type": "uncanny_dodge", "actor": "@hero", "attacker": "@foe", "before": 8, "damage": 4})
 	add.call("Features", "A use back after a rest (feature_back)", {"type": "feature_back", "actor": "@hero", "feature": "action_surge", "uses": 1})
+	# 0.8.0 T3: creature traits, Weapon Mastery, the Cleric's Channel Divinity, actions for everyone
+	add.call("Tricks", "A creature's trait, the first time (trait)", {"type": "trait", "actor": "@foe", "key": FOE_KEY, "trait": "pack_tactics", "name": "Pack Tactics", "first": true, "target": "@hero"})
+	add.call("Tricks", "A save against a rider (rider_save, failed)", {"type": "rider_save", "actor": "@hero", "by": "@foe", "attacker_key": FOE_KEY, "ability": "con", "dc": 10, "natural": 5, "modifier": 2, "total": 7, "success": false, "condition": "paralyzed", "with": "claw"},
+		[{"type": "condition", "actor": "@hero", "condition": "paralyzed", "on": true, "source": {}}])
+	add.call("Tricks", "A condition ends (condition)", {"type": "condition", "actor": "@hero", "condition": "paralyzed", "on": false})
+	add.call("Tricks", "Weapon Mastery: Graze on a miss (mastery)", {"type": "mastery", "actor": "@hero", "target": "@foe", "mastery": "graze", "damage": 3})
+	add.call("Tricks", "Weapon Mastery: Push (mastery)", {"type": "mastery", "actor": "@hero", "target": "@foe", "mastery": "push", "squares": 2})
+	add.call("Tricks", "Help (help)", {"type": "help", "actor": "@hero", "target": "@foe", "kind": "attack"})
+	add.call("Tricks", "Shove: knocked Prone (shove)", {"type": "shove", "actor": "@hero", "target": "@foe", "how": "prone", "success": true})
+	add.call("Tricks", "Turn Undead (turn_undead)", {"type": "turn_undead", "actor": "@hero", "targets": ["@foe"], "dc": 13, "from": "@h", "sear": true, "uses": 1, "of": 2},
+		[{"type": "save", "actor": "@foe", "actor_key": FOE_KEY, "by": "@hero", "from": "@h", "to": "@f", "ability": "wis", "dc": 13, "natural": 4, "modifier": -1, "total": 3, "success": false, "damage": 5, "with": "turn_undead"}])
+	add.call("Tricks", "Preserve Life (preserve_life)", {"type": "preserve_life", "actor": "@hero", "targets": ["@ally"], "pool": 15, "from": "@h", "uses": 0, "of": 2})
+	add.call("Tricks", "Breaking free of a grapple (escape)", {"type": "escape", "actor": "@hero", "by": "@foe", "success": true})
+	add.call("Tricks", "Caught asleep (surprised)", {"type": "surprised", "actor": "@foe"})
 	add.call("Features", "Second Wind (second_wind)", {"type": "second_wind", "actor": "@hero", "uses": 1, "of": 2},
 		[], )
 	add.call("Features", "A Second Wind back (second_wind_back)", {"type": "second_wind_back", "actor": "@hero", "uses": 2})

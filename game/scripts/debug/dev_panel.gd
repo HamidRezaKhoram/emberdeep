@@ -485,6 +485,18 @@ func _build_heroes(p: VBoxContainer) -> void:
 	_btn(p, "Remake the hero (same level)", func(): send("rebuild", {"target": _selected_hero(),
 		"class": GameData.classes.keys()[class_pick.selected], "species": GameData.species.keys()[species_pick.selected],
 		"background": GameData.backgrounds.keys()[background_pick.selected]}))
+	# 0.8.0 T3: a weapon for each Weapon Mastery, a Fighting Style, a Divine Order
+	var melee: Array = GameData.weapons.keys().filter(func(w): return not GameData.weapons[w].is_ranged())
+	var wr := _row(p)
+	var weapon_pick := _pick(wr, melee.map(func(w): return "%s (%s)" % [GameData.weapons[w].name, GameData.tricks.weapon_mastery.get(w, "")]))
+	_btn(wr, "Wield", func(): send("weapon", {"target": _selected_hero(), "weapon": melee[weapon_pick.selected]}))
+	var styles: Array = GameData.tricks.styles.keys()
+	var orders: Array = GameData.tricks.orders.keys()
+	var sr := _row(p)
+	var style_pick := _pick(sr, styles.map(func(st): return GameData.tricks.styles[st]["name"]))
+	_btn(sr, "Style", func(): send("rebuild", {"target": _selected_hero(), "style": styles[style_pick.selected]}))
+	var order_pick := _pick(sr, orders.map(func(o): return GameData.tricks.orders[o]["name"]))
+	_btn(sr, "Order", func(): send("rebuild", {"target": _selected_hero(), "order": orders[order_pick.selected]}))
 	var r := _row(p)
 	label(r, "Level")
 	hero_level_spin = _spin(r, 1, GameData.levels.max_level, 1)

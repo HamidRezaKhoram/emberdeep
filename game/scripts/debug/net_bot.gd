@@ -38,8 +38,14 @@ static func spam_intents(me: int, step: int) -> Array:
 		out.append({"type": "divine_spark", "actor": id, "target": id})
 		out.append({"type": "search", "actor": id})
 		out.append({"type": "descend", "actor": id, "confirm": true})
+		out.append({"type": "turn_undead", "actor": id})   # 0.8.0 T3: another's hero
+		out.append({"type": "preserve_life", "actor": id})
+		out.append({"type": "escape", "actor": id})
+		out.append({"type": "help", "actor": id, "target": mine})
 		for mid in GameState.monsters.keys().slice(0, 2):
 			out.append({"type": "ranged", "actor": id, "target": mid})
+			out.append({"type": "shove", "actor": id, "target": mid})
+			out.append({"type": "help", "actor": id, "target": mid})
 		if step % 5 == 0:
 			out.append({"type": "say", "actor": id, "text": "I am not who I say I am. ".repeat(40)})
 	out.append({"type": "move", "actor": "h9999", "dir": d})
@@ -64,6 +70,9 @@ static func spam_intents(me: int, step: int) -> Array:
 		out.append({"type": "debug", "op": "clear", "actor": mine})
 		out.append({"type": "debug", "op": "doors", "actor": mine})
 		out.append({"type": "descend", "actor": mine, "confirm": "yes please"})   # off the stairs: nothing
+		out.append({"type": "help", "actor": mine, "target": 7})   # 0.8.0 T3: malformed targets
+		out.append({"type": "help", "actor": mine, "target": ["m1"]})
+		out.append({"type": "shove", "actor": mine, "target": "m99999", "how": {"x": 1}})
 		if GameState.mode == "combat" and GameState.current_actor() != mine:
 			out.append({"type": "move", "actor": mine, "dir": d})
 			out.append({"type": "end_turn", "actor": mine})
@@ -73,8 +82,13 @@ static func spam_intents(me: int, step: int) -> Array:
 			out.append({"type": "action_surge", "actor": mine})
 			out.append({"type": "dash", "actor": mine})
 			out.append({"type": "steady_aim", "actor": mine})
+			out.append({"type": "turn_undead", "actor": mine})   # not its turn
+			out.append({"type": "preserve_life", "actor": mine})
+			out.append({"type": "escape", "actor": mine})
 			for mid in GameState.monsters.keys().slice(0, 2):
 				out.append({"type": "ranged", "actor": mine, "target": mid})
+				out.append({"type": "shove", "actor": mine, "target": mid})
+				out.append({"type": "help", "actor": mine, "target": mid})
 	for i in out.size():
 		out[i][SPAM_KEY] = true
 	return out
@@ -91,7 +105,8 @@ static func may_change(sender: int, intent: Dictionary) -> bool:
 	var kind := str(intent.get("type", ""))
 	if kind == "debug":
 		return sender == 1 and GameState.debug_enabled
-	if not kind in ["move", "end_turn", "use_item", "say", "ranged", "second_wind", "disengage", "action_surge", "dash", "steady_aim", "divine_spark", "search", "descend"]:
+	if not kind in ["move", "end_turn", "use_item", "say", "ranged", "second_wind", "disengage", "action_surge", "dash", "steady_aim", "divine_spark", "search", "descend",
+			"help", "shove", "turn_undead", "preserve_life", "escape"]:
 		return false
 	if kind == "say":
 		return true

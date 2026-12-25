@@ -41,6 +41,7 @@ static var settings: Dictionary = {}       # setting id -> WorldSetting, sorted 
 static var levels: LevelRules              # levels 1-5: XP thresholds, features, per-class tables (heroes.json levels)
 static var traps: Dictionary = {}          # trap id -> TrapSpec, in file order (data/srd/traps.json)
 static var thieves_tools: ToolSpec         # who picks locks and disarms traps with the kit
+static var tricks: TrickRules              # Weapon Mastery, Fighting Styles, Divine Orders, sizes (heroes.json; 0.8.0 T3)
 ## Problems found by the last load, as "file: key: what is wrong". Empty when all is well.
 static var errors: Array[String] = []
 ## SHA-256 of every data file. Saves and replays record it, so a game is only
@@ -82,6 +83,7 @@ static func load_all() -> Array[String]:
 	_load_spells(_Reader.new(raw[SPELLS_PATH], SPELLS_PATH, errors))
 	_load_heroes(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors))
 	levels = LevelRules.new(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors).child("levels"))
+	tricks = TrickRules.new(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors))   # 0.8.0 T3: after the classes and species
 	_load_items(_Reader.new(raw[ITEMS_PATH], ITEMS_PATH, errors))
 	_load_monsters(_Reader.new(raw[MONSTERS_PATH], MONSTERS_PATH, errors))
 	_load_instincts(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))
@@ -193,6 +195,13 @@ static func _load_heroes(r: _Reader) -> void:
 	var ws := r.child("weapons")
 	for id in ws.keys():
 		weapons[id] = WeaponSpec.new(ws.child(id))
+	if r.data.has("extra_weapons"):   # 0.8.0 T3: weapons no kit carries (dev mode, Weapon Mastery)
+		var xw := r.child("extra_weapons")
+		for id in xw.keys():
+			if weapons.has(id):
+				xw.fail(id, "is already one of the weapons")
+			else:
+				weapons[id] = WeaponSpec.new(xw.child(id))
 	if weapons.is_empty():
 		r.fail("weapons", "must not be empty")
 		weapons["fists"] = WeaponSpec.new(_Reader.new({"name": "fists", "damage": "1d4", "finesse": false}, r.path + ": weapons.fists", _scratch()))
@@ -329,6 +338,21 @@ static func _load_monsters(r: _Reader) -> void:
 			errors.append("%s: monsters[%d]: cr: %s has no XP in %s encounters.xp_by_cr" % [r.path, i, str(spec.cr), BALANCE_PATH])
 			spec.xp = maxi(1, roundi(200.0 * spec.cr))   # the SRD's 200 XP per CR below CR 2, as a fallback
 		monsters[spec.key] = spec
+	_load_monster_traits(r)
+
+
+## monsters.json `traits` (0.8.0 T3, docs/DATA.md Creature traits): every creature's type,
+## size, the traits Traits plays, its attacks and its Multiattack. Read after the stat lines.
+static func _load_monster_traits(r: _Reader) -> void:
+	var section := r.child("traits")
+	for key in section.keys():
+		if not monsters.has(key):
+			section.fail(key, "is not one of the monsters")
+	for key in monsters:
+		if not section.data.has(key):
+			section.fail(key, "missing: every monster needs its type and size")
+			continue
+		monsters[key].read_traits(section.child(key))
 
 
 ## A Challenge Rating as the SRD writes it ("1/8", "1/2", "3") as a number, or -1.
@@ -1213,6 +1237,18 @@ class MonsterSpec:
 	## The creature's ranged or thrown attack, or null: {name, attack_bonus, damage,
 	## normal, long} (feet). Optional in monsters.json ("ranged").
 	var ranged = null
+	## From monsters.json `traits` (read_traits; 0.8.0 T3): creature type ("undead") and size,
+	## traits [{id, ...numbers}], melee attacks [{id, name, attack_bonus, damage, damage_type,
+	## plus: [{dice, amount, type}], rider: {}}] (the first is the stat line's), multiattack
+	## [attack ids]. Validated here; Traits plays them.
+	var ctype := ""
+	var size := "medium"
+	var traits: Array = []
+	var trait_ids: Dictionary = {}     # trait id -> its entry
+	var attacks: Array = []
+	var multiattack: Array[String] = []
+	var hit_extras := false    # extra damage on a hit (advantage_damage or an attack's plus): Traits' fast path
+	var riders := false        # an attack with a rider
 
 	func _init(r: _Reader) -> void:
 		key = r.str_("key", "")
@@ -1229,6 +1265,58 @@ class MonsterSpec:
 			var rg := rr.range_("range", Vector2i(80, 320), 5, 2000)
 			ranged = {"name": rr.str_("name", "ranged attack"), "attack_bonus": rr.int_("attack_bonus", 0, -10, 30),
 				"damage": rr.dice("damage", "1d4"), "normal": rg.x, "long": rg.y}
+
+	func read_traits(r: _Reader) -> void:
+		ctype = r.str_("type", "beast")
+		size = r.str_("size", "medium")
+		if not size in TrickRules.SIZES:
+			r.fail("size", "'%s' is not a size (%s)" % [size, ", ".join(TrickRules.SIZES)])
+			size = "medium"
+		if r.data.has("traits"):
+			for i in r.array("traits").size():
+				var tr := _Reader.new(r.data["traits"][i], "%s.traits[%d]" % [r.path, i], r.errors)
+				var id := tr.str_("id", "")
+				if not id in TrickRules.TRAITS:
+					tr.fail("id", "'%s' is not a trait the engine plays (%s)" % [id, ", ".join(TrickRules.TRAITS)])
+					continue
+				var t := {"id": id}
+				if id == "advantage_damage":
+					t["dice"] = tr.dice("dice", "1d4")
+				elif id == "undead_fortitude":
+					t["dc"] = tr.int_("dc", 5, 0, 30)
+					t["except"] = tr.strings("except", ["radiant"]) if tr.data.has("except") else []
+				elif id == "stench":
+					t["dc"] = tr.int_("dc", 10, 1, 30)
+				traits.append(t)
+				trait_ids[id] = t
+		if r.data.has("attacks"):
+			var list := r.array("attacks")
+			for i in list.size():
+				var a := TrickRules.read_attack(_Reader.new(list[i], "%s.attacks[%d]" % [r.path, i], r.errors))
+				for other in attacks:
+					if other["id"] == a["id"]:
+						r.fail("attacks", "id '%s' is repeated" % a["id"])
+				attacks.append(a)
+			if not attacks.is_empty() and (int(attacks[0]["attack_bonus"]) != attack_bonus or str(attacks[0]["damage"]) != damage):
+				r.fail("attacks", "the first attack must be the stat line's (attack_bonus %d, damage %s)" % [attack_bonus, damage])
+		hit_extras = trait_ids.has("advantage_damage") or attacks.any(func(a): return not a["plus"].is_empty())
+		riders = attacks.any(func(a): return a.has("rider"))
+		if r.data.has("multiattack"):
+			for v in r.array("multiattack"):
+				if typeof(v) == TYPE_STRING and attack(str(v)) != null:
+					multiattack.append(str(v))
+				else:
+					r.fail("multiattack", "'%s' is not one of its attacks" % str(v))
+
+	## The melee attack `id` ({id, name, attack_bonus, damage, ...}), or null.
+	func attack(id: String):
+		for a in attacks:
+			if a["id"] == id:
+				return a
+		return null
+
+	func has_trait(id: String) -> bool:
+		return trait_ids.has(id)
 
 
 ## Levels 1-5 (heroes.json `levels`, docs/DATA.md Levels): the XP to reach each level,
@@ -1308,6 +1396,8 @@ class FeatureSpec:
 	var range: int          # divine_spark, feet
 	var expertise: int      # scholar
 	var skills: Array[String] = []   # scholar
+	var rounds: int         # turn_undead (0.8.0 T3)
+	var amount: int         # preserve_life (HP per Cleric level), disciple_of_life (HP plus the slot's level)
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "Feature")
@@ -1319,6 +1409,8 @@ class FeatureSpec:
 		expertise = r.int_("expertise", 1, 0, 18) if r.data.has("expertise") else 0
 		if r.data.has("skills"):
 			skills = r.skill_list("skills")
+		rounds = r.int_("rounds", 10, 1, 100) if r.data.has("rounds") else 0
+		amount = r.int_("amount", 1, 0, 100) if r.data.has("amount") else 0
 
 
 ## One class's levels: Fixed Hit Points per level, features by level, and the columns of
@@ -1374,6 +1466,177 @@ class ClassLevels:
 			if int(lv) <= level:
 				out.append_array(features[lv])
 		return out
+
+
+# --- 0.8.0 T3: creature traits, Weapon Mastery, Fighting Styles, Divine Orders -----------
+
+## heroes.json weapon_mastery, fighting_styles, divine_orders and sizes (docs/DATA.md),
+## and the readers of monsters.json attacks. Plain dictionaries, checked here.
+class TrickRules:
+	const SIZES: Array[String] = ["tiny", "small", "medium", "large", "huge", "gargantuan"]
+	const TRAITS: Array[String] = ["pack_tactics", "nimble_escape", "advantage_damage", "undead_fortitude", "stench"]
+	const MASTERIES: Array[String] = ["cleave", "graze", "nick", "push", "sap", "slow", "topple", "vex"]
+	## Conditions a creature's rider may give (the ones the conditions engine plays).
+	const RIDER_CONDITIONS: Array[String] = ["prone", "poisoned", "paralyzed", "grappled", "restrained", "frightened", "incapacitated", "blinded"]
+	const UNTIL: Array[String] = ["permanent", "turn_start", "turn_end", "save_end", "rounds"]
+	var masteries: Dictionary = {}        # property id -> {name, played, rule, feet?, max_size?}
+	var weapon_mastery: Dictionary = {}   # weapon id -> property id
+	var weapon_properties: Dictionary = {}   # weapon id -> Array of property words ("light", "two_handed" ...)
+	var mastery_counts: Dictionary = {}   # class id -> Array[int], one entry per level
+	var styles: Dictionary = {}           # style id -> {name, rule, armored_ac, ranged_attack, min_die}
+	var class_styles: Dictionary = {}     # class id -> {default, choices}
+	var orders: Dictionary = {}           # order id -> {name, rule, armor, check_skills, extra_cantrips}
+	var class_orders: Dictionary = {}     # class id -> {default, choices}
+	var species_size: Dictionary = {}     # species id -> size
+
+	func _init(r: _Reader) -> void:
+		var wm := r.child("weapon_mastery")
+		var props := wm.child("properties")
+		for id in props.keys():
+			if not id in MASTERIES:
+				props.fail(id, "is not a mastery property (%s)" % ", ".join(MASTERIES))
+				continue
+			var pr := props.child(id)
+			var m := {"id": id, "name": pr.str_("name", id.capitalize()), "played": pr.bool_("played", false), "rule": pr.str_("rule", "")}
+			if pr.data.has("feet"):
+				m["feet"] = pr.int_("feet", 10, 5, 60)
+			if pr.data.has("max_size"):
+				m["max_size"] = pr.str_("max_size", "large")
+			masteries[id] = m
+		var ww := wm.child("weapons")
+		for w in ww.keys():
+			var prop := ww.str_(w, "")
+			if not GameData.weapons.has(w):
+				ww.fail(w, "is not one of the weapons")
+			elif not masteries.has(prop):
+				ww.fail(w, "'%s' is not one of the mastery properties" % prop)
+			else:
+				weapon_mastery[w] = prop
+		for w in GameData.weapons:
+			if not weapon_mastery.has(w):
+				ww.fail(w, "missing: every weapon has a mastery property (SRD 5.2.1 Weapons table)")
+		var wp := wm.child("weapon_properties")
+		for w in wp.keys():
+			if GameData.weapons.has(w):
+				weapon_properties[w] = Array(wp.data[w]) if typeof(wp.data[w]) == TYPE_ARRAY else []
+			else:
+				wp.fail(w, "is not one of the weapons")
+		var mc := wm.child("classes")
+		for c in mc.keys():
+			if not GameData.classes.has(c):
+				mc.fail(c, "is not one of the classes")
+				continue
+			var col := mc.ints(c, [], 0, 10)
+			if col.size() < GameData.levels.max_level:
+				mc.fail(c, "needs one entry per level up to %d" % GameData.levels.max_level)
+			mastery_counts[c] = col
+		var fs := r.child("fighting_styles")
+		var ss := fs.child("styles")
+		for id in ss.keys():
+			var sr := ss.child(id)
+			styles[id] = {"id": id, "name": sr.str_("name", id.capitalize()), "rule": sr.str_("rule", ""),
+				"armored_ac": sr.int_("armored_ac", 0, 0, 5) if sr.data.has("armored_ac") else 0,
+				"ranged_attack": sr.int_("ranged_attack", 0, 0, 5) if sr.data.has("ranged_attack") else 0,
+				"min_die": sr.int_("min_die", 0, 0, 6) if sr.data.has("min_die") else 0}
+		class_styles = _class_choices(fs.child("classes"), styles)
+		var dv := r.child("divine_orders")
+		var os := dv.child("orders")
+		for id in os.keys():
+			var orr := os.child(id)
+			var o := {"id": id, "name": orr.str_("name", id.capitalize()), "rule": orr.str_("rule", ""), "armor": "", "check_skills": [], "extra_cantrips": 0}
+			if orr.data.has("armor"):
+				o["armor"] = orr.str_("armor", "")
+				if not GameData.armor.has(o["armor"]):
+					orr.fail("armor", "'%s' is not one of the armor" % o["armor"])
+					o["armor"] = ""
+			if orr.data.has("check_skills"):
+				o["check_skills"] = Array(orr.skill_list("check_skills"))
+			if orr.data.has("extra_cantrips"):
+				o["extra_cantrips"] = orr.int_("extra_cantrips", 0, 0, 5)
+			orders[id] = o
+		class_orders = _class_choices(dv.child("classes"), orders)
+		var sz := r.child("sizes")
+		var sp := sz.child("species")
+		for id in GameData.species:
+			var v := sp.str_(id, "medium")
+			if not v in SIZES:
+				sp.fail(id, "'%s' is not a size" % v)
+				v = "medium"
+			species_size[id] = v
+
+	## {class id: {default, choices}} from a `classes` section, every id one of `known`.
+	static func _class_choices(r: _Reader, known: Dictionary) -> Dictionary:
+		var out := {}
+		for c in r.keys():
+			if not GameData.classes.has(c):
+				r.fail(c, "is not one of the classes")
+				continue
+			var cr := r.child(c)
+			var choices: Array = []
+			for v in cr.array("choices"):
+				if typeof(v) == TYPE_STRING and known.has(str(v)) and not str(v) in choices:
+					choices.append(str(v))
+				else:
+					cr.fail("choices", "'%s' is not one of them (or is repeated)" % str(v))
+			var def := cr.str_("default", "")
+			if not def in choices:
+				cr.fail("default", "'%s' is not one of the choices" % def)
+				def = choices[0] if not choices.is_empty() else ""
+			out[c] = {"default": def, "choices": choices}
+		return out
+
+	## One creature attack of monsters.json `traits.<key>.attacks`, checked.
+	static func read_attack(r: _Reader) -> Dictionary:
+		var a := {"id": r.str_("id", "attack"), "name": r.str_("name", "attack"), "attack_bonus": r.int_("attack_bonus", 0, -10, 30),
+			"damage": r.dice("damage", "1d4"), "damage_type": r.str_("damage_type", "")}
+		var plus: Array = []
+		if r.data.has("plus"):
+			for i in r.array("plus").size():
+				var pr := _Reader.new(r.data["plus"][i], "%s.plus[%d]" % [r.path, i], r.errors)
+				var p := {"type": pr.str_("type", "")}
+				if pr.data.has("dice"):
+					p["dice"] = pr.dice("dice", "1d4")
+				if pr.data.has("amount"):
+					p["amount"] = pr.int_("amount", 1, 1, 100)
+				if not p.has("dice") and not p.has("amount"):
+					pr.fail("", "needs dice or amount")
+					continue
+				plus.append(p)
+		a["plus"] = plus
+		if r.data.has("rider"):
+			var rr := r.child("rider")
+			var rider := {"condition": rr.str_("condition", "prone"), "until": rr.str_("until", "permanent") if rr.data.has("until") else "permanent",
+				"owner": rr.str_("owner", "target") if rr.data.has("owner") else "target"}
+			if not rider["condition"] in RIDER_CONDITIONS:
+				rr.fail("condition", "'%s' is not a condition a rider may give (%s)" % [rider["condition"], ", ".join(RIDER_CONDITIONS)])
+				rider["condition"] = "prone"
+			if not rider["until"] in UNTIL:
+				rr.fail("until", "'%s' is not one of %s" % [rider["until"], ", ".join(UNTIL)])
+				rider["until"] = "permanent"
+			if not rider["owner"] in ["self", "target"]:
+				rr.fail("owner", "expected self or target")
+				rider["owner"] = "target"
+			if rr.data.has("save"):
+				var sv := rr.child("save")
+				var ab := sv.str_("ability", "con")
+				if not ab in Rules.ABILITIES:
+					sv.fail("ability", "'%s' is not an ability" % ab)
+					ab = "con"
+				rider["save"] = {"ability": ab, "dc": sv.int_("dc", 10, 1, 30)}
+			if rr.data.has("escape_dc"):
+				rider["escape_dc"] = rr.int_("escape_dc", 10, 1, 30)
+			for list_key in ["sizes", "not_types", "not_species"]:
+				if rr.data.has(list_key):
+					var vals: Array = []
+					for v in rr.array(list_key):
+						if typeof(v) != TYPE_STRING or (list_key == "sizes" and not str(v) in SIZES) \
+								or (list_key == "not_species" and not GameData.species.has(str(v))):
+							rr.fail(list_key, "'%s' is not known" % str(v))
+						else:
+							vals.append(str(v))
+					rider[list_key] = vals
+			a["rider"] = rider
+		return a
 
 
 # --- validation -----------------------------------------------------------------

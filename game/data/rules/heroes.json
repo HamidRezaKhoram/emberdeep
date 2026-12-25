@@ -34,9 +34,11 @@
       "cunning_strike": {"name": "Cunning Strike", "played": false, "_srd": "Rogue level 5: trade Sneak Attack dice for Poison, Trip or Withdraw (needs conditions, M4)"},
       "uncanny_dodge": {"name": "Uncanny Dodge", "played": true, "_srd": "Rogue level 5: when an attacker you can see hits you with an attack roll, take your Reaction to halve the attack's damage (round down); taken for you whenever the Reaction is free"},
       "divine_spark": {"name": "Channel Divinity: Divine Spark", "played": true, "dice": "1d8", "range": 30, "_srd": "Cleric level 2, Channel Divinity (two uses, channel_divinity table; one back on a Short Rest, all on a Long Rest): Divine Spark, a Magic action at a creature within 30 feet you can see: roll 1d8 + Wisdom modifier and restore that many Hit Points, or the creature makes a Constitution save against your spell save DC and takes that much Radiant damage on a failure, half on a success"},
-      "turn_undead": {"name": "Channel Divinity: Turn Undead", "played": false, "_srd": "Cleric level 2: Undead within 30 feet are Frightened and Incapacitated (conditions wait for M4)"},
-      "life_domain": {"name": "Life Domain", "played": false, "_srd": "Cleric level 3, Life Domain: its benefits need spell slots (M4 spells)"},
-      "sear_undead": {"name": "Sear Undead", "played": false, "_srd": "Cleric level 5: Turn Undead also deals Radiant damage"},
+      "turn_undead": {"name": "Channel Divinity: Turn Undead", "played": true, "range": 30, "rounds": 10, "_srd": "Cleric level 2, Channel Divinity: Turn Undead, a Magic action: each Undead within 30 feet (Emberdeep: every one the Cleric can see) makes a Wisdom save against the spell save DC; on a failure it has the Frightened and Incapacitated conditions for 1 minute (10 rounds), trying to move as far from the Cleric as it can on its turns; it ends early if the creature takes any damage, or if the Cleric is Incapacitated or dies"},
+      "life_domain": {"name": "Life Domain Spells", "played": false, "_srd": "Cleric level 3, Life Domain: Aid, Bless, Cure Wounds, Lesser Restoration always prepared (Mass Healing Word, Revivify at 5): spells (0.8.0 T2)"},
+      "disciple_of_life": {"name": "Disciple of Life", "played": true, "amount": 2, "_srd": "Cleric level 3, Life Domain: when a spell cast with a spell slot restores Hit Points to a creature, it regains 2 plus the slot's level more (the healing hook's slot_level, which spells pass)"},
+      "preserve_life": {"name": "Channel Divinity: Preserve Life", "played": true, "range": 30, "amount": 5, "_srd": "Cleric level 3, Life Domain: as a Magic action, expend a Channel Divinity use to restore Hit Points equal to five times the Cleric level, divided among Bloodied creatures within 30 feet (the Cleric too), none above half its Hit Point maximum"},
+      "sear_undead": {"name": "Sear Undead", "played": true, "dice": "1d8", "_srd": "Cleric level 5: when you use Turn Undead, roll a number of d8s equal to your Wisdom modifier (at least one); each Undead that fails its save takes that much Radiant damage, which doesn't end the effect"},
       "scholar": {"name": "Scholar", "played": true, "expertise": 1, "skills": ["arcana", "history", "investigation", "medicine", "nature", "religion"], "_srd": "Wizard level 2: Expertise in one of these skills you are proficient in (the first by the class's skill_preference)"},
       "potent_cantrip": {"name": "Potent Cantrip", "played": true, "_srd": "Wizard level 3, Evoker: a damaging cantrip that misses, or whose target succeeds on the save, still deals half its damage (round down); Evocation Savant is left out (no spellbook yet)"},
       "memorize_spell": {"name": "Memorize Spell", "played": false, "_srd": "Wizard level 5: swap a prepared spell on a Short Rest (no spells beyond cantrips yet)"},
@@ -59,7 +61,7 @@
       },
       "cleric": {
         "hp_per_level": 5,
-        "features": {"2": ["divine_spark", "turn_undead"], "3": ["life_domain"], "4": ["asi"], "5": ["sear_undead"]},
+        "features": {"2": ["divine_spark", "turn_undead"], "3": ["life_domain", "disciple_of_life", "preserve_life"], "4": ["asi"], "5": ["sear_undead"]},
         "channel_divinity": [0, 2, 2, 2, 2],
         "_srd": "SRD 5.2.1 Cleric Features table (Channel Divinity 2 uses from level 2; cantrips known 3, 3, 3, 4, 4: Emberdeep plays one) and the Life Domain at level 3"
       },
@@ -204,5 +206,41 @@
     "chain_shirt": {"name": "Chain Shirt", "base": 13, "dex_max": 2},
     "chain_mail": {"name": "Chain Mail", "base": 16, "dex_max": 0},
     "studded_leather": {"name": "Studded Leather Armor", "base": 12, "dex_max": -1}
+  },
+  "_tricks_note": "0.8.0 T3 (docs/DATA.md, Weapon Mastery, Fighting Styles, Divine Order): extra_weapons are weapons no starting kit carries (the dev mode's weapon op tries them; GameData reads them with the weapons); weapon_mastery says which mastery property each weapon has and how many kinds a class masters by level (a hero masters its kit's melee weapon, then its ranged weapon); fighting_styles and divine_orders list the choices a class makes at level 1 and the default for a suggested hero; sizes: the species' sizes (Shove, a Wolf's Prone bite, a Bugbear's Grab).",
+  "extra_weapons": {
+    "battleaxe": {"name": "battleaxe", "damage": "1d8", "damage_type": "slashing", "finesse": false, "_srd": "SRD 5.2.1 Equipment, Martial Melee Weapons: Battleaxe, 1d8 Slashing, Versatile (1d10), Topple"},
+    "club": {"name": "club", "damage": "1d4", "damage_type": "bludgeoning", "finesse": false, "_srd": "SRD 5.2.1 Equipment, Simple Melee Weapons: Club, 1d4 Bludgeoning, Light, Slow"},
+    "flail": {"name": "flail", "damage": "1d8", "damage_type": "bludgeoning", "finesse": false, "_srd": "SRD 5.2.1 Equipment, Martial Melee Weapons: Flail, 1d8 Bludgeoning, Sap"},
+    "greataxe": {"name": "greataxe", "damage": "1d12", "damage_type": "slashing", "finesse": false, "_srd": "SRD 5.2.1 Equipment, Martial Melee Weapons: Greataxe, 1d12 Slashing, Heavy, Two-Handed, Cleave"},
+    "handaxe": {"name": "handaxe", "damage": "1d6", "damage_type": "slashing", "finesse": false, "_srd": "SRD 5.2.1 Equipment, Simple Melee Weapons: Handaxe, 1d6 Slashing, Light, Thrown (Range 20/60), Vex"},
+    "light_hammer": {"name": "light hammer", "damage": "1d4", "damage_type": "bludgeoning", "finesse": false, "_srd": "SRD 5.2.1 Equipment, Simple Melee Weapons: Light Hammer, 1d4 Bludgeoning, Light, Thrown (Range 20/60), Nick"},
+    "longsword": {"name": "longsword", "damage": "1d8", "damage_type": "slashing", "finesse": false, "_srd": "SRD 5.2.1 Equipment, Martial Melee Weapons: Longsword, 1d8 Slashing, Versatile (1d10), Sap"},
+    "maul": {"name": "maul", "damage": "2d6", "damage_type": "bludgeoning", "finesse": false, "_srd": "SRD 5.2.1 Equipment, Martial Melee Weapons: Maul, 2d6 Bludgeoning, Heavy, Two-Handed, Topple"},
+    "quarterstaff": {"name": "quarterstaff", "damage": "1d6", "damage_type": "bludgeoning", "finesse": false, "_srd": "SRD 5.2.1 Equipment, Simple Melee Weapons: Quarterstaff, 1d6 Bludgeoning, Versatile (1d8), Topple"},
+    "warhammer": {"name": "warhammer", "damage": "1d8", "damage_type": "bludgeoning", "finesse": false, "_srd": "SRD 5.2.1 Equipment, Martial Melee Weapons: Warhammer, 1d8 Bludgeoning, Versatile (1d10), Push"}
+  },
+  "weapon_mastery": {
+    "_srd": "SRD 5.2.1 Equipment, Mastery Properties; Fighter level 1, Weapon Mastery (three kinds of weapons, four from level 4: the Weapon Mastery column); Rogue level 1, Weapon Mastery (two kinds)",
+    "properties": {"cleave": {"name": "Cleave", "played": true, "rule": "A melee hit lets you attack a second creature within 5 ft of the first and in your reach; on a hit it takes the weapon's damage without your ability modifier. Once per turn."}, "graze": {"name": "Graze", "played": true, "rule": "A miss still deals damage equal to the ability modifier you attacked with, of the weapon's type."}, "nick": {"name": "Nick", "played": false, "rule": "The extra attack of the Light property is part of the Attack action, once per turn (two-weapon fighting is not played yet)."}, "push": {"name": "Push", "played": true, "feet": 10, "max_size": "large", "rule": "A hit pushes the creature up to 10 ft straight away from you, if it is Large or smaller."}, "sap": {"name": "Sap", "played": true, "rule": "A hit gives the creature Disadvantage on its next attack roll before the start of your next turn."}, "slow": {"name": "Slow", "played": true, "feet": 10, "rule": "A hit that deals damage takes 10 ft off its Speed until the start of your next turn (never more than 10 ft from this property)."}, "topple": {"name": "Topple", "played": true, "rule": "A hit forces a Constitution save (DC 8 + the ability modifier you attacked with + your Proficiency Bonus); on a failure it has the Prone condition."}, "vex": {"name": "Vex", "played": true, "rule": "A hit that deals damage gives you Advantage on your next attack roll against that creature before the end of your next turn."}},
+    "weapons": {"battleaxe": "topple", "club": "slow", "dagger": "nick", "flail": "sap", "greataxe": "cleave", "greatsword": "graze", "handaxe": "vex", "light_hammer": "nick", "longbow": "slow", "longsword": "sap", "mace": "sap", "maul": "topple", "quarterstaff": "topple", "scimitar": "nick", "shortbow": "vex", "shortsword": "vex", "warhammer": "push"},
+    "weapon_properties": {"battleaxe": ["versatile"], "club": ["light"], "dagger": ["finesse", "light", "thrown"], "flail": [], "greataxe": ["heavy", "two_handed"], "greatsword": ["heavy", "two_handed"], "handaxe": ["light", "thrown"], "light_hammer": ["light", "thrown"], "longbow": ["ammunition", "heavy", "two_handed"], "longsword": ["versatile"], "mace": [], "maul": ["heavy", "two_handed"], "quarterstaff": ["versatile"], "scimitar": ["finesse", "light"], "shortbow": ["ammunition", "two_handed"], "shortsword": ["finesse", "light"], "warhammer": ["versatile"]},
+    "classes": {"fighter": [3, 3, 3, 4, 4], "rogue": [2, 2, 2, 2, 2]}
+  },
+  "fighting_styles": {
+    "_srd": "SRD 5.2.1 Fighter level 1, Fighting Style (a Fighting Style feat of your choice; Defense is recommended); Feats, Fighting Style Feats",
+    "styles": {"defense": {"name": "Defense", "armored_ac": 1, "rule": "+1 AC while you wear Light, Medium or Heavy armor."}, "archery": {"name": "Archery", "ranged_attack": 2, "rule": "+2 to attack rolls with Ranged weapons."}, "great_weapon_fighting": {"name": "Great Weapon Fighting", "min_die": 3, "rule": "Damage dice of a Two-Handed or Versatile melee weapon held in two hands: a 1 or 2 counts as a 3."}},
+    "classes": {"fighter": {"default": "defense", "choices": ["defense", "archery", "great_weapon_fighting"]}},
+    "_cut": "Two-Weapon Fighting: no two-weapon fighting yet."
+  },
+  "divine_orders": {
+    "_srd": "SRD 5.2.1 Cleric level 1, Divine Order (Protector or Thaumaturge)",
+    "orders": {"protector": {"name": "Protector", "armor": "chain_mail", "rule": "Trained for battle: Martial weapons and Heavy armor.", "_adaptation": "Emberdeep has no gold or shops yet, so a Protector starts in Chain Mail (Heavy armor, AC 16) instead of the kit's Chain Shirt; the kit's Mace stays"}, "thaumaturge": {"name": "Thaumaturge", "check_skills": ["arcana", "religion"], "extra_cantrips": 1, "rule": "One more Cleric cantrip; Intelligence (Arcana or Religion) checks add your Wisdom modifier (at least +1).", "_note": "extra_cantrips: read by spellcasting (0.8.0 T2)"}},
+    "classes": {"cleric": {"default": "thaumaturge", "choices": ["protector", "thaumaturge"]}}
+  },
+  "sizes": {
+    "_srd": "SRD 5.2.1 Character Origins (Dwarf, Elf: Medium; Halfling: Small; Human: Medium or Small, Medium here); Rules Glossary, Creature Size",
+    "order": ["tiny", "small", "medium", "large", "huge", "gargantuan"],
+    "species": {"dwarf": "medium", "elf": "medium", "halfling": "small", "human": "medium"}
   }
 }

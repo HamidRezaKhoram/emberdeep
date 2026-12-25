@@ -49,7 +49,7 @@ static func _sample_args() -> Dictionary:
 		"spawn": {"key": "goblin", "count": 2}, "heal": {}, "clear": {}, "doors": {},
 		"new_delve": {"seed": 99, "world": "saltmill"}, "goto_level": {"level": 3}, "find_room": {"kind": "stairs"},
 		"arena": {}, "item": {"item": "a potion of healing"}, "door": {"door": 0, "feature": "lock"}, "stairs": {},
-		"rebuild": {"target": h1, "class": "wizard"}, "set_level": {"target": h1, "level": 4}, "set_hp": {"target": h1, "hp": 3},
+		"rebuild": {"target": h1, "class": "wizard"}, "weapon": {"target": h1, "weapon": "maul"}, "set_level": {"target": h1, "level": 4}, "set_hp": {"target": h1, "hp": 3},
 		"set_xp": {"target": h1, "xp": 900}, "give": {"target": h1, "item": "a silver key"}, "take": {"target": h1, "index": 0},
 		"down": {"target": h1}, "kill": {"target": h1}, "revive": {"target": h1}, "god": {"on": true}, "free": {"on": true},
 		"reveal": {"rooms": 2}, "teleport": {"room": 0}, "gm_event": {"kind": "player_action"}, "threat_next": {},
@@ -177,6 +177,16 @@ static func _test_every_op(t: Node) -> void:
 	var rw: Dictionary = gs.players[r]
 	check.call("rebuild", rw["class_id"] == "wizard" and rw["species"] == "elf" and int(rw["level"]) == rogue_lvl and rw["name"] == "Rogue" and rw["id"] == r, "the Rogue becomes an elf Wizard, same name and level")
 	_op("rebuild", {"target": r, "class": "rogue", "species": "halfling"})
+	var fighter: String = gs.player_order[0]
+	_op("weapon", {"target": fighter, "weapon": "maul"})
+	var fm: Dictionary = gs.players[fighter]
+	check.call("weapon", fm["weapon"] == "maul" and Character.mastery_of(fm, "maul") == "topple" and str(fm["damage"]).begins_with("2d6"), "the Fighter swings a maul: Topple")
+	_op("weapon", {"target": fighter, "weapon": "longbow"})
+	t.check(fm["weapon"] == "maul", "dev op weapon: a ranged weapon is refused")
+	_op("rebuild", {"target": fighter, "style": "archery"})
+	t.check(Character.style_of("fighter", gs.players[fighter]) == "archery", "dev op rebuild: a Fighting Style")
+	_op("rebuild", {"target": c, "order": "protector"})
+	t.check(Character.order_of("cleric", gs.players[c]) == "protector" and int(gs.players[c]["ac"]) == 18, "dev op rebuild: a Divine Order (Protector: AC 18)")
 
 	_op("set_hp", {"target": r, "hp": 3})
 	check.call("set_hp", int(gs.players[r]["hp"]) == 3, "3 HP")

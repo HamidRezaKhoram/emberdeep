@@ -27,7 +27,8 @@ const OPS := {
 	"door": "a lock, a trap or a secret on one of your room's doors (index into its doors; secret breaks saves)",
 	"stairs": "stairs down in your room if the level has none (breaks saves)",
 	# Heroes
-	"rebuild": "a hero's class, species or background, at the same level",
+	"rebuild": "a hero's class, species or background, at the same level; or its Fighting Style (style) or Divine Order (order)",
+	"weapon": "a hero's melee weapon (any in heroes.json: try each Weapon Mastery), its attack and damage worked out again",
 	"set_level": "a hero's level 1-5, through the level-up code",
 	"set_hp": "a hero's HP (0 = down and dying)",
 	"set_xp": "a hero's XP; out of a fight the levels it reaches follow",
@@ -105,6 +106,8 @@ static func run(hero: Dictionary, intent: Dictionary) -> void:
 			_stairs(hero)
 		"rebuild":
 			_rebuild(target, intent)
+		"weapon":
+			_weapon(target, str(intent.get("weapon", "")))
 		"set_level":
 			_set_level(target, clampi(int(intent.get("level", 1)), 1, GameData.levels.max_level))
 		"set_hp":
@@ -597,9 +600,33 @@ static func _rebuild(hero: Dictionary, intent: Dictionary) -> void:
 	if changed:
 		# a new class or background: the hand-picked parts were made for the old one
 		raw = {"class": raw["class"], "species": raw["species"], "background": raw["background"]}
+	for k in ["style", "order"]:   # a Fighting Style or a Divine Order (0.8.0 T3)
+		if typeof(intent.get(k)) == TYPE_STRING and str(intent[k]) != "":
+			raw[k] = str(intent[k])
 	var pick := Character.choice(raw)
 	_remake(hero, pick, int(hero.get("level", 1)))
 	gs.add_log("system", "[debug] %s is now the %s (level %d)" % [hero["name"], Character.title(hero), int(hero["level"])])
+
+
+## The dev mode's weapon swap (0.8.0 T3): any melee weapon of heroes.json, with the attack
+## and damage of the ability it uses (Strength, or the better of Strength and Dexterity for a
+## Finesse weapon) and its damage type; Weapon Mastery follows the weapon (Character.mastery_of).
+static func _weapon(hero: Dictionary, id: String) -> void:
+	var gs := GameState
+	var w: GameData.WeaponSpec = GameData.weapons.get(id)
+	if w == null or w.is_ranged():
+		gs.add_log("system", "[debug] '%s' is not a melee weapon in heroes.json" % id)
+		return
+	var old_mod := Traits.attack_mod(hero, Character.weapon_id_named(str(hero["weapon"])))
+	var mod := Traits.attack_mod(hero, id)
+	hero["weapon"] = w.name
+	hero["damage"] = w.damage + ("%+d" % mod if mod != 0 else "")
+	hero["attack_bonus"] = int(hero["attack_bonus"]) - old_mod + mod
+	if "damage_type" in w:
+		hero["damage_type"] = w.get("damage_type")
+	var m := Character.mastery_of(hero, id)
+	gs.add_log("system", "[debug] %s now fights with a %s (%s, %+d to hit)%s" % [hero["name"], w.name, hero["damage"], int(hero["attack_bonus"]),
+		(", Weapon Mastery: %s" % GameData.tricks.masteries[m]["name"]) if m != "" else ""])
 
 
 static func _set_level(hero: Dictionary, level: int) -> void:

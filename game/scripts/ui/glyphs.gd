@@ -586,8 +586,11 @@ static func help_line(ctx: Dictionary) -> String:
 	if all or ctx.get("ranged", false):
 		add.call(tag("fire"), "shoot/cast")
 	add.call(tag("class_action") + " " + tag("class_action_2"), "class")
+	if all or ctx.get("third", false):
+		add.call(tag("class_action_3"), "preserve life")
 	if all or combat:
 		add.call(tag("disengage"), "disengage")
+		add.call(tag("help_action") + " " + tag("shove"), "help/shove")
 		add.call(tag("end_turn"), "end turn")
 	if all or int(ctx.get("heroes", 1)) > 1:
 		add.call(tag("switch_hero"), "hero")

@@ -155,6 +155,12 @@ static func roll_of(ev: Dictionary) -> Dictionary:
 			r = {"kind": "save", "sides": 20, "value": n, "success": bool(ev.get("success", false)),
 				"actor": str(ev.get("actor", "")), "label": "%s save" % str(ev.get("ability", "dex")), "by_hero": false,
 				"flair": ""}
+		"rider_save":
+			# a hero's save against a creature's trick (a Ghoul's Claw, a Ghast's Stench)
+			var n := int(ev.get("natural", 0))
+			r = {"kind": "save", "sides": 20, "value": n, "success": bool(ev.get("success", false)),
+				"actor": str(ev.get("actor", "")), "label": "%s save" % str(ev.get("ability", "con")), "by_hero": true,
+				"flair": "crit" if n == 20 else ("fumble" if n == 1 else "")}
 		"death_save":
 			var n := int(ev.get("natural", 0))
 			r = {"kind": "save", "sides": 20, "value": n, "success": bool(ev.get("success", false)),

@@ -63,14 +63,15 @@ static func squares_between(a: Vector2i, b: Vector2i) -> int:
 
 
 ## Damage from a dice expression. A critical hit doubles the dice, not the modifier.
-static func damage(dice: Dice, expr: String, crit: bool = false) -> int:
+## min_die: each die counts at least this much (Great Weapon Fighting: 3); the same dice are rolled.
+static func damage(dice: Dice, expr: String, crit: bool = false, min_die: int = 1) -> int:
 	var spec := Dice.parse(expr)
 	if spec.is_empty():
 		return 0
 	var count: int = int(spec["count"]) * (2 if crit else 1)
 	var total: int = int(spec["modifier"])
 	for i in count:
-		total += dice.roll_die(int(spec["sides"]))
+		total += maxi(dice.roll_die(int(spec["sides"])), min_die)
 	return maxi(total, 0)
 
 

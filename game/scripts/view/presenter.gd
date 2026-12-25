@@ -52,6 +52,15 @@ const DURATIONS := {
 	"secret_found": 0.2,
 	"search": 0.15,
 	"descend": 0.4,
+	"trait": 0.12,          # 0.8.0 T3: creature traits, Weapon Mastery, the new actions
+	"mastery": 0.1,
+	"help": 0.12,
+	"shove": 0.1,
+	"turn_undead": 0.3,
+	"preserve_life": 0.2,
+	"escape": 0.12,
+	"rider_save": 0.25,
+	"surprised": 0.1,
 }
 const CATCH_UP_AFTER := 6
 const FLOATER_SECONDS := 0.9
@@ -140,9 +149,9 @@ static func actor_of(ev: Dictionary) -> String:
 	match str(ev.get("type", "")):
 		"attack", "ranged_attack", "opportunity_attack":
 			return str(ev.get("attacker", ""))
-		"save":
+		"save", "rider_save":
 			return str(ev.get("by", ""))
-		"moved", "turn_start", "woke", "lost_track", "dash", "disengage":
+		"moved", "turn_start", "woke", "lost_track", "dash", "disengage", "trait", "mastery", "help", "shove", "turn_undead", "preserve_life", "escape":
 			return str(ev.get("actor", ""))
 	return ""
 
@@ -377,6 +386,37 @@ func _finish(ev: Dictionary) -> void:
 		"uncanny_dodge":
 			if visual.has(ev["actor"]):
 				_float({"pos": visual[ev["actor"]], "text": "dodge", "color": MISS_COLOR, "t": FLOATER_SECONDS})
+		"trait":
+			# a creature's trick: its name floats the first time the party sees it this delve
+			if ev.get("first", false) and visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], OPPORTUNITY_COLOR, 0.3, 1.0, 2.0)
+				_float({"pos": visual[ev["actor"]], "text": str(ev["name"]), "color": OPPORTUNITY_COLOR, "t": TITLE_SECONDS, "size": 15})
+		"mastery":
+			var where := str(ev.get("target", ev["actor"]))
+			if visual.has(where):
+				var label: String = GameData.tricks.masteries.get(str(ev["mastery"]), {}).get("name", str(ev["mastery"]))
+				_float({"pos": visual[where], "text": label.to_lower(), "color": ARROW_COLOR, "t": FLOATER_SECONDS})
+		"help":
+			if visual.has(ev["target"]):
+				_ring(visual[ev["target"]], HEAL_COLOR, 0.9, 0.4, 1.5)
+				_float({"pos": visual[ev["target"]], "text": "help", "color": HEAL_COLOR, "t": FLOATER_SECONDS})
+		"shove":
+			if visual.has(ev["target"]) and ev.get("success", false):
+				_float({"pos": visual[ev["target"]], "text": "prone" if ev["how"] == "prone" else "shoved", "color": OPPORTUNITY_COLOR, "t": FLOATER_SECONDS})
+		"turn_undead":
+			if visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], RADIANT_COLOR, 0.3, 3.0, 3.0)
+				_float({"pos": visual[ev["actor"]], "text": "Turn Undead", "color": RADIANT_COLOR, "t": FLOATER_SECONDS})
+		"preserve_life":
+			if visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], HEAL_COLOR, 0.3, 3.0, 3.0)
+				_float({"pos": visual[ev["actor"]], "text": "Preserve Life", "color": HEAL_COLOR, "t": FLOATER_SECONDS})
+		"escape":
+			if visual.has(ev["actor"]):
+				_float({"pos": visual[ev["actor"]], "text": "free!" if ev["success"] else "held", "color": TURN_COLOR if ev["success"] else MISS_COLOR, "t": FLOATER_SECONDS})
+		"surprised":
+			if visual.has(ev["actor"]):
+				_float({"pos": visual[ev["actor"]], "text": "surprised!", "color": Color("ffe066"), "t": FLOATER_SECONDS})
 		"attack":
 			offsets.erase(ev["attacker"])
 			offsets.erase(ev["target"])

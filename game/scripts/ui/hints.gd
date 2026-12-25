@@ -9,7 +9,7 @@ extends RefCounted
 ## ConfigFile and a context dictionary (see `pick()`).
 
 ## In the order they are offered when several apply at once.
-const ORDER := ["move", "attack", "end_turn", "fire", "class_action", "potion", "disengage", "stairs", "trap", "door_lock", "talk", "search", "switch_hero", "click", "sheet"]
+const ORDER := ["move", "attack", "end_turn", "fire", "class_action", "potion", "disengage", "grappled", "turn_undead", "help", "stairs", "trap", "door_lock", "talk", "search", "switch_hero", "click", "sheet"]
 
 ## The action that completes each hint (an attack is done by walking into a foe).
 const DONE_BY := {
@@ -28,6 +28,9 @@ const DONE_BY := {
 	"door_lock": [],   # done when one of your heroes works a lock (main.gd, from the events)
 	"trap": [],        # ... or a trap
 	"stairs": [],      # ... or takes the stairs
+	"grappled": ["move_up", "move_down", "move_left", "move_right"],   # walking struggles free (0.8.0 T3)
+	"turn_undead": ["class_action_2"],
+	"help": ["help_action"],
 }
 
 var cfg: ConfigFile
@@ -77,7 +80,9 @@ static func hint_for_action(action: String) -> String:
 ##   Fighter with a Second Wind left and a bonus action), caster_in_melee (bool: a hero
 ##   with a ranged option stands next to an awake foe with its action left), next_to_lock
 ##   (bool: next to a locked door), next_to_trap (next to a door with a trap you found),
-##   on_stairs (on the stairs down), in_room (standing in a room, not a passage).
+##   on_stairs (on the stairs down), in_room (standing in a room, not a passage), grappled
+##   (the acting hero is held), can_turn (a Cleric with Turn Undead and Undead in reach),
+##   can_help (another hero stands next to a foe within 5 ft of the acting hero).
 func pick(ctx: Dictionary) -> String:
 	if not enabled() or ctx.get("game_over", false):
 		return ""
@@ -105,6 +110,12 @@ static func _applies(id: String, ctx: Dictionary) -> bool:
 			return combat and my_turn and ctx.get("second_wind", false)
 		"disengage":
 			return combat and my_turn and ctx.get("caster_in_melee", false)
+		"grappled":
+			return combat and my_turn and ctx.get("grappled", false)
+		"turn_undead":
+			return combat and my_turn and ctx.get("can_turn", false)
+		"help":
+			return combat and my_turn and ctx.get("can_help", false)
 		"door_lock":
 			return not combat and ctx.get("next_to_lock", false)
 		"trap":
@@ -169,6 +180,12 @@ static func template(id: String) -> String:
 			return "Hard pressed? {{class_action}}: Second Wind, a bonus action, gives back 1d10 + your level in HP. Twice a delve; a short rest gives one back."
 		"disengage":
 			return "Stepping away from a foe gives it a free swing (an opportunity attack). {{disengage}} Disengages, using your action, so you can slip away and shoot from afar."
+		"grappled":
+			return "You're grabbed (Grappled: Speed 0). Walk away with {{move}} to struggle free (your action), or fight the one holding you."
+		"turn_undead":
+			return "The dead walk! {{class_action_2}} raises your holy symbol: Turn Undead makes them save or flee (a Channel Divinity use)."
+		"help":
+			return "A friend is fighting the same foe. {{help_action}} Helps (your action): their next attack on it has Advantage. {{shove}} shoves it Prone instead of an attack."
 		"door_lock":
 			return "A locked door. Walk into it to try the lock: a hero with Thieves' Tools picks it quietly, anyone else forces it with Strength (Athletics), and forcing is loud."
 		"trap":

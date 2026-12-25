@@ -35,7 +35,7 @@ const DEFAULT_JITTER := 0.02
 const OPTIONAL := ["attack_fumble", "launch_spell", "launch_shot", "level_up", "second_wind_back", "short_rest",
 	"opportunity_attack", "second_wind", "disengage", "action_surge", "dash", "steady_aim", "divine_spark",
 	"uncanny_dodge", "secret_revealed", "trap_found", "trap_disarmed", "trap_triggered",
-	"ui_toggle", "ui_slide"]
+	"ui_toggle", "ui_slide", "help", "shove", "turn_undead", "preserve_life", "escape", "trait", "mastery"]
 
 var assets := AssetLibrary.new(AUDIO_DIR)
 var focus_id := ""                # the hero whose room sets the ambience
@@ -194,8 +194,18 @@ static func sound_for(ev: Dictionary, by_hero: bool) -> Array[String]:
 			# a creature's saving throw against a hero's spell ("sacred_flame_fail")
 			out.append("%s_%s" % [str(ev.get("with", "spell")), "success" if ev["success"] else "fail"])
 			out.append("attack_miss" if ev["success"] else "attack_hit")
-		"opportunity_attack", "second_wind", "second_wind_back", "disengage", "action_surge", "dash", "steady_aim", "divine_spark", "uncanny_dodge":
+		"opportunity_attack", "second_wind", "second_wind_back", "disengage", "action_surge", "dash", "steady_aim", "divine_spark", "uncanny_dodge", "help", "shove", "turn_undead", "preserve_life", "escape":
 			out.append(str(ev["type"]))
+		"trait":
+			if ev.get("first", false):
+				out.append("trait_%s" % str(ev["trait"]))   # a creature's trick, the first time (pattern trait_<trait>)
+				out.append("trait")
+		"mastery":
+			out.append("mastery_%s" % str(ev["mastery"]))   # "mastery_graze"
+			out.append("mastery")
+		"rider_save":
+			out.append("%s_%s" % [str(ev.get("with", "rider")), "success" if ev["success"] else "fail"])
+			out.append("check_success" if ev["success"] else "check_fail")
 		"level_up":
 			out.append("level_up_%d" % int(ev.get("level", 2)))   # a sting per level, then the one for all
 			out.append("level_up")
@@ -268,6 +278,7 @@ static func sound_names() -> Array[String]:
 		"door_locked", "lock_picked", "door_forced", "trap_found", "trap_disarmed", "secret_found", "search",
 		"descend", "trap_triggered", "level_up", "second_wind_back", "opportunity_attack", "second_wind",
 		"disengage", "action_surge", "dash", "steady_aim", "divine_spark", "uncanny_dodge", "dice_roll",
+		"help", "shove", "turn_undead", "preserve_life", "escape", "trait", "mastery",
 		"launch_spell", "launch_shot", "gm_speak", "ui_hover", "ui_click", "ui_confirm", "ui_back", "ui_toggle",
 		"ui_slide", "ui_open", "ui_close", "ui_error", "ui_ping"]
 	out.sort()
@@ -278,7 +289,8 @@ static func sound_names() -> Array[String]:
 ## weapon or spell id, <item> an item id, <n> a level, <feature> a feature id, <trap> a trap kind.
 static func sound_patterns() -> Array[String]:
 	return ["monster_hit_<key>", "monster_miss_<key>", "monster_die_<key>", "healed_<item>", "level_up_<n>",
-		"<with>_hit", "<with>_miss", "<with>_success", "<with>_fail", "launch_<with>", "<feature>_back", "trap_<trap>"]
+		"<with>_hit", "<with>_miss", "<with>_success", "<with>_fail", "launch_<with>", "<feature>_back", "trap_<trap>",
+		"trait_<trait>", "mastery_<mastery>"]
 
 
 func _play_music(track: String) -> void:

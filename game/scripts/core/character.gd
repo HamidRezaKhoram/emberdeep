@@ -22,8 +22,9 @@ const TURN_DEFAULTS := {"has_bonus_action": true, "has_reaction": true, "disenga
 ## suggested assignment) with scores {str..cha} before the background's increase;
 ## increase {ability: points} (absent: the best for the class); skills (the class's
 ## picks), species_skills (Keen Senses, Skillful), feat (Versatile), feat_skills
-## (Skilled), expertise (Rogue), equipment (a starting-equipment option id; absent: "a").
-const CUSTOM_KEYS := ["method", "scores", "increase", "skills", "species_skills", "feat", "feat_skills", "expertise", "equipment"]
+## (Skilled), expertise (Rogue), equipment (a starting-equipment option id; absent: "a"),
+## style (a Fighter's Fighting Style) and order (a Cleric's Divine Order; absent: the class's default).
+const CUSTOM_KEYS := ["method", "scores", "increase", "skills", "species_skills", "feat", "feat_skills", "expertise", "equipment", "style", "order"]
 const METHODS := ["array", "pointbuy"]
 ## How many entries of a list in a choice are looked at (hellos are untrusted).
 const MAX_LIST := 32
@@ -97,7 +98,7 @@ static func build(raw_choice: Variant) -> Dictionary:
 	# Armor Class (armor_class_for), attack (attack_mod_for) and Hit Points (max_hp_at)
 	# are worked out by the same functions that level the hero up.
 	var gear := kit_of(cls, ch)
-	var ac := armor_class_for(cls, gear, abilities)
+	var ac := armor_class_for(cls, gear, abilities, style_of(cls.id, ch))
 	# Attack: proficiency (every class is proficient with its starting weapon) plus
 	# attack_mod_for().
 	var w: GameData.WeaponSpec = GameData.weapon(gear.weapon)
@@ -198,7 +199,21 @@ static func kit(d: Dictionary) -> GameData.Kit:
 static func kit_of(cls: GameData.HeroClass, d: Dictionary) -> GameData.Kit:
 	var c := _custom_of(d)
 	var id := str(c.get("equipment", "a")) if typeof(c.get("equipment", "a")) == TYPE_STRING else "a"
-	return cls.kits[id] if id != "a" and cls.kits.has(id) else cls.kit_a()
+	var k: GameData.Kit = cls.kits[id] if id != "a" and cls.kits.has(id) else cls.kit_a()
+	var order := order_of(cls.id, d)
+	var armor := str(GameData.tricks.orders[order]["armor"]) if order != "" else ""
+	if armor == "" or armor == k.armor:
+		return k
+	# Divine Order: Protector (heavy armor training): Chain Mail instead of the kit's armor
+	# (an Emberdeep adaptation: no gold to buy it yet; heroes.json divine_orders)
+	var worn := GameData.Kit.new()
+	worn.id = k.id
+	worn.name = k.name
+	worn.weapon = k.weapon
+	worn.armor = armor
+	worn.shield = k.shield
+	worn.ranged = k.ranged
+	return worn
 
 
 ## The class's standard array after the background's increase (SRD: +2 and +1, or +1
@@ -372,6 +387,97 @@ static func upgrade_hero(h: Dictionary) -> void:
 			h[key] = TURN_DEFAULTS[key]
 	upgrade_hero_levels(h)
 
+# --- Fighting Styles, Divine Orders, Weapon Mastery, sizes (0.8.0 T3; docs/DATA.md) ------
+
+## The Fighting Style id of a hero or choice of class `class_id` (its hand-picked "style", else
+## the class's default; "" for a class without Fighting Styles). SRD 5.2.1 Fighter level 1.
+static func style_of(class_id: String, d: Dictionary) -> String:
+	return _class_pick(GameData.tricks.class_styles, class_id, d, "style")
+
+
+## The Divine Order id of a hero or choice of class `class_id` ("" for a class without one).
+## SRD 5.2.1 Cleric level 1.
+static func order_of(class_id: String, d: Dictionary) -> String:
+	return _class_pick(GameData.tricks.class_orders, class_id, d, "order")
+
+
+static func _class_pick(table: Dictionary, class_id: String, d: Dictionary, key: String) -> String:
+	var opts = table.get(class_id)
+	if opts == null:
+		return ""
+	var v = _custom_of(d).get(key, "")
+	return str(v) if typeof(v) == TYPE_STRING and str(v) in opts["choices"] else str(opts["default"])
+
+
+## The hero's Fighting Style: {id, name, rule, armored_ac, ranged_attack, min_die}, or {}.
+static func fighting_style(hero: Dictionary) -> Dictionary:
+	return GameData.tricks.styles.get(style_of(str(hero.get("class_id", "")), hero), {})
+
+
+## The hero's Divine Order: {id, name, rule, armor, check_skills, extra_cantrips}, or {}.
+static func divine_order(hero: Dictionary) -> Dictionary:
+	return GameData.tricks.orders.get(order_of(str(hero.get("class_id", "")), hero), {})
+
+
+## The weapon ids the hero fights with, melee first: its melee weapon (the one it holds,
+## found by name, so the dev mode's weapon op counts) and its kit's ranged weapon.
+static func weapon_ids(hero: Dictionary) -> Array:
+	var out: Array = []
+	var melee := weapon_id_named(str(hero.get("weapon", "")))
+	if melee != "":
+		out.append(melee)
+	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")))
+	if cls != null:
+		var r := kit_of(cls, hero).ranged
+		if GameData.weapons.has(r) and not r in out:
+			out.append(r)
+	return out
+
+
+## The weapon id whose name (or id) is `name`, or "".
+static func weapon_id_named(name: String) -> String:
+	if GameData.weapons.has(name):
+		return name
+	for id in GameData.weapons:
+		if GameData.weapons[id].name == name:
+			return id
+	return ""
+
+
+## The mastery property id the hero uses with weapon `weapon_id` ("" for none): SRD 5.2.1
+## Weapon Mastery (Fighter and Rogue level 1): as many kinds of weapons as the class's
+## Weapon Mastery column says, the hero's own weapons first (weapon_ids()); only properties
+## the engine plays.
+static func mastery_of(hero: Dictionary, weapon_id: String) -> String:
+	var col: Array = GameData.tricks.mastery_counts.get(str(hero.get("class_id", "")), [])
+	if col.is_empty():
+		return ""
+	var kinds := int(col[clampi(int(hero.get("level", 1)), 1, col.size()) - 1])
+	var idx := weapon_ids(hero).find(weapon_id)
+	if idx < 0 or idx >= kinds:
+		return ""
+	var prop := str(GameData.tricks.weapon_mastery.get(weapon_id, ""))
+	return prop if prop != "" and GameData.tricks.masteries[prop]["played"] else ""
+
+
+## The lowest a damage die of this weapon counts as for the hero: 3 with Great Weapon
+## Fighting and a melee weapon that is Two-Handed, or Versatile with no shield (SRD 5.2.1
+## Feats, Great Weapon Fighting), else 1.
+static func min_damage_die(hero: Dictionary, weapon_id: String) -> int:
+	var low := int(fighting_style(hero).get("min_die", 0))
+	if low <= 1 or not GameData.weapons.has(weapon_id) or GameData.weapons[weapon_id].is_ranged():
+		return 1
+	var props: Array = GameData.tricks.weapon_properties.get(weapon_id, [])
+	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")))
+	var shield := cls != null and kit_of(cls, hero).shield
+	return low if "two_handed" in props or ("versatile" in props and not shield) else 1
+
+
+## A hero's size (heroes.json sizes; SRD 5.2.1 Character Origins).
+static func size_of(hero: Dictionary) -> String:
+	return str(GameData.tricks.species_size.get(str(hero.get("species", "")), "medium"))
+
+
 # --- levels 1-5 (heroes.json `levels`; docs/DATA.md, Levels) -----------------------------
 
 ## What a hero's turn keeps for its level features, besides TURN_DEFAULTS (GameState resets
@@ -499,13 +605,20 @@ static func max_hp_at(hero: Dictionary, level: int, abilities: Dictionary) -> in
 ## Armor Class with this starting kit and these abilities: the kit's armor (or none) +
 ## Dexterity up to the armor's limit, + the Defense fighting style while armored, + a
 ## shield. build() and level_up() both use it, so a hand-picked kit levels as it was built.
-static func armor_class_for(cls: GameData.HeroClass, gear: GameData.Kit, abilities: Dictionary) -> int:
+## style: the hero's Fighting Style (style_of(); "" for the class's default); a class with
+## Fighting Styles gets the style's armored_ac (Defense: +1) instead of the class's armored_ac_bonus.
+static func armor_class_for(cls: GameData.HeroClass, gear: GameData.Kit, abilities: Dictionary, style: String = "") -> int:
 	var rules: GameData.HeroRules = GameData.heroes
 	var dex := Rules.ability_modifier(int(abilities["dex"]))
 	var ac := rules.unarmored_ac + dex
 	var worn: GameData.ArmorSpec = GameData.armor_of(gear.armor)
+	var armored := cls.armored_ac_bonus
+	if GameData.tricks.class_styles.has(cls.id):
+		var st := style if style != "" else str(GameData.tricks.class_styles[cls.id]["default"])
+		armored = int(GameData.tricks.styles.get(st, {}).get("armored_ac", 0))
 	if worn:
-		ac = worn.base + (mini(dex, worn.dex_max) if worn.dex_max >= 0 else dex) + cls.armored_ac_bonus
+		# dex_max 0 (Heavy armor): Dexterity doesn't count at all, a penalty neither (SRD 5.2.1 Armor table)
+		ac = worn.base + ((0 if worn.dex_max == 0 else mini(dex, worn.dex_max)) if worn.dex_max >= 0 else dex) + armored
 	if gear.shield:
 		ac += rules.shield_ac
 	return ac
@@ -568,7 +681,8 @@ static func level_up(hero: Dictionary) -> Dictionary:
 	var old_prof := Rules.proficiency_bonus(old_level)
 	var gear := kit_of(cls, hero)
 	var old_mod := attack_mod_for(gear, old_abilities)
-	var old_ac := armor_class_for(cls, gear, old_abilities)
+	var style := style_of(cls.id, hero)
+	var old_ac := armor_class_for(cls, gear, old_abilities, style)
 	var old_uses := {"second_wind": second_wind_max(hero), "action_surge": action_surge_max(hero), "channel_divinity": channel_divinity_max(hero)}
 	var level := old_level + 1
 	hero["level"] = level
@@ -588,7 +702,7 @@ static func level_up(hero: Dictionary) -> Dictionary:
 	hero["attack_bonus"] = int(hero["attack_bonus"]) + (prof - old_prof) + (mod - old_mod)
 	if mod != old_mod:
 		hero["damage"] = GameData.weapon(gear.weapon).damage + ("%+d" % mod if mod != 0 else "")
-	hero["ac"] = int(hero["ac"]) + armor_class_for(cls, gear, hero["abilities"]) - old_ac
+	hero["ac"] = int(hero["ac"]) + armor_class_for(cls, gear, hero["abilities"], style) - old_ac
 	var new_uses := {"second_wind": second_wind_max(hero), "action_surge": action_surge_max(hero), "channel_divinity": channel_divinity_max(hero)}
 	for key in new_uses:
 		if int(new_uses[key]) > int(old_uses[key]):
@@ -752,6 +866,12 @@ static func _clamp_custom(d: Dictionary, out: Dictionary) -> void:
 	var gear := _id(d.get("equipment", ""))
 	if gear != "a" and cls.kits.has(gear):
 		out["equipment"] = gear
+	# Fighting Style (Fighter) and Divine Order (Cleric): one of the class's choices; the default is left out
+	for part in [["style", GameData.tricks.class_styles], ["order", GameData.tricks.class_orders]]:
+		var pick := _id(d.get(part[0], ""))
+		var opts = part[1].get(cls.id)
+		if opts != null and pick in opts["choices"] and pick != opts["default"]:
+			out[part[0]] = pick
 	if cls.expertise_count > 0:
 		var none: Array[String] = []
 		var ex := _given(d.get("expertise"), _skills_for(out, cls, sp, bg), cls.expertise_count, none)
