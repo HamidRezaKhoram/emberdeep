@@ -14,6 +14,7 @@
 #
 #   scripts/net-scenarios.sh [--port=N] [--repeat=N] [scenario ...]   (default: all; port 24575)
 # Uses UDP port N (and 24566 for the LAN beacon). NET_SCALE=2 doubles the waits (slow networks).
+# bash reports the friend that "drop" kills on purpose as "Killed"; that is expected.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="${GODOT:-}"

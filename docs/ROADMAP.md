@@ -73,6 +73,10 @@ Each milestone ends with something playable. Tick items as they land.
   party cap (`max_party`), hot-seat heroes on the host, host HUD shows the address to share,
   friends back to the menu with the reason when the host leaves, host restarts after a wipe
   keeping everyone; `scripts/net-test.sh` in CI ([NETWORKING.md](NETWORKING.md))
+- [x] Multiplayer test suite as studios do it: bot scenarios (party of 6, crash and rejoin on your
+  turn, join mid-fight, cheating client), host replays reproduce the live state, the same under
+  `tc netem` lag/loss/reordering ([TESTING.md](TESTING.md))
+- [ ] Move `run-tests.sh` to gdUnit4 when it needs JUnit reports or test selection ([TESTING.md](TESTING.md))
 - [ ] Tested between two real machines on a home network (so far only on one machine, 127.0.0.1)
 - [ ] Internet play without port forwarding (relay or NAT punching; for now a VPN like Tailscale)
 - [ ] GodotSteam lobbies + Steam `MultiplayerPeer` (see NETWORKING.md)

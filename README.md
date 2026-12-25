@@ -18,6 +18,8 @@ scripts/run-tests.sh              # headless test suite
 scripts/smoke.sh                  # bot plays a seeded game in a window, saves build/smoke.png
 scripts/bench.sh                  # performance budgets on a 300-room dungeon
 scripts/net-test.sh               # headless host + 2 friends play online on 127.0.0.1 and must agree
+scripts/net-scenarios.sh          # party of 6, crash + rejoin, join mid-fight, cheating client (docs/TESTING.md)
+scripts/net-soak.sh               # the online tests on a bad network (tc netem; needs sudo)
 ```
 
 ## Build
