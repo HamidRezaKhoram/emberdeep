@@ -18,7 +18,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 | G3 | A session with a shape | A bot party of 2-4 survives at least 8 rooms on most seeds; fights last 2-6 rounds; there is a way to recover (potions, short rest); a wipe feels earned, not random | open |
 | G4 | A world with a mood | Each delve picks one of the open settings (`game/data/settings/`); offline narration, room kinds and monster names follow it; the GM prompt carries the tone | open |
 | G5 | Clear first five minutes | A title screen, a settings screen (GM provider, model, local URL, privacy note, volume, UI scale), first-run hints for move/attack/end turn/potion/talk, readable HUD that never overlaps | open |
-| G6 | Game feel | Dice roll animation, narration typed out as it arrives, light radius and remembered tiles, hit/heal feedback, music and ambience per setting | open |
+| G6 | Game feel | Dice roll animation, narration typed out as it arrives, light radius and remembered tiles, hit/heal feedback, music and ambience per setting | dice, typed narration, light and remembered tiles, feedback for hits/misses/crits/heals/doors/turns, reduce motion done; streaming tokens and per-setting music/ambience open |
 | G7 | Combat with choices | Ranged attacks with line of sight, opportunity attacks, a class feature per class used in play (Second Wind, Sneak Attack, a cantrip-like attack) | open |
 | G8 | A GM that remembers | Rolling "story so far", sleeping creatures and secrets in the GM's view, GM eval fixtures | open |
 | G9 | Ready to hand out | Tested on two real machines, version tag builds a Release, credits screen with attributions, no crash in a 1-hour bot soak | open |
@@ -86,12 +86,15 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 ## M2: Looks and feels like a game
 
 - [x] Art pipeline: files by name, `TileMapLayer`, autotiled walls, variants, region overrides, F8 reload ([ASSETS.md](ASSETS.md))
-- [ ] Pixel-art tileset (content), light radius, remembered tiles
+- [ ] Pixel-art tileset (content)
+- [x] Light radius, remembered tiles, warm torches; awake creatures out of sight hidden ([ASSETS.md](ASSETS.md#light-and-fog))
 - [x] Event stream + Presenter: sliding tokens, attack lunges, hit flashes, damage/miss popups, crit shake, catch-up playback ([EVENTS.md](EVENTS.md))
 - [x] Audio hook: SFX per event, explore/combat music crossfade, ambience per room kind, volume settings
 - [x] Token sprites by file name (hero tinted per player, per class, per monster, items)
-- [ ] Dice roll animation
-- [ ] Streaming narration (typewriter as tokens arrive)
+- [x] Dice roll animation: lands on the rolled number, crit/fumble flair, skippable ([EVENTS.md](EVENTS.md))
+- [x] Narration typed out (whole replies), skippable; reduce motion setting
+- [ ] Streaming narration (typewriter as tokens arrive from the provider)
+- [x] Feedback for hits, misses, crits, heals, door opens and turn starts (picture + sound)
 - [ ] Sound: ambience per room kind, combat SFX
 - [x] Controller support, rebindable actions, game-clock move repeat, UI scale ([INPUT.md](INPUT.md))
 - [ ] Mouse click-to-move with path preview

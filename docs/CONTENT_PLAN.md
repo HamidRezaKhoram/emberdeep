@@ -205,6 +205,8 @@ game/audio/
 | `combat_start` / `combat_end` | a fight begins or ends |
 | `turn_start` | it's a hero's turn |
 | `attack_hit` / `attack_miss` / `attack_crit` | a hero attacks |
+| `attack_fumble` | a hero rolls a natural 1 (falls back to `attack_miss`) |
+| `dice_roll` | a hero's die starts tumbling (bone dice on wood) |
 | `monster_hit` / `monster_miss` | a monster attacks |
 | `monster_die` | a monster falls |
 | `hero_down` | a hero drops to 0 HP |

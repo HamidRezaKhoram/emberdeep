@@ -54,12 +54,17 @@ move_repeat_delay=0.22      ; seconds before a held move repeats
 move_repeat_interval=0.11   ; seconds between repeats
 ```
 
-## Text and HUD size
+## Text and HUD size, reduce motion
 
 ```ini
 [ui]
-scale=1.25    ; 0.75 to 2.0: text size and HUD width (e.g. 1.25 on a Steam Deck)
+scale=1.25           ; 0.75 to 2.0: text size and HUD width (e.g. 1.25 on a Steam Deck)
+reduce_motion=true   ; default false: no camera shake or token nudges, dice show their number
+                     ; without tumbling, torches don't flicker, narration appears whole
 ```
+
+Any key, click or button press also lands a tumbling die and shows narration that is being
+typed out, at once; the press still does its job (moves, talks, ends the turn).
 
 ## Adding an action
 

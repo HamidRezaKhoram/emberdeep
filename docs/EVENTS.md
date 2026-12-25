@@ -4,14 +4,43 @@ The rules (`GameState`) resolve every action **instantly and deterministically**
 that happens is also emitted as an **event**, in order, on `GameState.game_event`:
 
 ```
-input → GameState (rules, instant) ──game_event──► Presenter (timing) ──played──► AudioDirector
-                                    └─changed────► HUD, MapView.refresh()          (and later: rumble, UI)
+input → GameState (rules, instant) ──game_event──► Presenter (timing) ──began──► DiceRoller, AudioDirector (dice)
+                                    │                                 └─played─► AudioDirector (and later: rumble)
+                                    ├─changed────► HUD, MapView.refresh() (tiles, light)
+                                    └─log_added──► NarrationLog (GM lines typed out), AudioDirector (gm_speak)
 ```
 
 - **Presenter** (`scripts/view/presenter.gd`) queues events and plays them back over time:
   tokens slide, attackers lunge, hits flash, damage floats up, the camera shakes on a crit, and
   dead monsters fade out. When more than 6 events are waiting, playback speeds up so the screen
-  never falls behind. When nothing is queued, every token snaps to the true state.
+  never falls behind (`speed()`, `catching_up()`). When nothing is queued, every token snaps to the
+  true state. `began` fires as an event starts playing, `played` as it finishes.
+- **Feedback** (Presenter, drawn by `MapView`): each event the player should notice has a picture
+  and a sound (by file name, silent when the file is missing):
+
+  | event | picture | sound |
+  |---|---|---|
+  | `attack` hit | target knocked back, flashes, damage floats up, small red impact ring | `attack_hit`, `monster_hit[_<key>]` |
+  | `attack` crit | as a hit, bigger number, gold burst, camera nudge | `attack_crit` → `attack_hit` |
+  | `attack` miss | target sidesteps, "miss" floats up | `attack_miss` (a hero's natural 1: `attack_fumble` first), `monster_miss[_<key>]` |
+  | `healed` | green flash, green ring, "+N" | `healed_<item_id>` → `healed` |
+  | `door_open` | warm ring at the door, the room's name floats up over it | `door_open` |
+  | `door_blocked` | grey ring, "blocked" | `door_blocked` |
+  | `turn_start` | a pulse closing in on the hero whose turn it is | `turn_start` |
+  | any roll (`attack`, `death_save`, `check_*` with `natural`, `healed`) | the dice roller (below) | `dice_roll` as a hero's die starts (creatures roll quietly) |
+
+- **DiceRoller** (`scripts/view/dice_roller.gd`): a d20 in the map's bottom-left corner tumbles
+  when a roll starts playing and lands on the event's `natural` (a heal shows its `rolled` total);
+  natural 20s glow gold, natural 1s crack red; advantage shows the die not kept, small. Bone for
+  the heroes, bloodstone for the creatures. `DiceRoller.roll_of(ev)` is the mapping. A key press
+  lands it at once; so does a backlog (`catching_up()`).
+- **NarrationLog** (`scripts/view/narration_log.gd`): the GM's lines are typed out (a tween on
+  `visible_characters`, 60 characters a second, at most 4 s a line); other lines appear whole. A
+  key press, or any new line arriving, shows the line being typed at once.
+- **Light** (`scripts/view/lighting.gd`, `light_overlay.gd`): see "Light and fog" in
+  [ASSETS.md](ASSETS.md). Creatures that are awake and out of the party's sight are not drawn.
+- **Reduce motion** (`[ui] reduce_motion`, [INPUT.md](INPUT.md)): no shake, nudges or growing
+  rings, dice land at once, steady torches, narration whole. The rules are untouched either way.
 - **Input never waits.** A key press changes the rules at once; its animation queues after
   whatever is still playing (the input buffer). Nothing is dropped.
 - **AudioDirector** (`scripts/view/audio_director.gd`) plays sounds when an event *finishes playing*,
@@ -51,5 +80,6 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 
 1. `_emit("<type>", {...})` in `GameState`, right where the state changes. Positions as `Vector2i`.
 2. If it should take screen time, add it to `Presenter.DURATIONS` and animate it in `_begin`, `_animate` and `_finish`.
-3. If it should make a sound, map it in `AudioDirector.sound_for()`.
+   Give it feedback the player notices (a floater, a ring, a flash: the table above); respect `reduce_motion`.
+3. If it should make a sound, map it in `AudioDirector.sound_for()`. If it rolls a die, map it in `DiceRoller.roll_of()`.
 4. Add it to the table above. If it moves or removes a token, `_test_event_stream_complete` must still pass.

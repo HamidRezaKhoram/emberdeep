@@ -57,6 +57,12 @@ func _ready() -> void:
 	_test_character_saves()
 	_test_leave_and_join_in_combat()
 	_test_intent_spam()
+	_test_lighting_classification()
+	_test_light_overlay()
+	_test_presenter_feedback()
+	_test_dice_roller()
+	_test_narration_log()
+	_test_reduce_motion_setting()
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -1990,3 +1996,315 @@ func _test_intent_spam() -> void:
 	check(GameState.mode == "explore", "the host's own debug op still works (fight cleared)")
 	GameState.debug_enabled = false
 	check(Net.PEER_TIMEOUT_MS <= Net.CONNECT_TIMEOUT_MS and Net.PEER_TIMEOUT_MIN_MS < Net.PEER_TIMEOUT_MS, "a silent peer is dropped within the connect timeout, on both sides")
+
+
+# --- game feel (G6): lighting, feedback, dice, typed narration, reduce motion -----------
+
+func _test_lighting_classification() -> void:
+	# a hand-made strip: eye at x=0, floor to x=12, a wall at x=3 on the row below
+	var d := DungeonGenerator.new(1)
+	d.tiles.clear()
+	d.revealed.clear()
+	for x in 13:
+		d.tiles[Vector2i(x, 0)] = DungeonGenerator.Tile.FLOOR
+		d.revealed[Vector2i(x, 0)] = true
+	for x in 6:
+		d.tiles[Vector2i(x, 1)] = DungeonGenerator.Tile.FLOOR if x != 3 else DungeonGenerator.Tile.WALL
+		d.revealed[Vector2i(x, 1)] = true
+	d.tiles[Vector2i(4, 2)] = DungeonGenerator.Tile.FLOOR
+	d.revealed[Vector2i(4, 2)] = true
+	var seen := Lighting.visible_from(d, [Vector2i(0, 0)], 8)
+	check(Lighting.classify(d, Vector2i(0, 0), seen) == Lighting.Seen.VISIBLE, "light: the eye's own tile is visible")
+	check(Lighting.classify(d, Vector2i(8, 0), seen) == Lighting.Seen.VISIBLE, "light: 8 steps away in the open is visible")
+	check(Lighting.classify(d, Vector2i(9, 0), seen) == Lighting.Seen.REMEMBERED, "light: 9 steps (past sight 8) is only remembered")
+	check(Lighting.classify(d, Vector2i(3, 1), seen) == Lighting.Seen.VISIBLE, "light: a wall in view is lit")
+	check(Lighting.classify(d, Vector2i(50, 50), seen) == Lighting.Seen.UNKNOWN, "light: unexplored stays dark")
+	# behind the wall at (3,1), looking from (0,1): (4,1) and (5,1) are hidden
+	var low := Lighting.visible_from(d, [Vector2i(0, 1)], 8)
+	check(not low.has(Vector2i(4, 1)) and low.has(Vector2i(2, 1)), "light: a wall blocks the line of sight")
+	check(Lighting.classify(d, Vector2i(4, 1), low) == Lighting.Seen.REMEMBERED, "light: explored but blocked is remembered")
+	check(Lighting.visible_from(null, [Vector2i.ZERO], 8).is_empty(), "light: no map, nothing seen")
+	# shading: dark > remembered > far in sight > near a torch
+	var near := Lighting.shade(Lighting.Seen.VISIBLE, 0.0, 8)
+	var far := Lighting.shade(Lighting.Seen.VISIBLE, 8.0, 8)
+	var mem := Lighting.shade(Lighting.Seen.REMEMBERED, 0.0, 8)
+	var dark := Lighting.shade(Lighting.Seen.UNKNOWN, 0.0, 8)
+	check(near.a < far.a and far.a < mem.a and mem.a < dark.a and dark.a == 1.0, "light: shading darkens near < far < remembered < unknown (%.2f %.2f %.2f %.2f)" % [near.a, far.a, mem.a, dark.a])
+	var mono := true
+	for i in 16:
+		mono = mono and Lighting.shade(Lighting.Seen.VISIBLE, i * 0.5, 8).a <= Lighting.shade(Lighting.Seen.VISIBLE, i * 0.5 + 0.5, 8).a
+	check(mono, "light: the falloff never brightens with distance")
+	check(Lighting.nearest_light(Vector2(3, 4), [Vector2(0, 0), Vector2(3, 3)]) == 1.0 and Lighting.nearest_light(Vector2.ZERO, []) == INF, "light: distance to the nearest torch")
+	var bytes := Lighting.paint(d, Rect2i(-1, 0, 3, 2), seen, [Vector2(0, 0)], 8)
+	check(bytes.size() == 3 * 2 * 4, "light: one RGBA pixel per tile")
+	check(bytes[3] == 255 and bytes[7] == Lighting.NEAR_COLOR.a8, "light: unknown pixels are opaque, the eye's tile is clear")
+	# in a real dungeon: the whole start room is seen, rooms left behind are remembered
+	GameState.new_game(321, ["Ann"], 1)
+	var gd: DungeonGenerator = GameState.dungeon
+	var hp: Vector2i = GameState.players[GameState.player_order[0]]["pos"]
+	var room: Dictionary = gd.rooms[gd.room_at(hp)]
+	var in_room := Lighting.visible_from(gd, [hp], GameData.balance.sight_tiles)
+	var all_room := true
+	for p in gd.room_floor_tiles(room):
+		all_room = all_room and in_room.has(p)
+	var corner: Vector2i = Vector2i(room["rect"].position) - Vector2i.ONE
+	check(all_room and in_room.has(corner), "light: a hero sees the whole room they stand in, walls included")
+	for k in 6:
+		var keys: Array = gd.doors.keys()
+		keys.sort()
+		gd.open_door(keys[0])
+	var remembered := 0
+	for p in gd.revealed:
+		if Lighting.classify(gd, p, in_room) == Lighting.Seen.REMEMBERED:
+			remembered += 1
+	check(remembered > 0, "light: explored tiles out of sight are remembered (%d)" % remembered)
+	# the view's sight and the rules' awareness agree: every monster the rules would wake
+	# by sight from here stands on a tile the view shows as seen
+	var agree := true
+	var sight := GameData.balance.sight_tiles
+	for x in range(hp.x - sight, hp.x + sight + 1):
+		for y in range(hp.y - sight, hp.y + sight + 1):
+			var p := Vector2i(x, y)
+			if gd.revealed.has(p) and absi(p.x - hp.x) + absi(p.y - hp.y) <= sight and gd.has_line_of_sight(hp, p):
+				agree = agree and in_room.has(p)
+	check(agree, "light: what the rules can see from a hero is lit on screen")
+
+
+func _test_light_overlay() -> void:
+	var mv = load("res://scripts/world/map_view.gd").new()
+	add_child(mv)
+	GameState.new_game(321, ["Ann"], 1)
+	for k in 6:
+		var keys: Array = GameState.dungeon.doors.keys()
+		keys.sort()
+		GameState.dungeon.open_door(keys[0])
+	mv.refresh()
+	var area := Rect2i(-20, -12, 44, 27)
+	var id: String = GameState.player_order[0]
+	var hp: Vector2i = GameState.players[id]["pos"]
+	var lo: LightOverlay = mv.light
+	lo.update(GameState.dungeon, {id: Vector2(hp)}, area, 8, 0.016)
+	var after_first: int = lo.repaints
+	lo.update(GameState.dungeon, {id: Vector2(hp)}, area, 8, 0.016)
+	check(after_first == 1 and lo.repaints == 1, "light: a quiet frame repaints nothing (%d)" % lo.repaints)
+	check(lo.seen.has(hp), "light: the hero's tile is seen")
+	lo.update(GameState.dungeon, {id: Vector2(hp) + Vector2(0.4, 0)}, area, 8, 0.016)
+	check(lo.repaints == 1, "light: moving within a tile only moves the torch")
+	lo.update(GameState.dungeon, {id: Vector2(hp)}, area.grow(1), 8, 0.016)
+	check(lo.repaints == 2, "light: the camera crossing a tile repaints")
+	mv.refresh()
+	lo.update(GameState.dungeon, {id: Vector2(hp)}, area.grow(1), 8, 0.016)
+	check(lo.repaints == 3, "light: a rules change repaints")
+	# creatures: awake and out of sight are hidden; sleeping where seen stay (dimmed)
+	var far := Vector2i(9999, 9999)
+	for p in GameState.dungeon.revealed:
+		if not lo.seen.has(p):
+			far = p
+			break
+	check(far != Vector2i(9999, 9999), "light: some explored tile is out of sight")
+	check(mv.shows_creature(hp, true), "light: an awake creature in sight is drawn")
+	check(not mv.shows_creature(far, true), "light: an awake creature out of sight is hidden")
+	check(mv.shows_creature(far, false), "light: a sleeping creature where it was seen is drawn")
+	check(not mv.shows_creature(Vector2i(-5000, -5000), false), "light: nothing is drawn in the unexplored dark")
+	mv.reduce_motion = true
+	check(mv.presenter.reduce_motion and lo.reduce_motion, "reduce motion reaches the presenter and the torches")
+	GameState.game_event.disconnect(mv.presenter.push)
+	mv.free()
+
+
+func _test_presenter_feedback() -> void:
+	var pr := Presenter.new()
+	var truth := {"h1": Vector2i(0, 0), "m1": Vector2i(1, 0)}
+	var tf := func() -> Dictionary: return truth
+	var began: Array = []
+	pr.began.connect(func(ev): began.append(ev["type"]))
+	pr.push({"seq": 1, "type": "spawned", "actor": "h1", "pos": Vector2i(0, 0)})
+	pr.push({"seq": 2, "type": "spawned", "actor": "m1", "pos": Vector2i(1, 0)})
+	pr.advance(0.0, tf)
+	check(began == ["spawned", "spawned"], "presenter: began fires as each event starts (%s)" % str(began))
+	var play := func(ev: Dictionary) -> void:
+		pr.push(ev)
+		for i in 30:
+			pr.advance(0.02, tf)
+	# a hit: the target is knocked back mid-blow, then flashes, takes a number and an impact ring
+	pr.push({"seq": 3, "type": "attack", "attacker": "h1", "target": "m1", "hit": true, "crit": false, "damage": 4, "natural": 14})
+	pr.advance(0.13, tf)
+	check(pr.offsets.get("m1", Vector2.ZERO).x > 0.0, "presenter: a hit knocks the target back")
+	for i in 20:
+		pr.advance(0.02, tf)
+	check(pr.offsets.is_empty(), "presenter: nudges end with the attack")
+	check(pr.rings.size() == 1 and pr.rings[0]["color"] == Presenter.HIT_COLOR, "presenter: a hit leaves an impact ring")
+	for i in 60:
+		pr.advance(0.02, tf)
+	check(pr.rings.is_empty() and pr.floaters.is_empty(), "presenter: rings and numbers fade out")
+	# a miss: the target sidesteps, "miss", no ring
+	pr.push({"seq": 4, "type": "attack", "attacker": "h1", "target": "m1", "hit": false, "crit": false, "damage": 0, "natural": 1})
+	pr.advance(0.13, tf)
+	var dodge: Vector2 = pr.offsets.get("m1", Vector2.ZERO)
+	check(absf(dodge.y) > 0.0 and is_zero_approx(dodge.x), "presenter: a miss is a sidestep (%s)" % str(dodge))
+	for i in 20:
+		pr.advance(0.02, tf)
+	check(pr.rings.is_empty() and pr.floaters.size() == 1 and pr.floaters[0]["text"] == "miss", "presenter: a miss floats 'miss'")
+	# a crit: gold ring, big number, a camera nudge
+	play.call({"seq": 5, "type": "attack", "attacker": "h1", "target": "m1", "hit": true, "crit": true, "damage": 9, "natural": 20})
+	var crit_ring := pr.rings.filter(func(r): return r["color"] == Presenter.CRIT_COLOR)
+	check(crit_ring.size() == 1, "presenter: a crit bursts gold")
+	check(pr.floaters.any(func(f): return f["text"] == "CRIT 9" and int(f["size"]) > 15), "presenter: a crit's number is bigger")
+	# a heal: green flash, green ring, +N
+	play.call({"seq": 6, "type": "healed", "actor": "h1", "amount": 5, "rolled": 5, "item_id": "potion_of_healing"})
+	check(pr.flash_colors.get("h1") == Presenter.HEAL_COLOR or not pr.flashes.has("h1"), "presenter: a heal flashes green")
+	check(pr.floaters.any(func(f): return f["text"] == "+5" and f["color"] == Presenter.HEAL_COLOR), "presenter: a heal floats +N in green")
+	pr.push({"seq": 7, "type": "healed", "actor": "h1", "amount": 3, "rolled": 3})
+	pr.advance(0.25, tf)
+	check(pr.flash_colors.get("h1") == Presenter.HEAL_COLOR and pr.flashes.has("h1"), "presenter: the heal flash is green while it shows")
+	# doors and turns
+	play.call({"seq": 8, "type": "door_open", "actor": "h1", "pos": Vector2i(2, 0), "room": 1, "kind": "well room"})
+	check(pr.floaters.any(func(f): return f["text"] == "Well Room"), "presenter: an opened door names its room")
+	check(pr.rings.any(func(r): return r["color"] == Presenter.DOOR_COLOR), "presenter: an opened door rings")
+	play.call({"seq": 9, "type": "door_blocked", "actor": "h1", "pos": Vector2i(2, 0)})
+	check(pr.floaters.any(func(f): return f["text"] == "blocked"), "presenter: a blocked door says so")
+	pr.push({"seq": 10, "type": "turn_start", "actor": "h1", "round": 1})
+	pr.advance(0.1, tf)
+	check(pr.rings.any(func(r): return r["color"] == Presenter.TURN_COLOR), "presenter: a hero's turn pulses a ring")
+	# catching up: a long queue is flagged and plays faster
+	for i in 12:
+		pr.push({"seq": 20 + i, "type": "moved", "actor": "m1", "from": Vector2i(1, 0), "to": Vector2i(1, 0)})
+	check(pr.catching_up() and pr.speed() > 1.0, "presenter: a backlog is flagged as catching up")
+	for i in 100:
+		pr.advance(0.05, tf)
+	check(not pr.catching_up() and pr.speed() == 1.0, "presenter: normal speed once caught up")
+	# reduce motion: no shake, no nudges, rings don't grow
+	var calm := Presenter.new()
+	calm.reduce_motion = true
+	calm.push({"seq": 1, "type": "spawned", "actor": "h1", "pos": Vector2i(0, 0)})
+	calm.push({"seq": 2, "type": "spawned", "actor": "m1", "pos": Vector2i(1, 0)})
+	calm.push({"seq": 3, "type": "attack", "attacker": "h1", "target": "m1", "hit": true, "crit": true, "damage": 9, "natural": 20})
+	calm.advance(0.13, tf)
+	check(not calm.offsets.has("m1"), "reduce motion: the target isn't nudged")
+	for i in 10:
+		calm.advance(0.02, tf)
+	check(calm.shake == 0.0, "reduce motion: no camera shake on a crit")
+	check(calm.rings.size() == 1 and calm.rings[0]["from"] == calm.rings[0]["to"], "reduce motion: rings fade in place")
+	check(calm.floaters.any(func(f): return f["text"] == "CRIT 9"), "reduce motion: the crit still reads")
+
+
+func _test_dice_roller() -> void:
+	var hero_crit := DiceRoller.roll_of({"type": "attack", "attacker": "h1", "target": "m1", "hit": true, "crit": true, "damage": 9, "natural": 20})
+	check(hero_crit["sides"] == 20 and hero_crit["value"] == 20 and hero_crit["flair"] == "crit" and hero_crit["by_hero"], "dice: a hero's crit")
+	var gm_fumble := DiceRoller.roll_of({"type": "attack", "attacker": "m1", "attacker_key": "goblin", "target": "h1", "hit": false, "crit": false, "damage": 0, "natural": 1})
+	check(gm_fumble["flair"] == "fumble" and not gm_fumble["by_hero"] and not gm_fumble["success"], "dice: a creature's natural 1 is a fumble on its own die")
+	check(DiceRoller.roll_of({"type": "death_save", "actor": "h1", "natural": 20, "success": true})["flair"] == "crit", "dice: a death save of 20 glows")
+	check(DiceRoller.roll_of({"type": "death_save", "actor": "h1", "natural": 7, "success": false})["kind"] == "save", "dice: death saves roll")
+	var adv := DiceRoller.roll_of({"type": "check_success", "actor": "h1", "ability": "wis", "skill": "animal_handling", "natural": 15, "rolls": [3, 15], "dc": 12, "total": 17})
+	check(adv["value"] == 15 and adv["other"] == 3 and adv["label"] == "animal handling", "dice: advantage shows the kept die and the other one")
+	check(DiceRoller.roll_of({"type": "check_fail", "actor": "h1", "ability": "str"}).is_empty(), "dice: a check without a roll throws nothing")
+	var heal := DiceRoller.roll_of({"type": "healed", "actor": "h1", "item": "Potion of Healing", "amount": 4, "rolled": 7})
+	check(heal["kind"] == "heal" and heal["value"] == 7, "dice: a heal shows its rolled total")
+	check(DiceRoller.roll_of({"type": "moved"}).is_empty() and DiceRoller.roll_of({"type": "door_open"}).is_empty(), "dice: no roll, no die")
+	# tumbling, landing, skipping
+	var dr := DiceRoller.new()
+	add_child(dr)
+	var ev := {"type": "attack", "attacker": "h1", "target": "m1", "hit": true, "crit": false, "damage": 5, "natural": 13}
+	dr.show_event(ev)
+	check(not dr.landed() and dr.showing(), "dice: a roll starts tumbling")
+	var faces := {}
+	for i in 6:
+		dr.advance(0.06)
+		faces[dr.face()] = true
+		check(dr.face() >= 1 and dr.face() <= 20, "dice: tumbling faces are d20 faces")
+	dr.advance(DiceRoller.TUMBLE_SECONDS)
+	check(dr.landed() and dr.face() == 13, "dice: it lands on the rolled number")
+	dr.show_event(ev)
+	var key := InputEventKey.new()
+	key.keycode = KEY_W
+	key.pressed = true
+	dr._input(key)
+	check(dr.landed() and dr.face() == 13, "dice: a key press lands it at once")
+	dr.show_event(ev, true)
+	check(dr.landed(), "dice: when catching up it lands at once")
+	dr.advance(DiceRoller.HOLD_SECONDS + DiceRoller.FADE_SECONDS + 0.1)
+	check(not dr.showing() and dr.roll.is_empty(), "dice: it fades away after a while")
+	dr.reduce_motion = true
+	dr.show_event(ev)
+	check(dr.landed() and dr.face() == 13, "reduce motion: the die shows its number without tumbling")
+	dr.free()
+	# hooked to a presenter: rolls start as their event begins; a backlog lands at once
+	var cfg := ConfigFile.new()
+	cfg.set_value("ui", "reduce_motion", false)
+	var holder := Node.new()
+	add_child(holder)
+	var pr := Presenter.new()
+	var tf := func() -> Dictionary: return {}
+	var hooked := DiceRoller.create(holder, pr, cfg)
+	pr.push({"seq": 1, "type": "death_save", "actor": "h1", "natural": 4, "success": false})
+	pr.advance(0.01, tf)
+	check(hooked.roll.get("value") == 4 and not hooked.landed(), "dice: a death save starts the die tumbling")
+	for i in 10:
+		pr.push({"seq": 2 + i, "type": "moved", "actor": "x", "from": Vector2i.ZERO, "to": Vector2i.ZERO})
+	pr.push({"seq": 20, "type": "attack", "attacker": "h1", "target": "m1", "hit": false, "crit": false, "damage": 0, "natural": 2})
+	for i in 40:
+		pr.advance(0.02, tf)
+		if hooked.roll.get("value") == 2:
+			break
+	check(hooked.roll.get("value") == 2, "dice: the queued attack's die shows")
+	holder.free()
+	# the dice's sound: the heroes' rolls clatter; creatures' and heal totals don't
+	check(AudioDirector.roll_sound_for(ev) == ["dice_roll"], "dice sound: a hero's attack")
+	check(AudioDirector.roll_sound_for({"type": "attack", "attacker": "m1", "attacker_key": "goblin", "hit": true, "crit": false, "natural": 9}).is_empty(), "dice sound: creatures roll quietly")
+	check(AudioDirector.roll_sound_for({"type": "death_save", "actor": "h1", "natural": 9, "success": false}) == ["dice_roll"], "dice sound: a death save")
+	check(AudioDirector.roll_sound_for({"type": "healed", "actor": "h1", "rolled": 5}).is_empty(), "dice sound: none for a heal")
+	check(AudioDirector.sound_for({"type": "attack", "hit": false, "crit": false, "natural": 1}, true) == ["attack_fumble", "attack_miss"], "a hero's natural 1: fumble, falling back to the miss")
+
+
+func _test_narration_log() -> void:
+	var log := NarrationLog.new()
+	log.size = Vector2(400, 300)
+	add_child(log)
+	log.add_entry({"kind": "combat", "text": "The goblin hits Ann."})
+	check(not log.typing() and log.visible_characters == -1, "narration: combat lines appear at once")
+	var before := log.get_total_character_count()
+	log.add_entry({"kind": "gm", "text": "Rows of rotten bunks. Someone left in a hurry."})
+	var total := log.get_total_character_count()
+	check(total > before, "narration: the GM line was added (%d -> %d chars)" % [before, total])
+	check(log.typing() and log.visible_characters == before, "narration: a GM line starts hidden and is typed out")
+	log._tween.custom_step(0.2)
+	var mid := log.visible_characters
+	check(mid > before and mid < total, "narration: part of the line shows after a moment (%d of %d)" % [mid, total])
+	log._tween.custom_step(10.0)
+	check(not log.typing() and log.visible_characters == -1, "narration: the whole line shows once typed")
+	# a key press shows it whole
+	log.add_entry({"kind": "gm", "text": "A long hall stretches ahead, pillars marching into the gloom."})
+	var key := InputEventKey.new()
+	key.keycode = KEY_SPACE
+	key.pressed = true
+	log._input(key)
+	check(not log.typing() and log.visible_characters == -1, "narration: a key press shows the line at once")
+	# a new line while typing finishes the typing first, so rolls are never held back
+	log.add_entry({"kind": "gm", "text": "The air smells of wet stone and old smoke."})
+	log.add_entry({"kind": "roll", "text": "Ann rolls 14."})
+	check(not log.typing() and log.visible_characters == -1, "narration: a new line finishes the one being typed")
+	# a very long line never takes more than MAX_TYPE_SECONDS
+	log.add_entry({"kind": "gm", "text": "word ".repeat(200)})
+	log._tween.custom_step(NarrationLog.MAX_TYPE_SECONDS + 0.05)
+	check(not log.typing(), "narration: a long reply is typed within %.0f s" % NarrationLog.MAX_TYPE_SECONDS)
+	# brackets in GM text are shown, not parsed as markup
+	log.add_entry({"kind": "gm", "text": "[b]not bold[/b]"})
+	log.finish()
+	check(log.get_parsed_text().contains("[b]not bold[/b]"), "narration: markup in GM text is shown as text")
+	log.reduce_motion = true
+	log.add_entry({"kind": "gm", "text": "The torches gutter."})
+	check(not log.typing() and log.visible_characters == -1, "reduce motion: narration appears whole")
+	log.free()
+
+
+func _test_reduce_motion_setting() -> void:
+	check(Settings.DEFAULTS["ui"].has("reduce_motion") and Settings.DEFAULTS["ui"]["reduce_motion"] == false, "settings: reduce motion exists and is off by default")
+	var cfg := ConfigFile.new()
+	check(not Settings.reduce_motion(cfg), "settings: reduce motion off when unset")
+	cfg.set_value("ui", "reduce_motion", true)
+	check(Settings.reduce_motion(cfg), "settings: reduce motion on")
+	var holder := Node.new()
+	add_child(holder)
+	var dr := DiceRoller.create(holder, Presenter.new(), cfg)
+	check(dr.reduce_motion, "settings: the dice roller follows reduce motion")
+	holder.free()

@@ -120,6 +120,21 @@ func _ready() -> void:
 		mv.refresh()
 		painted += 1
 	report("map_door_paint_ms", _ms(t) / maxi(painted, 1), "per door, incl. generation")
+	# light: a party of 4 changes tile (sight recomputed, the camera's window repainted)
+	var lights := {}
+	var spot: Vector2i = d.rooms[d.rooms.size() / 2]["center"]
+	for k in 4:
+		lights["h%d" % k] = Vector2(spot + Vector2i(k - 2, k % 2))
+	var window := Rect2i(spot - Vector2i(22, 13), Vector2i(44, 27))
+	t = Time.get_ticks_usec()
+	for k in 20:
+		mv.light.mark_dirty()
+		mv.light.update(d, lights, window, GameData.balance.sight_tiles, 0.016)
+	report("light_update_ms", _ms(t) / 20.0, "4 heroes, %d tiles seen, %dx%d window" % [mv.light.seen.size(), window.size.x, window.size.y])
+	t = Time.get_ticks_usec()
+	for k in 200:
+		mv.light.update(d, lights, window, GameData.balance.sight_tiles, 0.016)
+	report("light_quiet_frame_ms", _ms(t) / 200.0, "nothing changed: torch flicker only")
 	GameState.game_event.disconnect(mv.presenter.push)
 	mv.free()
 

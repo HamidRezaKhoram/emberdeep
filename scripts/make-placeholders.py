@@ -442,7 +442,22 @@ def sfx():
         "revived": notes([392, 523, 659, 784], 0.1),
         "healed": mix(notes([523, 659, 784, 1047], 0.07, vol=0.22), noise("bubble", 0.28, 0.12, 0.3)),
         "gm_speak": noise("quill", 0.25, 0.25, 0.1),
+        "dice_roll": clatter(),
+        "attack_fumble": seq(noise("fumble", 0.12, 0.35, 0.3), tone(196, 0.3, 0.3, 0.55, "square")),
     }
+
+
+def clatter():
+    """Bone dice tumbling: a handful of short knocks, closer together as they settle."""
+    rng, out, at = random.Random("dice"), [0.0] * int(0.5 * RATE), 0.0
+    for k in range(7):
+        knock = mix(noise("knock%d" % k, 0.025, 0.5, 0.35), tone(rng.uniform(1800, 2600), 0.03, 0.18))
+        i = int(at * RATE)
+        for j, v in enumerate(knock):
+            if i + j < len(out):
+                out[i + j] += v * (1 - k / 9)
+        at += 0.09 * (0.8 ** k) + rng.uniform(0, 0.02)
+    return out
 
 
 def semitone(n):

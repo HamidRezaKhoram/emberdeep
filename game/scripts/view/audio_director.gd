@@ -60,6 +60,21 @@ func on_played(ev: Dictionary) -> void:
 				_update_ambience()
 
 
+## Connect to Presenter.began: the dice clatter as a hero's roll starts tumbling.
+func on_began(ev: Dictionary) -> void:
+	play_sfx(roll_sound_for(ev))
+
+
+## The sound of the dice for an event that rolls one (DiceRoller.roll_of): the heroes'
+## rolls only, so a monster round isn't a wall of clatter. Pure, tested.
+static func roll_sound_for(ev: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var r := DiceRoller.roll_of(ev)
+	if not r.is_empty() and r["by_hero"] and r["kind"] != "heal":
+		out.append("dice_roll")
+	return out
+
+
 ## Forgets every loaded file (debug F8), so new or edited sounds play next time.
 func reload_sounds() -> void:
 	assets.clear()
@@ -81,6 +96,8 @@ static func sound_for(ev: Dictionary, by_hero: bool) -> Array[String]:
 				out.append("step")
 		"attack":
 			if by_hero:
+				if not ev["hit"] and int(ev.get("natural", 0)) == 1:
+					out.append("attack_fumble")   # a natural 1; falls back to the miss
 				out.append("attack_crit" if ev["crit"] else ("attack_hit" if ev["hit"] else "attack_miss"))
 				if ev["crit"]:
 					out.append("attack_hit")

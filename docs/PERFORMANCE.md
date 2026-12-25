@@ -20,6 +20,8 @@ one goes over its budget in `game/tests/budgets.json`. CI runs it on every push.
 | network snapshot without the map | 200 KB | 122 KB |
 | draw the whole map (loading a game), 21k tiles | 1000 ms | 103 ms |
 | repaint after a door opens (incl. generating it) | 2 ms | 0.08 ms |
+| light: a party of 4 changes tile (sight + shading the camera's window) | 6 ms | 0.67 ms (Linux CI box, 2026-12-25) |
+| light: a quiet frame (nothing changed; torch flicker only) | 0.05 ms | 0.004 ms |
 
 Budgets are set well above the measured values so a slower CI machine passes. A regression that
 changes how cost scales (an O(n) scan in a hot path) still blows through them. Tighten budgets
@@ -28,6 +30,10 @@ as the game matures; never loosen one to make a change pass without understandin
 The 16.6 ms frame (60 fps) is the real limit: anything that runs in one frame, such as a whole
 monster round, must stay well under it. That's why monsters beyond `chase_range` (balance.json)
 don't run a path search at all: it cut a 20-monster round from 17 ms to 2 ms.
+
+The light is the only per-frame work the map does when nothing moves, which is why it has a
+quiet-frame budget: sight is recomputed only when a hero's tile or the map changes, and the shading
+(one pixel per tile, `Lighting.paint`) only for the camera's window, never the whole map.
 
 ## Watching it in play
 

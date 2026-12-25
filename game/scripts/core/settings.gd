@@ -20,6 +20,7 @@ const DEFAULTS := {
 	},
 	"ui": {
 		"scale": 1.0,                   # text and HUD size, 0.75 to 2.0 (e.g. 1.25 on a Steam Deck)
+		"reduce_motion": false,         # no screen shake, tumbling dice, flicker or typed-out text
 	},
 	"net": {
 		"port": 24565,                  # UDP port to host on, and the default when joining (open it in the host's firewall)
@@ -49,6 +50,12 @@ static func load_config() -> ConfigFile:
 
 static func ui_scale(cfg: ConfigFile) -> float:
 	return clampf(float(cfg.get_value("ui", "scale", 1.0)), 0.75, 2.0)
+
+
+## Calmer presentation: no camera shake or token nudges, dice show their result at once,
+## torches don't flicker, narration appears whole. The rules are the same either way.
+static func reduce_motion(cfg: ConfigFile) -> bool:
+	return bool(cfg.get_value("ui", "reduce_motion", false))
 
 
 ## The UDP port to host on and to try when a typed address has none (1024 to 65535).

@@ -5,6 +5,20 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- Light and remembered tiles: what the heroes see now is lit, with a flickering warm torch on each
+  hero and a soft falloff; explored places out of sight are drawn dim and cold; the unexplored dark
+  is black. Creatures that are awake and out of sight are no longer drawn.
+- A dice roller: a d20 in the corner tumbles and lands on every roll (attacks, death saves, checks,
+  heals), gold on a natural 20, cracked red on a 1, with the die not kept on advantage.
+- The GM's narration is typed out; any key shows it at once.
+- Feedback for every hit, miss, crit, heal, door and turn: knock-backs and sidesteps, impact and
+  burst rings, a green heal flash, the room's name over a door you open, a pulse on your turn.
+  New sound hooks `dice_roll` and `attack_fumble` (with placeholders).
+- `[ui] reduce_motion` setting (off by default): no shake, nudges or flicker, dice land at once,
+  narration appears whole.
+- Bench budgets for the light (`light_update_ms`, `light_quiet_frame_ms`).
+
 ## [0.3.0] - 2026-12-25 - Heroes, creatures and a world to grow into
 
 ### Added

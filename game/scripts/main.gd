@@ -36,7 +36,7 @@ var continue_button: Button
 # HUD widgets
 var hud: Control
 var status_label: Label
-var log_label: RichTextLabel
+var log_label: NarrationLog
 var input_line: LineEdit
 var help_label: Label
 
@@ -55,11 +55,14 @@ func _ready() -> void:
 	add_child(audio)
 	audio.apply_volumes(cfg)
 	map_view.presenter.played.connect(audio.on_played)
+	map_view.presenter.began.connect(audio.on_began)
+	map_view.reduce_motion = Settings.reduce_motion(cfg)
 	GameState.log_added.connect(audio.on_log)
 	var ui := CanvasLayer.new()
 	add_child(ui)
 	_build_menu(ui)
 	_build_hud(ui)
+	DiceRoller.create(ui, map_view.presenter, cfg)
 	_apply_ui_scale()
 	GameState.log_added.connect(_on_log)
 	GameState.changed.connect(_on_state_changed)
@@ -398,9 +401,8 @@ func _build_hud(ui: CanvasLayer) -> void:
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(status_label)
-	log_label = RichTextLabel.new()
-	log_label.bbcode_enabled = true
-	log_label.scroll_following = true
+	log_label = NarrationLog.new()
+	log_label.reduce_motion = Settings.reduce_motion(cfg)
 	log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(log_label)
 	input_line = LineEdit.new()
@@ -591,13 +593,7 @@ func _hosting_line() -> String:
 
 
 func _on_log(entry: Dictionary) -> void:
-	var text := str(entry["text"]).replace("[", "[lb]")
-	match str(entry["kind"]):
-		"gm": log_label.append_text("[color=#f0d9a0][i]%s[/i][/color]\n\n" % text)
-		"player": log_label.append_text("[color=#8fd3ff]%s[/color]\n" % text)
-		"roll": log_label.append_text("[color=#9be07a]%s[/color]\n" % text)
-		"combat": log_label.append_text("[color=#ff9f8a]%s[/color]\n" % text)
-		_: log_label.append_text("[color=#a9a3b3]%s[/color]\n" % text)
+	log_label.add_entry(entry)
 
 
 ## `-- --play [--seed=N] [--heroes=N]`: skip the menu, straight into a local game.

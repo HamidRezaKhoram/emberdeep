@@ -18,6 +18,8 @@ game/art/
   tokens/hero_<class>.png                       e.g. hero_fighter.png; drawn as is, no tint
   monsters/<monster key>.png                    key from data/srd/monsters.json (giant_rat, goblin …)
   items/item.png  items/<item name>.png         name lower-case, spaces as _ ("old_coin.png")
+  ui/die_d20.png  ui/die_heal.png               optional: the dice roller's die (any square size, e.g.
+                                                64x64; the number is drawn on top); else a drawn d20
 game/audio/
   sfx/<sound>.wav|ogg                           names: CONTENT_PLAN.md "Integration contract: audio"
   music/explore.ogg  combat.ogg  defeat.ogg
@@ -34,6 +36,17 @@ game/audio/
 
 Music and ambience can be `.ogg` or `.wav` (`.wav` is looked up first). They loop, except
 `defeat`, which plays once.
+
+## Light and fog
+
+Not a file: the map is shaded from what the heroes see right now (`Lighting`, a pure function
+tested headless, and `LightOverlay`). Tiles in a hero's sight (the room they stand in, or within
+`sight_tiles` with line of sight, the same reach the rules use to wake creatures) are lit, with a
+warm `PointLight2D` torch on each hero and a soft falloff toward the edge of sight; explored tiles
+out of sight are drawn dim and cold (remembered); unexplored tiles are dark. Draw tiles at full
+brightness: the shading is applied on top. Sound hooks for the feedback are `dice_roll` (bone dice
+tumbling, for the heroes' rolls) and `attack_fumble` (a hero's natural 1; falls back to
+`attack_miss`); the whole list is in [EVENTS.md](EVENTS.md).
 
 ## Placeholders
 
@@ -86,5 +99,9 @@ Variants work here too (`wall_autotile_2.png`). Draw doors as whole tiles: they 
   neighbours are repainted (`DungeonGenerator.take_changes()`), so the cost doesn't grow with the
   map. Tokens are drawn with the same library, falling back to shapes.
 - `AudioDirector` loads sounds through its own `AssetLibrary` rooted at `res://audio/`.
+- `DiceRoller` looks for `ui/die_d20` and `ui/die_heal` under `res://art/`.
+- `LightOverlay` shades the camera's window of tiles: one pixel per tile in an `ImageTexture`,
+  scaled up with linear filtering, repainted only when a hero changes tile, the map changes or the
+  camera crosses a tile (`light_update_ms` in the bench).
 - Tests write PNGs to `user://` and check variants, region overrides, autotile pieces, fallbacks,
   and that repainting only the changes gives the same map as a full repaint.
