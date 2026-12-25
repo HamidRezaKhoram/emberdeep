@@ -343,7 +343,72 @@ rooms: level 2 needs 300. One in a hundred games saw a level-up. A delve is one 
 award is scaled:
 
 | xp_multiplier | survive 16 rooms (2 / 3 / 4 heroes, all) | level at room 16: median, share at 3+ (all) | level-ups / game |
-|---|---|---|---|
+|#### Encounters at higher levels (after levels and doors)
+
+The SRD 5.2.1 Gameplay Toolbox (*Combat Encounter Difficulty*, checked at rules.omnisgm.com in
+December 2026) asks for three things the depth cap alone couldn't give a level 4-5 party: *Step 3*,
+"spend as much of your XP budget as you can without going over"; *Troubleshooting, Powerful
+Creatures*, a creature whose CR is above the party's level "might deal enough damage with a single
+action to take out one or more characters" (so the cap may rise with the level, staying below it);
+and *Combat Encounters, Mixed Monster Groups* ("a diverse force is more powerful") with
+*Troubleshooting, Number of Stat Blocks* (two or three at most). In `balance.json` `encounters`
+(docs/DATA.md, Monsters): `max_cr_by_level` (a room's cap is the higher of the depth's and the
+level's: 1/8, 1/4, 1/2, 1, 2 for levels 1-5), `min_spend_by_level` (from level 4 the kind picked
+must spend 35% / 45% of the budget as a group), `leaders` (from level 4, half the monster rooms
+that aren't breathers: the strongest kind within half the budget, minions of a weaker kind for the
+rest), and two Emberdeep shares, `share_by_level` (0.8 at level 2, the hardest step) and
+`share_by_party_size` (0.85 for two heroes). The party's level is its lowest living hero's.
+
+Measured on the integrated build (character creation by hand, mouse, levels, doors and stairs),
+`scripts/playtest.sh --rooms=20 --survive=16` and the default 12-room run, 25 seeds × every mix:
+
+| | survive 16 rooms (2 / 3 / 4) | survive 8 rooms (2 / 3 / 4) |
+|---|---|---|
+| levels' own branch (before doors) | 61 / 67 / 87% | 91 / 94 / 93% |
+| integrated, before (seeds 1-25) | 63 / 73 / 84% | 88 / 91 / 95% |
+| **integrated, after (seeds 1-25)** | **64 / 72 / 87%** | **90 / 90 / 96%** |
+| integrated, before (holdout 101-125) | 49 / 72 / 79% | 77 / 91 / 94% |
+| **integrated, after (holdout 101-125)** | **60 / 69 / 81%** | **96 / 94 / 93%** |
+
+Fights by the party's level when they start (seeds 1-25, 20 rooms):
+
+| party level | before: fights, 1 round, downs/fight | after: fights, 1 round, downs/fight |
+|---|---|---|
+| 1 | 460, 23%, 0.75 | 479, 23%, 0.71 |
+| 2 | 421, 17%, 0.99 | 438, 18%, 0.82 |
+| 3 | 617, 21%, 0.59 | 635, 21%, 0.54 |
+| 4 | 542, 36%, 0.22 | 370, 20%, 0.51 |
+| 5 | 55, 35%, 0.09 | 124, 22%, 0.52 |
+
+Holdout 101-125 after: downs/fight 0.52 / 0.75 / 0.50 / 0.41 / 0.62 and one-round fights 27 / 21 /
+27 / 17 / 16% at levels 1-5 (before: 0.62 / 0.97 / 0.52 / 0.23 / 0.12, and 32-37% at levels 4-5).
+No level is trivial any more (one-round fights at most 23% at every level on seeds 1-25), and levels
+3-5 cost about half a down per fight; level 2 is still the hardest step but less so (0.82, was 0.99).
+Fights also pay more, so parties level a little faster (party XP per game 9,900 → 12,800,
+level-ups 7.0 → 7.3).
+
+What was tried on seeds 1-25 (and 26-50 where the difference was small):
+
+| variant | survive 16 (2 / 3 / 4) | downs/fight at level 2 / 3 / 4 / 5 |
+|---|---|---|
+| CR cap by level only (1/8, 1/2, 1, 2, 2) | 61 / 73 / 88% | 0.92 / 0.56 / 0.41 / 0.34 (L5: 37% one-round) |
+| + spend at least half the budget at every level | 51 / 63 / 70% | 1.12 / 0.74 / 0.87 / 0.57 |
+| + leaders from level 3 | 44 / 55 / 70% | 1.12 / 0.80 / 0.83 / 0.59 |
+| cap by level + spend 40 / 50% at levels 4 / 5 + leaders from 4 | 61 / 70 / 84% | 0.92 / 0.56 / 0.76 / 0.57 |
+| the same, level 2 × 0.7, level 3 × 0.9 | 63 / 74 / 84% | 0.70 / 0.59 / 0.78 / 0.61 |
+| **shipped**: cap 1/8, 1/4, 1/2, 1, 2; spend 35 / 45%; leaders from 4; level 2 × 0.8; 2 heroes × 0.85 | **64 / 72 / 87%** | **0.82 / 0.54 / 0.51 / 0.52** |
+
+A higher CR cap at level 2 (1/2) made level 2 slightly *easier* (fewer, bigger creatures) but
+pushed 4-hero parties past 97% in the first 8 rooms; the gentler caps keep the strongest creatures
+(CR 2: Ogre, Ghast, Gelatinous Cube) for level 5. Seed-to-seed noise is large: the same data on
+seeds 26-50 moves a column by up to 10 points, so differences under about 5 points are noise.
+
+Open: 4-hero parties survive the first 8 rooms more often than the 85-93% aimed at (96% here, 95%
+before); nothing in the encounter data moves it without costing them the 16-room column (more
+budget for 4 heroes made more fights, more XP and the same 98%). The bot is the likely limit: it
+never retreats and plays every hero alike.
+
+---|---|---|---|
 | 0 (no levels; the same games as before levels) | 46 / 41 / 55%, 47% | 1, 0% | 0 |
 | 6 | 50 / 49 / 76%, 58% | 2, 42% | 3.8 |
 | 8 | 54 / 51 / 77%, 61% | 3, 62% | 4.9 |
@@ -383,11 +448,7 @@ multiplier 12 (seeds 1-25):
 | both, CR per depth 0.11 | 55% | 1.42 / 0.37 / 0.17 |
 
 Bigger groups make level 2 the killer (the lowest level meets them first) long before they
-trouble level 4-5. The fix is in code (next steps, not done here): cap a room's CR by the party's
-level as the SRD's Troubleshooting advice reads (a creature above the party's level can fell a
-character in one action, so allow up to about the level), and let groups mix a leader with weaker
-creatures (the SRD's mixed groups) so a big budget buys a stronger foe instead of more of the same.
-Until then the deeper delve is gentler at levels 4-5, which also suits a first evening.
+trouble level 4-5. The fix needed code: [Encounters at higher levels](#encounters-at-higher-levels-after-levels-and-doors) below.
 
 The class features are used: per game, Action Surges 1.4, Divine Sparks 1.3 (the bot heals a
 dying or badly hurt ally in reach before attacking), Steady Aims 5.8 (the Rogue aims whenever it

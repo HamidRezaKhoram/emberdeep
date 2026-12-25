@@ -51,44 +51,75 @@ stronger creatures arrive.
 2. **XP budget:** each hero's *XP Budget per Character* for their level at that difficulty
    (`xp_budget_per_character`, the SRD table for levels 1-20: level 1 is 50 / 75 / 100), summed
    over the party, times the band's `share`: 1/2 in the first two depths, 3/4 to depth 4, 1.33 from
-   depth 5. The party is
+   depth 5; times the party level's `share_by_level` (the party's level is its lowest living
+   hero's: 0.8 at level 2) and the party size's `share_by_party_size` (0.85 for two heroes). The party is
    every hero in the game who isn't dead (a dying hero counts) when the door opens; a hero who joins
    later changes no room already open. Three monster rooms in ten (`breather_chance`) are breathers
    and spend two thirds (`breather_share`).
-3. **Spend it:** one kind of creature, picked evenly among those with CR at most `max_cr_base +
-   max_cr_per_depth × depth` (1/8 at the start, 1/4 from depth 2, 1/2 from depth 4, 1 from depth 10,
-   2 from depth 20) whose XP (`xp_by_cr`, the SRD's *Experience Points by Challenge Rating*: CR 1/8 =
+3. **Spend it:** one kind of creature, picked evenly among those with CR at most the room's cap,
+   the higher of the depth's, `max_cr_base + max_cr_per_depth × depth` (1/8 at the start, 1/4 from
+   depth 2, 1/2 from depth 4, 1 from depth 10, 2 from depth 20), and the party level's
+   (`max_cr_by_level`: 1/8, 1/4, 1/2, 1, 2 for levels 1-5), whose XP (`xp_by_cr`, the SRD's *Experience Points by Challenge Rating*: CR 1/8 =
    25, 1/4 = 50, 1/2 = 100, 1 = 200, 2 = 450) fits the budget; then as many as the budget buys
    without going over, at most `max_per_character` (2) per hero and `max_group` (6) in all. If the
-   budget buys none, one of the cheapest creatures under the cap.
+   budget buys none, one of the cheapest creatures under the cap. From level 4 the kind must also
+   spend enough of the budget as a group (`min_spend_by_level`: 35% at level 4, 45% at 5; if no kind
+   can, the kinds that spend the most), so a level-5 party no longer meets six rats.
+4. **Leaders** (`leaders`): from party level 4, half the monster rooms that aren't breathers hold
+   a mixed group, a leader of the strongest kind costing at most half the budget and minions of a
+   weaker kind for the rest (an Ogre with Kobold Warriors, a Ghast with Zombies); the group limits
+   count the leader. If no minion fits, the room holds one kind as above.
 
 The SRD 5.2.1 has no encounter multiplier for groups (the 5.1 one is gone); its *Troubleshooting*
 advice (more than two creatures per character calls for fragile ones; a creature of CR above the
 party's level can fell a character in one action) is what `max_per_character` and the CR cap follow.
-The `share` and the depth bands are Emberdeep's: heroes don't gain levels yet, so depth stands in for
-a party growing stronger, and level-1 heroes here lack most class features (until G7) and a long rest.
+The `share` and the depth bands are Emberdeep's: depth stands in for the dungeon growing more
+dangerous, the party's level for the heroes growing stronger (both raise the CR cap; the budget
+follows each hero's level), and the heroes lack a long rest. The by-level tables follow the SRD's
+*Step 3* ("spend as much of your XP budget as you can without going over") and *Troubleshooting*
+(*Powerful Creatures*: every level's cap is below that level; *Number of Stat Blocks*: two kinds
+at most; *Combat Encounters, Mixed Monster Groups* for leaders), checked in December 2026 against the
+SRD 5.2.1 as converted at rules.omnisgm.com (Gameplay Toolbox).
 Every creature's XP comes from its CR (`MonsterSpec.xp`); a CR missing from `xp_by_cr` is a load error.
-The roll takes three RNG draws for a group (chance, breather, kind) and one for an empty room.
+The roll takes three RNG draws for a group (chance, breather, kind) and one for an empty room;
+a party at the leaders' level draws once more (led or not), and a led room draws its leader and
+its minions' kind in place of the kind.
 
-Sampled over 3000 rooms per row for level-1 heroes (the tests print this table, with parties of 1
+Sampled over 3000 rooms per row for level-1 heroes (two heroes spend 0.85 of the budget) (the tests print this table, with parties of 1
 and 6 as well); each cell is budget XP / mean group XP / mean creatures (largest group):
 
 | Depth | Difficulty | Max CR | Kinds (2 / 4 heroes) | 2 heroes | 3 heroes | 4 heroes |
 |---|---|---|---|---|---|---|
-| 0 | Low × 1/2 | 1/8 | 5 / 5 | 50 / 42 / 1.7 (2) | 75 / 67 / 2.7 (3) | 100 / 85 / 3.4 (4) |
-| 2 | Low × 3/4 | 5/16 | 12 / 12 | 75 / 57 / 1.7 (3) | 112.5 / 88 / 2.5 (4) | 150 / 135 / 3.8 (6) |
-| 4 | Low × 3/4 | 1/2 | 12 / 16 | 75 / 57 / 1.7 (3) | 112.5 / 88 / 2.2 (4) | 150 / 125 / 3.1 (6) |
-| 6 | Moderate × 1.33 | 11/16 | 16 / 16 | 199.5 / 114 / 2.6 (4) | 299.25 / 197 / 4.4 (6) | 399 / 237 / 5.0 (6) |
-| 8 | Moderate × 1.33 | 7/8 | 16 / 16 | 199.5 / 115 / 2.7 (4) | 299.25 / 198 / 4.4 (6) | 399 / 238 / 5.0 (6) |
-| 14 | High × 1.33 | 1 7/16 | 20 / 20 | 266 / 159 / 3.0 (4) | 399 / 232 / 4.3 (6) | 532 / 298 / 4.9 (6) |
+| 0 | Low × 1/2 | 1/8 | 5 / 5 | 42.5 / 25 / 1.0 (1) | 75 / 67 / 2.7 (3) | 100 / 85 / 3.4 (4) |
+| 2 | Low × 3/4 | 5/16 | 12 / 12 | 63.75 / 43 / 1.3 (2) | 112.5 / 88 / 2.5 (4) | 150 / 135 / 3.8 (6) |
+| 4 | Low × 3/4 | 1/2 | 12 / 16 | 63.75 / 42 / 1.3 (2) | 112.5 / 88 / 2.2 (4) | 150 / 125 / 3.1 (6) |
+| 6 | Moderate × 1.33 | 11/16 | 16 / 16 | 169.57 / 114 / 2.6 (4) | 299.25 / 197 / 4.4 (6) | 399 / 237 / 5.0 (6) |
+| 8 | Moderate × 1.33 | 7/8 | 16 / 16 | 169.57 / 115 / 2.7 (4) | 299.25 / 198 / 4.4 (6) | 399 / 238 / 5.0 (6) |
+| 14 | High × 1.33 | 1 7/16 | 20 / 20 | 226.1 / 159 / 3.0 (4) | 399 / 232 / 4.3 (6) | 532 / 298 / 4.9 (6) |
 
-A party of two meets a pair of weak creatures, or a lone stronger one, until depth 5, and never two
-CR 1/2 creatures (the 1.33 share stops at 199.5 of the 200 XP they cost); a party of four meets
+A party of two meets a lone weak creature at first, then a pair or a lone stronger one, and never
+two CR 1/2 creatures; a party of four meets
 twice the XP, groups of up to six, and the Hobgoblin Warrior, Shadow and Gray Ooze from depth 4.
 About three groups in ten are breathers in every row. Creatures cost 25 XP and up, so the budget
 only changes a group at multiples of 25: a small change to a `share` can do nothing (0.75 to 0.83
 buy the same groups), or move a party size across a threshold (0.9 instead of 0.75 from depth 2
 cost 3-hero parties 3 points of survival and doubled early wipes).
+
+At higher party levels (the tests print this, `LevelTests._test_encounters_by_level`; 3 heroes,
+2000 rooms per row):
+
+| Party level | Depth | Max CR | Budget XP | Mean group XP | Mean creatures | Led |
+|---|---|---|---|---|---|---|
+| 1 | 6 | 0.688 | 299 | 197 | 4.4 | 0% |
+| 2 | 6 | 0.688 | 479 | 279 | 5.4 | 0% |
+| 3 | 6 | 0.688 | 898 | 333 | 6.0 | 0% |
+| 4 | 6 | 1.0 | 1496 | 794 | 5.9 | 35% |
+| 5 | 6 | 2.0 | 2992 | 1902 | 5.7 | 34% |
+| 1 | 12 | 1.25 | 399 | 233 | 4.3 | 0% |
+| 2 | 12 | 1.25 | 638 | 349 | 5.2 | 0% |
+| 3 | 12 | 1.25 | 1596 | 481 | 5.9 | 0% |
+| 4 | 12 | 1.25 | 1995 | 941 | 6.0 | 32% |
+| 5 | 12 | 2.0 | 4389 | 2285 | 6.0 | 33% |
 
 These numbers were tuned with `scripts/playtest.sh` (bots, parties of 2-4); every change and why
 is in the `_note`s of `balance.json`, and the before/after tables are in

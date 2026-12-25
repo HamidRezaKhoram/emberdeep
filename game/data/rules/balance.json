@@ -52,6 +52,13 @@
     "max_cr_per_depth": 0.09375,
     "_group_note": "A room holds one kind of creature, as many as the budget buys, at least one, at most max_per_character per hero (SRD 5.2.1 Troubleshooting: more than two creatures per character calls for fragile ones) and at most max_group in all.",
     "max_per_character": 2,
+    "_by_level_note": "Fights at higher party levels (the party's level is its lowest living hero's). SRD 5.2.1 Gameplay Toolbox, Combat Encounter Difficulty: Step 3 says to spend as much of the XP budget as you can without going over, and Troubleshooting (Powerful Creatures) warns that a creature whose CR is above the party's level might take out a character with a single action. With the depth cap alone, a level 4-5 party could not spend its budget (it met six weak creatures it felled in one round: 36-41% one-round fights, 0.1-0.2 downs per fight). So: max_cr_by_level raises the CR cap with the party's level, always below that level (a room's cap is the higher of the depth's and the level's); min_spend_by_level makes the kind picked one whose group spends at least that share of the budget, when any can; share_by_level scales the budget by the party's level (level 2's 0.8 eases the hardest step of the curve, where heroes have doubled their budget but not their staying power); share_by_party_size scales it by the number of heroes (a pair of heroes has the fewest actions to answer a group with: 0.85). Tuned with scripts/playtest.sh --rooms=20 --survive=16 and the default 12-room run on seeds 1-25 and 1-50, checked on 101-125 (docs/DESIGN_NOTES.md, Encounters at higher levels).",
+    "max_cr_by_level": {"1": "1/8", "2": "1/4", "3": "1/2", "4": "1", "5": "2"},
+    "min_spend_by_level": {"1": 0, "2": 0, "3": 0, "4": 0.35, "5": 0.45},
+    "share_by_level": {"1": 1, "2": 0.8, "3": 1, "4": 1, "5": 1},
+    "share_by_party_size": {"1": 1, "2": 0.85, "3": 1, "4": 1},
+    "_leaders_note": "Mixed groups (SRD 5.2.1 Gameplay Toolbox, Combat Encounters: Mixed Monster Groups; Troubleshooting, Number of Stat Blocks: two or three stat blocks at most): from a party level of from_level, this share (chance) of monster rooms that aren't breathers hold a leader, one of the strongest kinds costing at most share of the budget, with minions of a weaker kind for the rest (two kinds, never more). An Ogre with Kobold Warriors, a Ghast with Zombies.",
+    "leaders": {"from_level": 4, "chance": 0.5, "share": 0.5},
     "max_group": 6
   },
   "advancement": {

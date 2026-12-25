@@ -109,7 +109,10 @@ game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, 
   "foe XP/fight" their XP by CR: what the encounter budget bought ([DATA.md](DATA.md#monsters)).
   `--set=encounters.difficulty_by_depth='[...]'` tries other depth bands and shares.
 - The tests print the encounter sampling table (budget, mean group XP and size by depth and party
-  size) that DATA.md shows; re-copy it after changing the encounter data.
+  size) and the table by party level (`LevelTests._test_encounters_by_level`: CR cap, budget, mean
+  group XP and size, led groups) that DATA.md shows; re-copy them after changing the encounter
+  data. `--set=encounters.max_cr_by_level='{"1":"1/8",...}'`, `min_spend_by_level`,
+  `share_by_level`, `share_by_party_size` and `leaders` try the by-level knobs.
 - `_test_playtest_tool` checks that the bot is deterministic; `_test_short_rest_saves_and_replays`
   replays one of its games with rests, `CombatTests._test_combat_replays` two with shots and cantrips,
   and `LevelTests._test_level_replays` two with level-ups and the level features.

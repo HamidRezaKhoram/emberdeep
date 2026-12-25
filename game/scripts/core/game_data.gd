@@ -430,6 +430,13 @@ class Balance:
 	var difficulty_bands: Array = []   # [{from_depth, difficulty, share}], from_depth rising, the first 0
 	var breather_chance: float   # share of monster rooms that spend only breather_share of the budget
 	var breather_share: float
+	var max_cr_by_level: Array = []   # index party level - 1 -> the CR cap a party of that level allows (never dropping); [] for depth alone
+	var share_by_level: Array = []   # index party level - 1 -> the room's budget share is multiplied by this; [] for 1
+	var share_by_party_size: Array = []   # index heroes - 1 -> the room's budget share is multiplied by this; [] for 1
+	var min_spend_by_level: Array = []   # index party level - 1 -> a kind is picked only if its group spends at least this share of the budget (when any can); [] for 0
+	var leader_from_level: int   # mixed groups (a leader and its minions) from this party level; 0: never
+	var leader_chance: float     # share of such rooms (not breathers) led by a leader
+	var leader_share: float      # the leader costs at most this share of the budget
 	var rest_safe_tiles: int     # no short rest with a creature this close (grid steps) to a standing hero
 	var monsters_shoot: bool     # creatures with a ranged attack use it (combat.monsters_shoot)
 	var xp_multiplier: float     # a fallen creature's XP x this is shared by the party (advancement)
@@ -473,6 +480,14 @@ class Balance:
 		_read_xp_by_cr(enc)
 		_read_xp_budget(enc)
 		_read_difficulty_bands(enc)
+		_read_max_cr_by_level(enc)
+		min_spend_by_level = _read_by_level(enc, "min_spend_by_level", false)
+		share_by_level = _read_by_level(enc, "share_by_level", false, 4.0)
+		share_by_party_size = _read_by_level(enc, "share_by_party_size", false, 4.0)
+		var lead := enc.child("leaders") if enc.data.has("leaders") else _Reader.new({}, enc.path + ".leaders", enc.errors)
+		leader_from_level = lead.int_("from_level", 0, 0, 20)
+		leader_chance = lead.float_("chance", 0.0, 0.0, 1.0)
+		leader_share = lead.float_("share", 0.5, 0.05, 1.0)
 		var rest := r.child("rest")
 		rest_safe_tiles = rest.int_("safe_tiles", 8, 0, 100)
 		var combat := r.child("combat")
@@ -491,6 +506,31 @@ class Balance:
 	func xp_budget_per_character(level: int, difficulty: String) -> int:
 		var row: Array = xp_budget[clampi(level, 1, xp_budget.size()) - 1]
 		return int(row[maxi(0, DIFFICULTIES.find(difficulty))])
+
+	## The strongest creature (CR) a room at `depth` may hold for a party whose lowest level
+	## is `party_level`: the depth's cap, or the party level's (max_cr_by_level) if higher
+	## (SRD 5.2.1 Gameplay Toolbox, Troubleshooting: Powerful Creatures). Levels past the
+	## table use its last row; an empty table leaves depth alone.
+	func share_for(party_level: int) -> float:
+		if share_by_level.is_empty() or party_level < 1:
+			return 1.0
+		return float(share_by_level[clampi(party_level, 1, share_by_level.size()) - 1])
+
+	func share_for_size(heroes: int) -> float:
+		if share_by_party_size.is_empty() or heroes < 1:
+			return 1.0
+		return float(share_by_party_size[clampi(heroes, 1, share_by_party_size.size()) - 1])
+
+	func min_spend_for(party_level: int) -> float:
+		if min_spend_by_level.is_empty() or party_level < 1:
+			return 0.0
+		return float(min_spend_by_level[clampi(party_level, 1, min_spend_by_level.size()) - 1])
+
+	func max_cr_for(depth: int, party_level: int) -> float:
+		var cap := max_cr_base + max_cr_per_depth * depth
+		if max_cr_by_level.is_empty() or party_level < 1:
+			return cap
+		return maxf(cap, float(max_cr_by_level[clampi(party_level, 1, max_cr_by_level.size()) - 1]))
 
 	## The difficulty band a room at `depth` belongs to: {from_depth, difficulty, share}.
 	func band_for(depth: int) -> Dictionary:
@@ -548,6 +588,43 @@ class Balance:
 		if xp_budget.is_empty():
 			table.fail("1", "missing: the table must start at level 1")
 			xp_budget.append([50, 75, 100])
+
+	## max_cr_by_level: {"1": "1/8", "2": "1/2", ...}: an unbroken run of party levels from 1,
+	## each a Challenge Rating as the SRD writes it (or a number), never dropping as the
+	## level rises. Absent: depth alone caps a room's creatures.
+	func _read_max_cr_by_level(enc: _Reader) -> void:
+		max_cr_by_level = _read_by_level(enc, "max_cr_by_level", true)
+
+	## A table by party level ({"1": v, "2": v, ...}, an unbroken run from 1; absent: []).
+	## cr: each value a Challenge Rating (0-30) that never drops as the level rises; else a
+	## number from 0 to `most`.
+	func _read_by_level(enc: _Reader, key: String, cr: bool, most: float = 1.0) -> Array:
+		var out: Array = []
+		if not enc.data.has(key):
+			return out
+		var table := enc.child(key)
+		var level := 1
+		while table.data.has(str(level)):
+			var v = table.data[str(level)]
+			var x := -1.0
+			if typeof(v) == TYPE_STRING and cr:
+				x = GameData.parse_cr(str(v))
+			elif typeof(v) in [TYPE_INT, TYPE_FLOAT]:
+				x = float(v)
+			var top := 30.0 if cr else most
+			var fallback := float(out[-1]) if not out.is_empty() else 0.0
+			if x < 0.0 or x > top:
+				table.fail(str(level), ("expected a Challenge Rating like 1/8, 1/2 or 2, got %s" % str(v)) if cr else ("expected a number from 0 to %s, got %s" % [str(most), str(v)]))
+				x = fallback
+			elif cr and not out.is_empty() and x < float(out[-1]):
+				table.fail(str(level), "CR %s is below level %d's (the cap must not drop as the party levels)" % [str(v), level - 1])
+				x = fallback
+			out.append(x)
+			level += 1
+		for k in table.keys():
+			if not str(k).is_valid_int() or int(str(k)) < 1 or int(str(k)) > out.size():
+				table.fail(str(k), "is not a level in an unbroken run from 1")
+		return out
 
 	## difficulty_by_depth: [{from_depth, difficulty, share}], the first from depth 0,
 	## from_depth rising; difficulty names a column of the XP budget table.

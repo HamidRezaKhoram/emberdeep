@@ -107,9 +107,19 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - Controller: the character sheet is the right stick pushed up and searching / the stairs the
   right stick pushed down (each push acts once), so the left stick click stays the second class
   feature (Dash, Action Surge). The menu is still Back, the help line's Escape reads "Esc".
-- Balance (docs/DESIGN_NOTES.md, Levels): 72% of bot parties survive 16 rooms (47% before), 81%
-  are level 3 or more when room 16 opens; the first 8 rooms change little (91 / 94 / 93% survive).
-  Fights get easy from level 4 (a room's creatures are capped by depth); a CR cap by level is next.
+- Balance (docs/DESIGN_NOTES.md, Levels): with levels, 72% of bot parties survive 16 rooms (47%
+  before), 81% are level 3 or more when room 16 opens; the first 8 rooms change little.
+- Encounters at higher party levels (SRD 5.2.1 Gameplay Toolbox, Combat Encounter Difficulty:
+  spend the budget; Troubleshooting, Powerful Creatures; Mixed Monster Groups): a room's CR cap is
+  the higher of its depth's and the party level's (`max_cr_by_level`: 1/8, 1/4, 1/2, 1, 2 for
+  levels 1-5, always below the level), from level 4 the creatures picked must spend a share of the
+  budget (`min_spend_by_level`), and half the rooms that aren't breathers hold a leader with
+  minions of a weaker kind (`leaders`: an Ogre with Kobold Warriors). Two shares of our own ease
+  level 2 (`share_by_level`) and two-hero parties (`share_by_party_size`). All data, validated on
+  load, deterministic. Fights at levels 4-5 were trivial (36% over in one round, 0.1-0.2 downs per
+  fight); now one-round fights are at most 23% at every level and levels 3-5 cost about half a
+  down per fight. 16 rooms: 64 / 72 / 87% survive (2 / 3 / 4 heroes; 63 / 73 / 84% before), 8 rooms:
+  90 / 90 / 96% (docs/DESIGN_NOTES.md, Encounters at higher levels).
 - Dice roll d3s (the darts).
 
 ### Fixed

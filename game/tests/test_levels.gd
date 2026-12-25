@@ -34,6 +34,7 @@ static func run(t: Node) -> void:
 	_test_level_ownership(t)
 	_test_class_keys(t)
 	_test_restart_and_budget(t)
+	_test_encounters_by_level(t)
 	_test_level_replays(t)
 	_test_level_save_migration(t)
 	_test_level_presentation(t)
@@ -714,12 +715,139 @@ static func _test_restart_and_budget(t: Node) -> void:
 	GameState.new_game_with_party(77, party)
 	t.check(GameState.player_order.all(func(id): return int(GameState.players[id]["level"]) == 1 and int(GameState.players[id]["xp"]) == 0),
 		"a new delve starts every hero at level 1 again (a roguelite run)")
-	t.check(is_equal_approx(GameState.encounter_budget(5, [3, 3, 3]), 3 * 225 * GameData.balance.band_for(5)["share"]),
+	t.check(is_equal_approx(GameState.encounter_budget(5, [3, 3, 3]), 3 * 225 * GameData.balance.band_for(5)["share"] * GameData.balance.share_for(3) * GameData.balance.share_for_size(3)),
 		"a room's budget follows the heroes' levels (SRD XP Budget per Character, Moderate at level 3: 225)")
 	for id in GameState.player_order:
 		_raise(GameState.players[id], 3)
 	t.check(GameState.party_levels() == ([3, 3] as Array[int]), "party_levels() reads the heroes' levels")
 
+
+
+## Encounters at higher party levels (SRD 5.2.1 Gameplay Toolbox, Combat Encounter
+## Difficulty): the CR cap rises with the party's (lowest) level, the kind picked spends
+## enough of the budget, and from leaders.from_level a room may hold a leader and its
+## minions: never over the cap or the group limits, two kinds at most, deterministic.
+static func _test_encounters_by_level(t: Node) -> void:
+	var b := GameData.balance
+	t.check(b.max_cr_by_level.size() >= 5 and b.max_cr_by_level.all(func(c): return true), "max_cr_by_level covers levels 1-5")
+	var lvl_ok := true
+	for lv in range(1, b.max_cr_by_level.size() + 1):
+		lvl_ok = lvl_ok and float(b.max_cr_by_level[lv - 1]) < float(lv)   # Powerful Creatures: below the party's level
+	t.check(lvl_ok, "every level's CR cap stays below that level (SRD Troubleshooting: Powerful Creatures)")
+	var bad: Array = []
+	var mean := {}
+	var led := {}
+	var groups := {}
+	for lv: int in [1, 3, 4, 5]:
+		var levels: Array = [lv, lv, lv]
+		var most := clampi(b.max_per_character * 3, 1, b.max_group)
+		var total := 0
+		var n_groups := 0
+		var n_led := 0
+		var n_full := 0
+		for i in 2000:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash("bylevel:%d:%d" % [lv, i])
+			var depth := 6
+			var g := GameState.roll_monster_group(rng, depth, levels)
+			if g.is_empty():
+				continue
+			n_groups += 1
+			var cap := b.max_cr_for(depth, lv)
+			var kinds: Array = [g["key"]]
+			var n := int(g["count"])
+			var xp: int = GameData.monster(g["key"]).xp * n
+			if g.has("leader"):
+				n_led += 1
+				kinds.append(g["leader"])
+				n += 1
+				xp += GameData.monster(g["leader"]).xp
+				if GameData.monster(g["leader"]).cr <= GameData.monster(g["key"]).cr:
+					bad.append("level %d: leader %s not stronger than its minions %s" % [lv, g["leader"], g["key"]])
+				if lv < b.leader_from_level or g["breather"]:
+					bad.append("level %d: a leader where none may be" % lv)
+			for k in kinds:
+				if GameData.monster(k).cr > cap + 0.0001:
+					bad.append("level %d: %s CR %s over the cap %s" % [lv, k, GameData.monster(k).cr, cap])
+			if n > most or n < 1 or int(g["xp"]) != xp:
+				bad.append("level %d: group of %d (xp %d, field %d)" % [lv, n, xp, int(g["xp"])])
+			if xp > float(g["budget"]) + 0.0001 and n > 1:
+				bad.append("level %d: %d XP over the budget %s" % [lv, xp, g["budget"]])
+			if not g.has("leader") and float(xp) >= b.min_spend_for(lv) * float(g["budget"]) - 0.0001:
+				n_full += 1
+			total += xp
+		mean[lv] = float(total) / maxf(1.0, n_groups)
+		led[lv] = float(n_led) / maxf(1.0, n_groups)
+		groups[lv] = [n_groups, n_full, n_led]
+	t.check(bad.is_empty(), "groups at levels 1-5 keep the CR cap by depth and level, the group limits and the budget %s" % str(bad.slice(0, 4)))
+	# the table in docs/DATA.md (Encounters at higher levels): 3 heroes at depths 6 and 12
+	var rows: Array[String] = ["| party level | depth | max CR | budget XP | mean group XP | mean creatures | led |", "|---|---|---|---|---|---|---|"]
+	for depth: int in [6, 12]:
+		for lv in range(1, 6):
+			var lvls: Array = [lv, lv, lv]
+			var sum_xp := 0
+			var sum_n := 0
+			var n_g := 0
+			var n_l := 0
+			for i in 2000:
+				var rng := RandomNumberGenerator.new()
+				rng.seed = hash("table:%d:%d:%d" % [depth, lv, i])
+				var g := GameState.roll_monster_group(rng, depth, lvls)
+				if g.is_empty():
+					continue
+				n_g += 1
+				sum_xp += int(g["xp"])
+				sum_n += int(g["count"]) + (1 if g.has("leader") else 0)
+				n_l += 1 if g.has("leader") else 0
+			rows.append("| %d | %d | %s | %.0f | %.0f | %.1f | %d%% |" % [lv, depth, str(snappedf(b.max_cr_for(depth, lv), 0.001)), GameState.encounter_budget(depth, lvls),
+				float(sum_xp) / maxf(1.0, n_g), float(sum_n) / maxf(1.0, n_g), roundi(100.0 * n_l / maxf(1.0, n_g))])
+	print("  encounters by party level (2000 rooms per row, 3 heroes):\n    " + "\n    ".join(rows))
+	t.check(mean[1] < mean[3] and mean[3] < mean[4] and mean[4] < mean[5], "a higher-level party meets more XP of creatures (%s)" % str(mean))
+	t.check(led[1] == 0.0 and led[3] == 0.0 and absf(led[5] - b.leader_chance * (1.0 - b.breather_chance)) < 0.08,
+		"leaders lead only from level %d, in about %.0f%% of monster rooms (%s)" % [b.leader_from_level, 100 * b.leader_chance * (1.0 - b.breather_chance), str(led)])
+	t.check(int(groups[5][1]) >= 0.8 * (int(groups[5][0]) - int(groups[5][2])), "at level 5 most single-kind groups spend the minimum share of the budget (%s)" % str(groups[5]))
+	# deterministic, and a party at the leaders' level draws once more (leader or not)
+	var same := true
+	var draws_ok := true
+	for i in 200:
+		var r1 := RandomNumberGenerator.new()
+		r1.seed = hash("lead:%d" % i)
+		var r2 := RandomNumberGenerator.new()
+		r2.seed = r1.seed
+		same = same and GameState.roll_monster_group(r1, 8, [5, 5]) == GameState.roll_monster_group(r2, 8, [5, 5])
+		var r3 := RandomNumberGenerator.new()
+		r3.seed = r1.seed
+		var g := GameState.roll_monster_group(r3, 8, [5, 5])
+		var e := RandomNumberGenerator.new()
+		e.seed = r1.seed
+		if e.randf() < b.monster_chance:
+			var breather := e.randf() < b.breather_chance
+			var lead := e.randf() < b.leader_chance and not breather
+			e.randi()   # the kind, or the leader
+			if lead and g.has("leader"):
+				e.randi()   # the minions
+		draws_ok = draws_ok and (r3.state == e.state or (not g.has("leader") and r3.state != e.state and _led_fallback(e, r3)))
+	t.check(same and draws_ok, "the roll is deterministic per seed and takes its documented draws at level 5")
+	# a led room in play: the leader stands among its minions
+	GameState.new_game(1234, ["A", "B", "C"], 1)
+	for id in GameState.player_order:
+		GameState.players[id].merge(Character.level_state(GameState.players[id]), false)
+		_raise(GameState.players[id], 5)
+	var found := false
+	for i in 300:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = i
+		var g := GameState.roll_monster_group(rng, 6, GameState.party_levels())
+		if g.has("leader"):
+			found = true
+			break
+	t.check(found, "a level-5 party meets led groups")
+
+
+## A led roll whose minions didn't fit falls back to a single kind: one more draw.
+static func _led_fallback(e: RandomNumberGenerator, r: RandomNumberGenerator) -> bool:
+	e.randi()
+	return e.state == r.state
 
 static func _test_level_replays(t: Node) -> void:
 	# a bot game with plenty of XP: level-ups and the new features, replayed exactly

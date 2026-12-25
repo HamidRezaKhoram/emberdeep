@@ -2305,6 +2305,8 @@ func _populate_room(room: Dictionary) -> void:
 	var rng := dungeon.rng_for("contents:%d" % room["id"])
 	var b := GameData.balance
 	var group := roll_monster_group(rng, int(room["depth"]), party_levels())
+	if group.has("leader"):
+		_spawn_monster(group["leader"], room, rng, false)   # a mixed group: its leader first
 	for i in group.get("count", 0):
 		_spawn_monster(group["key"], room, rng, false)   # asleep until a hero sees it
 	if rng.randf() < b.item_chance:
@@ -2338,45 +2340,115 @@ func party_levels() -> Array[int]:
 
 ## The XP a room at `depth` may spend on creatures for heroes of `levels` (SRD 5.2.1
 ## Gameplay Toolbox, Combat Encounter Difficulty): each hero's XP Budget per Character
-## at the depth band's difficulty, summed, times the band's share; a breather room
-## spends breather_share of that. Data: balance.json encounters (docs/DATA.md).
+## at the depth band's difficulty, summed, times the band's share, the share for the
+## party's level (its lowest hero's: `share_by_level`) and the share for its size
+## (`share_by_party_size`); a breather room spends
+## breather_share of that. Data: balance.json encounters (docs/DATA.md).
 func encounter_budget(depth: int, levels: Array, breather: bool = false) -> float:
 	var b := GameData.balance
 	var band := b.band_for(depth)
 	var total := 0
 	for lv in levels:
 		total += b.xp_budget_per_character(int(lv), str(band["difficulty"]))
-	var budget := float(total) * float(band["share"])
+	var budget := float(total) * float(band["share"]) * (b.share_for(levels.min()) * b.share_for_size(levels.size()) if not levels.is_empty() else 1.0)
 	return budget * b.breather_share if breather else budget
 
 
 ## What monsters a new room at `depth` holds for a party of `levels`: {key, count, xp,
-## budget, difficulty, breather}, or {} for none. One kind per room, picked evenly among
-## the creatures within the depth's CR cap that the XP budget can buy; then as many of
-## it as the budget buys (SRD: spend as much as you can without going over), at least
-## one, at most max_per_character per hero and max_group in all. If the budget buys
-## none, one of the cheapest creatures within the cap. Three RNG draws when a group
-## comes (chance, breather, kind), one when the room stays empty.
+## budget, difficulty, breather, max_cr} and, for a mixed group, {leader, leader_xp} (one
+## leader of kind `leader` besides the `count` of `key`; xp counts all of them), or {} for
+## none. SRD 5.2.1 Gameplay Toolbox, Combat Encounter Difficulty (docs/DATA.md, Monsters):
+## the creatures allowed are those within the CR cap, the depth's or the party level's if
+## higher (`max_cr_for()`: Troubleshooting, Powerful Creatures); one kind is picked evenly
+## among those whose group spends at least the party level's `min_spend_by_level` share of
+## the budget (Step 3: "spend as
+## much of your XP budget as you can without going over"; if none can, the kinds that
+## spend the most), then as many of it as the budget buys, at least one, at most
+## max_per_character per hero (Troubleshooting, Many Creatures) and max_group in all. If
+## the budget buys none, one of the cheapest creatures within the cap. From a party level
+## of `leaders.from_level`, a room that isn't a breather may instead hold a leader, the
+## strongest kind costing at most `leaders.share` of the budget, and minions of a weaker
+## kind for the rest (Combat Encounters: Mixed Monster Groups; two stat blocks at most,
+## Troubleshooting: Number of Stat Blocks). Draws: chance, breather, kind (three) for a
+## group, one for an empty room. A party at the leaders' level draws once more before the
+## kind (led or not); a led room then draws its leader and its minions' kind in place of
+## the kind (and the kind too if no minion fits: the room falls back to one kind).
 func roll_monster_group(rng: RandomNumberGenerator, depth: int, levels: Array) -> Dictionary:
 	var b := GameData.balance
 	if rng.randf() >= b.monster_chance:
 		return {}
 	var breather := rng.randf() < b.breather_chance
 	var budget := encounter_budget(depth, levels, breather)
-	var max_cr := b.max_cr_base + b.max_cr_per_depth * depth
-	var allowed: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].cr <= max_cr + 0.0001)
-	if allowed.is_empty() or levels.is_empty():
+	if levels.is_empty():
 		return {}
+	var party_level: int = levels.min()
+	var max_cr := b.max_cr_for(depth, party_level)
+	var allowed: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].cr <= max_cr + 0.0001)
+	if allowed.is_empty():
+		return {}
+	var most := clampi(b.max_per_character * levels.size(), 1, b.max_group)
+	var base := {"budget": budget, "difficulty": str(b.band_for(depth)["difficulty"]), "breather": breather, "max_cr": max_cr}
+	if b.leader_from_level > 0 and party_level >= b.leader_from_level and most >= 2:
+		var led := rng.randf() < b.leader_chance and not breather
+		if led:
+			var g := _led_group(rng, allowed, budget, most, b.min_spend_for(party_level))
+			if not g.is_empty():
+				g.merge(base)
+				return g
+	var key: String = _pick_kind(rng, allowed, budget, most, b.min_spend_for(party_level))
+	var xp: int = GameData.monsters[key].xp
+	var count := _count_for(xp, budget, most)
+	var out := {"key": key, "count": count, "xp": xp * count}
+	out.merge(base)
+	return out
+
+
+## How many of a creature worth `xp` a budget buys: at least one, at most `most`.
+static func _count_for(xp: int, budget: float, most: int) -> int:
+	return most if xp <= 0 else clampi(int(floor(budget / xp + 0.0001)), 1, most)
+
+
+## One kind of `allowed` for a group of at most `most` on `budget` (one draw): evenly among
+## those whose group spends at least `min_spend` of the budget, else those spending the most;
+## if none is affordable, the cheapest.
+func _pick_kind(rng: RandomNumberGenerator, allowed: Array, budget: float, most: int, min_spend: float) -> String:
 	var options: Array = allowed.filter(func(k): return GameData.monsters[k].xp <= budget + 0.0001)
 	if options.is_empty():
 		var cheapest: int = allowed.map(func(k): return GameData.monsters[k].xp).min()
 		options = allowed.filter(func(k): return GameData.monsters[k].xp == cheapest)
-	var key: String = options[rng.randi() % options.size()]
+	elif min_spend > 0.0:
+		var spend := func(k: String) -> int:
+			var x: int = GameData.monsters[k].xp
+			return x * _count_for(x, budget, most)
+		var enough: Array = options.filter(func(k): return float(spend.call(k)) >= min_spend * budget - 0.0001)
+		if enough.is_empty():
+			var best: int = options.map(func(k): return spend.call(k)).max()
+			enough = options.filter(func(k): return spend.call(k) == best)
+		options = enough
+	return options[rng.randi() % options.size()]
+
+
+## A leader and its minions on `budget` (two draws): the leader is one of the strongest
+## kinds (highest CR) costing at most leaders.share of the budget; the minions, of a kind
+## with a lower CR (picked as _pick_kind does, on what is left), fill the rest, the group
+## staying within `most`. {} when no leader or no minion fits.
+func _led_group(rng: RandomNumberGenerator, allowed: Array, budget: float, most: int, min_spend: float) -> Dictionary:
+	var b := GameData.balance
+	var leaders: Array = allowed.filter(func(k): return GameData.monsters[k].xp <= budget * b.leader_share + 0.0001)
+	if leaders.is_empty():
+		return {}
+	var top: float = leaders.map(func(k): return GameData.monsters[k].cr).max()
+	leaders = leaders.filter(func(k): return absf(GameData.monsters[k].cr - top) < 0.0001)
+	var leader: String = leaders[rng.randi() % leaders.size()]
+	var lxp: int = GameData.monsters[leader].xp
+	var rest := budget - lxp
+	var minions: Array = allowed.filter(func(k): return GameData.monsters[k].cr < top - 0.0001 and GameData.monsters[k].xp <= rest + 0.0001)
+	if minions.is_empty():
+		return {}
+	var key := _pick_kind(rng, minions, rest, most - 1, min_spend)
 	var xp: int = GameData.monsters[key].xp
-	var most := clampi(b.max_per_character * levels.size(), 1, b.max_group)
-	var count := most if xp <= 0 else clampi(int(floor(budget / xp + 0.0001)), 1, most)
-	return {"key": key, "count": count, "xp": xp * count, "budget": budget,
-		"difficulty": str(b.band_for(depth)["difficulty"]), "breather": breather}
+	var count := _count_for(xp, rest, most - 1)
+	return {"key": key, "count": count, "leader": leader, "leader_xp": lxp, "xp": xp * count + lxp}
 
 
 ## Places a creature in a room. `awake` creatures join (or start) the fight at once;

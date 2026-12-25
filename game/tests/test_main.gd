@@ -1261,6 +1261,9 @@ func _test_encounter_budget() -> void:
 	check(GameData.parse_cr("1/8") == 0.125 and GameData.parse_cr("1/2") == 0.5 and GameData.parse_cr("3") == 3.0 and GameData.parse_cr("x") < 0.0 and GameData.parse_cr("1/0") < 0.0, "Challenge Ratings parse as the SRD writes them")
 	# The budget is the XP Budget per Character summed over the party, times the band's share.
 	var keep: Array = b.difficulty_bands
+	var keep_shares: Array = [b.share_by_level, b.share_by_party_size]
+	b.share_by_level = []
+	b.share_by_party_size = []
 	b.difficulty_bands = [{"from_depth": 0, "difficulty": "moderate", "share": 1.0}, {"from_depth": 5, "difficulty": "high", "share": 0.5}]
 	check(GameState.encounter_budget(0, [1, 1, 1, 1]) == 300.0, "four level-1 heroes, Moderate: 4 x 75 = 300 XP")
 	check(GameState.encounter_budget(0, [1, 1]) == 150.0 and GameState.encounter_budget(0, [1]) == 75.0, "the budget scales with the number of heroes")
@@ -1268,6 +1271,13 @@ func _test_encounter_budget() -> void:
 	check(GameState.encounter_budget(7, [1, 1, 1]) == 150.0, "a deeper band's difficulty and share apply (3 x 100 x 0.5)")
 	check(GameState.encounter_budget(0, [1, 1], true) == 150.0 * b.breather_share, "a breather spends breather_share of the budget")
 	check(GameState.encounter_budget(0, []) == 0.0, "no heroes, no budget")
+	b.share_by_level = [1.0, 0.5]
+	b.share_by_party_size = [1.0, 2.0]
+	check(GameState.encounter_budget(0, [1, 1]) == 300.0 and GameState.encounter_budget(0, [2, 2]) == 2 * 150 * 0.5 * 2.0 and GameState.encounter_budget(0, [1, 2]) == (75 + 150) * 2.0,
+		"share_by_level (by the lowest hero's level) and share_by_party_size multiply the budget")
+	check(GameState.encounter_budget(0, [5, 5, 5]) == 3 * 750 * 0.5 * 2.0, "levels and sizes past the tables use their last rows")
+	b.share_by_level = keep_shares[0]
+	b.share_by_party_size = keep_shares[1]
 	b.difficulty_bands = keep
 	check(b.band_for(0) == b.difficulty_bands[0] and b.band_for(100000) == b.difficulty_bands[-1], "depth bands cover every depth")
 	# validation of the encounter keys
@@ -1282,8 +1292,24 @@ func _test_encounter_budget() -> void:
 	check("xp_budget_per_character: 2: expected [low, moderate, high]" in joined and "xp_budget_per_character: 4: is not a level in an unbroken run from 1" in joined, "reports a bad or stray budget row")
 	check("difficulty: 'deadly' is not one of low, moderate, high" in joined and "the first band must start at depth 0" in joined and "does not come after the band before" in joined, "reports bad difficulty bands")
 	check(vb.xp_budget.size() == 2 and vb.xp_budget[1] == [50, 75, 100] and vb.difficulty_bands.size() == 1 and vb.band_for(9)["difficulty"] == "low", "bad rows fall back to safe values")
+	# the by-level tables (encounters at higher levels)
+	var bad2: Array[String] = []
+	var raw2 := {"encounters": {"max_cr_by_level": {"1": "1/8", "2": "1/16x", "3": "1/4", "4": "1/8", "6": 2},
+		"min_spend_by_level": {"1": 0, "2": 1.5}, "share_by_level": {"1": 0.5, "2": 9}, "leaders": {"from_level": 3, "chance": 0.5, "share": 2.0}}}
+	var vb2 := GameData.Balance.new(GameData._Reader.new(raw2, "t2.json", bad2))
+	var joined2 := "\n".join(bad2)
+	check("max_cr_by_level: 2: expected a Challenge Rating" in joined2 and "max_cr_by_level: 4: CR 1/8 is below level 3's" in joined2 and "max_cr_by_level: 6: is not a level in an unbroken run from 1" in joined2,
+		"reports a bad, dropping or stray CR cap by level")
+	check("min_spend_by_level: 2: expected a number from 0 to 1" in joined2 and "share_by_level: 2: expected a number from 0 to 4" in joined2 and "leaders: share" in joined2,
+		"reports a bad minimum spend, level share or leader share")
+	check(vb2.max_cr_by_level == [0.125, 0.125, 0.25, 0.25] and vb2.min_spend_by_level == [0.0, 0.0] and vb2.share_by_level == [0.5, 0.5],
+		"bad by-level rows fall back to the row before (%s)" % str(vb2.max_cr_by_level))
+	check(is_equal_approx(vb2.max_cr_for(0, 3), 0.25) and is_equal_approx(vb2.max_cr_for(40, 3), vb2.max_cr_base + vb2.max_cr_per_depth * 40) and is_equal_approx(vb2.max_cr_for(0, 9), 0.25),
+		"a room's CR cap is the higher of the depth's and the party level's (the last row past the table)")
 	var empty := GameData.Balance.new(GameData._Reader.new({}, "e.json", bad))
 	check(empty.xp_budget.size() == 1 and empty.difficulty_bands.size() == 1 and empty.xp_for_cr(1.0) == -1, "missing tables fall back without crashing")
+	check(empty.max_cr_by_level.is_empty() and empty.min_spend_for(5) == 0.0 and empty.share_for(5) == 1.0 and empty.share_for_size(4) == 1.0 and empty.leader_from_level == 0,
+		"without the by-level tables and leaders, depth alone decides (as before levels)")
 	# A creature whose CR the table lacks is reported (and still gets some XP).
 	var errs_before := GameData.errors.size()
 	GameData._load_monsters(GameData._Reader.new({"monsters": [{"key": "odd", "name": "Odd", "cr": 0.3, "ac": 10, "hp": "1d6", "speed": 6, "dex": 10, "attack_bonus": 0, "damage": "1d4"}]}, "m.json", GameData.errors))
