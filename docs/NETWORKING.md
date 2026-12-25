@@ -58,7 +58,7 @@ no relay or NAT punching of our own.
   beyond it can still connect and be told why it can't join. `SceneMultiplayer.server_relay`
   is off: friends talk only to the host and don't learn of each other.
 - Discovery: the host broadcasts
-  `{"proto":"emberdeep/6","version","name","port","players","max"}` once a second to
+  `{"proto":"emberdeep/7","version","name","port","players","max"}` once a second to
   `255.255.255.255:24566`; the menu listens on 24566 and lists games of the same protocol.
 - Handshake: on connecting, the client sends `_rpc_hello({name, proto, version, hero})` with
   `Net.PROTOCOL`, `application/config/version` and the hero picked in its menu,
@@ -77,7 +77,17 @@ no relay or NAT punching of our own.
 - Client → host RPCs (`any_peer`, reliable):
   - `_rpc_hello(info)`: as above; an accepted hello adds a hero of the chosen class owned by the
     sender (`GameState.add_player`, a recorded input with the clamped choice, all of it) and gets a full
-    snapshot back. Protocol `emberdeep/6` added three things. Hand-picked heroes: the hello's
+    snapshot back. Protocol `emberdeep/7` added spells (0.8.0 T2): the intents `cast`
+    (`spell`, `level`, `target` / `targets` / `point`), `long_rest`, `prepare`,
+    `end_concentration`, `break_free` and `spell_options` (a question only: the host logs the
+    options and changes nothing); the hello's `hero` may carry `cantrips`, `spellbook` and `spells`
+    (clamped by `Spellcasting.clamp_choice()`: only spells of the class's list, at most as many as
+    its level allows); casters carry `cantrips`, `prepared`, `spellbook`, `slots`,
+    `concentration`, `arcane_recovery` and `can_prepare`, and any creature `spell_effects` (and
+    `conditions`); the events `spell_cast`, `spell_hit`, `spell_effect`, `concentration`,
+    `concentration_save`, `arcane_recovery`, `long_rest`, `teleported`, `prepared`,
+    `spirit_weapon`, `condition_on` and `condition_off`. A friend casts only for their own hero,
+    on its turn, like every intent. Protocol `emberdeep/6` added three things. Hand-picked heroes: the hello's
     `hero` carries the hand-picked parts and, on heroes built from one, `choice` (the clamped
     choice: its kit and Versatile feat are read from it in play). Hero levels: each hero's `xp`,
     `action_surge` and `channel_divinity` uses and its turn's `attacks_left` and `steady_aim`; the
@@ -146,7 +156,7 @@ Windows and macOS: [TESTING.md](TESTING.md).
 1. Add **GodotSteam** (GDExtension build matching Godot 4.6; pin the version, since its
    networking APIs changed to Steam IDs in later releases).
 2. `SteamInit` at startup with the app id (480 "Spacewar" for development).
-3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/6` (`Net.PROTOCOL`). Clients: join from
+3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/7` (`Net.PROTOCOL`). Clients: join from
    the friend list / invite overlay.
 4. Create a Steam `MultiplayerPeer` (from GodotSteam) instead of ENet, and assign it to
    `multiplayer.multiplayer_peer`. Nothing else in `Net` or `GameState` changes, because all
