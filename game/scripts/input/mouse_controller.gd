@@ -429,7 +429,7 @@ func describe(actor_id: String, tile: Vector2i) -> String:
 		if GameState.mode == "combat" and m.get("awake", true) and not me.is_empty() and int(me["hp"]) > 0:
 			# the threat, before it lands (DESIGN_NOTES B3): its chance to hit the hero
 			var f := Odds.foe_hits(m, me)
-			lines.append("It hits %s on %s  ·  %s (%d-%d)" % [me["name"], Rules.percent(float(f["chance"])), f["damage"], int(f["min"]), int(f["max"])])
+			lines.append("Its %s: %s to hit %s  ·  %s (%d-%d)" % [f["with"], Rules.percent(float(f["chance"])), me["name"], f["damage"], int(f["min"]), int(f["max"])])
 	var hid := _hero_at(tile)
 	if hid != "":
 		var h: Dictionary = GameState.players[hid]
@@ -476,7 +476,11 @@ func action_text(p: Dictionary) -> String:
 		"help":
 			return "Click: steady them (a Medicine check)  ·  %s gives them a potion" % Hints.keys_for("use_item").get_slice(" ", 0)
 		"approach":
-			return "Click: walk next to it%s%s" % [moves, warn]
+			var then := ""
+			if GameState.monsters.has(str(p.get("target", ""))):
+				var o := Odds.melee(hero, str(p["target"]))   # the blow once there (as things stand now)
+				then = "\nThen the %s: %s" % [hero["weapon"], Odds.line(o).replace("\n", "  ·  ")]
+			return "Click: walk next to it%s%s%s" % [moves, then, warn]
 		"move":
 			return ("Click: walk here%s%s" % [moves, warn]) if reach > 0 else "Out of moves this turn  ·  %s ends it" % Hints.keys_for("end_turn").get_slice(" ", 0)
 		"door":

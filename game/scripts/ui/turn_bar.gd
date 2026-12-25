@@ -17,11 +17,9 @@ signal hovered(id: String)   # "" when the pointer leaves the bar
 signal picked(id: String)
 
 const CHIP_WIDTH := 66.0     # at UI scale 1.0
-const CHIP_MIN := 30.0       # narrower than this, chips overlap the panel edge: never used
 const NAME_MIN := 50.0       # narrower chips show no name
 const TOKEN := 30.0          # the token's size at UI scale 1.0
 const SLOT := 8.0            # the status-icon slot's height under the token (0.8: conditions)
-const ROUND_WIDTH := 64.0
 
 var ui_scale := 1.0
 ## The width the bar may take (the map area less its margins); set by the HUD on relayout.
@@ -135,23 +133,41 @@ func show_entries(list: Array, round_num: int) -> void:
 
 
 ## Sizes the chips to fit `max_width` (call after show_entries and on resize or scale).
+## Every chip gets the same width, up to CHIP_WIDTH; the acting and next chips at least
+## enough for their word ("now", "you", "next"), the rest share what is left. Names show
+## only when the chips are wide enough for them.
 func _layout() -> void:
 	var s := ui_scale
 	var n := maxi(1, entries.size())
-	var sep := float(row.get_theme_constant("separation"))
-	var pad := get_theme_stylebox("panel").get_minimum_size().x if get_theme_stylebox("panel") else 0.0
-	var avail := max_width - pad - ROUND_WIDTH * s - sep * n
-	var w := floorf(clampf(avail / n, CHIP_MIN * s, CHIP_WIDTH * s))
+	var sep := maxf(1.0, roundf(3.0 * s))
+	row.add_theme_constant_override("separation", int(sep))
+	var pad := get_theme_stylebox("panel").get_minimum_size().x if has_theme_stylebox("panel") else 0.0
+	round_label.custom_minimum_size = Vector2.ZERO
+	var avail := max_width - pad - round_label.get_combined_minimum_size().x - sep * n - 2.0
+	var font := round_label.get_theme_font("font")
+	var fs := round_label.get_theme_font_size("font_size")
+	var tag_w := ceilf(font.get_string_size("next", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) + 4.0
+	var tagged := 0
+	for e in entries:
+		if e["acting"] or e["next"]:
+			tagged += 1
+	var w := floorf(minf(CHIP_WIDTH * s, avail / n))
+	var w_tag := w
+	if w < tag_w and n > tagged:
+		w_tag = tag_w
+		w = floorf(minf(CHIP_WIDTH * s, (avail - tagged * tag_w) / (n - tagged)))
+	w = maxf(w, 8.0)
 	var names := w >= NAME_MIN * s
-	round_label.custom_minimum_size = Vector2(ROUND_WIDTH * s, 0)
 	for i in _chips.size():
 		var c: Dictionary = _chips[i]
 		if not c["root"].visible:
 			continue
-		c["root"].custom_minimum_size = Vector2(w, 0)   # the acting chip is lit, not wider: the row never jumps
+		var e: Dictionary = entries[i]
+		var cw := w_tag if (e["acting"] or e["next"]) else w
+		c["root"].custom_minimum_size = Vector2(cw, 0)   # the acting chip is lit, not wider: the row never jumps
 		c["name"].visible = names
-		c["name"].custom_minimum_size = Vector2(w - 4, 0)
-		var t := minf(TOKEN * s, w - 6)
+		c["name"].custom_minimum_size = Vector2(maxf(0.0, cw - 4), 0)
+		var t := maxf(6.0, minf(TOKEN * s, w - 4))
 		c["token"].custom_minimum_size = Vector2(t, t)
 		c["slot"].custom_minimum_size = Vector2(t, SLOT * s)
 	reset_size()
@@ -187,7 +203,13 @@ func _make_chip() -> Dictionary:
 	name_label.clip_text = true
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(name_label)
-	var c := {"root": root, "token": token, "name": name_label, "slot": slot, "id": ""}
+	var tag_label := Label.new()   # "now", "you", "next": kept even when names don't fit
+	tag_label.theme_type_variation = "Note"
+	tag_label.clip_text = true
+	tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(tag_label)
+	var c := {"root": root, "token": token, "name": name_label, "tag": tag_label, "slot": slot, "id": ""}
 	root.mouse_entered.connect(func(): hovered.emit(str(c["id"])))
 	root.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
@@ -205,8 +227,10 @@ func _fill(c: Dictionary, e: Dictionary) -> void:
 	var name := str(e["name"])
 	if not e["hero"]:
 		name = name.capitalize()
-	c["name"].text = tag if tag != "" else name
-	c["name"].add_theme_color_override("font_color", UiTheme.CANDLE if e["acting"] else (UiTheme.INK if e["next"] else UiTheme.MUTED))
+	c["name"].text = name
+	c["name"].add_theme_color_override("font_color", UiTheme.CANDLE if e["acting"] else (UiTheme.INK if e["hero"] else UiTheme.MUTED))
+	c["tag"].text = tag
+	c["tag"].add_theme_color_override("font_color", UiTheme.CANDLE if e["acting"] else UiTheme.INK)
 	c["root"].tooltip_text = chip_words(e)
 	var tok: _Token = c["token"]
 	tok.entry = e

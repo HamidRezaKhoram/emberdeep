@@ -28,8 +28,9 @@ static func run(main: Node, shot: Callable) -> void:
 	GameState.players[rogue]["moves_left"] = 6
 	GameState.players[rogue]["has_action"] = true
 	main._on_state_changed()
-	main._start_aim_at(str(foes[Vector2i(12, 3)]))
-	UiShots.hover(main, GameState.monsters[foes[Vector2i(12, 3)]]["pos"])
+	main._start_aim_at(str(foes[Vector2i(4, 10)]))
+	if main.aim_target() != "":
+		UiShots.hover(main, GameState.monsters[main.aim_target()]["pos"])
 	await shot.call("odds-ranged")
 	main._end_aim()
 	# back to the Fighter: a real blow through the intent, so the dice roller shows the sum
@@ -53,10 +54,12 @@ static func run(main: Node, shot: Callable) -> void:
 		UiShots.hover(main, GameState.monsters[bloodied]["pos"])
 		await shot.call("bloodied")
 	# a step away from the goblin beside the Fighter: the question first
-	if GameState.current_actor() == fighter and GameState.monsters.has(next_to):
-		main._send_move(Vector2i(-1, 0))
-		await shot.call("confirm")
-		main.fight.cancel()
+	fighter = stage(main)
+	await tree.create_timer(0.3).timeout
+	main.fight.guard.enabled = true
+	main._send_move(Vector2i(-1, 0))
+	await shot.call("confirm")
+	main.fight.cancel()
 
 
 ## The arena: heroes Mara (Fighter), Tobin (Rogue), Wren (Cleric), Iso (Wizard) and eight
@@ -71,6 +74,8 @@ static func stage(main: Node) -> String:
 			g.tiles[AT + Vector2i(x, y)] = DungeonGenerator.Tile.WALL if x < 0 or x > 19 or y < 0 or y > 11 else DungeonGenerator.Tile.FLOOR
 			g.revealed[AT + Vector2i(x, y)] = true
 	GameState.dungeon = g
+	GameState.monsters.clear()   # the delve's own creatures sleep far away: not in this picture
+	GameState.items.clear()
 	var spots := [Vector2i(5, 7), Vector2i(3, 9), Vector2i(4, 5), Vector2i(2, 7)]
 	for i in GameState.player_order.size():
 		GameState.players[GameState.player_order[i]]["pos"] = AT + spots[i]
@@ -81,9 +86,9 @@ static func stage(main: Node) -> String:
 	wren["stable"] = false
 	var mara: Dictionary = GameState.players[GameState.player_order[0]]
 	mara["hp"] = 3   # below a third: the row pulses
-	for spec in [["goblin", Vector2i(6, 7), 7, 3], ["goblin", Vector2i(9, 5), 7, 7], ["bandit", Vector2i(12, 3), 11, 5],
-			["skeleton", Vector2i(13, 8), 13, 13], ["kobold_warrior", Vector2i(10, 9), 7, 2], ["wolf", Vector2i(15, 6), 11, 11],
-			["giant_rat", Vector2i(8, 2), 7, 7], ["cultist", Vector2i(16, 9), 9, 4]]:
+	for spec in [["goblin", Vector2i(6, 7), 7, 3], ["goblin", Vector2i(8, 5), 7, 7], ["bandit", Vector2i(10, 4), 11, 5],
+			["skeleton", Vector2i(10, 8), 13, 13], ["kobold_warrior", Vector2i(4, 10), 7, 2], ["wolf", Vector2i(11, 6), 11, 11],
+			["giant_rat", Vector2i(7, 3), 7, 7], ["cultist", Vector2i(11, 9), 9, 4]]:
 		_creature(spec[0], spec[1], spec[2], spec[3])
 	GameState.mode = "combat"
 	GameState.round_num = 2
@@ -109,6 +114,7 @@ static func stage(main: Node) -> String:
 	mara["disengaged"] = false
 	GameState._rebuild_indexes()
 	main.map_view.presenter.clear()
+	main.dice_roller.clear()
 	main.controlled_id = ""
 	main.map_view.refresh()
 	main._on_state_changed()

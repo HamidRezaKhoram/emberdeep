@@ -158,6 +158,8 @@ static func is_creature_event(ev: Dictionary) -> bool:
 func hurry() -> void:
 	if busy() and (is_creature_event(_current) or (not queue.is_empty() and is_creature_event(queue[0]))):
 		_hurry = true
+		if is_creature_event(_current):
+			_dur = _t   # the one playing ends now
 
 
 ## A creature's turn is playing on screen now.

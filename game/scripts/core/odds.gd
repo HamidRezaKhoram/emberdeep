@@ -148,6 +148,8 @@ static func bonus_why(hero: Dictionary, ranged: bool) -> String:
 ## "Disadvantage: a foe within 5 ft", "70% it fails its Dexterity save". `o` is melee(),
 ## ranged() or foe_hits().
 static func line(o: Dictionary) -> String:
+	if not o.has("chance"):
+		return str(o.get("why", ""))
 	var parts := PackedStringArray()
 	if str(o.get("kind", "")) == "save":
 		parts.append("%s it fails its %s save" % [Rules.percent(float(o["chance"])), Rules.ABILITY_NAMES.get(str(o["save"]), "Dexterity")])

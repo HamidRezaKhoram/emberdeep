@@ -58,6 +58,7 @@ var reduce_motion := false
 var _clock := 0.0
 var _rows: Array = []        # reused party rows
 var _hint_id := ""
+var _hint_text := ""
 
 
 func _init() -> void:
@@ -172,6 +173,9 @@ func show_confirm(text: String) -> void:
 	confirm_panel.visible = text != ""
 	confirm_label.text = text
 	confirm_never.set_pressed_no_signal(false)
+	# the question matters more than a first-run hint: the hint waits under it (short windows
+	# at big UI scales have no room for both)
+	hint_holder.visible = _hint_text != "" and text == ""
 	_relayout()
 
 
@@ -395,10 +399,16 @@ func _make_row() -> Dictionary:
 	return {"root": root, "marker": marker, "name": name_label, "bar": bar, "stats": stats, "gear": gear}
 
 
+## How far down the map area the turn bar, banner and question reach, in pixels.
+func top_reserve() -> float:
+	return banner_holder.get_global_rect().end.y if banner_holder.is_visible_in_tree() else 0.0
+
+
 ## A first-run hint (Hints.text()), or "" to hide it.
 func show_hint(id: String, text: String) -> void:
 	_hint_id = id
-	hint_holder.visible = text != ""
+	_hint_text = text
+	hint_holder.visible = text != "" and not confirm_panel.visible
 	hint_label.text = "[color=#f0c070]Hint[/color]  %s" % text.replace("[", "[lb]") if text != "" else ""
 	_relayout()
 
@@ -413,4 +423,4 @@ func _emit_bottom_reserve() -> void:
 
 
 func hint_id() -> String:
-	return _hint_id if hint_holder.visible else ""
+	return _hint_id if hint_holder.visible or (confirm_panel.visible and _hint_text != "") else ""

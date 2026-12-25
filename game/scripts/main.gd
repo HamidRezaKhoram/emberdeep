@@ -1094,7 +1094,10 @@ func _refresh_mouse() -> void:
 		var lines: PackedStringArray = []
 		if mid != "":
 			lines.append(mouse.describe(id, mouse.hover).get_slice("\n", 0))
-		lines.append("Click: let fly" if _aim.get("targets", []).has(mid) else "Click or right-click: put the aim away")
+		if _aim.get("targets", []).has(mid):
+			lines.append("Click: let fly  ·  " + Odds.line(Odds.ranged(GameState.players[id], mid)).replace("\n", "  ·  "))
+		else:
+			lines.append("Click or right-click: put the aim away")
 		text = "\n".join(lines)
 	tooltip.area_right = get_viewport().get_visible_rect().size.x - hud.side_width
 	tooltip.avoid = map_view.tile_to_screen(GameState.players[id]["pos"])

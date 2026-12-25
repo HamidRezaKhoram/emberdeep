@@ -58,6 +58,9 @@ const CAMERA_SHARPNESS := 12.0   # higher = camera catches up faster; frame-rate
 const FLASH_MONSTER := Color(2.5, 2.5, 2.5)   # modulate above 1 brightens a sprite
 const FLASH_HERO := Color(2.2, 0.6, 0.5)
 
+## What the party sees changed (the light's seen squares): the turn bar adds foes once seen.
+signal seen_changed
+
 var presenter := Presenter.new()
 var art := AssetLibrary.new(ART_DIR)
 var focus_id := ""
@@ -113,6 +116,9 @@ var highlight_id := "":
 		highlight_id = v
 		if _tokens:
 			_tokens.queue_redraw()
+## Pixels at the top of the map area the HUD covers (the turn bar and banner: Hud.top_reserve()).
+var top_reserve := 0.0
+var _top_shown := 0.0
 ## Higher = the camera catches up faster when it moves to another creature's turn.
 const TURN_SHARPNESS := 5.0
 ## The part of the map area (each side) a followed creature may stand in without the view moving.
@@ -179,7 +185,9 @@ func _process(delta: float) -> void:
 	var follow_pos = _subject_pos(follow)
 	if follow_pos != null:
 		var target: Vector2 = follow_pos * TILE + Vector2(TILE, TILE) / 2
-		if follow == focus_id:
+		if camera.position.distance_to(target) > get_viewport_rect().size.length() / camera.zoom.x:
+			camera.position = target   # a new delve or level, a load: cut, don't fly across the map
+		elif follow == focus_id:
 			camera.position = camera.position.lerp(target, 1.0 - exp(-CAMERA_SHARPNESS * delta))
 		else:
 			# another creature's turn: move only as far as keeps it inside the middle of the
@@ -191,6 +199,9 @@ func _process(delta: float) -> void:
 		if absf(z - zoom_level) < 0.002:
 			z = zoom_level
 		camera.zoom = Vector2(z, z)
+	# the turn bar and banner over the top of the map: the hero sits in the middle of what
+	# is left (eased, so the view doesn't jump when a fight starts)
+	_top_shown = top_reserve if reduce_motion else lerpf(_top_shown, top_reserve, 1.0 - exp(-TURN_SHARPNESS * delta))
 	var base := _base_offset()
 	if presenter.shake > 0.0:
 		# view-only wobble from the clock, never from the game's dice
@@ -203,7 +214,7 @@ func _process(delta: float) -> void:
 ## Camera2D offsets are in world units, so the HUD's half width shrinks as the view zooms in.
 func _base_offset() -> Vector2:
 	var z := camera.zoom.x if camera else 1.0
-	return Vector2(hud_width / 2.0 / z, 0)
+	return Vector2(hud_width / 2.0 / z, -_top_shown / 2.0 / z)
 
 
 ## Mouse wheel: zoom in (steps > 0) or out, within ZOOM_MIN..ZOOM_MAX. View only.
@@ -292,7 +303,11 @@ func update_light(delta: float = 0.0) -> void:
 		var at = presenter.position_of(id, h["pos"])
 		if at != null:
 			lights[id] = at
+	var was: Dictionary = light.seen
 	light.update(GameState.dungeon, lights, visible_tiles(), GameData.balance.sight_tiles, delta)
+	if not is_same(was, light.seen):
+		_tokens.queue_redraw()   # a creature may have come into sight (or gone) with no state change
+		seen_changed.emit()
 
 
 ## A creature on p is drawn: it stands where the party sees, or it sleeps where it was seen.

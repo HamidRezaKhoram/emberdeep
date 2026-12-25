@@ -83,6 +83,7 @@ func _ready() -> void:
 	_test_narration_log()
 	_test_reduce_motion_setting()
 	await ReadyTests.run(self)   # credits, long-session caps, soak: tests/test_ready.gd
+	await ReadabilityTests.run(self)   # hit chance, odds, turn bar, Bloodied, enemy speed, risky moves: tests/test_readability.gd
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 

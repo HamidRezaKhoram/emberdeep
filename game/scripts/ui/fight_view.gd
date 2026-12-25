@@ -27,6 +27,9 @@ func setup(the_hud: Hud, the_map: Node2D, cfg: ConfigFile, acting_id: Callable) 
 	hud.turn_bar.hovered.connect(func(id: String): map_view.highlight_id = id)
 	hud.turn_bar.picked.connect(func(id: String): map_view.peek(id))
 	hud.confirm_answered.connect(_on_answer)
+	map_view.seen_changed.connect(func():
+		if GameState.mode == "combat":
+			refresh())
 	hud.confirm_never_toggled.connect(func(on: bool):
 		cfg.set_value("controls", "confirm_risky", not on)
 		guard.enabled = not on
@@ -75,6 +78,7 @@ func _texture_for(e: Dictionary) -> Texture2D:
 func _process(_delta: float) -> void:
 	if hud == null or not hud.visible:
 		return
+	map_view.top_reserve = hud.top_reserve()
 	var p: Presenter = map_view.presenter
 	if p.shown_actor != _shown or p.busy() != _busy:
 		_shown = p.shown_actor
