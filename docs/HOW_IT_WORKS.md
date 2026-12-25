@@ -821,7 +821,7 @@ Change controls…). Details: [INPUT.md](INPUT.md).
 |---|---|
 | Game master | who tells the story; Claude model and effort; forget the saved key; local model URL and model name |
 | Sound | Master, Music, Sound effects, Ambience, Menu sounds |
-| Display and hints | Text and HUD size (0.75x-2x); Reduce motion; Colours (Okabe-Ito default, or tuned for deuteranopia, protanopia, tritanopia); Follow turns; Show first-run hints; Show all the hints again |
+| Display and hints | Text and HUD size (0.75x-2x); Reduce motion; Show FPS (frames a second, frame time and memory in a corner of the map); Colours (Okabe-Ito default, or tuned for deuteranopia, protanopia, tritanopia); Follow turns; Show first-run hints; Show all the hints again |
 | Controls | Held move: first repeat (0.1-0.5 s) and then every (0.05-0.3 s); Click to move; Enemy turns (normal, fast, instant); Ask before a risky move; Button pictures (follow the pad, Xbox, PlayStation...); Change controls…; Open the settings folder |
 | Network | Port (UDP), default 24565 |
 

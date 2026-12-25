@@ -4,28 +4,17 @@ extends CanvasLayer
 ## builds). Commands that change the game go through GameState.handle_intent as
 ## "debug" intents, so they are recorded and replays still reproduce. See docs/DEBUG.md.
 
-const REFRESH := 0.25        # seconds between overlay updates
-const HASH_EVERY := 2.0      # the state hash is costlier; refresh it less often
-
 var map_view: Node            # for the Presenter (queue length, slow motion)
 var acting_id: Callable       # -> String, the hero commands apply to
 var reload_assets: Callable   # forgets loaded art and sound so edited files show up
-var _label := Label.new()
-var _clock := 0.0
-var _hash_clock := 0.0
-var _hash := ""
+var perf: PerfOverlay         # F1: off -> compact -> full -> off (scripts/debug/perf_overlay.gd)
 var _spawn_index := 0
 
 
 func _ready() -> void:
 	layer = 50
-	_label.position = Vector2(8, 8)
-	_label.add_theme_font_size_override("font_size", 13)
-	_label.add_theme_color_override("font_color", Color("e8f0ff"))
-	_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_label.add_theme_constant_override("outline_size", 4)
-	_label.visible = "--overlay" in OS.get_cmdline_user_args()
-	add_child(_label)
+	if perf != null and "--overlay" in OS.get_cmdline_user_args():
+		perf.set_mode(PerfOverlay.FULL)
 	GameState.debug_enabled = true
 
 
@@ -33,8 +22,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if InputBindings.player_action_for(event) != "":
 		return   # the player bound this key to a game action: theirs wins
 	if event.is_action_pressed("debug_overlay"):
-		_label.visible = not _label.visible
-		_clock = REFRESH
+		if perf != null:
+			perf.cycle()
 	elif event.is_action_pressed("debug_spawn"):
 		var keys: Array = GameData.monsters.keys()
 		run("/spawn %s" % keys[_spawn_index % keys.size()])
@@ -87,29 +76,7 @@ func run(text: String) -> bool:
 			var full := GameState.state_hash() if GameState.dice != null else "(host only)"
 			GameState.add_log("system", "[debug] state hash %s, view hash %s" % [full, GameState.view_hash()])
 		_:
-			GameState.add_log("system", "[debug] commands: /spawn <monster> [count], /heal, /clear, /doors, /slowmo, /reload, /hash. Keys: F1 overlay, F2 spawn, F3 heal, F4 clear, F7 slow motion, F8 reload, F10 the dev panel (every other dev op; docs/DEBUG.md)")
+			GameState.add_log("system", "[debug] commands: /spawn <monster> [count], /heal, /clear, /doors, /slowmo, /reload, /hash. Keys: F1 performance overlay (off, compact, full), F2 spawn, F3 heal, F4 clear, F7 slow motion, F8 reload, F10 the dev panel (every other dev op; docs/DEBUG.md)")
 	return true
 
 
-func _process(delta: float) -> void:
-	if not _label.visible:
-		return
-	_clock += delta
-	_hash_clock += delta
-	if _clock < REFRESH:
-		return
-	_clock = 0.0
-	if _hash_clock >= HASH_EVERY and GameState.dice != null:
-		_hash_clock = 0.0
-		_hash = GameState.state_hash().left(12)
-	var d: DungeonGenerator = GameState.dungeon
-	var pr: Presenter = map_view.presenter
-	_label.text = "\n".join([
-		"Emberdeep %s   %d fps   %.1f ms/frame   %.0f MB" % [ProjectSettings.get_setting("application/config/version", "?"),
-			Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
-			Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0],
-		"seed %d   rooms %d   tiles %d   doors left %d" % [GameState.world_seed, d.rooms.size() if d else 0, d.tiles.size() if d else 0, d.doors.size() if d else 0],
-		"monsters %d (awake %d)   mode %s round %d   initiative %d" % [GameState.monsters.size(), GameState._awake_ids.size(), GameState.mode, GameState.round_num, GameState.initiative.size()],
-		"events %d   queued %d   speed x%.2f   inputs recorded %d" % [GameState.event_seq, pr.queue.size(), pr.time_scale, GameState.recording.get("inputs", []).size()],
-		"data errors %d   hash %s" % [GameData.errors.size(), _hash],
-	])

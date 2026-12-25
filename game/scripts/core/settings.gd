@@ -28,6 +28,7 @@ const DEFAULTS := {
 		"reduce_motion": false,         # no screen shake, tumbling dice, flicker or typed-out text
 		"colours": "default",           # hero colours: default (Okabe-Ito), deuteranopia, protanopia, tritanopia
 		"follow_turns": true,           # in a fight the view eases to whoever acts
+		"show_fps": false,              # the compact performance readout (FPS, frame ms, MB) in a corner of the map
 	},
 	"hints": {                          # first-run hints (game/scripts/ui/hints.gd): each is shown until done once
 		"enabled": true,
@@ -73,6 +74,12 @@ static func reduce_motion(cfg: ConfigFile) -> bool:
 ## In a fight the camera follows whoever acts (Settings > Display > Follow turns).
 static func follow_turns(cfg: ConfigFile) -> bool:
 	return bool(cfg.get_value("ui", "follow_turns", true))
+
+
+## Settings > Display > Show FPS: the performance overlay's compact readout (PerfOverlay),
+## in every build.
+static func show_fps(cfg: ConfigFile) -> bool:
+	return bool(cfg.get_value("ui", "show_fps", false))
 
 
 ## How creatures' turns play back: "normal", "fast" or "instant" (anything else: normal).

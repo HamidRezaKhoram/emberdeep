@@ -85,6 +85,7 @@ var _thread: Thread
 var inputs_out: TextEdit
 var hash_label: Label
 var replay_label: Label
+var perf_label: Label   # "Copy numbers": what was copied
 
 ## View-only switches the dev mode reads (DevMode draws and drives them).
 var fog_off := false
@@ -772,18 +773,34 @@ func _build_record(p: VBoxContainer) -> void:
 	inputs_out = _text_box(p, 300)
 	_section(p, "Debug tools")
 	r = _row(p)
-	_btn(r, "Stats overlay (F1)", func(): _tool("overlay"))
+	_btn(r, "Performance overlay (F1)", func(): _tool("overlay"))
+	_btn(r, "Copy numbers", copy_numbers)
 	_btn(r, "Slow motion (F7)", func(): _tool("/slowmo"))
+	perf_label = note(p, "")
 	_btn(p, "Reload data, art and sound (F8)", func(): _tool("/reload"))
 
 
-## The older debug tools (DebugTools: F1 overlay, F7, F8), from the panel.
+## Every number of the performance overlay (PerfCounters.snapshot()) as text, on the
+## clipboard; returns the text. View only.
+func copy_numbers() -> String:
+	var counters := get_node_or_null("/root/PerfCounters")
+	if counters == null:
+		perf_label.text = "No performance counters."
+		return ""
+	var text := PerfOverlay.as_text(counters.snapshot())
+	DisplayServer.clipboard_set(text)
+	perf_label.text = "Copied %d lines of numbers to the clipboard." % text.strip_edges().split("\n").size()
+	return text
+
+
+## The older debug tools (F1: the performance overlay's next step, F7, F8), from the panel.
 func _tool(what: String) -> void:
+	if what == "overlay":
+		if main != null and main.get("perf") != null:
+			main.perf.cycle()
+		return
 	if main == null or main.debug == null:
 		return
-	if what == "overlay":
-		main.debug._label.visible = not main.debug._label.visible
-		main.debug._clock = DebugTools.REFRESH
 	else:
 		main.debug.run(what)
 		if what == "/reload":

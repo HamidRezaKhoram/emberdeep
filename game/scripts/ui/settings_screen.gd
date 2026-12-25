@@ -5,7 +5,7 @@ extends UiScreen
 ## takes effect at once (volumes, UI scale, move repeat); main.gd saves the file when
 ## the screen closes. Sections: Game master (provider, Claude model and effort, local
 ## URL and model, where your key comes from, what leaves this computer), Sound,
-## Display & hints (UI scale, reduce motion, colours, hints), Controls (move repeat, click to move,
+## Display & hints (UI scale, reduce motion, Show FPS, colours, hints), Controls (move repeat, click to move,
 ## button pictures, and "Change controls", the rebinding screen: rebind_screen.gd), Network.
 ## A saved API key is never shown.
 
@@ -48,6 +48,7 @@ var volume_sliders := {}   # key -> HSlider
 var scale_slider: HSlider
 var hints_check: CheckBox
 var reduce_motion_check: CheckBox
+var show_fps_check: CheckBox
 var hints_reset_button: Button
 var repeat_delay_slider: HSlider
 var repeat_interval_slider: HSlider
@@ -269,6 +270,11 @@ func _build_display(content: Control) -> void:
 	reduce_motion_check.toggled.connect(func(on: bool): _put("ui", "reduce_motion", on))
 	box.add_child(reduce_motion_check)
 	note(box, "No screen shake, nudges or torch flicker; dice land at once; the story appears whole.")
+	show_fps_check = CheckBox.new()
+	show_fps_check.text = "Show FPS"
+	show_fps_check.toggled.connect(func(on: bool): _put("ui", "show_fps", on))
+	box.add_child(show_fps_check)
+	note(box, "Frames a second, the time a frame takes and the memory the game uses, small in a corner of the map.")
 	colours_option = _row(box, "Colours", OptionButton.new())
 	for m in Palette.MODES:
 		colours_option.add_item(m[1])
@@ -425,6 +431,7 @@ func _load_values() -> void:
 	scale_slider.value = Settings.ui_scale(cfg)
 	hints_check.button_pressed = Hints.new(cfg).enabled()
 	reduce_motion_check.button_pressed = Settings.reduce_motion(cfg)
+	show_fps_check.button_pressed = Settings.show_fps(cfg)
 	repeat_delay_slider.value = float(cfg.get_value("controls", "move_repeat_delay"))
 	repeat_interval_slider.value = float(cfg.get_value("controls", "move_repeat_interval"))
 	click_to_move_check.button_pressed = bool(cfg.get_value("controls", "click_to_move", true))
