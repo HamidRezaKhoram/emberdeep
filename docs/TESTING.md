@@ -20,7 +20,7 @@
 | `scripts/sound-census.sh` | bots play seeded games and rank the sounds each event would play, most heard first (`--seeds=5 --sizes=2,3,4 --top=10`; [ASSETS.md](ASSETS.md#stand-in-sounds)) | ~17 s |
 | `scripts/fetch-standins.py --self-test` | the stand-in sound pipeline (licence checks, ffmpeg conversion, levelling, manifest, the owner's files left alone) on fake packs, no network | ~6 s |
 | `scripts/net-test.sh` | headless host + 2 bot friends on 127.0.0.1 (Ann plays by mouse: click-to-move over the network) agree over 2 delves; wrong version refused; friends back in the menu when the host quits; the payload bytes the host counts out to each friend equal that friend's count in, exactly (and back), snapshot sizes and their average printed ([PERFORMANCE.md](PERFORMANCE.md#the-counters-perfcounters-081)) | ~25 s |
-| `scripts/net-scenarios.sh` | party of 6, a friend crashing on their turn and coming back, joining mid-fight, a cheating client; host replays reproduce | ~95 s |
+| `scripts/net-scenarios.sh` | party of 6, a friend crashing on their turn and coming back, joining mid-fight, a cheating client, looks (0.9.0: a friend's own looks on every peer, three hellos with bad looks refused); host replays reproduce | ~95 s |
 | `--ui-shots=DIR` ([DEBUG.md](DEBUG.md)) | not a test: a picture of every screen at a window size and UI scale, to look at by eye | ~10 s |
 | `--dev --dev-shots=DIR` ([DEBUG.md](DEBUG.md#dev-mode-see-every-feature-without-playing)) | not a test: a picture of every dev panel tab, gallery page and gallery effect (83), to look at by eye | ~40 s |
 | `emberdeep.x86_64 -- --dev --dev-probe` (a release export) | prints `DEV=off`: the dev mode isn't reachable in a release build (CI's build job) | ~1 s |
@@ -143,6 +143,12 @@ game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, 
 
 - Each party size plays every class mix: each class leads once and the others follow in file
   order, as hot-seat companions do (Fighter+Rogue, Rogue+Cleric, Cleric+Wizard, Wizard+Fighter for 2).
+- **The species mix** (0.9.0): each hero has its class's suggested build, and its species rotates
+  over all seven (`Playtest.bot_choice()`: hero *i* of seed *s* is species (*s* + *i*) in file order),
+  so the Gnome, Goliath and Orc play every class across the seeds; `--species=suggested` gives each
+  class its own species, as 0.8.0's bots did. "Species (0.9.0)" under the table counts the heroes by
+  species and the traits at work (`species_trait` events). Seeds 1-25, parties of 2-4, survive 8
+  rooms: 0.8.0's species 88 / 99 / 100 %, the 0.9.0 mix 86 / 98 / 100 % (within 3 points).
 - **sensible** plays like a careful human: the party walks together and gathers before a door,
   which the sturdiest hero (Armor Class, then HP) opens; it fights only what is awake. On a hero's
   turn it takes the bonus action it needs (a potion to a dying ally next to it, a drink below
@@ -240,6 +246,7 @@ snapshots. That makes the checks above cheap:
 | big party, many sessions | `net-scenarios.sh party`: 2 hot-seat heroes + 4 friends = 6, three delves; a 7th is refused | agreement each delve; "The party is full (6 of 6 heroes)." |
 | chaos: crash on your turn, rejoin | `net-scenarios.sh drop`: the friend's bot kills its own process (`--drop-on-turn=crash`) on its turn in a fight | the host notices within 15 s, the turn passes to someone still there, play goes on (the host's bot waits out the friend's turn with `--await-drop` instead of spending its steps, and must have 50 or more left); the friend rejoins with a fresh, full-health hero; agreement; replay |
 | join in progress | `net-scenarios.sh late`: the host holds its first fight (`--hold-combat-for=1`) until a friend joins | the friend's hero is in the initiative; agreement; replay |
+| looks (0.9.0) | `net-scenarios.sh looks`: Ann joins as an Orc with looks of their own (`--looks=JSON`); Eve, Mal and Xan send hellos whose looks name an unknown skin, carry none, or add a part (`--bad-looks=unknown|missing|extra`) | the host builds Ann with exactly those looks, every peer prints the same `looks=` and `tokens=` (the hash of the dolls it draws); each bad hello is refused with a reason about looks and gets no hero; replay |
 | adversarial client | `net-scenarios.sh spam`: a friend (`--spam`) sends ~4000 bad intents (other heroes, out of turn, malformed, debug ops, unknown types) and host-only RPCs (a fake snapshot, a refusal, a second hello, a non-Dictionary intent) | `--replay=file --spam-check` steps the recording and proves that no tagged intent the rules must refuse changed the state hash; the party has no extra hero; Godot refused the host-only RPCs |
 | bad networks | `scripts/net-soak.sh`: all of the above with `tc netem` on the game port (80 ms ±20 ms, 2 % loss, 0.5 % reordering per packet); `iptables` loss only where netem is missing | same assertions, waits doubled (`NET_SCALE=2`) |
 | fast in-process layer | `run-tests.sh`: ownership, turn order, leaving on your turn, joining mid-fight, every spam intent against the rules, replays | |

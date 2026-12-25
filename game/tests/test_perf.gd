@@ -129,7 +129,10 @@ static func _test_numbers_match(t: Node) -> void:
 	var bad: Array = []
 	for path in o.shown:
 		var e: Dictionary = o.shown[path]
-		if e["text"] != PerfOverlay.fmt(PerfOverlay.value_at(s, path), e["kind"]):
+		# static memory is live (below): the overlay's read and this snapshot are two reads with
+		# allocations between, so their text may round apart; it is checked within 1 MB instead
+		var live: bool = path in ["mem_static_mb", "mem_static_peak_mb"]
+		if not live and e["text"] != PerfOverlay.fmt(PerfOverlay.value_at(s, path), e["kind"]):
 			bad.append("%s shows %s, snapshot %s" % [path, e["text"], str(PerfOverlay.value_at(s, path))])
 		if not str(e["piece"]) in screen:
 			bad.append("%s: '%s' not on screen" % [path, e["piece"]])

@@ -58,7 +58,7 @@ no relay or NAT punching of our own.
   beyond it can still connect and be told why it can't join. `SceneMultiplayer.server_relay`
   is off: friends talk only to the host and don't learn of each other.
 - Discovery: the host broadcasts
-  `{"proto":"emberdeep/7","version","name","port","players","max"}` once a second to
+  `{"proto":"emberdeep/8","version","name","port","players","max"}` once a second to
   `255.255.255.255:24566`; the menu listens on 24566 and lists games of the same protocol.
 - Handshake: on connecting, the client sends `_rpc_hello({name, proto, version, hero})` with
   `Net.PROTOCOL`, `application/config/version` and the hero picked in its menu,
@@ -69,15 +69,22 @@ no relay or NAT punching of our own.
   to the default class and its suggestions, and checks each hand-picked part against the SRD
   rules on its own, dropping one that breaks them (an 18 by point buy, a fifth Rogue skill, a
   kit the class lacks) so that part falls back to the suggested build (`Character.choice()`):
-  a hostile hello can't build an odd hero. The host checks protocol, version and party
-  size (`Net.hello_problem()`). On a mismatch it sends `_rpc_rejected(reason)` and hangs up
+  a hostile hello can't build an odd hero. The hero's **looks** (0.9.0: `hero.looks`, `{skin,
+  hair, hair_style, beard, mark, cloak, height}`, [DATA.md](DATA.md#looks)) are the one part that is
+  refused rather than clamped: every part must be there and name a known id of
+  `data/rules/looks.json`, nothing else (`GameState.join_problem()`, `Looks.problem()`), since only
+  a client that is not this game sends anything else (`net-scenarios.sh looks`). The host checks
+  protocol, version, party size and the looks (`Net.hello_problem()`). On a mismatch it sends `_rpc_rejected(reason)` and hangs up
   0.5 s later so the message arrives; the client shows the reason. An older copy that sends a
   bare name gets "Your copy of Emberdeep is older than the host's". **Bump `PROTOCOL`** whenever
   RPCs, the snapshot or the intent shapes change.
 - Client → host RPCs (`any_peer`, reliable):
   - `_rpc_hello(info)`: as above; an accepted hello adds a hero of the chosen class owned by the
     sender (`GameState.add_player`, a recorded input with the clamped choice, all of it) and gets a full
-    snapshot back. Protocol `emberdeep/7` (0.8.0 T1) added conditions and damage types: any hero
+    snapshot back. Protocol `emberdeep/8` (0.9.0 T5) added species and looks: the hello's hero
+    must carry `looks` (refused otherwise, above) and may carry a Goliath's `ancestry`; heroes in
+    snapshots carry `looks`, and the new species' `ancestry_used`, `rush_used`,
+    `relentless_used`, `temp_hp`; the event `species_trait`. Protocol `emberdeep/7` (0.8.0 T1) added conditions and damage types: any hero
     or creature in a snapshot may carry `conditions` (`[{id, source: {id, name}, duration}]`,
     [ARCHITECTURE.md](ARCHITECTURE.md#conditions)), each hero `save_proficiencies`, `damage_type`
     and (a Dwarf) `resistances`, a creature's `ranged` its `damage_type`; the events
@@ -178,7 +185,7 @@ Windows and macOS: [TESTING.md](TESTING.md).
 1. Add **GodotSteam** (GDExtension build matching Godot 4.6; pin the version, since its
    networking APIs changed to Steam IDs in later releases).
 2. `SteamInit` at startup with the app id (480 "Spacewar" for development).
-3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/7` (`Net.PROTOCOL`). Clients: join from
+3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/8` (`Net.PROTOCOL`). Clients: join from
    the friend list / invite overlay.
 4. Create a Steam `MultiplayerPeer` (from GodotSteam) instead of ENet, and assign it to
    `multiplayer.multiplayer_peer`. Nothing else in `Net` or `GameState` changes, because all

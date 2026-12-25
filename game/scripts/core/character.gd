@@ -26,7 +26,8 @@ const TURN_DEFAULTS := {"has_bonus_action": true, "has_reaction": true, "disenga
 ## style (a Fighter's Fighting Style) and order (a Cleric's Divine Order; absent: the class's default);
 ## cantrips, spellbook (Wizard), spells (level 1 spells prepared): Spellcasting.clamp_choice().
 const CUSTOM_KEYS := ["method", "scores", "increase", "skills", "species_skills", "feat", "feat_skills", "expertise", "equipment",
-	"style", "order", "cantrips", "spellbook", "spells"]   # the last three: a caster's spells (Spellcasting.clamp_choice)
+	"style", "order", "cantrips", "spellbook", "spells",   # the last three: a caster's spells (Spellcasting.clamp_choice)
+	"ancestry"]   # a Goliath's Giant Ancestry (SpeciesTraits.clamp_choice; 0.9.0)
 const METHODS := ["array", "pointbuy"]
 ## How many entries of a list in a choice are looked at (hellos are untrusted).
 const MAX_LIST := 32
@@ -39,7 +40,8 @@ const MAX_LIST := 32
 ## when it breaks a rule, so build() falls back to the suggested build for that part
 ## alone. A choice with none of them is exactly {class, species, background}, as
 ## before hand-picking (replays, saves and hellos from then build the same heroes).
-## choice(choice(x)) == choice(x).
+## `looks` (0.9.0) is kept when every part is known (Looks.problem()), else dropped: the hero
+## then gets its default looks. choice(choice(x)) == choice(x).
 static func choice(raw: Variant) -> Dictionary:
 	GameData.ensure_loaded()
 	var d: Dictionary = raw if typeof(raw) == TYPE_DICTIONARY else {}
@@ -58,6 +60,8 @@ static func choice(raw: Variant) -> Dictionary:
 		if d.has(k):
 			_clamp_custom(d, out)
 			break
+	if d.has("looks") and Looks.problem(d["looks"]) == "":
+		out["looks"] = (d["looks"] as Dictionary).duplicate()   # 0.9.0: cosmetic; kept whole or not at all (GameState.add_player fills it)
 	return out
 
 
@@ -118,7 +122,9 @@ static func build(raw_choice: Variant) -> Dictionary:
 	hero.merge(defenses({"class_id": cls.id, "species": sp.id, "choice": ch}))
 	if is_custom(ch):
 		hero["choice"] = ch   # what feats and kit read in play; left out for a suggested build (older hashes stay)
+		hero["choice"].erase("looks")   # the hero carries them as `looks` (GameState.add_player)
 	hero.merge(Spellcasting.initial_state(cls.id, ch))   # a caster's cantrips, prepared spells, slots (0.8.0)
+	hero.merge(SpeciesTraits.initial_state(sp.id))   # Giant Ancestry, Adrenaline Rush, Relentless Endurance uses (0.9.0)
 	return hero
 
 
@@ -392,6 +398,7 @@ static func upgrade_hero(h: Dictionary) -> void:
 	upgrade_hero_levels(h)
 	upgrade_hero_defenses(h)
 	Spellcasting.upgrade_hero(h)   # format 11 and older: a caster's spells and full slots
+	h["looks"] = Looks.clamped(h.get("looks"), str(h.get("name", "")), str(h.get("species", "")))   # format 12 and older: none yet
 
 # --- Fighting Styles, Divine Orders, Weapon Mastery, sizes (0.8.0 T3; docs/DATA.md) ------
 
@@ -920,6 +927,7 @@ static func _clamp_custom(d: Dictionary, out: Dictionary) -> void:
 		if not ex.is_empty():
 			out["expertise"] = ex
 	Spellcasting.clamp_choice(d, out)
+	SpeciesTraits.clamp_choice(d, out)
 
 
 ## Six whole scores {str..cha}: a permutation of the standard array ("array"), or

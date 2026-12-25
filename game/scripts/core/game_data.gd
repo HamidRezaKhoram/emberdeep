@@ -18,8 +18,9 @@ const SPELLS_PATH := "res://data/srd/spells.json"
 const TRAPS_PATH := "res://data/srd/traps.json"
 const CONDITIONS_PATH := "res://data/rules/conditions.json"
 const STORYTELLER_PATH := "res://data/rules/storyteller.json"   # Storyteller: event lines, sounds, Heroic Inspiration
+const LOOKS_PATH := "res://data/rules/looks.json"   # Looks: skin, hair, marks, cloaks, heights (0.9.0; cosmetic)
 const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH, TRAPS_PATH, CONDITIONS_PATH,
-	STORYTELLER_PATH]
+	STORYTELLER_PATH, LOOKS_PATH]
 ## One file per setting ("world"): <id>.json (docs/settings/README.md). Every file here is read.
 const SETTINGS_DIR := "res://data/settings/"
 
@@ -96,6 +97,7 @@ static func load_all() -> Array[String]:
 	_load_heroes(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors))
 	levels = LevelRules.new(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors).child("levels"))
 	tricks = TrickRules.new(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors))   # 0.8.0 T3: after the classes and species
+	Looks.load_from(_Reader.new(raw[LOOKS_PATH], LOOKS_PATH, errors))   # 0.9.0 T5: after the species (their own skin tones)
 	_load_items(_Reader.new(raw[ITEMS_PATH], ITEMS_PATH, errors))
 	_load_monsters(_Reader.new(raw[MONSTERS_PATH], MONSTERS_PATH, errors))
 	_load_instincts(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))
@@ -1427,9 +1429,49 @@ class SpeciesSpec:
 	var resistances: Array[String] = []      # damage types (Dwarven Resilience)
 	var save_advantage: Array[String] = []   # conditions: Advantage on saves to avoid or end them (Dwarven Resilience, Brave)
 	var resourceful := false                 # Heroic Inspiration on every Long Rest (the Human's Resourceful; 0.8.0)
+	# 0.9.0 T5 (SpeciesTraits, scripts/core/species_traits.gd; docs/DATA.md, Species):
+	var save_advantage_abilities: Array[String] = []   # Gnomish Cunning: Advantage on these saving throws
+	var powerful_build := false              # Goliath: Advantage on checks to end the Grappled condition
+	var ancestries: Dictionary = {}          # Goliath Giant Ancestry: id -> {name, played, dice?, type?, min_share?, max_size?}
+	var ancestry_default := ""               # the boon a hero has unless the choice's `ancestry` picks another
+	var adrenaline_rush := false             # Orc: Dash as a Bonus Action with Temporary Hit Points
+	var relentless_hp := 0                   # Orc Relentless Endurance: drop to this many HP instead of 0 (0: none)
+	var traits: Array = []                   # every SRD trait: [{id, name, played, _srd}] (the sheet, the creator, tests)
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "Folk")
+		save_advantage_abilities = r.abilities("save_advantage_abilities")
+		powerful_build = r.bool_("powerful_build", false) if r.data.has("powerful_build") else false
+		adrenaline_rush = r.data.has("adrenaline_rush")
+		if r.data.has("relentless_endurance"):
+			relentless_hp = r.child("relentless_endurance").int_("hp", 1, 1, 5)
+		if r.data.has("giant_ancestry"):
+			var ga := r.child("giant_ancestry")
+			var ch := ga.child("choices")
+			for id in ch.keys():
+				var c := ch.child(id)
+				var spec := {"id": id, "name": c.str_("name", str(id).capitalize()), "played": c.bool_("played", false), "rule": str(c.data.get("_srd", ""))}
+				if c.data.has("dice"):
+					spec["dice"] = c.dice("dice", "1d6")
+				if c.data.has("type"):
+					spec["type"] = c.damage_type("type", "")
+				if c.data.has("min_share"):
+					spec["min_share"] = c.float_("min_share", 0.25, 0.0, 1.0)
+				if c.data.has("max_size"):
+					spec["max_size"] = c.str_("max_size", "large")
+				ancestries[id] = spec
+			ancestry_default = ga.str_("default", "")
+			if not ancestries.has(ancestry_default) or not ancestries[ancestry_default]["played"]:
+				ga.fail("default", "'%s' is not a played choice" % ancestry_default)
+				ancestry_default = ""
+				for id in ancestries:
+					if ancestries[id]["played"] and ancestry_default == "":
+						ancestry_default = id
+		for t in r.array("traits") if r.data.has("traits") else []:
+			if typeof(t) != TYPE_DICTIONARY or typeof(t.get("id")) != TYPE_STRING or typeof(t.get("name")) != TYPE_STRING or typeof(t.get("played")) != TYPE_BOOL:
+				r.fail("traits", "each trait is {id, name, played: true|false}")
+				continue
+			traits.append({"id": str(t["id"]), "name": str(t["name"]), "played": bool(t["played"]), "rule": str(t.get("_srd", ""))})
 		resistances = r.damage_types("resistances")
 		save_advantage = r.condition_ids("save_advantage")
 		resourceful = r.bool_("resourceful", false) if r.data.has("resourceful") else false

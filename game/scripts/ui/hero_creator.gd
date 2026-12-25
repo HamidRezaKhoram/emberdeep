@@ -17,7 +17,9 @@ extends UiScreen
 ## clamp a friend's hello gets, and the widgets are then set from what it kept: what
 ## you see is always what you get. Anything left on "picked for you" is the suggested
 ## build's pick. Done hands the choice back (`done`); Back and Esc (or B) drop the edits
-## (`closed`); "Quick build" hands back {class, species, background} alone.
+## (`closed`); "Quick build" hands back {class, species, background} alone. The looks
+## (0.9.0: LooksPicker, the "Looks" card) ride along in what Done and Quick build hand back
+## (`looks`); `current` holds the rules' choice only.
 
 signal done(choice: Dictionary)
 signal closed
@@ -56,6 +58,9 @@ var calling_key := ""   # "style", "order" or ""
 var spells_card: Control                 # a Cleric's or Wizard's spells (0.8.0); hidden for others
 var spells_box: VBoxContainer
 var spell_checks := {"cantrips": {}, "spellbook": {}, "spells": {}}   # part -> spell id -> CheckBox
+var looks_picker: LooksPicker           # 0.9.0 T5: how the hero looks (T4 moves it to the Looks step)
+var ancestry_box: VBoxContainer          # a Goliath's Giant Ancestry (hidden for other species)
+var ancestry_option: OptionButton
 var preview_label: Label
 var quick_button: Button
 var back_button: Button
@@ -90,6 +95,7 @@ func _init() -> void:
 	flow = HFlowContainer.new()
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(flow)
+	_build_looks(flow)
 	_build_scores(flow)
 	_build_skills(flow)
 	_build_spells(flow)
@@ -127,6 +133,21 @@ func _option(parent: Control) -> OptionButton:
 	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(o)
 	return o
+
+
+## 0.9.0 T5: the looks picker (LooksPicker) in a card of its own, and the species' choice
+## (a Goliath's Giant Ancestry) under it.
+func _build_looks(parent: Control) -> void:
+	var box := _card(parent, "Looks")
+	box.get_parent().custom_minimum_size.x = 0
+	looks_picker = LooksPicker.new()
+	box.add_child(looks_picker)
+	ui_scale_changed.connect(looks_picker.set_ui_scale)
+	ancestry_box = VBoxContainer.new()
+	box.add_child(ancestry_box)
+	label(ancestry_box, "Giant Ancestry (Goliath)")
+	ancestry_option = _option(ancestry_box)
+	ancestry_option.item_selected.connect(func(_i): _changed())
 
 
 func _build_scores(parent: Control) -> void:
@@ -254,6 +275,14 @@ func _rebuild_for(ch: Dictionary) -> void:
 			feat_option.add_item(GameData.feats[f].name + (" (suggested)" if f == sp.feat else ""))
 			feat_option.set_item_metadata(feat_option.item_count - 1, f)
 		feat_option.item_selected.connect(func(_i): _changed())
+	looks_picker.set_hero(str(ch["species"]), str(ch["class"]), 0, "")
+	ancestry_option.clear()
+	for id in SpeciesTraits.ancestry_choices(str(ch["species"])):
+		var a: Dictionary = sp.ancestries[id]
+		ancestry_option.add_item("%s%s" % [a["name"], " (suggested)" if id == sp.ancestry_default else ""])
+		ancestry_option.set_item_metadata(ancestry_option.item_count - 1, id)
+		ancestry_option.set_item_tooltip(ancestry_option.item_count - 1, str(a.get("rule", "")))
+	ancestry_box.visible = ancestry_option.item_count > 0
 	feat_skill_pickers = []
 	_rebuild_feat_skills(ch)
 	_rebuild_spells(ch)
@@ -323,6 +352,7 @@ func _pickers(box: VBoxContainer, title: String, count: int) -> Array:
 func open(choice: Dictionary) -> void:
 	current = Character.choice(choice)
 	_rebuild_for(current)
+	looks_picker.set_looks(choice.get("looks"))   # 0.9.0: unknown parts take the defaults; kept beside `current`
 	heading.text = "Make your hero"
 	_sync()
 	visible = true
@@ -340,12 +370,13 @@ func close() -> void:
 
 func _done() -> void:
 	visible = false
-	done.emit(current.duplicate(true))
+	done.emit(current.duplicate(true).merged({"looks": looks_picker.get_looks()}, true))   # the build and the looks
 
 
 func _quick() -> void:
 	visible = false
-	done.emit({"class": current["class"], "species": current["species"], "background": current["background"]})
+	done.emit({"class": current["class"], "species": current["species"], "background": current["background"],
+		"looks": looks_picker.get_looks()})   # the build is suggested again; the looks stay
 
 
 func _scroll_to_top() -> void:
@@ -442,6 +473,8 @@ func _changed() -> void:
 		raw["equipment"] = equipment_option.get_item_metadata(equipment_option.selected)
 	if calling_key != "" and calling_option.selected >= 0:
 		raw[calling_key] = calling_option.get_item_metadata(calling_option.selected)
+	if ancestry_box.visible and ancestry_option.selected >= 0:
+		raw["ancestry"] = ancestry_option.get_item_metadata(ancestry_option.selected)
 	for part in spell_checks:
 		var ids: Array = []
 		for id in spell_checks[part]:
@@ -558,6 +591,11 @@ func _sync() -> void:
 		for i in calling_option.item_count:
 			if str(calling_option.get_item_metadata(i)) == picked:
 				calling_option.select(i)
+	if ancestry_box.visible:
+		var a := SpeciesTraits.ancestry_of(ch)
+		for i in ancestry_option.item_count:
+			if str(ancestry_option.get_item_metadata(i)) == a:
+				ancestry_option.select(i)
 	_sync_spells(b)
 	preview_label.text = preview(ch)
 	# the header keeps the key numbers in view while the cards scroll
@@ -654,4 +692,7 @@ static func preview(ch: Dictionary) -> String:
 	if b.has("slots"):
 		lines.append("Spells (%d slots, DC %d, %+d): %s" % [int(b["slots"][0]), Spellcasting.save_dc(b), Spellcasting.attack_bonus(b),
 			", ".join(Spellcasting.known(b).map(func(id): return GameData.spell(id).name))])
+	var traits := SpeciesTraits.traits_line(ch)   # 0.9.0: what the species gives, played or listed
+	if traits != "":
+		lines.append(traits)
 	return "\n".join(lines)

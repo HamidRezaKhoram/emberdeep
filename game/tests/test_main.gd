@@ -74,6 +74,8 @@ func _ready() -> void:
 	SpellTests.run(self)   # spells, slots, Concentration, long rests, Arcane Recovery (0.8.0 T2): tests/test_spells.gd
 	StoryTests.run(self)   # Heroic Inspiration, the GM's inspire, world lines, STATE, sounds (0.8.0 T5): tests/test_story.gd
 	IntentTests.run(self)   # intent preview and icons, the honesty check (0.9.0 T3): tests/test_intents.gd
+	SpeciesTests.run(self)   # the Gnome, Goliath and Orc, Temporary Hit Points, folk lines, the bots' mix (0.9.0 T5): tests/test_species.gd
+	await LooksTests.run(self)   # looks: data, hello checks, saves, replays, the paper doll, the picker (0.9.0 T5): tests/test_looks.gd
 	IntegrationTests.run(self)   # the 0.8.0 tracks together (conditions, spells, traits, the spell UI, the storyteller): tests/test_integration.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd
@@ -2008,8 +2010,8 @@ func _test_net_addresses() -> void:
 
 
 func _test_net_handshake() -> void:
-	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0"}
-	check(Net.PROTOCOL == "emberdeep/7", "protocol is emberdeep/7 (0.8.0: conditions, save proficiencies, damage types; creature traits and class features; spells)")
+	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0", "hero": {"class": "fighter", "looks": Looks.default_for("Ann", "human")}}
+	check(Net.PROTOCOL == "emberdeep/8", "protocol is emberdeep/8 (0.9.0: species and looks; the hello's hero carries looks)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2055,7 +2057,10 @@ func _test_party_restart() -> void:
 	check(start["kind"] == "new" and start["heroes"] == ["Hal", "Companion 2"], "the host's heroes start the recording")
 	var joins: Array = GameState.recording["inputs"].filter(func(op): return op[0] == "join")
 	check(joins.size() == 2 and joins[0].slice(0, 3) == ["join", "Ann", 101] and joins[1].slice(0, 3) == ["join", "Bob", 202], "friends rejoin as recorded inputs")
-	check(joins[0][3] == Character.choice({}), "a rejoin records the friend's class, species and background")
+	var rejoin: Dictionary = joins[0][3].duplicate()
+	check(rejoin.get("looks") == Looks.default_for("Ann", str(rejoin["species"])), "a rejoin keeps the friend's looks (0.9.0)")
+	rejoin.erase("looks")
+	check(rejoin == Character.choice({}), "a rejoin records the friend's class, species and background")
 	var rec := GameState.recording.duplicate(true)
 	rec["final_hash"] = GameState.state_hash()
 	check(Replay.run(rec)["matches"], "a restarted online game replays exactly")
@@ -2309,7 +2314,10 @@ func _test_character_party_and_replay() -> void:
 	for id in GameState.player_order:
 		GameState.players[id]["dead"] = true
 	var restart := GameState.party_for_restart([9])
-	check(restart[3]["choice"] == {"class": "cleric", "species": "dwarf", "background": "acolyte"} and restart[0]["choice"]["class"] == "wizard", "a new delve keeps each hero's class and origin")
+	var late_choice: Dictionary = restart[3]["choice"].duplicate()
+	check(late_choice.get("looks") == GameState.players[GameState.player_order[3]]["looks"], "a new delve keeps each hero's looks (0.9.0)")
+	late_choice.erase("looks")
+	check(late_choice == {"class": "cleric", "species": "dwarf", "background": "acolyte"} and restart[0]["choice"]["class"] == "wizard", "a new delve keeps each hero's class and origin")
 	GameState.new_game_with_party(5, restart)
 	got = GameState.player_order.map(func(id): return GameState.players[id]["class"])
 	check(got == ["Wizard", "Fighter", "Rogue", "Cleric"], "restarted party has the same classes (%s)" % str(got))
@@ -2329,7 +2337,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 12, "save format 12 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11) and spells (12)")
+	check(SaveGame.FORMAT == 13, "save format 13 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11), spells (12) and looks (13)")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

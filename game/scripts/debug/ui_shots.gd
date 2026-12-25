@@ -23,6 +23,8 @@ extends RefCounted
 ##   0.9.0 T3 (scripts/debug/intent_shots.gd): intents (the foes' intent icons and a short
 ##   tooltip), tooltip-keyword (the long tooltip, its keywords and their rules)
 ##   (`--ui-shots-only=intents`: just these)
+##   0.9.0 T5 (scripts/debug/looks_shots.gd): creator-looks, party-looks, looks-gallery,
+##   sheet-looks (`--ui-shots-only=looks`: just these)
 ##   0.8.1 T1 (the performance overlay, perf_shots()): perf-compact (Show FPS's corner readout
 ##   over the game), perf-full (F1's full step), perf-net (the full step while hosting, with two
 ##   headless bot friends started for it; if they can't join in 30 s, a faked net section,
@@ -46,6 +48,10 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		var path := dir.path_join(name + ".png")
 		main.get_viewport().get_texture().get_image().save_png(path)
 		print("UISHOT %s" % path)
+	if "--ui-shots-only=looks" in OS.get_cmdline_user_args():   # only creator-looks ... sheet-looks (LooksShots, 0.9.0 T5)
+		await LooksShots.run(main, shot)
+		tree.quit(0)
+		return
 	if "--ui-shots-only=spells" in OS.get_cmdline_user_args():   # only spellbar ... examine-hero (SpellShots)
 		main.seed_edit.text = "4242"
 		main.provider_option.select(0)
@@ -88,6 +94,9 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	c._done()
 	await shot.call("play-custom")
 	main.title.select_choice(Character.suggested("fighter"))
+	main.title.show_main()
+	await LooksShots.run(main, shot)   # 0.9.0 T5: creator-looks, party-looks, looks-gallery, sheet-looks
+	main._leave_game()
 	main.title.show_main()
 	main._open_settings(false)
 	await shot.call("settings")

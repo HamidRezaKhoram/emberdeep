@@ -19,7 +19,7 @@ const DISCOVERY_PORT := 24566
 ## ENet connection slots. More than the largest party (GameData.balance.max_party, at
 ## most 8) so a peer beyond it can still connect and be told why it can't join.
 const MAX_CONNECTIONS := 10
-const PROTOCOL := "emberdeep/7"   # 3: hello carries the hero choice; heroes have class, species, background. 4: short rests (intent rest, heroes carry hit_die and hit_dice); snapshots carry the world (setting, secrets_known). 5: combat choices (intents ranged, second_wind, disengage; heroes carry has_bonus_action, has_reaction, disengaged, sneak_used, second_wind; creatures has_reaction, ranged; events ranged_attack, opportunity_attack, save, second_wind, disengage). 6, three changes: hand-picked heroes (the hello's hero carries a build: method, scores, increase, skills, species_skills, feat, feat_skills, expertise, equipment; Character.choice() clamps each; heroes built from one carry it as "choice"); hero levels (heroes carry xp, action_surge, channel_divinity, attacks_left, steady_aim; intents action_surge, dash, steady_aim, divine_spark; events xp, level_up, action_surge, dash, steady_aim, divine_spark, uncanny_dodge, feature_back); doors and dungeon levels (intents search, descend; tiles 6-9 for locked, trapped, found-secret doors and stairs; the map carries level and stairs and leaves out what the party hasn't found; snapshots carry level; events noise, door_locked, lock_picked, door_forced, trap_triggered, trap_found, trap_disarmed, secret_found, secret_hinted, search, descend, descend_wait). 7 (0.8.0 T1): conditions (heroes and creatures may carry `conditions`, [{id, source: {id, name}, duration}]; heroes carry save_proficiencies, damage_type, resistances; creatures' ranged attacks carry damage_type; events condition_on, condition_off, condition_save, condition_immune; death_save may carry damage); 7 also (0.8.0 T3): creature traits and class features (intents help, shove, turn_undead, preserve_life, escape; the hello's hero may carry a build's style and order; heroes carry vex, help_check, stench_safe, conditions; creatures helped, sapped, slowed, surprised, turned_by, grappling, conditions; snapshots carry traits_seen; events trait, mastery, help, shove, turn_undead, preserve_life, escape, rider_save, surprised); 7 also spells (0.8.0 T2): intents cast, long_rest, prepare, end_concentration, break_free, spell_options; the hello's hero may carry cantrips, spellbook, spells (Spellcasting.clamp_choice()); casters carry cantrips, prepared, spellbook, slots, concentration, arcane_recovery, can_prepare, and any creature spell_effects; events spell_cast, spell_hit, spell_effect, concentration, concentration_save, arcane_recovery, long_rest, teleported, prepared, spirit_weapon
+const PROTOCOL := "emberdeep/8"   # 3: hello carries the hero choice; heroes have class, species, background. 4: short rests (intent rest, heroes carry hit_die and hit_dice); snapshots carry the world (setting, secrets_known). 5: combat choices (intents ranged, second_wind, disengage; heroes carry has_bonus_action, has_reaction, disengaged, sneak_used, second_wind; creatures has_reaction, ranged; events ranged_attack, opportunity_attack, save, second_wind, disengage). 6, three changes: hand-picked heroes (the hello's hero carries a build: method, scores, increase, skills, species_skills, feat, feat_skills, expertise, equipment; Character.choice() clamps each; heroes built from one carry it as "choice"); hero levels (heroes carry xp, action_surge, channel_divinity, attacks_left, steady_aim; intents action_surge, dash, steady_aim, divine_spark; events xp, level_up, action_surge, dash, steady_aim, divine_spark, uncanny_dodge, feature_back); doors and dungeon levels (intents search, descend; tiles 6-9 for locked, trapped, found-secret doors and stairs; the map carries level and stairs and leaves out what the party hasn't found; snapshots carry level; events noise, door_locked, lock_picked, door_forced, trap_triggered, trap_found, trap_disarmed, secret_found, secret_hinted, search, descend, descend_wait). 7 (0.8.0 T1): conditions (heroes and creatures may carry `conditions`, [{id, source: {id, name}, duration}]; heroes carry save_proficiencies, damage_type, resistances; creatures' ranged attacks carry damage_type; events condition_on, condition_off, condition_save, condition_immune; death_save may carry damage); 7 also (0.8.0 T3): creature traits and class features (intents help, shove, turn_undead, preserve_life, escape; the hello's hero may carry a build's style and order; heroes carry vex, help_check, stench_safe, conditions; creatures helped, sapped, slowed, surprised, turned_by, grappling, conditions; snapshots carry traits_seen; events trait, mastery, help, shove, turn_undead, preserve_life, escape, rider_save, surprised); 7 also spells (0.8.0 T2): intents cast, long_rest, prepare, end_concentration, break_free, spell_options; the hello's hero may carry cantrips, spellbook, spells (Spellcasting.clamp_choice()); casters carry cantrips, prepared, spellbook, slots, concentration, arcane_recovery, can_prepare, and any creature spell_effects; events spell_cast, spell_hit, spell_effect, concentration, concentration_save, arcane_recovery, long_rest, teleported, prepared, spirit_weapon. 8 (0.9.0 T5): species and looks (the hello's hero must carry looks {skin, hair, hair_style, beard, mark, cloak, height}, every part a known id of data/rules/looks.json, or the host refuses the hello: GameState.join_problem(); the hero may carry ancestry; heroes carry looks, and Goliaths ancestry_used, Orcs rush_used, relentless_used, temp_hp; event species_trait)
 const CONNECT_TIMEOUT_MS := 12000    # from join() to the first snapshot
 ## A peer that stops answering (crash, cable, sleep) is dropped after at most this
 ## long, on both sides: friends notice a dead host, and the host notices a dead friend
@@ -40,6 +40,9 @@ var _listener: PacketPeerUDP
 var _beacon_clock := 0.0
 var _host_name := ""
 var _join_name := ""
+## Tests only (main.gd --bad-looks=missing|unknown|extra, scripts/net-scenarios.sh "looks"):
+## join() spoils its hello's looks so the host must refuse it. "" in play.
+var hello_tamper := ""
 var _join_choice: Dictionary = {}    # {class, species, background} and any hand-picked build, sent in our hello
 var _join_address := ""
 var _has_joined := false
@@ -149,6 +152,15 @@ func join(address: String, player_name: String, default_port: int = GAME_PORT, c
 	_reset_traffic(0)
 	_join_name = player_name
 	_join_choice = Character.choice(choice)
+	if not _join_choice.has("looks"):   # 0.9.0: a hello always carries looks (the host refuses one without)
+		_join_choice["looks"] = Looks.default_for(player_name.strip_edges().left(24), str(_join_choice["species"]))
+	match hello_tamper:   # tests only (main.gd --bad-looks): a cheating client's hello
+		"missing":
+			_join_choice.erase("looks")
+		"unknown":
+			_join_choice["looks"]["skin"] = "neon_glitter"
+		"extra":
+			_join_choice["looks"]["wings"] = "bat"
 	_has_joined = false
 	_client_active = true
 	_reject_reason = ""
@@ -307,7 +319,7 @@ static func hello_problem(info: Variant, proto: String, version: String, party_s
 		return "Version mismatch: the host has Emberdeep %s, you have %s. Install the same version to play together." % [version, their_version]
 	if party_size >= max_party:
 		return "The party is full (%d of %d heroes)." % [party_size, max_party]
-	return ""
+	return GameState.join_problem(info.get("hero"))   # 0.9.0: the hero's looks must be known ids
 
 
 ## The hero a hello asks for. Untrusted: unknown or malformed ids fall back to the

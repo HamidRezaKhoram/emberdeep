@@ -201,6 +201,8 @@ static func sound_for(ev: Dictionary, by_hero: bool) -> Array[String]:
 			if ev.get("first", false):
 				out.append("trait_%s" % str(ev["trait"]))   # a creature's trick, the first time (pattern trait_<trait>)
 				out.append("trait")
+		"species_trait":
+			out.append("trait")   # 0.9.0: a hero's species trait at work (as a creature's trick sounds)
 		"mastery":
 			out.append("mastery_%s" % str(ev["mastery"]))   # "mastery_graze"
 			out.append("mastery")

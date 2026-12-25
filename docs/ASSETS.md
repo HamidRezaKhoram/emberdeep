@@ -19,8 +19,12 @@ game/art/
                                                 art each is drawn as a shape with its mark (a keyhole,
                                                 a red cross, a dotted outline, steps)
   regions/<region id>/tiles/...                 same names; overrides tiles/ in that region's rooms
-  tokens/hero.png                               greyscale; tinted with each player's color
-  tokens/hero_<class>.png                       e.g. hero_fighter.png; drawn as is, no tint
+  tokens/layers/<part>/<id>.png                 the hero's paper doll (0.9.0): every hero with looks is drawn
+                                                from these layers, back to front, each 32x32 and tinted
+                                                (below, "Hero layers")
+  tokens/hero.png                               a hero without looks (none in play since 0.9.0): greyscale,
+                                                tinted with each player's color
+  tokens/hero_<class>.png                       e.g. hero_fighter.png; drawn as is, no tint (a hero without looks)
   monsters/<monster key>.png                    key from data/srd/monsters.json (giant_rat, goblin …)
   items/item.png  items/<item name>.png         name lower-case, spaces as _ ("old_coin.png")
   ui/die_d20.png  ui/die_heal.png               optional: the dice roller's die (any square size, e.g.
@@ -55,6 +59,31 @@ game/audio/
 
 Music and ambience can be `.ogg` or `.wav` (`.wav` is looked up first). They loop, except
 `defeat`, which plays once.
+
+
+### Hero layers (0.9.0, the paper doll)
+
+A hero's token is composed from layers found by file name (`HeroLooks`, `scripts/view/hero_looks.gd`),
+once per look, cached as one texture, and drawn on the map, the turn bar, the party rows, the sheet
+and the creator. Back to front:
+
+| Layer | File | Tinted with |
+|---|---|---|
+| cloak | `tokens/layers/cloak/cloak.png` | the cloak's colour (the player's own by default) |
+| body | `tokens/layers/body/<species>.png` (dwarf, elf, gnome, goliath, halfling, human, orc) | the skin tone |
+| outfit | `tokens/layers/outfit/<class>.png` (fighter, rogue, cleric, wizard) | nothing: drawn as is |
+| mark | `tokens/layers/mark/<mark>.png` (freckles, scar, woad, tattoo) | the mark's colour |
+| beard | `tokens/layers/beard/<beard>.png` (stubble, short, long_braid) | the hair colour |
+| hair | `tokens/layers/hair/<style>.png` (cropped, long, braid, bun, topknot) | the hair colour |
+
+Ids are `data/rules/looks.json`'s (none and shaved have no layer). Draw each layer at 32x32 on the
+same frame (the head about (16, 10), the feet on the bottom row). **Grey pixels are multiplied by
+the tint; pixels with colour (eyes, tusks, a buckle, the outfits) keep their colour**, so paint
+skin, hair and cloth in greys and details in colour. The doll stands on its tile's bottom edge,
+scaled by the species' `species_scale` and the height's `scale` (a 40x40 canvas: a tall hero
+reaches over the tile above); the player's coloured ring is drawn at its feet. A missing layer is
+drawn as a plain stand-in shape in the same colours; `scripts/make-placeholders.py` writes the
+shipped stand-ins (original pixel art, to be replaced).
 
 ## Light and fog
 

@@ -101,7 +101,7 @@ and must change nothing.
 | `d20` (pure) | before every attack roll, save, ability check, Initiative and death save is rolled, and for its odds | append reasons to `advantage` / `disadvantage`; add `bonuses` (`{amount}` or `{dice: "1d4"}` with a `why`), `ac_bonus` (attacks); set `auto_fail` (saves, checks) or `auto_crit` (attacks) to a reason; set `reroll` to a reason (a failure is rolled again: below) |
 | `d20_rerolled` | a d20 Test failed and its lowest d20 was rolled again because a provider set `reroll` (never in a preview) | change state: spend Heroic Inspiration (`Inspiration`), log it, emit |
 | `damage_in` (pure) | damage about to land, after the target's `immunities`, `resistances`, `vulnerabilities` | change `amount` (never below 0) and `adjust` (the floater's word) |
-| `damaged` | right after HP is lost, before a hero drops or a creature falls | change state: a concentration save, Undead Fortitude's 1 HP, Relentless Endurance |
+| `damaged` | right after HP is lost, before a hero drops or a creature falls (`hp_before` the HP it had) | change state: a concentration save, Undead Fortitude's 1 HP, and (0.9.0 `SpeciesTraits`, order 30) Temporary Hit Points, Stone's Endurance and Relentless Endurance |
 | `attack_hit` | an attack hit, its dice and Sneak Attack rolled | append `extra` damage `{dice, amount, type, why}` (rolled in order, dice doubled on a crit); mark a once-a-turn use |
 | `attack_rolled` | an attack roll hit and is no Critical Hit, before its damage (0.8.0 T2) | append `ac_bonus` `{amount, why}`: a Reaction that raises the AC against this attack (Shield); Resolve decides the hit again |
 | `attack_after` | the attack is over, its damage applied (a felled creature is gone) | riders: Prone, Grappled, a save against poison or paralysis |
@@ -134,7 +134,8 @@ Spellcasting (a spell effect on the roller or an attack's target; a save against
 Shield's "attack_rolled": a target with slots), Traits (a creature's Pack Tactics or Sapped; a
 hero's attack with Help, Vex or a ranged weapon; a hero's check; a Surprised Initiative), Cover
 (a ranged or spell attack at a placed target, a Dexterity save from a point; never with
-`ignores_cover`), Inspiration (`inspiration_armed`).
+`ignores_cover`), Inspiration (`inspiration_armed`), and 0.9.0's SpeciesTraits (a Gnome's save, a
+Goliath's check: `species_traits.gd`; also on "damaged", "attack_hit", "attack_after" and the rests).
 
 Rules for providers: never roll dice (ask for them in the context: Resolve rolls them after the
 d20 or the damage, in list order), except through `Resolve` itself at the provider's own fixed

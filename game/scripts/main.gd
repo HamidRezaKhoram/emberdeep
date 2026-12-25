@@ -290,7 +290,7 @@ func _select_choice(choice: Dictionary) -> void:
 
 ## The hero this player picked in the menu: {class, species, background}.
 func _my_choice() -> Dictionary:
-	return title.my_choice()
+	return title.my_hero()   # the build and the looks (0.9.0)
 
 
 func _update_build_label() -> void:
@@ -300,6 +300,7 @@ func _update_build_label() -> void:
 ## `--class=X --species=Y --background=Z` on the command line pick the menu's hero;
 ## `--build=JSON` adds hand-picked parts (Character.CUSTOM_KEYS, e.g.
 ## `--build={"method":"pointbuy","scores":{...},"equipment":"b"}`), clamped like a hello;
+## `--looks=JSON` the hero's looks (Looks.PARTS, every id known, else the defaults);
 ## `--world=ID|random|classic` picks the world.
 func _apply_choice_args(args: PackedStringArray) -> void:
 	var raw := {}
@@ -315,6 +316,10 @@ func _apply_choice_args(args: PackedStringArray) -> void:
 				for k in Character.CUSTOM_KEYS:
 					if parsed.has(k):
 						raw[k] = parsed[k]
+		if a.begins_with("--looks="):   # 0.9.0: {skin, hair, hair_style, beard, mark, cloak, height} (Looks)
+			var parsed_looks = JSON.parse_string(a.trim_prefix("--looks="))
+			if typeof(parsed_looks) == TYPE_DICTIONARY:
+				raw["looks"] = parsed_looks
 	if raw.is_empty():
 		return
 	var ch := Character.choice(raw.merged({"class": _my_choice()["class"]}))
@@ -450,6 +455,7 @@ func _save_menu_choices() -> void:
 	for key in ["class", "species", "background"]:
 		cfg.set_value("player", key, ch[key])
 	cfg.set_value("player", "build", title.custom.duplicate(true))   # {} for the quick build
+	cfg.set_value("player", "looks", title.looks.duplicate())   # 0.9.0: {} for the hero's defaults
 	cfg.set_value("gm", "provider", PROVIDERS[provider_option.selected])
 	cfg.set_value("world", "setting", _world_choice())
 	Settings.save_config(cfg)
@@ -1066,7 +1072,7 @@ func _on_state_changed() -> void:
 			"second_wind": int(h.get("second_wind", 0)) if Character.second_wind_max(h) > 0 else -1, "second_wind_max": Character.second_wind_max(h),
 			"level": int(h.get("level", 1)), "xp": int(h.get("xp", 0)), "xp_next": Character.next_level_xp(h), "uses": _feature_uses(h),
 			"cond": cond, "acting": id == acting, "color": int(h.get("color", 0)), "statuses": StatusIcons.of(h),
-			"mine": int(h["owner"]) == Net.local_peer_id()})
+			"mine": int(h["owner"]) == Net.local_peer_id(), "token": map_view.hero_token(h)})   # 0.9.0: the paper doll
 	var header := "Exploring" if GameState.mode == "explore" else "COMBAT, round %d" % GameState.round_num
 	var cur := GameState.current_actor()
 	if GameState.players.has(cur):
@@ -1494,6 +1500,8 @@ func _quick_net(args: PackedStringArray) -> void:
 				_bot_await_drop = true
 			elif a == "--bot-mouse":
 				_bot_mouse = true
+			elif a.begins_with("--bad-looks="):   # 0.9.0: a cheating client's hello (scripts/net-scenarios.sh looks)
+				Net.hello_tamper = a.trim_prefix("--bad-looks=")
 	for a in args:
 		if a.begins_with("--name="):
 			name_edit.text = a.trim_prefix("--name=")
@@ -1784,9 +1792,12 @@ func _print_netbot(round_no: int) -> void:
 	var builds: Array = GameState.player_order.map(func(id):
 		var h: Dictionary = GameState.players[id]
 		return "%d/%d/%s/%s" % [Character.max_hp_at(h, 1, h["abilities"]), int(h["ac"]), ".".join(Rules.ABILITIES.map(func(a): return str(h["abilities"][a]))), str(h.get("weapon", "")).replace(" ", "-")])
-	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d level=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s state=%s heroes=%s builds=%s party=[%s]" % [
+	# 0.9.0: each hero's looks (skin.hair.hair_style.beard.mark.cloak.height) and the hash of the tokens this peer draws
+	var looks: Array = GameState.player_order.map(func(id): return ".".join(Looks.PARTS.map(func(p): return str(GameState.players[id].get("looks", {}).get(p, "-")))))
+	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d level=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s state=%s heroes=%s builds=%s looks=%s tokens=%s party=[%s]" % [
 		round_no, Net.local_peer_id(), Net.is_authority(), in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0, GameState.dungeon_level + 1,
-		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), state, "|".join(heroes), "|".join(builds), "|".join(party)])
+		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), state, "|".join(heroes), "|".join(builds), "|".join(looks),
+		HeroLooks.party_hash(GameState.players, GameState.player_order).left(16), "|".join(party)])
 	if _bot_record != "" and Net.is_authority():
 		var path := Replay.save("%s-%d.replay" % [_bot_record, round_no])
 		print("NETREPLAY round=%d file=%s state=%s" % [round_no, ProjectSettings.globalize_path(path) if path != "" else "-", state])

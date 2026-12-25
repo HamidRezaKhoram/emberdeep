@@ -199,7 +199,8 @@ func party_for_restart(connected: Array) -> Array:
 		var h: Dictionary = players[id]
 		var picked: Dictionary = h["choice"] if typeof(h.get("choice")) == TYPE_DICTIONARY else {}   # a hand-picked hero keeps its build
 		party.append({"name": str(h["name"]), "owner": owner, "choice": Character.choice(picked.merged(
-			{"class": h.get("class_id", ""), "species": h.get("species", ""), "background": h.get("background", "")}, true))})
+			{"class": h.get("class_id", ""), "species": h.get("species", ""), "background": h.get("background", ""),
+			"looks": h.get("looks", {})}, true))})
 	return party
 
 
@@ -225,6 +226,7 @@ func add_player(hero_name: String, owner_peer: int, choice: Variant = {}) -> Str
 	})
 	if hero["name"] == "":
 		hero["name"] = "Hero %d" % (player_order.size() + 1)
+	hero["looks"] = Looks.clamped(pick.get("looks"), hero["name"], str(hero["species"]))   # 0.9.0: cosmetic, the paper doll's
 	hero["pos"] = _free_tile_near(dungeon.rooms[0]["center"] if dungeon and not dungeon.rooms.is_empty() else Vector2i.ZERO)
 	players[id] = hero
 	player_order.append(id)
@@ -234,6 +236,16 @@ func add_player(hero_name: String, owner_peer: int, choice: Variant = {}) -> Str
 	add_log("system", "%s the %s joins the party." % [hero["name"], Character.title(hero)])
 	changed.emit()
 	return id
+
+
+## Why the host refuses a friend's hello for its hero, or "" (0.9.0): `raw_choice` is the
+## hello's hero ({class, species, background, ...} and looks). Unknown class, species and
+## background ids fall back (Character.choice()), but the looks must name a known id for
+## every part (Looks.problem()): a client that sends anything else is not this game.
+static func join_problem(raw_choice: Variant) -> String:
+	if typeof(raw_choice) != TYPE_DICTIONARY:
+		return "Your hello carries no hero. Install the same version as the host."
+	return Looks.problem(raw_choice.get("looks"))
 
 
 func remove_players_of(owner_peer: int) -> void:
@@ -492,6 +504,10 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 		party.append({"id": id, "name": h["name"], "class": h["class"], "species": sp.name if sp else "", "background": bg.name if bg else "",
 			"level": h["level"], "hp": "%d/%d" % [h["hp"], h["max_hp"]], "condition": hero_condition(h), "skills": h.get("skills", []),
 			"hit_dice": int(h.get("hit_dice", 0))})
+		if h.has("looks"):   # 0.9.0: one plain line so narration can mention it
+			party[-1]["looks"] = Looks.describe(h["looks"], sp.name if sp else "")
+		if world() != null and sp != null and world().folk.has(sp.id):
+			party[-1]["folk"] = world().folk[sp.id]   # how this world sees the hero's people
 	var room_info := {}
 	if players.has(actor_id):
 		var rid := dungeon.room_at(players[actor_id]["pos"])
@@ -1341,6 +1357,8 @@ func _intent_disengage(hero: Dictionary, intent: Dictionary = {}) -> void:
 		add_log("system", "%s has already disengaged this turn." % hero["name"])
 		return
 	var bonus := _cunning(hero, intent)
+	var rush := not bonus and SpeciesTraits.can_rush(hero, intent)   # an Orc's Adrenaline Rush (0.9.0)
+	bonus = bonus or rush
 	if not bonus and not hero["has_action"]:
 		add_log("system", "%s has already used their action this turn." % hero["name"])
 		return
@@ -1926,6 +1944,8 @@ func _intent_dash(hero: Dictionary, intent: Dictionary) -> void:
 	if current_actor() != hero["id"]:
 		return
 	var bonus := _cunning(hero, intent)
+	var rush := not bonus and SpeciesTraits.can_rush(hero, intent)   # an Orc's Adrenaline Rush (0.9.0)
+	bonus = bonus or rush
 	if not bonus and not hero["has_action"]:
 		add_log("system", "%s has already used their action this turn." % hero["name"])
 		return
@@ -1935,8 +1955,10 @@ func _intent_dash(hero: Dictionary, intent: Dictionary) -> void:
 		hero["has_action"] = false
 		hero["attacks_left"] = 0
 	hero["moves_left"] = int(hero["moves_left"]) + Conditions.speed(hero)   # Speed 0 can't increase
+	if rush:
+		SpeciesTraits.rush(self, hero)
 	_emit("dash", {"actor": hero["id"], "bonus": bonus, "moves": int(hero["moves_left"])})
-	add_log("combat", "%s dashes%s: %d moves left." % [hero["name"], " with a Cunning Action (a bonus action)" if bonus else "", hero["moves_left"]])
+	add_log("combat", "%s dashes%s: %d moves left." % [hero["name"], " with a Cunning Action (a bonus action)" if bonus and not rush else "", hero["moves_left"]])
 	_maybe_auto_end(hero)
 
 

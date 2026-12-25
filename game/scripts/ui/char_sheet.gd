@@ -24,6 +24,7 @@ var panel: PanelContainer
 var scroll: ScrollContainer
 var flow: HFlowContainer
 var title_label: Label
+var portrait: TextureRect   # the paper doll (HeroLooks)
 var sub_label: Label
 var prev_button: Button
 var next_button: Button
@@ -49,6 +50,8 @@ func _init() -> void:
 	panel.add_child(outer)
 	var header := HBoxContainer.new()
 	outer.add_child(header)
+	portrait = HeroLooks.make_rect(48)   # 0.9.0: the hero's paper doll
+	header.add_child(portrait)
 	var names := column(header)
 	title_label = label(names, "", "Heading")
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -152,7 +155,8 @@ func refresh() -> void:
 	var focus_index := use_buttons.find(had_focus)
 	var m := model(GameState.players[hero_id])
 	title_label.text = m["title"]
-	sub_label.text = m["subtitle"]
+	sub_label.text = m["subtitle"] + ("\n" + m["looks"] if m.get("looks", "") != "" else "")
+	portrait.texture = HeroLooks.token(GameState.players[hero_id]) if GameState.players[hero_id].has("looks") else null
 	prev_button.visible = GameState.player_order.size() > 1
 	next_button.visible = prev_button.visible
 	for c in flow.get_children():
@@ -303,7 +307,8 @@ func model(h: Dictionary) -> Dictionary:
 	var feet := GameData.heroes.feet_per_square
 	var out := {"title": "%s  ·  Level %d %s" % [h["name"], level, Character.title(h)],
 		"subtitle": ("Background: %s" % bg.name if bg else "") + ("  ·  " + cls.note if cls and cls.note != "" else ""),
-		"mine": is_mine.call(str(h["id"])), "proficiency": prof}
+		"mine": is_mine.call(str(h["id"])), "proficiency": prof,
+		"looks": Looks.sentence(h["looks"], sp.name if sp else "") if typeof(h.get("looks")) == TYPE_DICTIONARY else ""}
 	var abilities: Array = []
 	for a in Rules.ABILITIES:
 		var score := int(h["abilities"][a])
@@ -374,6 +379,7 @@ func model(h: Dictionary) -> Dictionary:
 		features.append("Luck: a natural 1 on a d20 is rolled again, once")
 	if sp and sp.hp_per_level > 0:
 		features.append("Toughness: +%d HP a level" % sp.hp_per_level)
+	features.append_array(SpeciesTraits.sheet_lines(h))   # 0.9.0: Gnome, Goliath, Orc traits; what isn't played
 	for f in Character._feats_of(h):
 		features.append("Feat: %s" % f.name)
 	if features.is_empty():

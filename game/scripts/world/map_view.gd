@@ -517,8 +517,21 @@ func monster_texture(key: String, id: String) -> Texture2D:
 	return null if v.is_empty() else v[posmod(hash(id), v.size())]
 
 
+## A hero's token (0.9.0): the paper doll of its looks (HeroLooks: layers found by file name
+## under tokens/layers/, tinted, cached per look; drawn stand-ins when a layer is missing).
+## It is a HeroLooks.CANVAS-sized picture whose 32x32 tile is HeroLooks.TILE_RECT (a tall
+## hero stands over the tile's top). A hero without looks (none in play) falls back to
+## hero_texture().
+func hero_token(h: Dictionary) -> Texture2D:
+	if typeof(h.get("looks")) != TYPE_DICTIONARY or (h["looks"] as Dictionary).is_empty():
+		return null
+	HeroLooks.use_art(art)
+	return HeroLooks.token(h)
+
+
 ## A hero's sprite and whether to tint it: hero_<class>.png as drawn, else the grey
-## hero.png tinted with the player's color. [null, false] if neither exists.
+## hero.png tinted with the player's color. [null, false] if neither exists. Heroes with
+## looks (every hero from 0.9.0) are drawn as their paper doll instead (hero_token()).
 func hero_texture(cls: String) -> Array:
 	var v := art.textures("tokens/hero_" + cls.to_lower().replace(" ", "_"))
 	if not v.is_empty():
@@ -578,8 +591,24 @@ class _TokenLayer:
 		var dead: bool = h.get("dead", false)
 		var down := int(h["hp"]) <= 0
 		var center: Vector2 = at * TILE + Vector2(TILE, TILE) / 2
-		var sprite: Array = view.hero_texture(str(h.get("class", "")))
-		if sprite[0] != null:
+		var doll: Texture2D = view.hero_token(h)
+		var sprite: Array = [null, false] if doll != null else view.hero_texture(str(h.get("class", "")))
+		if doll != null:
+			# the player's ring at the feet: whatever cloak the hero wears, the colour says whose it is
+			var ring := c if not dead else Color("2a2a2a")
+			draw_set_transform(center + Vector2(0, TILE * 0.36), 0.0, Vector2(1.0, 0.38))
+			draw_circle(Vector2.ZERO, TILE * 0.42, Color(ring, 0.55))
+			draw_arc(Vector2.ZERO, TILE * 0.42, 0, TAU, 24, ring, 2.5)
+			draw_set_transform(Vector2.ZERO)
+			var mod := Color.WHITE
+			if dead:
+				mod = Color(0.25, 0.25, 0.25)
+			elif down:
+				mod = Color(0.45, 0.45, 0.45)
+			if flash:
+				mod = FLASH_HERO if flash_color.a == 0.0 else flash_color * 1.6
+			draw_texture_rect(doll, HeroLooks.canvas_rect(Rect2(at * TILE, Vector2(TILE, TILE))), false, mod)
+		elif sprite[0] != null:
 			var mod: Color = c if sprite[1] else Color.WHITE
 			if dead:
 				mod = Color(0.25, 0.25, 0.25)

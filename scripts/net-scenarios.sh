@@ -11,6 +11,9 @@
 #   late   a friend joins in the middle of a fight and gets a place in the initiative
 #   spam   a friend floods the host with intents it must not get away with (other heroes,
 #          out of turn, broken, debug, host-only RPCs): the replay proves none changed anything
+#   looks  (0.9.0) a friend picks their hero's looks and every peer draws the same tokens;
+#          three cheating clients send a hello whose looks have an unknown id, none at all, or
+#          an unknown part: the host refuses each (Looks.problem())
 #
 #   scripts/net-scenarios.sh [--port=N] [--repeat=N] [scenario ...]   (default: all; port 24575)
 # Uses UDP port N (and 24566 for the LAN beacon). NET_SCALE=2 doubles the waits (slow networks).
@@ -28,11 +31,11 @@ for a in "$@"; do
   case "$a" in
     --port=*) PORT="${a#--port=}" ;;
     --repeat=*) REPEAT="${a#--repeat=}" ;;
-    party|drop|late|spam) SCENARIOS="$SCENARIOS $a" ;;
-    *) echo "usage: $0 [--port=N] [--repeat=N] [party|drop|late|spam ...]" >&2; exit 2 ;;
+    party|drop|late|spam|looks) SCENARIOS="$SCENARIOS $a" ;;
+    *) echo "usage: $0 [--port=N] [--repeat=N] [party|drop|late|spam|looks ...]" >&2; exit 2 ;;
   esac
 done
-[[ -n "$SCENARIOS" ]] || SCENARIOS="party drop late spam"
+[[ -n "$SCENARIOS" ]] || SCENARIOS="party drop late spam looks"
 SCALE="${NET_SCALE:-1}"
 # GNU timeout is `gtimeout` on macOS with Homebrew coreutils; run uncapped if neither exists.
 CAP=$((240 * SCALE))
@@ -110,7 +113,8 @@ finish() {
 }
 
 # agree ROUND_TAG PEER:ROUND ...: those NETBOT lines exist, are in the game, control a hero
-# of their own and agree on rooms, mode, game over, view hash and party. Prints the party.
+# of their own and agree on rooms, mode, game over, view hash, looks, the tokens drawn (0.9.0)
+# and party. Prints the party.
 agree() {
   local tag="$1"; shift
   local first="" fl="" spec who r l
@@ -122,7 +126,7 @@ agree() {
     [[ "$(field "$l" in_game)" == "true" ]] || fail "$tag: $who is not in the game"
     [[ "$(field "$l" controls_own)" == "true" ]] || fail "$tag: $who does not control a hero of its own"
     if [[ -z "$first" ]]; then first="$who"; fl="$l"; continue; fi
-    for key in rooms mode game_over view; do
+    for key in rooms mode game_over view looks tokens; do
       [[ "$(field "$l" $key)" == "$(field "$fl" $key)" ]] || fail "$tag: $who and $first disagree on $key"
     done
     [[ "$(party "$l")" == "$(party "$fl")" ]] || fail "$tag: $who and $first disagree on the party"
@@ -285,6 +289,37 @@ scenario_spam() {
   local n
   n="$(field "$out" spam)"
   [[ -n "$n" && "$n" -ge 500 ]] || fail "too few spam intents reached the host ($n)"
+}
+
+scenario_looks() {
+  local mine='{"skin":"orc_moss","hair":"ember","hair_style":"braid","beard":"short","mark":"woad","cloak":"teal","height":"tall"}'
+  # shellcheck disable=SC2046
+  run host $(HOST_ARGS) --seed=11 --heroes=1 --bot=120 --wait-friends=1
+  sleep 2
+  run ann --join="$JOIN" --name=Ann --species=orc --looks="$mine" --bot=120
+  if wait_for host "^NETPEER joined .* name=Ann " 60; then
+    run eve --join="$JOIN" --name=Eve --bot --bad-looks=unknown
+    run mal --join="$JOIN" --name=Mal --bot --bad-looks=missing
+    run xan --join="$JOIN" --name=Xan --bot --bad-looks=extra
+  else
+    fail "Ann never joined"
+  fi
+  finish
+  agree "looks" host:1 ann:1
+  [[ "$AGREED_PARTY" == "Host/1|Ann/"* ]] || fail "unexpected party [$AGREED_PARTY] (a refused hello must not add a hero)"
+  local hl annl
+  hl="$(field "$(line host "NETBOT round=1 ")" looks)"
+  annl="$(echo "$hl" | cut -d'|' -f2)"
+  echo "  Ann's looks on the host: $annl"
+  [[ "$annl" == "orc_moss.ember.braid.short.woad.teal.tall" ]] || fail "the host did not build Ann with the looks Ann sent ($annl)"
+  local who m
+  for who in eve mal xan; do
+    m="$(line "$who" "NETMENU ")"
+    echo "  $who: $m"
+    [[ "$m" == *"reason="*"looks"* ]] || fail "$who's hello with bad looks was not refused for its looks"
+    [[ -z "$(line "$who" "NETBOT ")" ]] || fail "$who got into the game with bad looks"
+  done
+  replay_ok 1
 }
 
 # --- main ------------------------------------------------------------------------------

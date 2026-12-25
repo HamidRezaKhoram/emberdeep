@@ -107,6 +107,13 @@ Creatures and heroes gain `spell_effects`, and heroes `long_rest_level`, `slot_t
 touches them, so an older save simply has none. An old replay reports `data_changed`: the bot's
 casters now cast.
 
+Format 13 (species and looks, 0.9.0 T5) adds every hero's `looks` (`{skin, hair, hair_style,
+beard, mark, cloak, height}`, [DATA.md](DATA.md#looks)); its `12:` step in `_migrate()` gives an
+older hero the looks its name and species pick (`Looks.default_for()`, the same a hero of an older
+replay gets), so nothing else changes. The Gnome, Goliath and Orc came with this format: their
+heroes carry `ancestry_used` (Goliath), `rush_used` and `relentless_used` (Orc), and any hero may
+carry `temp_hp` (absent at 0); the older species carry none of them, so their hashes stay.
+
 Heroic Inspiration (0.8.0 T5) needs no new format: a hero holds `inspiration: true` and
 `inspiration_armed: true` only while it has it (absent otherwise), and the save's
 `inspired_rooms` (the GM's awards, one `"<level>:<room>"` each) is there only once the GM has

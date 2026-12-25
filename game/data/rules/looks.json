@@ -1,0 +1,343 @@
+{
+ "_note": "Looks (0.9.0, docs/DESIGN_NOTES.md 9.4): cosmetic only, never a rule or a number. Every part is a list of {id, name, color?}; a hero's looks are {skin, hair, hair_style, beard, mark, cloak, height}, one id of each (Looks, scripts/core/looks.gd, checks them: a friend's hello with an unknown or missing id is refused). The paper doll (HeroLooks, scripts/view/hero_looks.gd) draws tokens/layers/<part>/<id>.png tinted with the colour, or a drawn stand-in.",
+ "_skin_note": "The skin ramp: the ten tones of the Monk Skin Tone Scale (Dr. Ellis Monk with Google, CC BY 4.0, skintone.google; credited in data/credits.json) plus two between them (tone_06, tone_09), very fair to very deep, for every species. species: more tones offered first to that species (any hero may take any tone).",
+ "skin": [
+  {
+   "id": "tone_01",
+   "name": "very fair",
+   "color": "#f6ede4"
+  },
+  {
+   "id": "tone_02",
+   "name": "fair",
+   "color": "#f3e7db"
+  },
+  {
+   "id": "tone_03",
+   "name": "light",
+   "color": "#f7ead0"
+  },
+  {
+   "id": "tone_04",
+   "name": "light warm",
+   "color": "#eadaba"
+  },
+  {
+   "id": "tone_05",
+   "name": "medium light",
+   "color": "#d7bd96"
+  },
+  {
+   "id": "tone_06",
+   "name": "golden",
+   "color": "#c49a6c"
+  },
+  {
+   "id": "tone_07",
+   "name": "medium",
+   "color": "#a07e56"
+  },
+  {
+   "id": "tone_08",
+   "name": "warm brown",
+   "color": "#825c43"
+  },
+  {
+   "id": "tone_09",
+   "name": "brown",
+   "color": "#6f4d3a"
+  },
+  {
+   "id": "tone_10",
+   "name": "deep brown",
+   "color": "#604134"
+  },
+  {
+   "id": "tone_11",
+   "name": "deep",
+   "color": "#3a312a"
+  },
+  {
+   "id": "tone_12",
+   "name": "very deep",
+   "color": "#292420"
+  }
+ ],
+ "species_skin": {
+  "goliath": [
+   {
+    "id": "stone_pale",
+    "name": "pale stone",
+    "color": "#b9b5ad"
+   },
+   {
+    "id": "stone_grey",
+    "name": "stone grey",
+    "color": "#8e8b85"
+   },
+   {
+    "id": "stone_slate",
+    "name": "slate",
+    "color": "#646a70"
+   },
+   {
+    "id": "stone_granite",
+    "name": "granite",
+    "color": "#7d7067"
+   }
+  ],
+  "orc": [
+   {
+    "id": "orc_moss",
+    "name": "moss green",
+    "color": "#7f9a5a"
+   },
+   {
+    "id": "orc_sage",
+    "name": "grey-green",
+    "color": "#76866b"
+   },
+   {
+    "id": "orc_olive",
+    "name": "olive",
+    "color": "#6a7340"
+   },
+   {
+    "id": "orc_deep",
+    "name": "deep green",
+    "color": "#465c3b"
+   }
+  ]
+ },
+ "hair": [
+  {
+   "id": "black",
+   "name": "black",
+   "color": "#1d1a19"
+  },
+  {
+   "id": "dark_brown",
+   "name": "dark brown",
+   "color": "#3c2a21"
+  },
+  {
+   "id": "brown",
+   "name": "light brown",
+   "color": "#7b5a3c"
+  },
+  {
+   "id": "auburn",
+   "name": "auburn",
+   "color": "#7a3522"
+  },
+  {
+   "id": "red",
+   "name": "red",
+   "color": "#b24d27"
+  },
+  {
+   "id": "blond",
+   "name": "blond",
+   "color": "#d8b56c"
+  },
+  {
+   "id": "grey",
+   "name": "ash grey",
+   "color": "#8e8b86"
+  },
+  {
+   "id": "white",
+   "name": "white",
+   "color": "#e9e6df"
+  },
+  {
+   "id": "moss",
+   "name": "moss dye",
+   "color": "#5d8038"
+  },
+  {
+   "id": "ember",
+   "name": "ember dye",
+   "color": "#d8642a"
+  },
+  {
+   "id": "sea",
+   "name": "sea dye",
+   "color": "#2e7f8c"
+  },
+  {
+   "id": "plum",
+   "name": "plum dye",
+   "color": "#6c3a69"
+  }
+ ],
+ "hair_style": [
+  {
+   "id": "shaved",
+   "name": "shaved"
+  },
+  {
+   "id": "cropped",
+   "name": "cropped"
+  },
+  {
+   "id": "long",
+   "name": "long"
+  },
+  {
+   "id": "braid",
+   "name": "braid"
+  },
+  {
+   "id": "bun",
+   "name": "bun"
+  },
+  {
+   "id": "topknot",
+   "name": "topknot"
+  }
+ ],
+ "beard": [
+  {
+   "id": "none",
+   "name": "no beard"
+  },
+  {
+   "id": "stubble",
+   "name": "stubble"
+  },
+  {
+   "id": "short",
+   "name": "short beard"
+  },
+  {
+   "id": "long_braid",
+   "name": "long braided beard"
+  }
+ ],
+ "mark": [
+  {
+   "id": "none",
+   "name": "no mark"
+  },
+  {
+   "id": "freckles",
+   "name": "freckles",
+   "color": "#9a5b3a"
+  },
+  {
+   "id": "scar",
+   "name": "a scar",
+   "color": "#c98a82"
+  },
+  {
+   "id": "woad",
+   "name": "woad lines",
+   "color": "#3d5d9e"
+  },
+  {
+   "id": "tattoo",
+   "name": "a tattoo of the world's sign",
+   "color": "#2b2b38"
+  }
+ ],
+ "_cloak_note": "player: the player's own colour (Palette.hero, Okabe-Ito); the default. The badge and the ring under the token always show the player's colour, so another cloak never hides who is who.",
+ "cloak": [
+  {
+   "id": "player",
+   "name": "my player colour"
+  },
+  {
+   "id": "crimson",
+   "name": "crimson",
+   "color": "#9e2a2b"
+  },
+  {
+   "id": "rust",
+   "name": "rust",
+   "color": "#b5562b"
+  },
+  {
+   "id": "ochre",
+   "name": "ochre",
+   "color": "#c99a2e"
+  },
+  {
+   "id": "moss",
+   "name": "moss",
+   "color": "#5c7a32"
+  },
+  {
+   "id": "forest",
+   "name": "forest",
+   "color": "#2f5d3a"
+  },
+  {
+   "id": "teal",
+   "name": "teal",
+   "color": "#2a7473"
+  },
+  {
+   "id": "sky",
+   "name": "sky",
+   "color": "#4f86b8"
+  },
+  {
+   "id": "navy",
+   "name": "navy",
+   "color": "#2b3f6e"
+  },
+  {
+   "id": "plum",
+   "name": "plum",
+   "color": "#6a3b6e"
+  },
+  {
+   "id": "rose",
+   "name": "rose",
+   "color": "#b06a85"
+  },
+  {
+   "id": "ash",
+   "name": "ash",
+   "color": "#7d7a75"
+  },
+  {
+   "id": "night",
+   "name": "night",
+   "color": "#2a2626"
+  }
+ ],
+ "_height_note": "scale: how the token is drawn (a little shorter or taller within the species); never the creature's size.",
+ "height": [
+  {
+   "id": "short",
+   "name": "short",
+   "scale": 0.88
+  },
+  {
+   "id": "average",
+   "name": "average",
+   "scale": 1.0
+  },
+  {
+   "id": "tall",
+   "name": "tall",
+   "scale": 1.12
+  }
+ ],
+ "default": {
+  "hair_style": "cropped",
+  "beard": "none",
+  "mark": "none",
+  "cloak": "player",
+  "height": "average"
+ },
+ "_species_scale_note": "How big the paper doll stands for each species (Small folk shorter, Goliaths taller), times its height's scale; absent: 1. View only, never a size in the rules (heroes.json sizes).",
+ "species_scale": {
+  "dwarf": 0.9,
+  "gnome": 0.78,
+  "goliath": 1.08,
+  "halfling": 0.8
+ }
+}

@@ -324,7 +324,7 @@ func show_banner(text: String, combat: bool) -> void:
 
 
 ## One row per hero: {name, title, hp, max_hp, ac, potions, potion_name, hit_dice, cond,
-## acting, mine, second_wind?, second_wind_max?, level?, xp?, xp_next?, uses?}. potion_name is how this world shows a
+## acting, mine, second_wind?, second_wind_max?, level?, xp?, xp_next?, uses?, token? (the paper doll, 0.9.0)}. potion_name is how this world shows a
 ## healing potion (GameState.item_display_name()); hit_dice is how many Hit Point Dice are
 ## left (-1: not shown); second_wind the Fighter's uses left (-1: not shown).
 func show_party(entries: Array) -> void:
@@ -344,6 +344,9 @@ func show_party(entries: Array) -> void:
 		row["badge"].add_theme_stylebox_override("normal", UiTheme.box(hue, Color(0, 0, 0, 0.6), 1, roundi(3 * ui_scale), 0))
 		row["badge"].add_theme_color_override("font_color", Palette.ink_on(hue))
 		row["badge"].add_theme_font_size_override("font_size", UiTheme.size("caption", ui_scale))
+		row["token"].texture = e.get("token")   # 0.9.0: the hero's paper doll (HeroLooks), null: none
+		row["token"].visible = e.get("token") != null
+		row["token"].custom_minimum_size = Vector2(40, 40) * ui_scale
 		row["name"].add_theme_color_override("font_color", UiTheme.CANDLE if acting else UiTheme.INK)
 		row["bar"].max_value = maxi(1, int(e["max_hp"]))
 		row["bar"].value = clampi(int(e["hp"]), 0, int(e["max_hp"]))
@@ -447,6 +450,9 @@ func _make_row() -> Dictionary:
 	var marker := label(root, "", "Heading")
 	sized(marker, Vector2(18, 0))
 	marker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var token := HeroLooks.make_rect(24)   # 0.9.0: the hero's paper doll, as on the map
+	token.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	root.add_child(token)
 	var badge := label(root, "", "Label")   # the hero's number in its colour (Palette)
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -467,7 +473,7 @@ func _make_row() -> Dictionary:
 	icons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(icons)
 	var gear := note(col, "")   # potions and condition, under the bar: world potion names are long
-	return {"root": root, "marker": marker, "badge": badge, "name": name_label, "bar": bar, "stats": stats, "gear": gear, "icons": icons}
+	return {"root": root, "marker": marker, "token": token, "badge": badge, "name": name_label, "bar": bar, "stats": stats, "gear": gear, "icons": icons}
 
 
 ## The hint steps aside while a roll shows and there is no room for both (a short window
