@@ -29,6 +29,31 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   moments), peaks at most -1 dBFS; tests check no file clips.
 - `make-placeholders.py` no longer writes a `.wav` where an `.ogg` of that name exists, and
   never tops up a stand-in's or the owner's variants.
+- **Dev mode** (0.7.0 "The workbench", tracks T1 and T2; debug builds only): `--dev
+  [--dev-level=N] [--world=ID] [--seed=N]` starts a sandbox with one hero of each class at level N
+  in the dev arena by the entrance and the dev panel open; **F10** opens the panel in any debug
+  game. Eight tabs, by mouse, keys or pad: *Jump* (a new delve in any world and seed for the same
+  party, go to level N, find a room kind breadth-first, the dev arena), *Spawn* (any creature
+  awake or asleep, items, a lock, trap or secret on a door, stairs), *Heroes* (remake as any
+  class, species or background, level 1-5 through the level-up code, HP, XP, items, down / kill
+  / revive, god mode, free actions and moves), *Map* (reveal N rooms, teleport, fog off and room
+  labels, view only), *Story* (sample GM events, the next portent, a secret, a memory line, the
+  GM provider), *Gallery* (view only: every event type in EVENTS.md played on the map with its
+  dice and sound, every sound name with its file's status: owner, stand-in, generated or
+  missing, every picture, the palette under three colour-blind simulations, every screen),
+  *Bots* (autoplay x1-x8 through real key presses; the balance bot in the background) and
+  *Record* (the last 20 inputs, the state hash, Save replay, the F1/F7/F8 tools). Every change
+  is a recorded `{type: "debug", op}` intent (`scripts/core/debug_ops.gd`), only from peer 1 and
+  only with debug on, so a dev session replays exactly. `--dev-shots=DIR` takes a picture of
+  every tab, gallery page and effect (83); `--dev-probe` prints `DEV=on tabs=...` or, in a
+  release build, `DEV=off` (a CI step); `scripts/list-generated.py` keeps the gallery's list of
+  generated stand-ins in step. docs/DEBUG.md has the tour.
+
+### Changed
+- The debug commands (`/spawn`, `/heal`, `/clear`, `/doors`) moved from `GameState` to
+  `DebugOps`, unchanged: the same log lines in the same order, refused after a wipe as before,
+  so older replays reproduce. A save keeps the dev switches (god mode, free moves) only when one
+  is on.
 
 ## [0.6.0] - 2026-12-25 - Levels, doors, your own hero, mouse play
 

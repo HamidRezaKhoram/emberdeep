@@ -85,7 +85,7 @@ func run(text: String) -> bool:
 			var full := GameState.state_hash() if GameState.dice != null else "(host only)"
 			GameState.add_log("system", "[debug] state hash %s, view hash %s" % [full, GameState.view_hash()])
 		_:
-			GameState.add_log("system", "[debug] commands: /spawn <monster> [count], /heal, /clear, /doors, /slowmo, /reload, /hash. Keys: F1 overlay, F2 spawn, F3 heal, F4 clear, F7 slow motion, F8 reload")
+			GameState.add_log("system", "[debug] commands: /spawn <monster> [count], /heal, /clear, /doors, /slowmo, /reload, /hash. Keys: F1 overlay, F2 spawn, F3 heal, F4 clear, F7 slow motion, F8 reload, F10 the dev panel (every other dev op; docs/DEBUG.md)")
 	return true
 
 

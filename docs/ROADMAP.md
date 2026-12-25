@@ -83,6 +83,7 @@ numbers must not move.
   entrance, with the dev panel open. In a release build `--dev` prints `dev mode needs a debug
   build` and starts the title as usual; nothing of the panel is in the exported pack's code path
   (`OS.is_debug_build()` and `GameState.debug_enabled`, as today's debug tools).
+  **Done (T1/T2):** [DEBUG.md, Dev mode](DEBUG.md#dev-mode-see-every-feature-without-playing).
 - **Dev panel (F10, debug builds; keyboard, mouse and pad):** tabs, each action one
   `{type: "debug", op: ...}` intent through `handle_intent()`, recorded and replayed (CLAUDE.md;
   only peer 1, only with `debug_enabled`):
@@ -108,7 +109,10 @@ numbers must not move.
   - *Bots:* let the smoke bot play this game (toggle, speed x1-x8); run the balance bot on N seeds
     in the background and show its table.
   - *Record:* the last 20 inputs, the state hash, Save replay.
+  **Done (T1/T2):** all eight tabs; god mode is marked by the dev mode's badge at the top of the
+  screen (`GOD`), not in `hud.gd` (T3's file).
 - **`--dev-shots=DIR`:** a picture of every dev tab and every gallery effect (beside `--ui-shots`).
+  **Done (T2):** 83 pictures (8 tabs, 5 gallery pages, the map labels, 69 effects).
 - **Turn order bar** over the map: every creature in the fight in initiative order (tokens, names
   in the world's words, the one acting marked, the next hero marked "next", the round number),
   foes only once seen, a down or dead mark; in hot-seat, whose hands are on the controls.
@@ -153,11 +157,12 @@ numbers must not move.
 
 - `game/tests/test_dev.gd`: every dev op changes the state as it says, is recorded, and a replay
   of a dev session reproduces its state hash; a peer other than 1, or `debug_enabled` off, is
-  refused with the state unchanged.
+  refused with the state unchanged. **Met (T1).**
 - The exported release build run with `-- --dev --dev-probe` prints `DEV=off` (a CI step in the
-  export job); a debug build prints `DEV=on tabs=…`.
+  export job); a debug build prints `DEV=on tabs=…`. **Met (T2; CI build job step).**
 - `--dev-shots` makes one picture per tab and one per gallery effect; a test checks the gallery
   has a sample for every event type in [EVENTS.md](EVENTS.md) and every sound name in `AudioDirector`.
+  **Met (T2).**
 - `Rules.hit_chance()` agrees with 200,000 seeded rolls within 0.5 % for normal, Advantage and
   Disadvantage rolls, natural 1 and 20, Halfling Luck and the Champion's 19-20.
 - HUD layout tests: the turn bar with 12 combatants fits and overlaps nothing at 1280x720,
@@ -178,8 +183,8 @@ playing"?); a look at the pad glyphs and the stand-in sounds (keep, or say what 
 
 | Track | What | Files |
 |---|---|---|
-| T1 dev ops | the new debug ops and their tests | `scripts/core/debug_ops.gd` (new, called from `GameState._intent_debug()`), `scripts/debug/debug_tools.gd`, `tests/test_dev.gd` (new), `docs/DEBUG.md` |
-| T2 dev panel and gallery | the panel, the gallery, `--dev`, `--dev-shots` | `scripts/debug/dev_panel.gd`, `dev_gallery.gd` (new), `scripts/debug/ui_shots.gd`, a hook in `main.gd`, read-only sample API in `scripts/view/presenter.gd` and `audio_director.gd` |
+| T1 dev ops | the new debug ops and their tests (**done**, `feat/dev`) | `scripts/core/debug_ops.gd` (new, called from `GameState._intent_debug()`), `scripts/debug/debug_tools.gd`, `tests/test_dev.gd` (new), `docs/DEBUG.md` |
+| T2 dev panel and gallery | the panel, the gallery, `--dev`, `--dev-shots` (**done**, `feat/dev`; no change to `presenter.gd` or `audio_director.gd` was needed: the gallery reads their public API) | `scripts/debug/dev_panel.gd`, `dev_gallery.gd` (new), `scripts/debug/ui_shots.gd`, a hook in `main.gd`, read-only sample API in `scripts/view/presenter.gd` and `audio_director.gd` |
 | T3 readable fight | turn bar, odds, Bloodied, camera, fast enemy turns, confirm | `scripts/ui/turn_bar.gd` (new), `scripts/ui/hud.gd`, `map_tooltip.gd`, `scripts/view/dice_roller.gd`, `presenter.gd` (speed), `scripts/core/rules.gd` (`hit_chance`), `scripts/world/map_view.gd`, camera in `main.gd`, `tests/test_readability.gd` (new) |
 | T4 controls and colour | rebinding, glyphs, palette | `scripts/ui/rebind_screen.gd`, `scripts/ui/glyphs.gd` (new), `settings_screen.gd`, `scripts/input/input_bindings.gd`, `hints.gd`, `ui_theme.gd`, `art/ui/glyphs/`, `docs/INPUT.md` |
 | T5 sound | UI sounds, stand-ins, credits | `scripts/view/audio_director.gd`, `game/audio/`, `scripts/make-placeholders.py`, `CREDITS.md`, `data/credits.json`, `docs/ASSETS.md` |
