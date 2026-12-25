@@ -11,30 +11,93 @@ client that sends intents and draws snapshots.
 | Solo | works | "Play on this computer", 1 hero |
 | Hot-seat | works | "Play on this computer", 2-4 heroes. Tab switches hero while exploring; in combat the game hands control to whoever's turn it is. |
 | Steam Remote Play Together | works with hot-seat (needs the game on Steam) | Host runs a hot-seat game; Steam streams it to friends, who need not own the game. No netcode involved. |
-| LAN (direct) | in the skeleton | Host: "Host a LAN game". Others see it in "Games on your network" (UDP broadcast) or type the host's IP. |
+| LAN / direct IP | works | Host: "Host a game for friends". Friends pick it from "Games on your network" (UDP broadcast) or type the address the host's HUD shows. The host may also seat hot-seat heroes ("Heroes on this screen"), so a couch group and remote friends share one game. |
 | Steam lobbies (P2P) | roadmap | GodotSteam lobby + Steam networking `MultiplayerPeer`; same intents and snapshots. |
+
+Over the internet (not the same network) it also works by IP if the host forwards the UDP port
+on their router, or everyone joins one virtual LAN (Tailscale, ZeroTier and the like); there is
+no relay or NAT punching of our own.
+
+## Hosting and joining
+
+- The host's port is `[net] port` in `settings.cfg` (default **24565**, 1024 to 65535). The
+  HUD's first line while hosting says what friends should type:
+  `Hosting on port 24565 · friends join at 192.168.1.20 (2 friends connected)`, listing this
+  machine's non-loopback, non-link-local addresses (`Net.lan_addresses()`, IPv4 first; the port
+  is added when it isn't the default).
+- The join box takes `192.168.1.20`, `192.168.1.20:25000`, `pc.local`, `pc.local:25000`, a bare
+  IPv6 address, or `[IPv6]:port` (`Net.parse_address()`; a typo gets a sentence saying what is
+  wrong). Without a port it uses the joiner's own `[net] port`. Discovered games carry the
+  host's real port.
+- Connecting gives up after **12 s** without a first snapshot: "Could not reach ... Check the
+  address, that the host's game is open and hosting, and that the host's firewall lets in UDP
+  port N."
+- **Party size:** at most `max_party` heroes (`data/rules/balance.json`, default 6, 1 to 8),
+  hot-seat heroes and friends together. Joins beyond it are refused with "The party is full".
+- **Leaving:** a friend whose host quits, refuses them, or can't be reached goes back to the menu
+  with the reason under the menu buttons (`Net.disconnected(reason)`). Closing the game hangs
+  up at once (`Net.leave()` on the window's close request and when `Net` leaves the tree), so
+  friends see "The host closed the game (or the connection dropped)." straight away; if the host crashes or the cable goes,
+  friends notice within ~12 s (ENet peer timeout). A friend who leaves loses their hero; the
+  others play on.
+- **Party wipe:** only the host can start again. The host presses R (as offline) and
+  `GameState.new_game_with_party()` starts a new delve with the host's heroes plus one fresh hero
+  for each friend still connected (`party_for_restart()`), same names and owners. That is a
+  `new` start plus recorded `join` inputs, so replays reproduce it. Friends get the new map
+  (`map_version` changes) and their new hero; their HUD says the host can start a new delve.
+- Hero ids change on a restart or when someone leaves; `main.gd` re-picks the hero it controls
+  whenever the one it had is gone or isn't owned by this peer.
 
 ## Protocol
 
-- Transport: Godot high-level multiplayer over `ENetMultiplayerPeer`, UDP port **24565**.
-- Discovery: host broadcasts `{"proto":"emberdeep/1","name","port","players"}` once a second to
-  `255.255.255.255:24566`; the menu listens on 24566.
+- Transport: Godot high-level multiplayer over `ENetMultiplayerPeer`, UDP, the host's
+  `[net] port` (default 24565). `MAX_CONNECTIONS` (10) is above the largest party so a peer
+  beyond it can still connect and be told why it can't join. `SceneMultiplayer.server_relay`
+  is off: friends talk only to the host and don't learn of each other.
+- Discovery: the host broadcasts
+  `{"proto":"emberdeep/2","version","name","port","players","max"}` once a second to
+  `255.255.255.255:24566`; the menu listens on 24566 and lists games of the same protocol.
+- Handshake: on connecting, the client sends `_rpc_hello({name, proto, version})` with
+  `Net.PROTOCOL` and `application/config/version`. The host checks protocol, version and party
+  size (`Net.hello_problem()`). On a mismatch it sends `_rpc_rejected(reason)` and hangs up
+  0.5 s later so the message arrives; the client shows the reason. An older copy that sends a
+  bare name gets "Your copy of Emberdeep is older than the host's". **Bump `PROTOCOL`** whenever
+  RPCs, the snapshot or the intent shapes change.
 - Client → host RPCs (`any_peer`, reliable):
-  - `_rpc_hello(name)`: adds a hero owned by the sender; host replies with a full snapshot.
-  - `_rpc_intent(intent)`: forwarded to `GameState.handle_intent(sender_id, intent)`.
-- Host → clients (`authority`, reliable): `_rpc_snapshot(snapshot)`; at most once per frame, and
-  the map is included only when `map_version` changed. A client counts as joined once it has the map.
-- Security: the host checks that the sender owns the hero in every intent. Object decoding stays
-  off (Godot default). Text is trimmed; the UI escapes BBCode.
+  - `_rpc_hello(info)`: as above; an accepted hello adds a hero owned by the sender
+    (`GameState.add_player`, a recorded input) and gets a full snapshot back.
+  - `_rpc_intent(intent)`: forwarded to `GameState.handle_intent(sender_id, intent)`, only from
+    accepted peers.
+- Host → clients (`authority`, reliable): `_rpc_snapshot(snapshot)` to accepted peers only, at
+  most once per frame; the map is included only when `map_version` changed. A client counts as
+  joined once it has the map; that first snapshot restarts its log and event numbering
+  (`apply_snapshot(s, fresh)`), since it may have seen higher ones in an earlier game.
+  `_rpc_rejected(reason)` as above.
+- Agreement check: `GameState.view_hash()` hashes heroes, monsters, items, mode, initiative,
+  turn, round and the map. Clients can compute it (they have no dice, so not `state_hash()`);
+  `/hash` prints both, and `scripts/net-test.sh` compares it across peers.
+- Security: the host checks that the sender owns the hero in every intent, ignores peers whose
+  hello didn't pass, and trims names to 24 characters. Object decoding stays off (Godot
+  default). The UI escapes BBCode.
 
-Firewall: open UDP 24565 (game) and 24566 (discovery) on the host for LAN play.
+Firewall: open UDP 24565 (or your `[net] port`) for the game and UDP 24566 for discovery on
+the host.
+
+## Testing
+
+`scripts/net-test.sh` (also in CI): a headless host with two hot-seat heroes and two headless
+friends on 127.0.0.1 (one by IP, one by `localhost:port`), all played by the smoke bot. It checks
+that every peer ends both rounds with the same party (names, owners), room count and view hash,
+that the host's new delve reaches both friends, that a friend with `--fake-version` is refused
+with a readable reason and never gets a hero, and that both friends return to the menu when the
+host quits. The flags it uses are in [DEBUG.md](DEBUG.md).
 
 ## Steam integration plan
 
 1. Add **GodotSteam** (GDExtension build matching Godot 4.6; pin the version, since its
    networking APIs changed to Steam IDs in later releases).
 2. `SteamInit` at startup with the app id (480 "Spacewar" for development).
-3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/1`. Clients: join from
+3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/2`. Clients: join from
    the friend list / invite overlay.
 4. Create a Steam `MultiplayerPeer` (from GodotSteam) instead of ENet, and assign it to
    `multiplayer.multiplayer_peer`. Nothing else in `Net` or `GameState` changes, because all
@@ -45,6 +108,7 @@ Firewall: open UDP 24565 (game) and 24566 (discovery) on the host for LAN play.
 ## Later
 
 - Delta snapshots (or `MultiplayerSynchronizer`) once state grows.
-- Reconnect: keep a disconnected hero for N minutes and reattach by Steam id / name.
+- Reconnect: keep a disconnected hero for N minutes and reattach by Steam id / name (today a
+  friend who drops loses their hero and rejoins as a new one).
 - Spectators (no hero).
 - Host migration is out of scope: the host owns the GM and the model.

@@ -14,6 +14,9 @@ var repeater: MoveRepeater
 var audio: AudioDirector
 var debug: DebugTools   # debug builds only
 var ui_scale := 1.0
+var save_choices := true   # off for command-line sessions, so test runs don't overwrite settings
+var port_override := 0     # `--port=N` (command line) instead of [net] port
+var host_addresses: Array = []   # while hosting: what friends can type (read once, when hosting starts)
 
 # menu widgets
 var menu: Control
@@ -59,6 +62,7 @@ func _ready() -> void:
 	Net.status.connect(func(t): menu_status.text = t)
 	Net.lan_game_found.connect(_on_lan_found)
 	Net.joined.connect(_show_game)
+	Net.disconnected.connect(_return_to_menu)
 	Net.start_discovery()
 	if OS.is_debug_build():
 		debug = DebugTools.new()
@@ -69,10 +73,14 @@ func _ready() -> void:
 			audio.reload_sounds()
 		add_child(debug)
 	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if a.begins_with("--fake-version=") and OS.is_debug_build():
+			Net.version_override = a.trim_prefix("--fake-version=")
 	if "--play" in args:
 		_quick_play.call_deferred(args)
 	if "--smoke" in args:
 		_run_smoke.call_deferred()
+	_quick_net.call_deferred(args)
 	for a in args:
 		if a.begins_with("--replay="):
 			_run_replay.call_deferred(a.trim_prefix("--replay="), "--watch" in args)
@@ -97,7 +105,7 @@ func _build_menu(ui: CanvasLayer) -> void:
 
 	name_edit = _labeled(box, "Your name", LineEdit.new())
 	name_edit.text = str(cfg.get_value("player", "name"))
-	heroes_spin = _labeled(box, "Heroes on this screen (hot-seat)", SpinBox.new())
+	heroes_spin = _labeled(box, "Heroes on this screen (hot-seat, also when hosting)", SpinBox.new())
 	heroes_spin.min_value = 1
 	heroes_spin.max_value = 4
 	heroes_spin.value = 1
@@ -114,10 +122,10 @@ func _build_menu(ui: CanvasLayer) -> void:
 	continue_button.visible = SaveGame.exists(SaveGame.QUICK)
 	box.add_child(continue_button)
 	_button(box, "Play on this computer", _start_local)
-	_button(box, "Host a LAN game", _host_lan)
+	_button(box, "Host a game for friends (LAN or direct IP)", _host_lan)
 	box.add_child(HSeparator.new())
 	ip_edit = _labeled(box, "Join by address", LineEdit.new())
-	ip_edit.placeholder_text = "192.168.1.20"
+	ip_edit.placeholder_text = "192.168.1.20  or  host:port  or  [IPv6]:port"
 	_button(box, "Join", func(): _join(ip_edit.text.strip_edges()))
 	var found := Label.new()
 	found.text = "Games on your network (double-click to join):"
@@ -147,6 +155,8 @@ func _button(parent: Control, text: String, cb: Callable) -> void:
 
 
 func _save_menu_choices() -> void:
+	if not save_choices:
+		return
 	cfg.set_value("player", "name", name_edit.text.strip_edges())
 	cfg.set_value("gm", "provider", PROVIDERS[provider_option.selected])
 	Settings.save_config(cfg)
@@ -154,12 +164,21 @@ func _save_menu_choices() -> void:
 
 func _start_local() -> void:
 	_save_menu_choices()
+	_start_gm()
+	GameState.new_game(seed_edit.text.to_int(), _local_hero_names(), 1)
+	_show_game()
+
+
+## The heroes played on this screen: you, plus companions for hot-seat players.
+func _local_hero_names() -> Array:
 	var names: Array = [name_edit.text]
 	for i in range(1, int(heroes_spin.value)):
 		names.append("Companion %d" % (i + 1))
-	_start_gm()
-	GameState.new_game(seed_edit.text.to_int(), names, 1)
-	_show_game()
+	return names
+
+
+func _net_port() -> int:
+	return port_override if port_override > 0 else Settings.net_port(cfg)
 
 
 func _continue() -> void:
@@ -187,27 +206,58 @@ func _load_quicksave() -> bool:
 
 func _host_lan() -> void:
 	_save_menu_choices()
-	if Net.host(name_edit.text) != OK:
+	if Net.host(name_edit.text, _net_port()) != OK:
 		return
+	host_addresses = Net.lan_addresses().slice(0, 2)
 	_start_gm()
-	GameState.new_game(seed_edit.text.to_int(), [name_edit.text], 1)
+	GameState.new_game(seed_edit.text.to_int(), _local_hero_names(), 1)
 	_show_game()
+
+
+## Host, after a party wipe: a new delve with everyone still here. Our heroes come
+## back, and each connected friend gets a fresh hero with the same name.
+func _restart_online() -> void:
+	_start_gm()
+	GameState.new_game_with_party(seed_edit.text.to_int(), GameState.party_for_restart(Net.accepted_peers()))
 
 
 func _join(address: String) -> void:
 	if address.is_empty():
 		return
 	_save_menu_choices()
-	Net.join(address, name_edit.text)
+	Net.join(address, name_edit.text, _net_port())
 
 
 func _on_lan_found(info: Dictionary) -> void:
-	var ip := str(info["ip"])
+	var address := str(info["address"])
+	var text := "%s's game (%d/%d heroes) - %s" % [info.get("name", "?"), int(info.get("players", 0)), int(info.get("max", 0)), address]
 	for i in lan_list.item_count:
-		if str(lan_list.get_item_metadata(i)) == ip:
+		if str(lan_list.get_item_metadata(i)) == address:
+			lan_list.set_item_text(i, text)
 			return
-	var idx := lan_list.add_item("%s's game (%d heroes) - %s" % [info.get("name", "?"), int(info.get("players", 0)), ip])
-	lan_list.set_item_metadata(idx, ip)
+	var idx := lan_list.add_item(text)
+	lan_list.set_item_metadata(idx, address)
+
+
+## The online game ended under us (host quit, refused us, unreachable): back to the
+## menu, saying why.
+func _return_to_menu(reason: String) -> void:
+	in_game = false
+	repeater = MoveRepeater.new(float(cfg.get_value("controls", "move_repeat_delay")), float(cfg.get_value("controls", "move_repeat_interval")))
+	input_line.release_focus()
+	hud.visible = false
+	map_view.visible = false
+	menu.visible = true
+	log_label.clear()
+	lan_list.clear()   # stale entries; live hosts re-announce within a second
+	controlled_id = ""
+	continue_button.visible = SaveGame.exists(SaveGame.QUICK)
+	menu_status.text = reason
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		Net.leave()   # tells friends at once that the host (or this friend) left
 
 
 ## The GM lives on the host. Clients never create one.
@@ -289,11 +339,22 @@ func _show_game() -> void:
 	hud.visible = true
 	map_view.visible = true
 	controlled_id = ""
+	_on_state_changed()
+
+
+## Hero ids change when a new delve starts or a friend leaves: whenever the hero we
+## control is gone or isn't ours, take our first hero (a standing one if we can).
+func _ensure_controlled() -> void:
+	if GameState.players.has(controlled_id) and int(GameState.players[controlled_id]["owner"]) == Net.local_peer_id():
+		return
+	controlled_id = ""
 	for id in GameState.player_order:
 		if int(GameState.players[id]["owner"]) == Net.local_peer_id():
-			controlled_id = id
-			break
-	_on_state_changed()
+			if controlled_id == "":
+				controlled_id = id
+			if int(GameState.players[id]["hp"]) > 0:
+				controlled_id = id
+				break
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -319,8 +380,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cycle_hero()
 	elif event.is_action_pressed("talk"):
 		input_line.grab_focus.call_deferred()   # deferred: the same key must not also submit the box
-	elif event.is_action_pressed("restart") and GameState.game_over and not Net.is_online():
-		_start_local()
+	elif event.is_action_pressed("restart") and GameState.game_over and Net.is_authority():
+		if Net.is_online():
+			_restart_online()
+		else:
+			_start_local()
 	elif event.is_action_pressed("quick_save") and Net.is_authority():
 		var err := SaveGame.write(SaveGame.QUICK, {"gm_history": gm.history if gm else []})
 		GameState.add_log("system", "Saved." if err.is_empty() else "Could not save: " + err)
@@ -354,6 +418,7 @@ func _send_move(dir: Vector2i) -> void:
 
 ## In combat, hot-seat players automatically control whoever's turn it is.
 func _acting_id() -> String:
+	_ensure_controlled()
 	var cur := GameState.current_actor()
 	if GameState.players.has(cur) and int(GameState.players[cur]["owner"]) == Net.local_peer_id():
 		return cur
@@ -400,7 +465,22 @@ func _on_state_changed() -> void:
 	if GameState.players.has(cur):
 		var h: Dictionary = GameState.players[cur]
 		header += ": %s's turn (%d moves%s)" % [h["name"], h["moves_left"], ", attack ready" if h["has_action"] else ""]
+	if GameState.game_over:
+		header = "The party has fallen. " + ("Press R to start a new delve." if Net.is_authority() else "The host can start a new delve.")
+	if Net.is_hosting():
+		header = _hosting_line() + "\n" + header
 	status_label.text = header + "\n" + "\n".join(lines)
+
+
+## What the host tells friends to type.
+func _hosting_line() -> String:
+	var addrs: Array = []
+	for a in host_addresses:
+		# friends' copies try port 24565 unless told otherwise, so name any other port
+		addrs.append(Net.format_address(a, Net.port) if Net.port != Net.GAME_PORT else a)
+	var where := "friends join at %s" % " or ".join(addrs) if not addrs.is_empty() else "no network address found"
+	var n := Net.accepted_peers().size()
+	return "Hosting on port %d · %s (%d friend%s connected)" % [Net.port, where, n, "" if n == 1 else "s"]
 
 
 func _on_log(entry: Dictionary) -> void:
@@ -421,6 +501,141 @@ func _quick_play(args: PackedStringArray) -> void:
 		elif a.begins_with("--heroes="):
 			heroes_spin.value = clampi(a.trim_prefix("--heroes=").to_int(), 1, 4)
 	_start_local()
+
+
+## Command-line online sessions (docs/DEBUG.md; scripts/net-test.sh drives them):
+##   `-- --host [--seed=N] [--heroes=N] [--name=X] [--port=N]` hosts a game at once,
+##   `-- --join=ADDRESS [--name=X]` joins one.
+## `--bot[=steps]` then lets the smoke bot play this machine's heroes, waits until the
+## game goes quiet and prints a NETBOT line that every peer can compare. With it:
+##   `--wait-friends=N` (host): wait for N friends before playing;
+##   `--restart`: a second round; the host starts a new delve as R does after a wipe;
+##   `--hold=S` (host): stay S seconds after the last NETBOT, then leave and quit;
+##   `--shot=file.png`: save file-<round>.png at each NETBOT (in a window only).
+## A bot that lands back in the menu (host left, refused, unreachable) prints NETMENU
+## and quits.
+func _quick_net(args: PackedStringArray) -> void:
+	var host := "--host" in args
+	var join := ""
+	var bot := -1
+	var wait_friends := 0
+	var hold := 3.0
+	var rounds := 2 if "--restart" in args else 1
+	for a in args:
+		if a.begins_with("--name="):
+			name_edit.text = a.trim_prefix("--name=")
+		elif a.begins_with("--seed="):
+			seed_edit.text = a.trim_prefix("--seed=")
+		elif a.begins_with("--heroes="):
+			heroes_spin.value = clampi(a.trim_prefix("--heroes=").to_int(), 1, 4)
+		elif a.begins_with("--join="):
+			join = a.trim_prefix("--join=")
+		elif a.begins_with("--port="):
+			port_override = clampi(a.trim_prefix("--port=").to_int(), 1024, 65535)
+		elif a.begins_with("--wait-friends="):
+			wait_friends = a.trim_prefix("--wait-friends=").to_int()
+		elif a.begins_with("--hold="):
+			hold = a.trim_prefix("--hold=").to_float()
+		elif a.begins_with("--shot="):
+			_bot_shot = a.trim_prefix("--shot=")
+		elif a == "--bot":
+			bot = 300
+		elif a.begins_with("--bot="):
+			bot = a.trim_prefix("--bot=").to_int()
+	if not host and join.is_empty():
+		return
+	save_choices = false
+	provider_option.select(0)
+	GameState.changed.connect(func(): _bot_last_change = Time.get_ticks_msec())
+	GameState.game_event.connect(_bot_count_delves)
+	if bot >= 0:
+		Net.disconnected.connect(_bot_back_in_menu)
+	if host:
+		_host_lan()
+		if not Net.is_hosting():
+			print("NETBOT error=could not host: %s" % menu_status.text)
+			get_tree().quit(1)
+			return
+	else:
+		_join(join)
+		if not Net.is_online():
+			print("NETMENU in_game=false reason=%s" % menu_status.text)
+			get_tree().quit(1)
+			return
+		await Net.joined
+	if bot < 0:
+		return
+	if host and wait_friends > 0:
+		var until := Time.get_ticks_msec() + 30000
+		while Net.accepted_peers().size() < wait_friends and Time.get_ticks_msec() < until:
+			await get_tree().create_timer(0.1).timeout
+	var seen_map := GameState.map_version
+	for r in rounds:
+		if r > 0:
+			if host:
+				await get_tree().create_timer(3.0).timeout   # every peer has printed round r
+				_restart_online()
+			else:
+				var until := Time.get_ticks_msec() + 30000
+				while in_game and GameState.map_version == seen_map and Time.get_ticks_msec() < until:
+					await get_tree().create_timer(0.1).timeout
+		await _bot_play(bot)
+		await _bot_settle()
+		_print_netbot(r + 1)
+		seen_map = GameState.map_version
+	if host:
+		await get_tree().create_timer(hold).timeout
+		Net.leave()
+		get_tree().quit(0)
+
+
+var _bot_last_change := 0
+var _bot_shot := ""    # `--shot=file.png`: a screenshot per round (needs a window, not --headless)
+var _bot_delves := 0   # "reset" events seen: new delves started (a client misses the one before it joined)
+
+
+func _bot_count_delves(ev: Dictionary) -> void:
+	if ev["type"] == "reset":
+		_bot_delves += 1
+
+
+func _bot_play(steps: int) -> void:
+	var keys := {Vector2i.UP: KEY_W, Vector2i.DOWN: KEY_S, Vector2i.LEFT: KEY_A, Vector2i.RIGHT: KEY_D}
+	for i in steps:
+		if not in_game:
+			return
+		var d := _smoke_next_step()
+		_smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
+		await get_tree().create_timer(0.03).timeout
+
+
+## Waits until no state change for 2 s (every bot has stopped and the last snapshot
+## arrived), at most 30 s.
+func _bot_settle() -> void:
+	var until := Time.get_ticks_msec() + 30000
+	while Time.get_ticks_msec() - _bot_last_change < 2000 and Time.get_ticks_msec() < until:
+		await get_tree().create_timer(0.2).timeout
+
+
+func _print_netbot(round_no: int) -> void:
+	var party: Array = []
+	for id in GameState.player_order:
+		party.append("%s/%d" % [GameState.players[id]["name"], int(GameState.players[id]["owner"])])
+	_ensure_controlled()
+	var own := GameState.players.has(controlled_id) and int(GameState.players[controlled_id]["owner"]) == Net.local_peer_id()
+	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s party=[%s]" % [
+		round_no, Net.local_peer_id(), Net.is_authority(), in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0,
+		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), "|".join(party)])
+	print("NETHUD round=%d %s" % [round_no, status_label.text.get_slice("\n", 0)])
+	if _bot_shot != "" and DisplayServer.get_name() != "headless":
+		var path := _bot_shot.get_basename() + "-%d.png" % round_no
+		get_viewport().get_texture().get_image().save_png(path)
+		print("NETSHOT %s" % ProjectSettings.globalize_path(path))
+
+
+func _bot_back_in_menu(reason: String) -> void:
+	print("NETMENU in_game=%s menu=%s hud=%s map=%s reason=%s" % [in_game, menu.visible, hud.visible, map_view.visible, reason])
+	get_tree().quit(0)
 
 
 # --- replays ----------------------------------------------------------------------

@@ -53,7 +53,7 @@
 | `game/scripts/view/presenter.gd` | `Presenter`: plays `GameState.game_event`s back over time (slides, lunges, flashes, floating numbers), catches up when behind, snaps to the truth when idle. See [EVENTS.md](EVENTS.md). |
 | `game/scripts/view/asset_library.gd` | `AssetLibrary`: finds art and sound files by name, variants, region overrides, cached; reads raw files in editor builds so new files need no import. |
 | `game/scripts/view/audio_director.gd` | `AudioDirector`: sound effects on played events, music crossfade (explore/combat), ambience by room kind; files by name, missing = silent. |
-| `game/scripts/net/network.gd` | Autoload `Net`: ENet host/join, intents, snapshots, LAN beacon. |
+| `game/scripts/net/network.gd` | Autoload `Net`: ENet host/join, address parsing, version handshake and party cap, intents, snapshots, LAN beacon, timeouts and disconnects. See [NETWORKING.md](NETWORKING.md). |
 | `game/scripts/gm/game_master.gd` | `GameMaster`: event queue, prompt + history, schema, provider fallback. |
 | `game/scripts/gm/*_provider.gd` | `GMProvider` base + Anthropic, local OpenAI-compatible, offline. |
 | `game/scripts/main.gd` | Menu and HUD, built in code; input actions → intents. |

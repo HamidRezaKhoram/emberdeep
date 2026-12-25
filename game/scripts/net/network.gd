@@ -10,11 +10,22 @@ extends Node
 signal status(text: String)
 signal joined                       # client: first snapshot received, game can be shown
 signal lan_game_found(info: Dictionary)
+## Client only: the session ended (host quit, refused us, unreachable, timed out).
+## `reason` is a sentence for the player. Net is offline again when this fires.
+signal disconnected(reason: String)
 
-const GAME_PORT := 24565
+const GAME_PORT := 24565             # default; the host's port comes from settings ([net] port)
 const DISCOVERY_PORT := 24566
-const MAX_CLIENTS := 5
-const PROTOCOL := "emberdeep/1"
+## ENet connection slots. More than the largest party (GameData.balance.max_party, at
+## most 8) so a peer beyond it can still connect and be told why it can't join.
+const MAX_CONNECTIONS := 10
+const PROTOCOL := "emberdeep/2"
+const CONNECT_TIMEOUT_MS := 12000    # from join() to the first snapshot
+const REJECT_GRACE_S := 0.5          # lets the refusal message arrive before we hang up
+
+var port := GAME_PORT                # the port we host on or joined
+## Debug builds: `--fake-version=X` pretends to be another version (scripts/net-test.sh).
+var version_override := ""
 
 var _dirty := false
 var _last_map_sent := -1
@@ -24,16 +35,27 @@ var _listener: PacketPeerUDP
 var _beacon_clock := 0.0
 var _host_name := ""
 var _join_name := ""
+var _join_address := ""
 var _has_joined := false
+var _client_active := false          # a join() is in progress or joined, and not ended yet
+var _connect_deadline := 0
+var _reject_reason := ""
+var _accepted: Dictionary = {}       # host: peer id -> player name, for peers whose hello passed
 
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
-	multiplayer.connection_failed.connect(func(): status.emit("Could not connect."))
-	multiplayer.server_disconnected.connect(func(): status.emit("The host closed the game."))
+	multiplayer.connection_failed.connect(func(): _end_session.call_deferred(_unreachable_text()))
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
 	GameState.changed.connect(func(): _dirty = true)
+
+
+## However the game quits, hang up properly so friends hear at once (not after a timeout).
+func _exit_tree() -> void:
+	if is_online():
+		multiplayer.multiplayer_peer.close()
 
 
 func is_online() -> bool:
@@ -45,50 +67,89 @@ func is_authority() -> bool:
 	return not is_online() or multiplayer.is_server()
 
 
+func is_hosting() -> bool:
+	return is_online() and multiplayer.is_server()
+
+
 func local_peer_id() -> int:
 	return multiplayer.get_unique_id() if is_online() else 1
 
 
-func host(host_name: String) -> Error:
+## Host: the peers who passed the handshake and have a hero.
+func accepted_peers() -> Array:
+	return _accepted.keys()
+
+
+## The version this copy reports in its hello.
+func my_version() -> String:
+	if version_override != "":
+		return version_override
+	return str(ProjectSettings.get_setting("application/config/version", "0"))
+
+
+func host(host_name: String, host_port: int = GAME_PORT) -> Error:
+	leave()
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(GAME_PORT, MAX_CLIENTS)
+	var err := peer.create_server(host_port, MAX_CONNECTIONS)
 	if err != OK:
-		status.emit("Could not host on port %d (error %d)." % [GAME_PORT, err])
+		status.emit("Could not host on port %d (error %d). Is another copy of Emberdeep already hosting? Close it, or set another port under [net] in settings." % [host_port, err])
 		return err
+	# Friends only talk to the host: they needn't learn of each other or relay through it.
+	(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.multiplayer_peer = peer
+	port = host_port
 	_host_name = host_name
 	_beacon = PacketPeerUDP.new()
 	_beacon.set_broadcast_enabled(true)
 	_beacon.set_dest_address("255.255.255.255", DISCOVERY_PORT)
-	status.emit("Hosting on port %d. Friends on your network will see this game in their list." % GAME_PORT)
+	status.emit("Hosting on port %d. Friends on your network will see this game in their list." % port)
 	return OK
 
 
-func join(address: String, player_name: String) -> Error:
+## `address` is what the player typed: "192.168.1.20", "host:port", "[ipv6]:port" or a
+## host name. Fails (and says why, through `status`) if it can't be read.
+func join(address: String, player_name: String, default_port: int = GAME_PORT) -> Error:
+	var a := parse_address(address, default_port)
+	if a["error"] != "":
+		status.emit(a["error"])
+		return ERR_INVALID_PARAMETER
+	leave()
+	_join_address = format_address(a["host"], a["port"])
+	port = a["port"]
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(address, GAME_PORT)
+	var err := peer.create_client(a["host"], a["port"])
 	if err != OK:
-		status.emit("Could not start connecting (error %d)." % err)
+		status.emit("Could not start connecting to %s (error %d). If it is a computer name, try its IP address instead." % [_join_address, err])
 		return err
 	multiplayer.multiplayer_peer = peer
 	_join_name = player_name
 	_has_joined = false
-	status.emit("Connecting to %s..." % address)
+	_client_active = true
+	_reject_reason = ""
+	_connect_deadline = Time.get_ticks_msec() + CONNECT_TIMEOUT_MS
+	status.emit("Connecting to %s..." % _join_address)
 	return OK
 
 
+## Closes any connection (hosting or joined) and goes back to offline play. Closing
+## an ENet host tells every connected peer at once, so friends see "host closed".
 func leave() -> void:
 	if is_online():
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_beacon = null
+	_accepted.clear()
+	_has_joined = false
+	_client_active = false
+	_dirty = false
+	_last_map_sent = -1
 
 
 ## Every player input goes through here, wherever the player is sitting.
 func send_intent(intent: Dictionary) -> void:
 	if is_authority():
 		GameState.handle_intent(local_peer_id(), intent)
-	else:
+	elif _has_joined:
 		_rpc_intent.rpc_id(1, intent)
 
 
@@ -98,18 +159,140 @@ func start_discovery() -> void:
 		_listener = null  # another copy on this machine already listens; fine
 
 
+# --- addresses ------------------------------------------------------------------------
+
+## Reads a typed address: {host, port, error}. `error` is "" or a sentence for the player.
+##   "192.168.1.20" / "pc.local" / "fe80::1"   -> default port
+##   "192.168.1.20:25000" / "pc.local:25000"   -> that port
+##   "[fe80::1]:25000" / "[::1]"               -> IPv6 with or without a port
+static func parse_address(text: String, default_port: int = GAME_PORT) -> Dictionary:
+	var t := text.strip_edges()
+	var host_part := t
+	var port_text := ""
+	var has_port := false
+	if t.is_empty():
+		return _addr("", 0, "Type the host's address, like 192.168.1.20.")
+	if t.begins_with("["):
+		var close := t.find("]")
+		if close < 0:
+			return _addr("", 0, "'%s' is missing its closing ']'. IPv6 addresses with a port look like [fe80::1]:%d." % [t, default_port])
+		host_part = t.substr(1, close - 1)
+		var rest := t.substr(close + 1)
+		if rest.begins_with(":"):
+			port_text = rest.substr(1)
+			has_port = true
+		elif rest != "":
+			return _addr("", 0, "Could not read '%s'. Write IPv6 addresses with a port as [address]:port." % t)
+		if not host_part.is_valid_ip_address() or not ":" in host_part:
+			return _addr("", 0, "'%s' is not an IPv6 address." % host_part)
+	elif t.count(":") == 1:
+		host_part = t.get_slice(":", 0)
+		port_text = t.get_slice(":", 1)
+		has_port = true
+	elif t.count(":") > 1 and not t.is_valid_ip_address():
+		return _addr("", 0, "'%s' is not an IPv6 address. With a port, write it as [address]:port." % t)
+	var p := default_port
+	if has_port:
+		if not port_text.is_valid_int() or port_text.to_int() < 1 or port_text.to_int() > 65535:
+			return _addr("", 0, "'%s' is not a port number (1 to 65535)." % port_text)
+		p = port_text.to_int()
+	if host_part.is_empty():
+		return _addr("", 0, "Type the host's address before the port, like 192.168.1.20:%d." % p)
+	if not host_part.is_valid_ip_address() and not _is_host_name(host_part):
+		return _addr("", 0, "'%s' is not an IP address or computer name." % host_part)
+	return _addr(host_part, p, "")
+
+
+static func _addr(host_part: String, p: int, error: String) -> Dictionary:
+	return {"host": host_part, "port": p, "error": error}
+
+
+static func _is_host_name(h: String) -> bool:
+	if h.length() > 253:
+		return false
+	var re := RegEx.create_from_string("^[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}))*\\.?$")
+	return re.search(h) != null
+
+
+## "host:port", with brackets around IPv6 addresses, so parse_address() reads it back.
+static func format_address(host_part: String, p: int) -> String:
+	return ("[%s]:%d" if ":" in host_part else "%s:%d") % [host_part, p]
+
+
+## This machine's addresses that friends could type: no loopback or link-local ones,
+## IPv4 first.
+static func lan_addresses() -> Array:
+	var v4: Array = []
+	var v6: Array = []
+	for a in IP.get_local_addresses():
+		var s := str(a)
+		var low := s.to_lower()
+		if s.begins_with("127.") or s.begins_with("169.254.") or s == "0.0.0.0" or low == "::1" or low == "::" or low.begins_with("fe80"):
+			continue
+		var bucket: Array = v6 if ":" in s else v4
+		if not bucket.has(s):
+			bucket.append(s)
+	return v4 + v6
+
+
+# --- handshake -------------------------------------------------------------------------
+
+## Why the host turns a hello away, or "" to let it in. `info` is whatever the peer
+## sent: {name, proto, version} from this protocol on; anything else is an old copy.
+static func hello_problem(info: Variant, proto: String, version: String, party_size: int, max_party: int) -> String:
+	if typeof(info) != TYPE_DICTIONARY:
+		return "Your copy of Emberdeep is older than the host's (network %s). Update the game to join." % proto
+	var their_proto := str(info.get("proto", "?"))
+	if their_proto != proto:
+		return "The host's game speaks network %s, yours speaks %s. Install the same version of Emberdeep to play together." % [proto, their_proto]
+	var their_version := str(info.get("version", "?"))
+	if their_version != version:
+		return "Version mismatch: the host has Emberdeep %s, you have %s. Install the same version to play together." % [version, their_version]
+	if party_size >= max_party:
+		return "The party is full (%d of %d heroes)." % [party_size, max_party]
+	return ""
+
+
+func _reject(peer_id: int, reason: String) -> void:
+	status.emit("Turned away peer %d: %s" % [peer_id, reason])
+	_rpc_rejected.rpc_id(peer_id, reason)
+	get_tree().create_timer(REJECT_GRACE_S).timeout.connect(func():
+		if is_hosting() and multiplayer.get_peers().has(peer_id) and not _accepted.has(peer_id):
+			multiplayer.multiplayer_peer.disconnect_peer(peer_id))
+
+
+func _unreachable_text() -> String:
+	return "Could not reach %s. Check the address, that the host's game is open and hosting, and that the host's firewall lets in UDP port %d." % [_join_address, port]
+
+
+## Client: drop the connection and tell the UI, once per session.
+func _end_session(reason: String) -> void:
+	if not _client_active:
+		return
+	leave()
+	status.emit(reason)
+	disconnected.emit(reason)
+
+
+# --- per frame -------------------------------------------------------------------------
+
 func _process(delta: float) -> void:
-	if _dirty and is_online() and multiplayer.is_server():
+	if _dirty and is_hosting():
 		var include_map := GameState.map_version != _last_map_sent
-		_rpc_snapshot.rpc(GameState.to_snapshot(include_map, _last_event_sent))
+		var snap := GameState.to_snapshot(include_map, _last_event_sent)
+		for peer_id in _accepted:   # only peers whose hello passed see the game
+			_rpc_snapshot.rpc_id(peer_id, snap)
 		_last_map_sent = GameState.map_version
 		_last_event_sent = GameState.event_seq
 	_dirty = false
+	if _client_active and not _has_joined and Time.get_ticks_msec() > _connect_deadline:
+		_end_session("Timed out. " + _unreachable_text())
 	if _beacon:
 		_beacon_clock += delta
 		if _beacon_clock >= 1.0:
 			_beacon_clock = 0.0
-			var info := {"proto": PROTOCOL, "name": _host_name, "port": GAME_PORT, "players": GameState.player_order.size()}
+			var info := {"proto": PROTOCOL, "version": my_version(), "name": _host_name, "port": port,
+				"players": GameState.player_order.size(), "max": GameData.balance.max_party}
 			_beacon.put_packet(JSON.stringify(info).to_utf8_buffer())
 	if _listener:
 		while _listener.get_available_packet_count() > 0:
@@ -117,9 +300,15 @@ func _process(delta: float) -> void:
 			var ip := _listener.get_packet_ip()
 			var info = JSON.parse_string(pkt.get_string_from_utf8())
 			if typeof(info) == TYPE_DICTIONARY and info.get("proto") == PROTOCOL:
+				var raw = info.get("port")
+				var p := int(raw) if typeof(raw) == TYPE_FLOAT or typeof(raw) == TYPE_INT else GAME_PORT
 				info["ip"] = ip
+				info["port"] = p if p >= 1 and p <= 65535 else GAME_PORT
+				info["address"] = format_address(ip, info["port"])
 				lan_game_found.emit(info)
 
+
+# --- connection events -----------------------------------------------------------------
 
 func _on_peer_connected(id: int) -> void:
 	if multiplayer.is_server():
@@ -127,33 +316,62 @@ func _on_peer_connected(id: int) -> void:
 
 
 func _on_peer_disconnected(id: int) -> void:
-	if multiplayer.is_server():
+	if multiplayer.is_server() and _accepted.has(id):
+		_accepted.erase(id)
 		GameState.remove_players_of(id)
 
 
 func _on_connected_to_server() -> void:
 	status.emit("Connected. Joining the party...")
-	_rpc_hello.rpc_id(1, _join_name)
+	# Notice a host that vanished (crash, cable) in ~12 s rather than ENet's default 30 s.
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet and enet.get_peer(1):
+		enet.get_peer(1).set_timeout(32, 5000, 12000)
+	_rpc_hello.rpc_id(1, {"name": _join_name, "proto": PROTOCOL, "version": my_version()})
 
 
+func _on_server_disconnected() -> void:
+	var reason := _reject_reason
+	if reason == "":
+		reason = "The host closed the game (or the connection dropped)." if _has_joined else "The host hung up before we could join."
+	_end_session.call_deferred(reason)
+
+
+# --- RPCs ------------------------------------------------------------------------------
+
+## Untyped on purpose: an older copy sends just a name, and gets a readable refusal.
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_hello(player_name: String) -> void:
+func _rpc_hello(info: Variant) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender := multiplayer.get_remote_sender_id()
-	GameState.add_player(str(player_name), sender)
+	if _accepted.has(sender):
+		return
+	var problem := hello_problem(info, PROTOCOL, my_version(), GameState.player_order.size(), GameData.balance.max_party)
+	if problem != "":
+		_reject(sender, problem)
+		return
+	var player_name := str(info.get("name", "")).strip_edges().left(24)
+	_accepted[sender] = player_name
+	GameState.add_player(player_name, sender)
 	_rpc_snapshot.rpc_id(sender, GameState.to_snapshot(true))
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_intent(intent: Dictionary) -> void:
-	if multiplayer.is_server():
+	if is_hosting() and _accepted.has(multiplayer.get_remote_sender_id()):
 		GameState.handle_intent(multiplayer.get_remote_sender_id(), intent)
 
 
 @rpc("authority", "call_remote", "reliable")
+func _rpc_rejected(reason: String) -> void:
+	_reject_reason = str(reason).left(300)
+	_end_session.call_deferred(_reject_reason)
+
+
+@rpc("authority", "call_remote", "reliable")
 func _rpc_snapshot(snapshot: Dictionary) -> void:
-	GameState.apply_snapshot(snapshot)
+	GameState.apply_snapshot(snapshot, not _has_joined)
 	if not _has_joined and snapshot.has("map"):
 		_has_joined = true
 		joined.emit()

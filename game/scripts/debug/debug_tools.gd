@@ -79,7 +79,9 @@ func run(text: String) -> bool:
 				reload_assets.call()
 			GameState.add_log("system", "[debug] data, art and sound reloaded: %d errors%s" % [errs.size() + input_errs.size(), "" if errs.is_empty() else " (" + "; ".join(errs) + ")"])
 		"hash":
-			GameState.add_log("system", "[debug] state hash %s" % GameState.state_hash())
+			# clients have no dice, so only the view hash (same on every peer of one game)
+			var full := GameState.state_hash() if GameState.dice != null else "(host only)"
+			GameState.add_log("system", "[debug] state hash %s, view hash %s" % [full, GameState.view_hash()])
 		_:
 			GameState.add_log("system", "[debug] commands: /spawn <monster> [count], /heal, /clear, /slowmo, /reload, /hash. Keys: F1 overlay, F2 spawn, F3 heal, F4 clear, F7 slow motion, F8 reload")
 	return true

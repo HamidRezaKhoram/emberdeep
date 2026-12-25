@@ -102,6 +102,36 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1) -> void:
 	changed.emit()
 
 
+## A new delve for the same party: the host's own heroes (owner 1) start it, then
+## everyone else rejoins as a fresh hero with the same name and owner. Each rejoin is
+## a recorded "join" input after the "new" start, so replays reproduce the restart.
+## party: [{name, owner}] in order, as party_for_restart() makes it.
+func new_game_with_party(seed_value: int, party: Array) -> void:
+	var host_names: Array = []
+	for p in party:
+		if int(p.get("owner", 1)) == 1:
+			host_names.append(str(p.get("name", "")))
+	new_game(seed_value, host_names, 1)
+	for p in party:
+		if int(p.get("owner", 1)) != 1:
+			add_player(str(p.get("name", "")), int(p["owner"]))
+
+
+## Who comes back for a new delve: every hero of the host (peer 1), and one hero for
+## each other peer in `connected` (friends who left are dropped). [{name, owner}].
+func party_for_restart(connected: Array) -> Array:
+	var party: Array = []
+	var seen := {}
+	for id in player_order:
+		var owner := int(players[id]["owner"])
+		if owner != 1 and (seen.has(owner) or not connected.has(owner)):
+			continue
+		if owner != 1:
+			seen[owner] = true
+		party.append({"name": str(players[id]["name"]), "owner": owner})
+	return party
+
+
 func add_player(hero_name: String, owner_peer: int) -> String:
 	_record(["join", hero_name, owner_peer])
 	var id := "h%d" % _next_id
@@ -276,7 +306,13 @@ func to_snapshot(include_map: bool, events_after: int = -1) -> Dictionary:
 	return s
 
 
-func apply_snapshot(s: Dictionary) -> void:
+## fresh: the first snapshot from a host this session. Log and event numbers restart,
+## since this machine may have seen higher ones in an earlier game or from another host.
+func apply_snapshot(s: Dictionary, fresh: bool = false) -> void:
+	if fresh:
+		log_entries.clear()
+		log_seq = 0
+		event_seq = 0
 	world_seed = int(s.get("seed", world_seed))
 	players = s.get("players", {})
 	player_order = s.get("player_order", [])
@@ -355,6 +391,33 @@ func state_hash() -> String:
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(var_to_bytes([snap, dice.rng.state, _next_id, _gm_actions, _gm_spawned, _init_order]))
 	return ctx.finish().hex_encode()
+
+
+## SHA-256 of what every peer can see: heroes, monsters, items, mode, initiative, turn
+## and the map. Clients have no dice, so they can't compute state_hash(); this one
+## they can, which lets two machines in one online game check they agree.
+func view_hash() -> String:
+	var view := [_canonical(players), player_order, _canonical(monsters), _canonical(items), mode, initiative,
+		turn_index, round_num, game_over, dungeon.map_hash() if dungeon else ""]
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(var_to_bytes(view))
+	return ctx.finish().hex_encode()
+
+
+## Dictionaries with sorted keys, all the way down, so equal content hashes the same
+## whatever order the keys were added or arrived in.
+static func _canonical(v: Variant) -> Variant:
+	if v is Dictionary:
+		var keys: Array = v.keys()
+		keys.sort_custom(func(a, b): return str(a) < str(b))
+		var out: Array = []
+		for k in keys:
+			out.append([k, _canonical(v[k])])
+		return out
+	if v is Array:
+		return v.map(func(e): return _canonical(e))
+	return v
 
 
 ## Everything a save needs. The map is not stored: it is rebuilt from the seed and the

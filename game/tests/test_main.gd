@@ -41,6 +41,10 @@ func _ready() -> void:
 	_test_save_files_and_versions()
 	_test_replay_files()
 	_test_debug_commands()
+	_test_net_addresses()
+	_test_net_handshake()
+	_test_party_restart()
+	_test_snapshot_keeps_owners()
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -1170,3 +1174,142 @@ func _test_debug_commands() -> void:
 	var r := Replay.run(rec)
 	check(r["matches"], "debug commands are recorded and replay exactly")
 	GameState.debug_enabled = false
+
+
+# --- online play (no sockets; scripts/net-test.sh covers the real thing) --------------
+
+func _test_net_addresses() -> void:
+	var cases := [
+		# typed, default port -> host, port ("" host = refused)
+		["192.168.1.20", 24565, "192.168.1.20", 24565],
+		["  192.168.1.20  ", 24565, "192.168.1.20", 24565],
+		["192.168.1.20:25000", 24565, "192.168.1.20", 25000],
+		["pc-anna.local", 30000, "pc-anna.local", 30000],
+		["localhost:24570", 24565, "localhost", 24570],
+		["fe80::1", 24565, "fe80::1", 24565],
+		["::1", 24565, "::1", 24565],
+		["[::1]", 24565, "::1", 24565],
+		["[2001:db8::7]:25000", 24565, "2001:db8::7", 25000],
+		["", 24565, "", 0],
+		["192.168.1.20:", 24565, "", 0],
+		["192.168.1.20:99999", 24565, "", 0],
+		["192.168.1.20:port", 24565, "", 0],
+		[":24565", 24565, "", 0],
+		["[::1", 24565, "", 0],
+		["[::1]x", 24565, "", 0],
+		["[pc.local]:24565", 24565, "", 0],
+		["fe80::1:24565:x", 24565, "", 0],
+		["my host", 24565, "", 0],
+		["http://pc.local", 24565, "", 0],
+	]
+	for c in cases:
+		var r: Dictionary = Net.parse_address(c[0], c[1])
+		if c[2] == "":
+			check(r["error"] != "", "address '%s' is refused with a reason" % c[0])
+		else:
+			check(r["error"] == "" and r["host"] == c[2] and r["port"] == c[3], "address '%s' -> %s port %d (got %s)" % [c[0], c[2], c[3], str(r)])
+	check(Net.format_address("10.0.0.5", 24565) == "10.0.0.5:24565" and Net.format_address("fe80::1", 7) == "[fe80::1]:7", "addresses are written back with a port, IPv6 in brackets")
+	for a in ["10.0.0.5", "fe80::1", "pc.local"]:
+		var back: Dictionary = Net.parse_address(Net.format_address(a, 25001))
+		check(back["host"] == a and back["port"] == 25001, "format_address round-trips through parse_address (%s)" % a)
+	var mine := Net.lan_addresses()
+	check(not mine.has("127.0.0.1") and not mine.has("::1"), "the host's join addresses leave out loopback")
+	var seen_v6 := false
+	var ordered := true
+	for a in mine:
+		if ":" in str(a):
+			seen_v6 = true
+		elif seen_v6:
+			ordered = false
+	check(ordered, "IPv4 join addresses come before IPv6 ones")
+	var cfg := ConfigFile.new()
+	check(Settings.net_port(cfg) == 24565, "default port 24565")
+	cfg.set_value("net", "port", 25000)
+	check(Settings.net_port(cfg) == 25000, "port from settings")
+	cfg.set_value("net", "port", 80)
+	check(Settings.net_port(cfg) == 24565, "a privileged or bad port falls back to 24565")
+	check(Settings.DEFAULTS["net"]["port"] == 24565, "settings default [net] port")
+
+
+func _test_net_handshake() -> void:
+	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0"}
+	check(Net.PROTOCOL == "emberdeep/2", "protocol is emberdeep/2")
+	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
+	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
+	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
+	var v := Net.hello_problem({"name": "A", "proto": "emberdeep/2", "version": "0.0.9"}, "emberdeep/2", "0.1.0", 2, 6)
+	check("0.1.0" in v and "0.0.9" in v, "a version mismatch names both versions (%s)" % v)
+	check("full" in Net.hello_problem(ok, "emberdeep/2", "0.1.0", 6, 6), "a full party refuses more")
+	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 5, 6) == "", "the last seat can be taken")
+	check(Net.MAX_CONNECTIONS > 8, "more connection slots than the largest party, so refusals can be delivered")
+	# max_party: data, default, range
+	check(GameData.balance.max_party == 6, "max_party is 6 in balance.json")
+	var errs: Array[String] = []
+	check(GameData.Balance.new(GameData._Reader.new({}, "t.json", errs)).max_party == 6, "max_party defaults to 6")
+	errs = []
+	check(GameData.Balance.new(GameData._Reader.new({"max_party": 20}, "t.json", errs)).max_party == 8, "max_party is at most 8")
+	check("max_party: 20 is outside" in "\n".join(errs), "an out-of-range max_party is reported")
+	errs = []
+	check(GameData.Balance.new(GameData._Reader.new({"max_party": 0}, "t.json", errs)).max_party == 1, "max_party is at least 1")
+
+
+func _test_party_restart() -> void:
+	GameState.new_game(5, ["Hal", "Companion 2"], 1)
+	GameState.add_player("Ann", 101)
+	GameState.add_player("Bob", 202)
+	GameState.add_player("Bob's spare", 202)   # one hero per friend comes back
+	GameState.add_player("Gone", 303)          # disconnected friend: dropped
+	for id in GameState.player_order:
+		GameState.players[id]["hp"] = 0
+		GameState.players[id]["dead"] = true
+	var party := GameState.party_for_restart([101, 202])
+	var names: Array = party.map(func(p): return "%s/%d" % [p["name"], p["owner"]])
+	check(names == ["Hal/1", "Companion 2/1", "Ann/101", "Bob/202"], "restart keeps the host's heroes and one per connected friend (%s)" % str(names))
+	var map_before := GameState.map_version
+	GameState.new_game_with_party(9, party)
+	var got: Array = []
+	for id in GameState.player_order:
+		var h: Dictionary = GameState.players[id]
+		got.append("%s/%d" % [h["name"], h["owner"]])
+		check(int(h["hp"]) == int(h["max_hp"]) and not h["dead"], "%s starts the new delve fresh" % h["name"])
+	check(got == names, "the new delve has the same party, names and owners (%s)" % str(got))
+	check(GameState.map_version > map_before and GameState.dungeon.rooms.size() == 1 and GameState.world_seed == 9, "a new map is made, so clients get it")
+	check(not GameState.game_over and GameState.mode == "explore", "the new delve is playable")
+	var start: Dictionary = GameState.recording["start"]
+	check(start["kind"] == "new" and start["heroes"] == ["Hal", "Companion 2"], "the host's heroes start the recording")
+	var joins: Array = GameState.recording["inputs"].filter(func(op): return op[0] == "join")
+	check(joins.size() == 2 and joins[0] == ["join", "Ann", 101] and joins[1] == ["join", "Bob", 202], "friends rejoin as recorded inputs")
+	var rec := GameState.recording.duplicate(true)
+	rec["final_hash"] = GameState.state_hash()
+	check(Replay.run(rec)["matches"], "a restarted online game replays exactly")
+	GameState.new_game_with_party(10, [{"name": "Solo", "owner": 1}])
+	check(GameState.player_order.size() == 1 and GameState.players[GameState.player_order[0]]["name"] == "Solo", "a host alone restarts alone")
+
+
+func _test_snapshot_keeps_owners() -> void:
+	GameState.new_game(77, ["Fen", "Companion 2"], 1)
+	var ann := GameState.add_player("Ann", 4242)
+	var before := GameState.view_hash()
+	var snap := GameState.to_snapshot(true)
+	var seqs := [GameState.log_seq, GameState.event_seq]
+	# a client: no dice, no recording; a fresh join after an earlier game with higher numbers
+	GameState.players = {}
+	GameState.player_order = []
+	GameState.dungeon = null
+	GameState.dice = null
+	GameState.log_seq = 999999
+	GameState.event_seq = 999999
+	GameState.apply_snapshot(snap, true)
+	check(GameState.players.has(ann) and int(GameState.players[ann]["owner"]) == 4242, "a snapshot keeps each hero's owner")
+	check(int(GameState.players[GameState.player_order[0]]["owner"]) == 1, "the host's heroes stay the host's")
+	check(GameState.view_hash() == before, "the view hash matches on a client without dice")
+	check(GameState.log_seq > 0 and GameState.log_seq < 999999, "a fresh join takes the host's log, whatever this machine saw before")
+	var reordered := {}
+	for k in ["owner", "name", "id"]:
+		reordered[k] = 1
+	var same := {"id": 1, "name": 1, "owner": 1}
+	check(var_to_bytes(GameState._canonical(reordered)) == var_to_bytes(GameState._canonical(same)), "the view hash ignores key order")
+	GameState.log_seq = maxi(GameState.log_seq, seqs[0])
+	GameState.event_seq = maxi(GameState.event_seq, seqs[1])
+	GameState.new_game(78, ["After"], 1)
+	check(GameState.dice != null, "a new game after a client snapshot works")

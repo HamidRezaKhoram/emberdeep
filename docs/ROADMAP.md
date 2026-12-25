@@ -68,8 +68,15 @@ Each milestone ends with something playable. Tick items as they land.
 
 ## M3: Friends
 
+- [x] Playable online over LAN / direct IP: join by `host:port`, `[IPv6]:port` or name, port in
+  settings, 12 s connect timeout with advice, version/protocol handshake with readable refusals,
+  party cap (`max_party`), hot-seat heroes on the host, host HUD shows the address to share,
+  friends back to the menu with the reason when the host leaves, host restarts after a wipe
+  keeping everyone; `scripts/net-test.sh` in CI ([NETWORKING.md](NETWORKING.md))
+- [ ] Tested between two real machines on a home network (so far only on one machine, 127.0.0.1)
+- [ ] Internet play without port forwarding (relay or NAT punching; for now a VPN like Tailscale)
 - [ ] GodotSteam lobbies + Steam `MultiplayerPeer` (see NETWORKING.md)
-- [ ] Reconnect, spectators, chat between players (not to the GM)
+- [ ] Reconnect (a friend who drops rejoins as a new hero), spectators, chat between players (not to the GM)
 - [ ] Remote Play Together tested on Linux and Steam Deck
 - [ ] Delta snapshots
 

@@ -25,7 +25,7 @@ Type these in the GM text box (Enter):
 | `/spawn <monster> [count]` | e.g. `/spawn orc 3`, in your room |
 | `/heal`, `/clear` | as F3, F4 |
 | `/slowmo`, `/reload` | as F7, F8 |
-| `/hash` | print the state hash (compare two machines or two runs) |
+| `/hash` | print the state hash (compare two runs; host or local game only) and the view hash (the same on every peer of one online game) |
 | `/help` | list commands |
 
 ## Launch flags
@@ -39,6 +39,18 @@ Put these after `--`, e.g. `"$GODOT" --path game -- --play --seed=42 --heroes=2 
 | `--overlay` | start with the F1 overlay on (handy for performance screenshots) |
 | `--smoke [--steps=N] [--shot=file.png] [--record=file.replay]` | a bot plays through real key events |
 | `--replay=file [--watch]` | verify or watch a replay |
+| `--host [--seed=N] [--heroes=N] [--name=X] [--port=N]` | host an online game at once (`--heroes` = hot-seat heroes on the host) |
+| `--join=ADDRESS [--name=X] [--port=N]` | join one; ADDRESS as in the join box (`1.2.3.4`, `host:port`, `[IPv6]:port`, a name); `--port` is the default when ADDRESS has none |
+| `--bot[=steps]` | with `--host`/`--join`: the smoke bot plays this machine's heroes (default 300 steps), waits until the game is quiet for 2 s, then prints `NETBOT round=N peer=… authority=… in_game=… rooms=… mode=… game_over=… controls_own=… delves=… view=<view hash> party=[name/owner\|…]` |
+| `--wait-friends=N` | host bot: wait (up to 30 s) for N friends before playing |
+| `--restart` | bot: a second round; the host starts a new delve as R does after a party wipe, friends follow it |
+| `--hold=S` | host bot: stay S seconds (default 3) after the last NETBOT, then leave and quit |
+| `--shot=file.png` | bot, in a window: save `file-<round>.png` at each NETBOT |
+| `--fake-version=X` | debug builds: report version X in the hello, to test the version check |
+
+A bot that ends up back in the menu (host quit, refused, unreachable) prints
+`NETMENU in_game=… menu=… hud=… map=… reason=…` and quits. Command-line sessions don't save the
+menu choices to `settings.cfg`. `scripts/net-test.sh` uses all of these.
 
 ## Rules for debug commands
 
