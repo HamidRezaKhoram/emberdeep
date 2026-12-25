@@ -48,11 +48,13 @@ File: `game/data/settings/<id>.json`. `<id>` is lowercase with underscores and m
 | `secrets` | string[] | about six facts the GM can reveal anywhere (see DESIGN_NOTES, "secrets and clues") |
 | `portents` | string[] | three steps of the setting's threat, in order (see DESIGN_NOTES, "fronts and clocks") |
 | `offline` | object | `{check_result: [], combat_over: [], short_rest: [], idle: []}` lines for the offline storyteller (each list non-empty) |
+| `door_lines` | object, optional | `{locked: [], trapped: [], secret: [], stairs: []}`: lines the engine adds to the log when a lock gives way, a trap goes off, a hidden door is found and stairs are found (one per door, picked by its position); a missing kind adds nothing. The shipped worlds have two of each |
 
 Rules for the data:
 
-- `room_kinds[].kind` must be one of `dungeon.json` `room_kinds` or `"entrance hall"`. Each
-  setting covers all eleven, so it can replace `OfflineProvider.ROOM_LINES` completely.
+- `room_kinds[].kind` must be one of `dungeon.json` `room_kinds`, `"entrance hall"` or
+  `"stair landing"` (the start room below the first level, `dungeon.json` `levels.landing_kind`).
+  Each setting covers all twelve, so it can replace `OfflineProvider.ROOM_LINES` completely.
   `name` is the setting's name for the room; `lines` are 2+ one- or two-sentence descriptions,
   second person, present tense, no creatures (the engine adds those).
 - `monster_flavor` keys must exist in `monsters.json`. The flavor changes words, never numbers.

@@ -130,7 +130,7 @@ static func _test_broken_settings(t: Node) -> void:
 		path + ": room_kinds[0]: kind: 'ballroom' is not a room kind",
 		path + ": room_kinds: 'entrance hall' is missing",
 		path + ": room_kinds[1]: lines: needs at least 2 lines, got 1",
-		"room_kinds[11]: kind: 'hall' is listed twice",
+		"room_kinds[%d]: kind: 'hall' is listed twice" % (broken["room_kinds"].size() - 1),
 		path + ".monster_flavor: dragon: is not a monster key",
 		path + ".monster_flavor.wolf: name: 'The Hound' starts with 'the'",
 		path + ": items: 'a potion of healing' is a consumable's name",

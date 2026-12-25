@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 8
+const FORMAT := 9
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -122,7 +122,10 @@ static func load_slot(slot: String) -> Dictionary:
 ##   hero: has_bonus_action, has_reaction, disengaged, sneak_used, second_wind uses; per
 ##   creature: has_reaction and its ranged attack from monsters.json); 8 adds levels (per
 ##   hero: xp, the uses of Action Surge and Channel Divinity, the turn's attacks_left and
-##   steady_aim; old heroes are level 1 with 0 XP and keep their numbers)
+##   steady_aim; old heroes are level 1 with 0 XP and keep their numbers); 9 adds doors and
+##   dungeon levels (generator v2: `level`, `legacy_openings`, `doors`, `searched`, `hinted`,
+##   `gm_doors`): an older save is on the first level and its doors so far stay plain (v1
+##   rooms), so its map rebuilds tile for tile; doors opened after it are v2 doors
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -191,6 +194,20 @@ static func _migrate(data: Dictionary) -> Dictionary:
 						if typeof(state["players"][id]) == TYPE_DICTIONARY:
 							Character.upgrade_hero_levels(state["players"][id])   # xp for its level, full feature uses
 				data["format"] = 8
+			8:
+				# Doors and dungeon levels (generator v2). A v1 map is a v2 map whose first openings
+				# build plain v1 rooms: `legacy_openings` of them (all the doors opened so far).
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY and not state.has("level"):
+					var opened = state.get("opened_doors", [])
+					state["level"] = 0
+					state["legacy_openings"] = opened.size() if typeof(opened) == TYPE_ARRAY else 0
+					state["searched"] = {}
+					state["hinted"] = {}
+					state["gm_doors"] = {}
+					if int(data.get("generator_version", -1)) == 1:
+						data["generator_version"] = 2
+				data["format"] = 9
 			_:
 				break
 	return data

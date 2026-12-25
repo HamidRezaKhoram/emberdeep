@@ -52,7 +52,7 @@ func apply_volumes(cfg: ConfigFile) -> void:
 func on_played(ev: Dictionary) -> void:
 	play_sfx(sound_for(ev, GameState.players.has(str(ev.get("actor", ev.get("attacker", ""))))))
 	match ev.get("type"):
-		"reset", "combat_end":
+		"reset", "combat_end", "descend":
 			_play_music("explore")
 		"combat_start":
 			_play_music("combat")
@@ -156,6 +156,11 @@ static func sound_for(ev: Dictionary, by_hero: bool) -> Array[String]:
 		"door_open", "door_blocked", "combat_start", "combat_end", "hero_down", "hero_die", \
 		"check_success", "check_fail", "pickup", "woke", "lost_track", "stabilized", "revived", "secret_revealed", "short_rest":
 			out.append(str(ev["type"]))
+		"door_locked", "lock_picked", "door_forced", "trap_found", "trap_disarmed", "secret_found", "search", "descend":
+			out.append(str(ev["type"]))
+		"trap_triggered":
+			out.append("trap_%s" % str(ev.get("trap", "")))   # a trap's own sound ("trap_hidden_pit"), else the snap
+			out.append("trap_triggered")
 	return out
 
 

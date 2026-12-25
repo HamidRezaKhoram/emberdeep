@@ -7,7 +7,9 @@ extends RefCounted
 ## one and feeds it the hovered tile, clicks and frame times; tests drive it directly.
 ##
 ## What the preview may know: only tiles the party has explored (dungeon.revealed), of the
-## kinds a hero can plainly walk on (floor, open doors; a closed door only as the goal),
+## kinds a hero can plainly walk on (floor, open doors, stairs; a closed door only as the
+## goal: a plain or found secret door to open, a locked one to work, a found trap to make
+## safe; a hidden secret door is wall to the map and so to the preview too),
 ## and only creatures the map shows (`shows_creature`, the same test the map draws by).
 ## So a path never runs through unexplored dark, never finds a hidden way, and never
 ## bends around a creature the party can't see. A walk stops before stepping onto any
@@ -24,9 +26,16 @@ extends RefCounted
 const PATH_BUDGET := 2400
 ## Seconds a sent step may take to land before the walk gives up (a client waits for the host).
 const STEP_TIMEOUT := 2.0
-## Tiles a path may cross. Anything else (walls, rubble, the unknown, kinds added later
-## such as hidden doors) is closed to the preview until the rules make it one of these.
-const PATH_TILES := [DungeonGenerator.Tile.FLOOR, DungeonGenerator.Tile.DOOR_OPEN]
+## Tiles a path may cross. Anything else (walls, rubble, the unknown, closed doors, a hidden
+## secret door, which the map shows as wall) is closed to the preview until the rules make
+## it one of these.
+const PATH_TILES := [DungeonGenerator.Tile.FLOOR, DungeonGenerator.Tile.DOOR_OPEN, DungeonGenerator.Tile.STAIRS_DOWN]
+## Closed doors a path may end at, and what a click there does (the last step walks into
+## it, as the move key would): open it ("door": a plain door, or a secret door someone
+## found), work its lock ("lock": pick with Thieves' Tools or force it), or make a found
+## trap safe ("trap"; a failed try may spring it).
+const DOOR_GOALS := {DungeonGenerator.Tile.DOOR_UNEXPLORED: "door", DungeonGenerator.Tile.DOOR_SECRET: "door",
+	DungeonGenerator.Tile.DOOR_LOCKED: "lock", DungeonGenerator.Tile.DOOR_TRAPPED: "trap"}
 const NO_TILE := Vector2i(-99999, -99999)
 
 ## (intent: Dictionary) -> void. Net.send_intent in the game.
@@ -79,7 +88,9 @@ func invalidate() -> void:
 ##    reach: how many of them can be walked now (combat: moves left, 0 when it isn't
 ##    the hero's turn), target: creature or hero id, provokes: tile index where the walk
 ##    leaves a visible foe's reach (an opportunity attack), or -1}
-## kind: "none" (nothing to do), "move", "door" (walk there and open it), "attack" (a foe
+## kind: "none" (nothing to do), "move", "door" (walk there and open it), "lock" (walk there
+## and pick or force the lock), "trap" (walk there and make the found trap safe), "stairs"
+## (walk onto the stairs down; the search key there takes the party down), "attack" (a foe
 ## next to the hero), "aim" (a foe in reach of the hero's ranged option), "approach"
 ## (walk next to a foe or a dying ally), "help" (a dying ally next to the hero), "self"
 ## (the hero itself: its sheet), "blocked" (no known way there), "busy" (not this hero's
@@ -130,13 +141,14 @@ func _plan(hero: Dictionary, goal: Vector2i) -> Dictionary:
 	if not click_to_move:
 		return _result("none", id, goal)
 	var tile := d.get_tile(goal)
-	var is_door := tile == DungeonGenerator.Tile.DOOR_UNEXPLORED
-	if not is_door and not tile in PATH_TILES:
+	var door_kind: String = DOOR_GOALS.get(tile, "")
+	if door_kind == "" and not tile in PATH_TILES:
 		return _result("none", id, goal)
 	var path := find_path(start, goal, id)
 	if path.is_empty():
 		return _result("blocked", id, goal)
-	var r := _result("door" if is_door else "move", id, goal, path, mini(path.size(), moves) if can_act else 0)
+	var kind := door_kind if door_kind != "" else ("stairs" if tile == DungeonGenerator.Tile.STAIRS_DOWN else "move")
+	var r := _result(kind, id, goal, path, mini(path.size(), moves) if can_act else 0)
 	if not can_act:
 		r["kind"] = "busy"
 	r["provokes"] = provoking_step(hero, path)
@@ -162,7 +174,7 @@ func _result(kind: String, actor: String, goal: Vector2i, path: Array[Vector2i] 
 
 
 ## Shortest known path from `start` to `goal` (not including start), or []. Only explored
-## PATH_TILES; the goal itself may also be a closed door, or (goal_occupied) the tile of
+## PATH_TILES; the goal itself may also be a closed door (DOOR_GOALS), or (goal_occupied) the tile of
 ## the creature or hero being walked to. Read from the flood (_flood()).
 func find_path(start: Vector2i, goal: Vector2i, actor_id: String, goal_occupied: bool = false) -> Array[Vector2i]:
 	var path: Array[Vector2i] = []
@@ -173,7 +185,7 @@ func find_path(start: Vector2i, goal: Vector2i, actor_id: String, goal_occupied:
 	if not _came_from.has(goal):
 		# a closed door, or the square of the creature or hero walked to: entered from
 		# its nearest flooded neighbour (ties: the first in DIRS order, so it's stable)
-		if not goal_occupied and GameState.dungeon.get_tile(goal) != DungeonGenerator.Tile.DOOR_UNEXPLORED:
+		if not goal_occupied and not DOOR_GOALS.has(GameState.dungeon.get_tile(goal)):
 			return path
 		var best := NO_TILE
 		for dir in DungeonGenerator.DIRS:
@@ -215,6 +227,7 @@ func _flood(start: Vector2i, actor_id: String) -> void:
 	var revealed: Dictionary = d.revealed
 	var floor_tile := int(DungeonGenerator.Tile.FLOOR)
 	var open_door := int(DungeonGenerator.Tile.DOOR_OPEN)
+	var stairs := int(DungeonGenerator.Tile.STAIRS_DOWN)
 	var queue: Array[Vector2i] = [start]
 	var head := 0
 	while head < queue.size() and queue.size() < PATH_BUDGET:
@@ -226,7 +239,7 @@ func _flood(start: Vector2i, actor_id: String) -> void:
 			if _came_from.has(q) or blocked.has(q) or not revealed.has(q):
 				continue
 			var tile := int(tiles.get(q, 0))
-			if tile != floor_tile and tile != open_door:   # PATH_TILES, spelled out: this loop is hot
+			if tile != floor_tile and tile != open_door and tile != stairs:   # PATH_TILES, spelled out: this loop is hot
 				continue
 			_came_from[q] = p
 			_dist[q] = next
@@ -284,7 +297,7 @@ func click(actor_id: String, tile: Vector2i) -> Dictionary:
 		"attack", "help":
 			var hero: Dictionary = GameState.players[actor_id]
 			send.call({"type": "move", "dir": tile - Vector2i(hero["pos"]), "actor": actor_id})
-		"move", "door", "approach":
+		"move", "door", "lock", "trap", "stairs", "approach":
 			var steps: Array[Vector2i] = []
 			steps.assign((p["path"] as Array).slice(0, int(p["reach"])))
 			if not steps.is_empty():
@@ -421,8 +434,9 @@ func describe(actor_id: String, tile: Vector2i) -> String:
 		for it in GameState.items:
 			if it["pos"] == tile:
 				lines.append(_cap(GameState.item_display_name(str(it["name"]))))
-		if GameState.dungeon.get_tile(tile) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
-			lines.append("A closed door")
+		var what := tile_words(actor_id, tile)
+		if what != "":
+			lines.append(what)
 	var act := action_text(p)
 	if act != "":
 		lines.append(act)
@@ -459,12 +473,49 @@ func action_text(p: Dictionary) -> String:
 			return ("Click: walk here%s%s" % [moves, warn]) if reach > 0 else "Out of moves this turn  ·  %s ends it" % Hints.keys_for("end_turn").get_slice(" ", 0)
 		"door":
 			return "Click: walk there and open it%s%s" % [moves, warn]
+		"lock":
+			var opt := GameState.lock_option(hero)
+			return "Click: walk there and %s%s%s" % ["pick the lock" if opt["method"] == "pick" else "force it (loud)", " (your action)" if combat else "", moves + warn]
+		"trap":
+			return "Click: walk there and make the trap safe%s%s%s" % [" (your action)" if combat else "", moves, warn]
+		"stairs":
+			return ("Click: walk to the stairs%s%s" % [moves, warn]) if reach > 0 else "Out of moves this turn  ·  %s ends it" % Hints.keys_for("end_turn").get_slice(" ", 0)
 		"self":
 			return "Click: %s's sheet (%s)" % [hero["name"], Hints.keys_for("sheet").get_slice(" ", 0)]
 		"blocked":
 			return "No known way there"
 		"busy":
 			return "Not %s's turn" % hero["name"] if combat and int(hero["hp"]) > 0 else ""
+	return ""
+
+
+## What a door or the stairs is, in words, for the tooltip (only what the party knows: the
+## map shows a hidden secret door as wall, and peers' maps hold no unfound trap). "" for
+## any other square.
+func tile_words(actor_id: String, tile: Vector2i) -> String:
+	var d: DungeonGenerator = GameState.dungeon
+	var hero: Dictionary = GameState.players.get(actor_id, {})
+	match d.get_tile(tile):
+		DungeonGenerator.Tile.DOOR_UNEXPLORED:
+			return "A closed door"
+		DungeonGenerator.Tile.DOOR_SECRET:
+			return "A hidden door someone found"
+		DungeonGenerator.Tile.DOOR_LOCKED:
+			if hero.is_empty():
+				return "A locked door"
+			var opt := GameState.lock_option(hero)
+			if opt["method"] == "pick":
+				return "A locked door  ·  %s can pick it with %s (DC %d)" % [hero["name"], GameData.thieves_tools.name, int(opt["dc"])]
+			return "A locked door  ·  %s can force it (Strength, DC %d; the noise wakes what sleeps near)" % [hero["name"], int(opt["dc"])]
+		DungeonGenerator.Tile.DOOR_TRAPPED:
+			var rec: Dictionary = d.doors.get(tile, {})
+			var t: GameData.TrapSpec = GameData.traps.get(str(rec.get("trap", "")))
+			if t == null:
+				return "A door with a trap someone found"
+			var careful := "\nCareful: a failed try springs it" if t.disarm_fail_triggers and t.disarm_dc > 0 else ""
+			return "A door with a %s someone found%s" % [t.name, careful]
+		DungeonGenerator.Tile.STAIRS_DOWN:
+			return "Stairs down  ·  %s here takes the party down" % Hints.keys_for("search").get_slice(" ", 0)
 	return ""
 
 
@@ -494,8 +545,10 @@ static func draw_preview(ci: CanvasItem, p: Dictionary, tile: int) -> void:
 	var goal: Vector2i = p.get("goal", Vector2i.ZERO)
 	var rect := Rect2(Vector2(goal) * tile, Vector2(tile, tile)).grow(-2)
 	match str(p.get("kind", "")):
-		"move", "door":
+		"move", "door", "lock", "stairs":
 			ci.draw_rect(rect, warm if reach >= path.size() else far, false, 2.0)
+		"trap":
+			ci.draw_rect(rect, Color(1.0, 0.55, 0.25, 0.95) if reach >= path.size() else far, false, 2.0)
 		"approach", "help":
 			ci.draw_rect(rect, Color(0.6, 0.9, 0.6, 0.8) if str(p["kind"]) == "help" else (warm if reach >= path.size() else far), false, 2.0)
 		"attack":

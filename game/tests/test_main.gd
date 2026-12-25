@@ -65,6 +65,7 @@ func _ready() -> void:
 	WorldTests.run(self)   # settings ("worlds"), secrets, story so far: tests/test_worlds.gd
 	CombatTests.run(self)  # ranged attacks, opportunity attacks, Disengage, Second Wind: tests/test_combat.gd
 	LevelTests.run(self)   # XP, levels 1-5 and the class features of levels 2-5: tests/test_levels.gd
+	DoorTests.run(self)    # locked, trapped and secret doors, searching, stairs and levels: tests/test_doors.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd
 	_test_hints()
@@ -1086,11 +1087,11 @@ func _bot_step(id: String) -> Vector2i:
 			for d in DungeonGenerator.DIRS:
 				if not GameState._dying_ally_at(p + d).is_empty() or (combat and not GameState.monster_at(p + d).is_empty()):
 					goal = true
-			if not combat and GameState.dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
+			if not combat and DungeonGenerator.is_closed_door(GameState.dungeon.get_tile(p)):
 				goal = true
 			if goal:
 				return first[p]
-		if GameState.dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
+		if DungeonGenerator.is_closed_door(GameState.dungeon.get_tile(p)):
 			continue
 		for d in DungeonGenerator.DIRS:
 			var q: Vector2i = p + d
@@ -1464,6 +1465,30 @@ func _test_input_bindings() -> void:
 	q.physical_keycode = KEY_Q
 	q.pressed = true
 	check(q.is_action_pressed("use_item"), "pressing Q triggers use_item")
+	# every game action has its own key and its own controller input (cancel and pause
+	# share Escape on purpose: cancel only leaves the text box, which pause never sees)
+	var owner := {}
+	var clashes: Array = []
+	var no_pad: Array = []
+	for action in InputBindings.bindings:
+		if action.begins_with("debug_") or action.begins_with("quick_") or action == "save_replay":
+			continue
+		var has_pad := false
+		for b in InputBindings.bindings[action]:
+			has_pad = has_pad or not str(b).begins_with("key:")
+			if owner.has(b) and not (b == "key:Escape" and [owner[b], action].has("cancel") and [owner[b], action].has("pause")):
+				clashes.append("%s: %s and %s" % [b, owner[b], action])
+			owner[b] = action
+		if not has_pad:
+			no_pad.append(action)
+	check(clashes.is_empty(), "no two actions share a key or a pad input %s" % str(clashes))
+	check(no_pad.is_empty(), "every game action has a controller input %s" % str(no_pad))
+	check(Hints.keys_for("sheet") == "I (right stick up)" and Hints.keys_for("search") == "E (right stick down)" and Hints.keys_for("class_action_2") == "V (pad left stick)",
+		"the sheet, search and the second class feature have their own pad inputs (%s, %s, %s)" % [Hints.keys_for("sheet"), Hints.keys_for("search"), Hints.keys_for("class_action_2")])
+	check(InputBindings.axis_name("left_y-") == "left stick up" and InputBindings.axis_name("right_trigger+") == "pad right trigger", "stick and trigger names read as players say them")
+	var help := InputBindings.help_text()
+	for part in ["E: search", "I: sheet", "C/V: class", "Esc: menu"]:
+		check(part in help, "the help line names %s" % part)
 	check("Q: potion" in InputBindings.help_text(), "the help line names the potion key")
 	check("Z: short rest" in InputBindings.help_text(), "the help line names the rest key")
 	# the player's override replaces the defaults for that action only
@@ -1518,6 +1543,8 @@ func _test_event_stream_complete() -> void:
 				"monster_die":
 					dead[ev["actor"]] = true
 					pos.erase(ev["actor"])
+				"descend":
+					pos.clear()   # a new level: everything above is gone; the heroes are spawned below
 		GameState.game_event.connect(on_event)
 		var result := _bot_game(s, 300)
 		GameState.game_event.disconnect(on_event)
@@ -1929,7 +1956,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0"}
-	check(Net.PROTOCOL == "emberdeep/6", "protocol is emberdeep/6 (hand-picked heroes in the hello; levels: xp and feature uses on heroes; action_surge, dash, steady_aim, divine_spark intents)")
+	check(Net.PROTOCOL == "emberdeep/6", "protocol is emberdeep/6 (hand-picked heroes in the hello; hero levels: xp and feature uses; doors and dungeon levels: search and descend, new door and stairs tiles)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2249,7 +2276,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 8, "save format 8 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices and levels")
+	check(SaveGame.FORMAT == 9, "save format 9 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels and the doors and dungeon levels")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

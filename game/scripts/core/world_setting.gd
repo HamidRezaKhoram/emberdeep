@@ -12,6 +12,8 @@ extends RefCounted
 
 const SCHEMA := 1
 const OFFLINE_KINDS: Array[String] = ["check_result", "combat_over", "short_rest", "idle"]
+## Optional lines the engine adds to the log at a door (docs/settings/README.md).
+const DOOR_KINDS: Array[String] = ["locked", "trapped", "secret", "stairs"]
 ## The engine writes "The <name> hits Ana", so creature names carry no article.
 const ARTICLES: Array[String] = ["the ", "a ", "an "]
 ## Names that must never appear in content (docs/LEGAL.md).
@@ -36,6 +38,7 @@ var npcs: Array = []                   # [{name, role, want, fear, voice}]
 var secrets: Array[String] = []
 var portents: Array[String] = []
 var offline: Dictionary = {}           # "check_result" | "combat_over" | "short_rest" | "idle" -> Array[String]
+var door_lines: Dictionary = {}        # "locked" | "trapped" | "secret" | "stairs" -> Array[String] (optional)
 
 
 ## Reads one setting file's JSON. Returns null when it can't be a setting at all;
@@ -71,6 +74,8 @@ static func from_data(data: Variant, path: String, file_id: String, errors: Arra
 	s._read_items(r)
 	s._read_people(r)
 	s._read_offline(r.child("offline"))
+	if data.has("door_lines"):
+		s._read_door_lines(r.child("door_lines"))
 	s._check_forbidden(data, r)
 	return s
 
@@ -80,9 +85,12 @@ static func is_valid_id(text: String) -> bool:
 	return re.search(text) != null
 
 
-## The room kinds a setting must cover: the generator's kinds plus the start room's.
+## The room kinds a setting must cover: the generator's kinds plus the start room's (and
+## the start room's of every level below the first).
 static func engine_room_kinds() -> Array[String]:
 	var kinds: Array[String] = [GameData.dungeon.start_kind]
+	if not GameData.dungeon.landing_kind in kinds:
+		kinds.append(GameData.dungeon.landing_kind)
 	for k in GameData.dungeon.room_kinds:
 		if not k in kinds:
 			kinds.append(k)
@@ -210,6 +218,21 @@ func _read_offline(r: GameData._Reader) -> void:
 		for line in r.strings(kind, []):
 			lines.append(line.left(MAX_LINE))
 		offline[kind] = lines
+
+
+func _read_door_lines(r: GameData._Reader) -> void:
+	for key in r.keys():
+		if not key in DOOR_KINDS:
+			r.fail(key, "is not a door kind (%s)" % ", ".join(DOOR_KINDS))
+	for kind in DOOR_KINDS:
+		if not r.data.has(kind):
+			continue
+		var lines: Array[String] = []
+		for line in r.strings(kind, []):
+			if line.length() > MAX_LINE:
+				r.fail(kind, "a line is %d characters, at most %d" % [line.length(), MAX_LINE])
+			lines.append(line.left(MAX_LINE).strip_edges())
+		door_lines[kind] = lines
 
 
 ## Scans every text value (keys starting with "_" are notes and skipped).

@@ -120,6 +120,7 @@ game/art/
     wall.png   wall_2.png
     wall_autotile.png                        # 4x4 sheet of joined wall pieces (optional)
     door_closed.png  door_open.png  rubble.png
+    door_locked.png  door_trapped.png  door_secret.png  stairs_down.png
   regions/<region id>/tiles/...              # same names; overrides tiles/ in that region
   tokens/
     hero.png                                  # greyscale, tinted in game
@@ -203,6 +204,11 @@ game/audio/
 | `step` | a hero moves one square |
 | `door_open` | an unexplored door opens |
 | `door_blocked` | a door turns out to be rubble |
+| `door_locked` / `lock_picked` / `door_forced` | a try at a lock fails (a rattle), a lock clicks open, a door is broken open (a crash) |
+| `trap_triggered` (or `trap_<trap id>`, e.g. `trap_hidden_pit`) / `trap_found` / `trap_disarmed` | a trap goes off, is spotted, is made safe |
+| `secret_found` | a hidden door is found |
+| `search` | a hero searches a room |
+| `descend` | the party takes the stairs down |
 | `combat_start` / `combat_end` | a fight begins or ends |
 | `turn_start` | it's a hero's turn |
 | `attack_hit` / `attack_miss` / `attack_crit` | a hero attacks |

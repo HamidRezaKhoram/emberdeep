@@ -100,6 +100,19 @@ static func parse(binding: String) -> InputEvent:
 	return null
 
 
+## True while a stick or trigger bound to `action` is pushed past the dead zone on any
+## connected pad (screens that open on a push use it to tell a new push from the same one).
+static func axis_held(action: String) -> bool:
+	if not InputMap.has_action(action):
+		return false
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadMotion:
+			for pad in Input.get_connected_joypads():
+				if Input.get_joy_axis(pad, ev.axis) * signf(ev.axis_value) > DEADZONE:
+					return true
+	return false
+
+
 ## Letters are bound by physical position, so WASD stays WASD on AZERTY layouts.
 static func _is_letter(name: String) -> bool:
 	return name.length() == 1 and name.to_upper() >= "A" and name.to_upper() <= "Z"
@@ -115,8 +128,18 @@ static func describe(action: String) -> String:
 		match parts[0]:
 			"key": out.append(parts[1])
 			"joy_button": out.append("pad " + parts[1].replace("_", " "))
-			"joy_axis": out.append(("pad " if "trigger" in parts[1] else "stick ") + parts[1].replace("_", " ").trim_suffix("+"))
+			"joy_axis": out.append(axis_name(parts[1]))
 	return " / ".join(out)
+
+
+## "left_y-" -> "left stick up", "right_trigger+" -> "pad right trigger": an axis binding
+## as players read it.
+static func axis_name(value: String) -> String:
+	if "trigger" in value:
+		return "pad " + value.trim_suffix("+").trim_suffix("-").replace("_", " ")
+	var stick := "left stick" if value.begins_with("left") else "right stick"
+	var ways := {"x-": "left", "x+": "right", "y-": "up", "y+": "down"}
+	return "%s %s" % [stick, ways.get(value.right(2), value)]
 
 
 ## Short help text for the HUD, keyboard bindings only (the first of each action).
@@ -124,9 +147,11 @@ static func help_text() -> String:
 	var first := func(action: String) -> String:
 		for b in bindings.get(action, []):
 			if str(b).begins_with("key:"):
-				return str(b).trim_prefix("key:")
+				var k := str(b).trim_prefix("key:")
+				return "Esc" if k == "Escape" else k   # the short name keeps the line on two rows
 		return "?"
-	return "Move: %s/%s/%s/%s (into a foe: attack)  %s: shoot/cast  %s/%s: class  %s: disengage\n%s: end turn  %s: hero  %s: potion  %s: short rest  %s: sheet  %s: talk  %s: menu" % [
+	return "%s/%s/%s/%s: move (into a foe: attack)  %s: shoot/cast  %s/%s: class  %s: disengage\n%s: end turn  %s: hero  %s: potion  %s: short rest  %s: search  %s: sheet  %s: talk  %s: menu" % [
 		first.call("move_up"), first.call("move_left"), first.call("move_down"), first.call("move_right"),
 		first.call("fire"), first.call("class_action"), first.call("class_action_2"), first.call("disengage"),
-		first.call("end_turn"), first.call("switch_hero"), first.call("use_item"), first.call("rest"), first.call("sheet"), first.call("talk"), first.call("cancel")]
+		first.call("end_turn"), first.call("switch_hero"), first.call("use_item"), first.call("rest"), first.call("search"), first.call("sheet"),
+		first.call("talk"), first.call("pause")]

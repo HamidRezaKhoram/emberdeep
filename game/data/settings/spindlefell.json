@@ -109,6 +109,14 @@
         "Pens of piled stone hold the goblins' pets: things with too many legs, or too few, or legs where heads should be.",
         "Gnawed boots and a chewed lamp lie in the straw. Something in the next pen is breathing heavily."
       ]
+    },
+    {
+      "kind": "stair landing",
+      "name": "Shaft-Bottom Landing",
+      "lines": [
+        "The ladder-stair ends on a landing littered with old lunch-tins and a single boot. Someone chalked an arrow on the wall: UP. Very helpful.",
+        "A landing where the miners' bell still hangs, its rope chewed short. The goblins don't like the bell. That is the nicest thing about it."
+      ]
     }
   ],
   "monster_flavor": {
@@ -324,6 +332,24 @@
     "short_rest": [
       "You share a crust and a candle-end and rest a while. Far above, the miners' song goes round again.",
       "You tie your thread off at a sturdy beam and close your eyes. The mine drips and hums, and lets you be."
+    ]
+  },
+  "door_lines": {
+    "locked": [
+      "A miners' door with a miners' lock, which is to say a very stubborn one.",
+      "Locked, of course. Goblins hate a door they can't slam."
+    ],
+    "trapped": [
+      "A goblin joke. Goblins think these are very funny.",
+      "Somebody's idea of a welcome, and not a kind somebody."
+    ],
+    "secret": [
+      "A goblin bolt-hole, cleverly hidden and not quite cleverly enough.",
+      "Behind the timbering, a little door. The goblins will be cross you found it."
+    ],
+    "stairs": [
+      "A stair goes down into the older workings. The air down there tastes of pennies.",
+      "Steps cut by goblins, too short for your feet, lead deeper into the mountain."
     ]
   }
 }

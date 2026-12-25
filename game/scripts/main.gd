@@ -190,6 +190,9 @@ func _build_overlays(ui: CanvasLayer) -> void:
 	sheet.is_mine = func(id: String) -> bool: return GameState.players.has(id) and int(GameState.players[id]["owner"]) == Net.local_peer_id()
 	sheet.use_requested.connect(_on_sheet_use)
 	sheet.closed.connect(_refresh_mouse)
+	# the sheet took the stick's events while open: whether it is still pushed decides
+	# whether the next push opens it again (_just)
+	sheet.closed.connect(func(): _axis_down["sheet"] = InputBindings.axis_held("sheet"))
 	pause_menu = PauseMenu.new()
 	ui.add_child(pause_menu)
 	pause_menu.resume_requested.connect(_close_pause)
@@ -643,16 +646,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		_aim_input(event)
 		return
 	if event is InputEventJoypadMotion:
-		# triggers (fire, class feature) act once per pull, not on every motion event
+		# triggers (fire, class feature) and right-stick pushes (sheet up, search down) act
+		# once per pull, not on every motion event
 		var pulled := ""
-		for action in ["fire", "class_action"]:
+		for action in ["fire", "class_action", "sheet", "search"]:
 			if _just(event, action):
 				pulled = action
+		if pulled != "" and pulled != "fire":
+			_note_action(pulled)   # fire's hint is done when the shot goes (_aim_fire)
 		if pulled == "fire":
 			_start_aim()
 		elif pulled == "class_action":
-			_note_action("class_action")
 			Net.send_intent(_class_intent(1))
+		elif pulled == "sheet":
+			_open_sheet(_acting_id())
+		elif pulled == "search":
+			_search_or_descend()
 		if pulled != "":
 			get_viewport().set_input_as_handled()
 			return
@@ -667,7 +676,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_note_action(action)
 			get_viewport().set_input_as_handled()
 			return
-	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "disengage", "sheet"]:
+	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "class_action_2", "disengage", "sheet", "search"]:
 		if event.is_action_pressed(action):
 			_note_action(action)
 	if event.is_action_pressed("fire"):
@@ -690,6 +699,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_potion()
 	elif event.is_action_pressed("rest"):
 		Net.send_intent({"type": "rest", "actor": _acting_id()})
+	elif event.is_action_pressed("search"):
+		_search_or_descend()
 	elif event.is_action_pressed("talk"):
 		input_line.grab_focus.call_deferred()   # deferred: the same key must not also submit the box
 	elif event.is_action_pressed("restart") and GameState.game_over and Net.is_authority():
@@ -1013,7 +1024,7 @@ func _map_click(tile: Vector2i) -> void:
 			_start_aim_at(str(p["target"]))
 		"self":
 			_open_sheet(id)
-		"move", "door", "approach":
+		"move", "door", "lock", "trap", "stairs", "approach":
 			_note_action("move_up")   # walking by mouse does the move hint too
 			_hint_steps += int(p["reach"])
 	_refresh_mouse()
@@ -1064,7 +1075,7 @@ func _refresh_mouse() -> void:
 func _set_cursor(kind: String) -> void:
 	var shape := Input.CURSOR_ARROW
 	match kind:
-		"move", "door", "approach", "help", "self":
+		"move", "door", "lock", "trap", "stairs", "approach", "help", "self":
 			shape = Input.CURSOR_POINTING_HAND
 		"attack", "aim":
 			shape = Input.CURSOR_CROSS
@@ -1159,6 +1170,27 @@ func _banner_text(acting: String) -> String:
 	return text
 
 
+## E (pad left stick): on the stairs, take the party down; anywhere else, search the room.
+## When not everyone is in the stairs' room, a second press within DESCEND_CONFIRM_MS
+## asks to lead everyone down anyway (only the host's is honoured: the party vote is theirs).
+const DESCEND_CONFIRM_MS := 4000
+var _descend_armed := -1   # Time.get_ticks_msec() of the first press, -1 when not armed
+
+
+func _search_or_descend() -> void:
+	var id := _acting_id()
+	if not GameState.players.has(id):
+		return
+	var st := GameState.stairs_status(GameState.players[id])
+	if not st["on"]:
+		Net.send_intent({"type": "search", "actor": id})
+		return
+	var now := Time.get_ticks_msec()
+	var confirm := _descend_armed >= 0 and now - _descend_armed <= DESCEND_CONFIRM_MS
+	Net.send_intent({"type": "descend", "actor": id, "confirm": confirm})
+	_descend_armed = -1 if confirm or st["missing"].is_empty() else now
+
+
 # --- first-run hints ---------------------------------------------------------------
 
 ## The moment the hints look at (Hints.pick()).
@@ -1179,9 +1211,22 @@ func _hint_context() -> Dictionary:
 			can_shoot = not GameState.ranged_targets(h).is_empty()
 			caster_in_melee = GameState.foe_within_5ft(h["pos"]) != ""
 		second_wind = combat and int(h["hp"]) > 0 and int(h["hp"]) * 2 < int(h["max_hp"]) and int(h.get("second_wind", 0)) > 0 and h.get("has_bonus_action", true)
+	var next_to_lock := false
+	var next_to_trap := false
+	var on_stairs := false
+	var in_room := false
+	if GameState.players.has(id) and GameState.dungeon != null:
+		var at: Vector2i = GameState.players[id]["pos"]
+		for d in DungeonGenerator.DIRS:
+			var t := GameState.dungeon.get_tile(at + d)
+			next_to_lock = next_to_lock or t == DungeonGenerator.Tile.DOOR_LOCKED
+			next_to_trap = next_to_trap or t == DungeonGenerator.Tile.DOOR_TRAPPED
+		on_stairs = GameState.dungeon.get_tile(at) == DungeonGenerator.Tile.STAIRS_DOWN
+		in_room = GameState.dungeon.room_at(at) >= 0
 	return {"combat": combat, "my_turn": combat and GameState.players.has(cur) and int(GameState.players[cur]["owner"]) == Net.local_peer_id(),
 		"own_heroes": mine.size(), "steps": _hint_steps, "hurt_with_potion": hurt, "game_over": GameState.game_over,
-		"can_shoot": can_shoot, "second_wind": second_wind, "caster_in_melee": caster_in_melee}
+		"can_shoot": can_shoot, "second_wind": second_wind, "caster_in_melee": caster_in_melee,
+		"next_to_lock": next_to_lock, "next_to_trap": next_to_trap, "on_stairs": on_stairs, "in_room": in_room}
 
 
 func _update_hint() -> void:
@@ -1203,6 +1248,14 @@ func _note_action(action: String) -> void:
 
 
 func _on_event_for_hints(ev: Dictionary) -> void:
+	var by_door := {"door_locked": "door_lock", "lock_picked": "door_lock", "door_forced": "door_lock",
+		"trap_disarmed": "trap", "trap_triggered": "trap", "descend": "stairs"}
+	var hint := str(by_door.get(ev.get("type"), ""))
+	if hint != "" and in_game and not hints.is_done(hint) and GameState.players.has(str(ev.get("actor", ""))) \
+			and int(GameState.players[str(ev["actor"])]["owner"]) == Net.local_peer_id():
+		hints.mark_done(hint)
+		_save_cfg()
+		_update_hint.call_deferred()
 	if ev.get("type") == "attack" and in_game and not hints.is_done("attack"):
 		var attacker := str(ev.get("attacker", ""))
 		if GameState.players.has(attacker) and int(GameState.players[attacker]["owner"]) == Net.local_peer_id():
@@ -1424,6 +1477,13 @@ func _bot_play(steps: int) -> void:
 			_smoke_press(KEY_F)
 			await get_tree().create_timer(0.03).timeout
 			continue
+		if _smoke_wants_door_key():
+			_smoke_press(KEY_E)   # search the room, or take the stairs (the host presses twice: confirm)
+			await get_tree().create_timer(0.03).timeout
+			if _smoke_on_stairs() and Net.is_authority():
+				_smoke_press(KEY_E)
+				await get_tree().create_timer(0.03).timeout
+			continue
 		var d := _smoke_next_step()
 		_smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
 		await get_tree().create_timer(0.03).timeout
@@ -1556,8 +1616,8 @@ func _print_netbot(round_no: int) -> void:
 	var builds: Array = GameState.player_order.map(func(id):
 		var h: Dictionary = GameState.players[id]
 		return "%d/%d/%s/%s" % [int(h["max_hp"]), int(h["ac"]), ".".join(Rules.ABILITIES.map(func(a): return str(h["abilities"][a]))), str(h.get("weapon", "")).replace(" ", "-")])
-	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s state=%s heroes=%s builds=%s party=[%s]" % [
-		round_no, Net.local_peer_id(), Net.is_authority(), in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0,
+	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d level=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s state=%s heroes=%s builds=%s party=[%s]" % [
+		round_no, Net.local_peer_id(), Net.is_authority(), in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0, GameState.dungeon_level + 1,
 		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), state, "|".join(heroes), "|".join(builds), "|".join(party)])
 	if _bot_record != "" and Net.is_authority():
 		var path := Replay.save("%s-%d.replay" % [_bot_record, round_no])
@@ -1715,11 +1775,19 @@ func _run_smoke() -> void:
 			if GameState.players.has(drinker) and GameState.potion_count(GameState.players[drinker]) < before:
 				potions_used += 1
 			continue
+		if _smoke_wants_door_key():
+			_smoke_press(KEY_E)   # search the room, or take the stairs (pressed twice: lead everyone down)
+			await get_tree().process_frame
+			if _smoke_on_stairs():
+				_smoke_press(KEY_E)
+				await get_tree().process_frame
+			await get_tree().process_frame
+			continue
 		var d := _smoke_next_step()
 		_smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
 		await get_tree().process_frame
 		await get_tree().process_frame
-	print("SMOKE potions_used=%d shots=%d second_winds=%d" % [potions_used, shots, second_winds])
+	print("SMOKE potions_used=%d shots=%d second_winds=%d searches=%d level=%d" % [potions_used, shots, second_winds, _bot_searched.size(), GameState.dungeon_level + 1])
 	if use_mouse:
 		print("SMOKE mouse_walks=%d mouse_steps=%d mouse_attacks=%d last_stop=%s" % [mouse_walks, mouse_steps, mouse_attacks, mouse.last_stop])
 	await get_tree().create_timer(0.5).timeout
@@ -1814,6 +1882,35 @@ func _smoke_wants_shot() -> bool:
 	return false
 
 
+## The bots press E (search) once per hero and room past the entrance, out of a fight;
+## the host's bot also presses it on the stairs once SMOKE_DESCEND_AFTER rooms are open.
+const SMOKE_DESCEND_AFTER := 5
+var _bot_searched := {}   # "level:room:hero" -> true: searched (a client can't see the host's list)
+
+
+func _smoke_wants_door_key() -> bool:
+	var id := _acting_id()
+	if GameState.mode != "explore" or not GameState.players.has(id) or int(GameState.players[id]["hp"]) <= 0:
+		return false
+	if _smoke_on_stairs():
+		return Net.is_authority() and GameState.dungeon.rooms.size() > SMOKE_DESCEND_AFTER
+	var rid := GameState.dungeon.room_at(GameState.players[id]["pos"])
+	var key := "%d:%d:%s" % [GameState.dungeon_level, rid, id]
+	if rid <= 0 or _bot_searched.has(key):
+		return false
+	_bot_searched[key] = true
+	return true
+
+
+func _smoke_heads_down() -> bool:
+	return Net.is_authority() and GameState.dungeon.stairs != DungeonGenerator.NO_STAIRS and GameState.dungeon.rooms.size() > SMOKE_DESCEND_AFTER
+
+
+func _smoke_on_stairs() -> bool:
+	var id := _acting_id()
+	return GameState.players.has(id) and GameState.dungeon.stairs != DungeonGenerator.NO_STAIRS and GameState.players[id]["pos"] == GameState.dungeon.stairs
+
+
 ## A hurt Fighter on its turn, below half HP, with a Second Wind and a bonus action left.
 func _smoke_wants_second_wind() -> bool:
 	var id := _acting_id()
@@ -1825,7 +1922,7 @@ func _smoke_wants_second_wind() -> bool:
 
 ## First step of a shortest path to a goal (a foe to hit in combat, else an unexplored
 ## door), or ZERO for "end turn".
-func _smoke_next_step() -> Vector2i:
+func _smoke_next_step(stairs_ok: bool = true) -> Vector2i:
 	var id := _acting_id()
 	if not GameState.players.has(id):
 		return Vector2i.ZERO
@@ -1850,11 +1947,13 @@ func _smoke_next_step() -> Vector2i:
 			for d in DungeonGenerator.DIRS:
 				if not GameState.monster_at(p + d).is_empty():
 					goal = true
+		elif stairs_ok and _smoke_heads_down():
+			goal = p == GameState.dungeon.stairs   # the host's bot heads for the stairs
 		else:
-			goal = GameState.dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED
+			goal = DungeonGenerator.is_closed_door(GameState.dungeon.get_tile(p))
 		if goal and p != start:
 			return first[p]
-		if GameState.dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
+		if DungeonGenerator.is_closed_door(GameState.dungeon.get_tile(p)):
 			continue
 		for d in DungeonGenerator.DIRS:
 			var q: Vector2i = p + d
@@ -1864,4 +1963,5 @@ func _smoke_next_step() -> Vector2i:
 				continue
 			first[q] = d if p == start else first[p]
 			queue.append(q)
-	return Vector2i.ZERO
+	# no way to the stairs: the doors, then
+	return _smoke_next_step(false) if stairs_ok and not combat and _smoke_heads_down() else Vector2i.ZERO

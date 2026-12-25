@@ -127,7 +127,8 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 ## M4: Depth
 
 - [ ] Spells (curated SRD subset), conditions, monster special abilities
-- [ ] Regions and themes by depth, stairs between levels, locked/trapped/secret doors
+- [x] Stairs between levels and locked/trapped/secret doors: generator v2 rolls door kinds by depth, SRD 5.2.1 locks (Thieves' Tools or Athletics), traps (Gameplay Toolbox) and Search/passive Perception, one stair down per level, a new level from the seed and its index, one level loaded; the GM may lock or trap a door and hint at a secret one ([MAP_GENERATION.md](MAP_GENERATION.md#doors))
+- [ ] Regions and themes by depth (tiles, room kinds and monster tables per level band)
 - [ ] GM plot hooks on doors; NPCs with memory and dialogue mode; quests
 - [x] XP and levels 1-5: SRD 5.2.1 thresholds, fixed Hit Points, Proficiency Bonus, the Ability Score Improvement, cantrip upgrades and the class features the engine can play (Action Surge, Improved Critical, Remarkable Athlete, Extra Attack; Cunning Action, Steady Aim, Sneak Attack dice, Uncanny Dodge; Divine Spark; Scholar, Potent Cantrip); XP shared when a creature falls, level-ups after the fight; a new delve starts at level 1 ([DATA.md](DATA.md#levels), [DESIGN_NOTES.md](DESIGN_NOTES.md#levels-m4)). Open: a room's CR cap by the party's level, so levels 4-5 meet fair fights
 - [ ] Loot tables; shops at a surface camp

@@ -21,6 +21,10 @@ const TILE_NAMES := {
 	DungeonGenerator.Tile.DOOR_UNEXPLORED: "door_closed",
 	DungeonGenerator.Tile.DOOR_OPEN: "door_open",
 	DungeonGenerator.Tile.RUBBLE: "rubble",
+	DungeonGenerator.Tile.DOOR_LOCKED: "door_locked",
+	DungeonGenerator.Tile.DOOR_TRAPPED: "door_trapped",
+	DungeonGenerator.Tile.DOOR_SECRET: "door_secret",
+	DungeonGenerator.Tile.STAIRS_DOWN: "stairs_down",
 }
 const COLORS := {   # fallbacks when there's no file
 	DungeonGenerator.Tile.FLOOR: Color("3a3442"),
@@ -28,10 +32,23 @@ const COLORS := {   # fallbacks when there's no file
 	DungeonGenerator.Tile.DOOR_UNEXPLORED: Color("c9a25a"),
 	DungeonGenerator.Tile.DOOR_OPEN: Color("7a5c33"),
 	DungeonGenerator.Tile.RUBBLE: Color("4b4450"),
+	DungeonGenerator.Tile.DOOR_LOCKED: Color("c9a25a"),
+	DungeonGenerator.Tile.DOOR_TRAPPED: Color("c9a25a"),
+	DungeonGenerator.Tile.DOOR_SECRET: Color("6b6276"),
+	DungeonGenerator.Tile.STAIRS_DOWN: Color("3a3442"),
+}
+## The mark drawn on a fallback tile so door kinds read without art: a keyhole, a red
+## cross (a found trap), a door's outline in the wall (a found secret door), steps.
+const MARKS := {
+	DungeonGenerator.Tile.DOOR_LOCKED: "keyhole",
+	DungeonGenerator.Tile.DOOR_TRAPPED: "cross",
+	DungeonGenerator.Tile.DOOR_SECRET: "outline",
+	DungeonGenerator.Tile.STAIRS_DOWN: "steps",
 }
 ## Tiles a wall joins up with when choosing its autotile piece.
 const JOINS_WALLS := [DungeonGenerator.Tile.WALL, DungeonGenerator.Tile.DOOR_UNEXPLORED,
-	DungeonGenerator.Tile.DOOR_OPEN, DungeonGenerator.Tile.RUBBLE]
+	DungeonGenerator.Tile.DOOR_OPEN, DungeonGenerator.Tile.RUBBLE, DungeonGenerator.Tile.DOOR_LOCKED,
+	DungeonGenerator.Tile.DOOR_TRAPPED, DungeonGenerator.Tile.DOOR_SECRET]
 ## Autotile mask bits: a wall's neighbour in this direction is wall-like.
 const MASK_DIRS := [[Vector2i.UP, 1], [Vector2i.RIGHT, 2], [Vector2i.DOWN, 4], [Vector2i.LEFT, 8]]
 const NEIGHBOURS_8 := [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0),
@@ -338,8 +355,33 @@ func _fallback(t: int) -> Texture2D:
 	if not _fallbacks.has(t):
 		var img := Image.create_empty(TILE, TILE, false, Image.FORMAT_RGBA8)
 		img.fill(COLORS[t])
+		_draw_mark(img, str(MARKS.get(t, "")))
 		_fallbacks[t] = ImageTexture.create_from_image(img)
 	return _fallbacks[t]
+
+
+## Draws a fallback tile's mark (MARKS) into a TILE x TILE image.
+static func _draw_mark(img: Image, mark: String) -> void:
+	var dark := Color("2a2230")
+	match mark:
+		"keyhole":
+			img.fill_rect(Rect2i(13, 9, 6, 6), dark)
+			img.fill_rect(Rect2i(15, 14, 2, 9), dark)
+		"cross":
+			var red := Color("d8443a")
+			for i in range(6, 26):
+				img.fill_rect(Rect2i(i - 1, i - 1, 3, 3), red)
+				img.fill_rect(Rect2i(31 - i - 1, i - 1, 3, 3), red)
+		"outline":
+			var door := Color("c9a25a")
+			for i in range(6, 26, 3):
+				img.fill_rect(Rect2i(i, 5, 2, 2), door)
+				img.fill_rect(Rect2i(6, i, 2, 2), door)
+				img.fill_rect(Rect2i(24, i, 2, 2), door)
+		"steps":
+			for k in 4:
+				var shade := Color("6b6276").darkened(0.2 * k)
+				img.fill_rect(Rect2i(4 + k * 3, 4 + k * 6, 24 - k * 6, 4), shade)
 
 
 # --- tokens -----------------------------------------------------------------

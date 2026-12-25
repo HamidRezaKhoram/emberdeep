@@ -77,13 +77,23 @@ no relay or NAT punching of our own.
 - Client → host RPCs (`any_peer`, reliable):
   - `_rpc_hello(info)`: as above; an accepted hello adds a hero of the chosen class owned by the
     sender (`GameState.add_player`, a recorded input with the clamped choice, all of it) and gets a full
-    snapshot back. Protocol `emberdeep/6` added two things. Hand-picked heroes: the hello's `hero`
-    carries the hand-picked parts and, on heroes built from one, `choice` (the clamped choice: its
-    kit and Versatile feat are read from it in play). Levels: each hero's `xp`, `action_surge` and
-    `channel_divinity` uses and its turn's `attacks_left` and `steady_aim`; the intents
-    `action_surge`, `dash`, `steady_aim` and `divine_spark` (and `with: "action"` on `disengage`
-    and `dash`); the events `xp`, `level_up`, `action_surge`, `dash`, `steady_aim`,
-    `divine_spark`, `uncanny_dodge` and `feature_back`. Protocol `emberdeep/5` added the `ranged`, `second_wind` and `disengage`
+    snapshot back. Protocol `emberdeep/6` added three things. Hand-picked heroes: the hello's
+    `hero` carries the hand-picked parts and, on heroes built from one, `choice` (the clamped
+    choice: its kit and Versatile feat are read from it in play). Hero levels: each hero's `xp`,
+    `action_surge` and `channel_divinity` uses and its turn's `attacks_left` and `steady_aim`; the
+    intents `action_surge`, `dash`, `steady_aim` and `divine_spark` (and `with: "action"` on
+    `disengage` and `dash`); the events `xp`, `level_up`, `action_surge`, `dash`, `steady_aim`,
+    `divine_spark`, `uncanny_dodge` and `feature_back`. Doors and dungeon levels: the `search` and
+    `descend` intents, the door and stairs tiles (6 locked, 7 a found trap, 8 a found secret door,
+    9 the stairs down), the dungeon level (`level` in snapshots and in the map, with the level's
+    `stairs`), and the door events (`door_locked`, `lock_picked`, `door_forced`, `noise`,
+    `trap_triggered`, `trap_found`, `trap_disarmed`, `secret_found`, `secret_hinted`, `search`,
+    `descend`, `descend_wait`). The map a peer gets leaves out what the party hasn't found: a
+    hidden secret door is not in its `doors` (its tile is wall anyway) and an unfound trap's `trap`
+    is dropped, so a peer's game holds no more than its screen; `view_hash()` covers tiles, so
+    peers still agree with the host. (A hero's `level` and the dungeon's `level` are different
+    keys in different places: one in each hero, one in the snapshot and the map.) Protocol
+    `emberdeep/5` added the `ranged`, `second_wind` and `disengage`
     intents, each hero's turn flags (`has_bonus_action`, `has_reaction`, `disengaged`,
     `sneak_used`) and `second_wind` uses, each creature's `has_reaction` and `ranged` attack, and
     the events `ranged_attack`, `opportunity_attack`, `save`, `second_wind`, `second_wind_back`

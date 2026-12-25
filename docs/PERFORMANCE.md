@@ -11,11 +11,13 @@ one goes over its budget in `game/tests/budgets.json`. CI runs it on every push.
 
 | Measure | Budget | Measured (Apple Silicon laptop, 2026-11-25) |
 |---|---|---|
-| open a door (generate + fill the room) | 2 ms | 0.07 ms |
+| open a door (generate + fill the room) | 2 ms | 0.07 ms (0.11 ms with door kinds and stairs, Linux CI box, 2026-12-25) |
 | `room_at`, `monster_at` | 0.01 ms | 0.0002 ms |
 | awareness check (who wakes up) | 1 ms | 0.08 ms |
 | a hero's step while exploring | 2 ms | 0.10 ms |
 | a full round of a 20-monster fight | 10 ms | 1.9 ms |
+| a search (the room's doors, among every unexplored door) | 2 ms | 0.02 ms (Linux CI box, 2026-12-25) |
+| taking the stairs (a new level, the party moved) | 20 ms | 1.1 ms (Linux CI box, 2026-12-25) |
 | save write / load, 300 rooms | 400 / 800 ms | 11 / 28 ms |
 | network snapshot without the map | 200 KB | 122 KB |
 | draw the whole map (loading a game), 21k tiles | 1000 ms | 103 ms |

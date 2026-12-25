@@ -9,7 +9,7 @@ extends RefCounted
 ## ConfigFile and a context dictionary (see `pick()`).
 
 ## In the order they are offered when several apply at once.
-const ORDER := ["move", "attack", "end_turn", "fire", "class_action", "potion", "disengage", "talk", "switch_hero", "click", "sheet"]
+const ORDER := ["move", "attack", "end_turn", "fire", "class_action", "potion", "disengage", "stairs", "trap", "door_lock", "talk", "search", "switch_hero", "click", "sheet"]
 
 ## The action that completes each hint (an attack is done by walking into a foe).
 const DONE_BY := {
@@ -24,6 +24,10 @@ const DONE_BY := {
 	"disengage": ["disengage"],
 	"click": ["mouse_click"],   # main.gd: a left click on the map
 	"sheet": ["sheet"],         # the sheet key, or a click on your own hero
+	"search": ["search"],
+	"door_lock": [],   # done when one of your heroes works a lock (main.gd, from the events)
+	"trap": [],        # ... or a trap
+	"stairs": [],      # ... or takes the stairs
 }
 
 var cfg: ConfigFile
@@ -71,7 +75,9 @@ static func hint_for_action(action: String) -> String:
 ##   below half HP and carries a potion), game_over (bool), can_shoot (bool: the acting
 ##   hero has a ranged option and a foe in sight and range), second_wind (bool: a hurt
 ##   Fighter with a Second Wind left and a bonus action), caster_in_melee (bool: a hero
-##   with a ranged option stands next to an awake foe with its action left).
+##   with a ranged option stands next to an awake foe with its action left), next_to_lock
+##   (bool: next to a locked door), next_to_trap (next to a door with a trap you found),
+##   on_stairs (on the stairs down), in_room (standing in a room, not a passage).
 func pick(ctx: Dictionary) -> String:
 	if not enabled() or ctx.get("game_over", false):
 		return ""
@@ -99,6 +105,14 @@ static func _applies(id: String, ctx: Dictionary) -> bool:
 			return combat and my_turn and ctx.get("second_wind", false)
 		"disengage":
 			return combat and my_turn and ctx.get("caster_in_melee", false)
+		"door_lock":
+			return not combat and ctx.get("next_to_lock", false)
+		"trap":
+			return not combat and ctx.get("next_to_trap", false)
+		"stairs":
+			return not combat and ctx.get("on_stairs", false)
+		"search":
+			return not combat and ctx.get("in_room", false) and int(ctx.get("steps", 0)) >= 30
 		"talk":
 			return not combat and int(ctx.get("steps", 0)) >= 8
 		"switch_hero":
@@ -128,6 +142,14 @@ static func text(id: String) -> String:
 			return "Hard pressed? %s: Second Wind, a bonus action, gives back 1d10 + your level in HP. Twice a delve; a short rest gives one back." % keys_for("class_action")
 		"disengage":
 			return "Stepping away from a foe gives it a free swing (an opportunity attack). %s Disengages, using your action, so you can slip away and shoot from afar." % keys_for("disengage")
+		"door_lock":
+			return "A locked door. Walk into it to try the lock: a hero with Thieves' Tools picks it quietly, anyone else forces it with Strength (Athletics), and forcing is loud."
+		"trap":
+			return "You found a trap on that door. Walk into the door to make it safe before you go through."
+		"stairs":
+			return "Stairs down! Gather the party in this room, then %s takes everyone to the next level, deeper and more dangerous." % keys_for("search")
+		"search":
+			return "Rooms can hide doors and traps. %s searches the room you stand in (each hero once)." % keys_for("search")
 		"talk":
 			return "%s lets you speak to the game master: say what you do, or ask what you see." % keys_for("talk")
 		"switch_hero":
@@ -150,8 +172,8 @@ static func keys_for(action: String) -> String:
 		elif pad == "" and s.begins_with("joy_button:"):
 			var button := s.trim_prefix("joy_button:").replace("_", " ")
 			pad = "pad " + (button.to_upper() if button.length() == 1 else button)
-		elif pad == "" and s.begins_with("joy_axis:") and "trigger" in s:
-			pad = "pad " + s.trim_prefix("joy_axis:").trim_suffix("+").trim_suffix("-").replace("_", " ")
+		elif pad == "" and s.begins_with("joy_axis:"):
+			pad = InputBindings.axis_name(s.trim_prefix("joy_axis:"))   # "pad left trigger", "right stick up"
 	if key == "" and pad == "":
 		return "(unbound)"
 	if pad == "":

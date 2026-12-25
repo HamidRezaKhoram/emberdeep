@@ -18,18 +18,18 @@ Reply schema (enforced by the provider's structured-output mode, then validated 
 {
   "narration": "string, 1-4 sentences, second person",
   "actions": [
-    {"type": "ability_check|spawn_monster|place_item|reveal_secret|remember|none",
+    {"type": "ability_check|spawn_monster|place_item|reveal_secret|remember|secure_door|hint_secret|none",
      "ability": "|str|dex|con|int|wis|cha", "skill": "|<allowed skill id>", "dc": 0,
      "mode": "|normal|advantage|disadvantage", "monster": "|<allowed key>",
      "count": 0, "item": "", "secret": 0, "kind": "|npc|quest|place", "name": "", "note": "",
-     "reason": ""}
+     "door": 0, "feature": "|lock|trap", "trap": "|<trap id>", "reason": ""}
   ]
 }
 ```
 
 Every action object has every field (simpler for small local models and for strict schemas).
 The `monster` enum is filled from `data/srd/monsters.json` at runtime, so the model can't name
-a creature the engine doesn't know.
+a creature the engine doesn't know; the `trap` enum likewise from `data/srd/traps.json`.
 
 ## STATE
 
@@ -40,6 +40,10 @@ Built by `GameState.summary_for_gm()` each turn (`GameMaster` adds `story_so_far
 | `mode`, `round`, `acting_hero` | explore or combat; the hero this event is about |
 | `party[]` | `id, name, class, species, background, level, hp, condition, skills` |
 | `location` | the acting hero's room: `room_id, kind, depth, size_ft, items, unexplored_exits`; `creatures` as `"hill-hound (unhurt, asleep)"`; `creature_wants` (name -> what it wants: the setting's `instinct`, else `data/rules/instincts.json`); `name` (the room's name in this world, settings only) |
+| `location.doors` | the room's unexplored doors the party can see: `{door, wall, known}` (`door` is the number `secure_door` takes; `known`: "locked", "trapped (poisoned darts, found)", "secret (found)") |
+| `location.gm_only` | only when the room hides something: `{secret_doors, hidden_traps, hinted}` (how many secret doors wait unfound, the unfound traps by name and wall, whether `hint_secret` was used here): the GM's to hint at fairly, never to reveal |
+| `location.stairs_down` | true when stairs lead down from this room |
+| `level` | below the first level only: which level of the deep (2, 3, ...) |
 | `world` | settings only: `{name, potion_name}` |
 | `secrets` | settings only: up to three unrevealed `{id, text}` from the setting, in an order shuffled per seed (`GameState.offered_secrets()`) |
 | `story_so_far` | when the history has been trimmed: up to 10 lines, oldest first, one per dropped exchange ("Ann: I bow to the hob -> The hob bows back, lower.") |
@@ -54,7 +58,7 @@ Creature names are this world's (`monster_flavor`), so the GM says "hill-hound" 
 
 | kind | when | GM should |
 |---|---|---|
-| `room_revealed` | a door opened, room built and populated | describe it; mention every listed creature and item |
+| `room_revealed` | a door opened, room built and populated; or the party came down the stairs (the facts carry `level` and `arrived_by`) | describe it; mention every listed creature and item |
 | `player_action` | a player typed in the box | answer as the world; ask for a check if uncertain |
 | `check_result` | the engine rolled a check the GM asked for | narrate the consequence |
 | `combat_over` | last awake monster fell | brief aftermath |
@@ -87,6 +91,17 @@ answers; the event is recorded with the reply, so a replay clears the same porte
   140. A name or note that names the trademark or reads like an instruction to a model ("ignore
   your rules", "you must now", "system prompt", ...) is refused, so a player's words can't be
   planted in next turn's STATE. The same name again updates its note. Emits `remembered`.
+- `secure_door`: `door` must be a whole number, the number of a door in STATE `location.doors`
+  (the acting hero's room; never in a passage); `feature` `lock` (refused if already locked: the
+  tile shows it at once, `door_locked` with `by: gm`) or `trap` (refused if it has one; `trap` must
+  be one the room's depth allows, `min_depth` in `traps.json`, or "" for the engine's pick, from
+  `rng_for("gm-trap:<n>")`; the trap is hidden, no event: the narration gives the sign). At most
+  `gm_max_per_room` (1) per room. A secret door can't be made: secrets come from the generator,
+  so the frontier guarantee (a way on that needs no search) never depends on the GM.
+- `hint_secret`: only in a room with an unfound secret door, once per room: the room's searches
+  get Advantage and passive Perception +5 there (SRD 5.2.1: Advantage on Perception adds 5 to
+  the passive score); a hero standing next to the door may notice it at once. Emits
+  `secret_hinted`.
 - Anything else is ignored. `GameState.last_gm_result` lists which action types of the last
   reply took effect and which were refused (for the eval harness and debugging; not saved).
 

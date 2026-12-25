@@ -101,13 +101,15 @@ Surge, Dash for everyone else ·
 X (right stick) Disengages, so stepping away from a foe provokes no opportunity attack (a Rogue's Cunning Action makes Dash and Disengage bonus actions) ·
 Q (RB) drinks a potion (a bonus action), or gives it to a dying ally next to you ·
 Z (LB) takes a short rest: everyone hurt spends Hit Point Dice (out of a fight, nothing near) ·
+E (right stick down) searches the room for hidden doors and traps, or on the stairs takes the party down ·
 Tab (X) switches hero (hot-seat) · I (right stick up) opens the character sheet and inventory · Enter (Y) talks to the GM ·
 Esc opens the menu (Back on a controller), or leaves the text box (B) · F5 / F9 quick save / load · F12 saves a replay for bug reports.
 Mouse: hover a square to see the path, click to walk there (in a fight, as far as your moves go),
 click a foe to attack or aim, a dying friend to help, your hero for the sheet; right-click stops,
 the wheel zooms.
 All rebindable: [docs/INPUT.md](docs/INPUT.md). Saves and replays: [docs/SAVES.md](docs/SAVES.md). Adding art and sound: [docs/ASSETS.md](docs/ASSETS.md).
-Gold squares are unexplored doors.
+Gold squares are unexplored doors. Walk into a locked one to pick or force its lock, and into
+one with a trap you found to make it safe; secret doors hide in the walls until someone spots them.
 
 ## How it fits together
 

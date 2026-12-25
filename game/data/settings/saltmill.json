@@ -109,6 +109,14 @@
         "Iron rings and frozen bones. The straw is laid in a circle, the way wolves sleep.",
         "Claw marks on the door are on the inside, and fresh."
       ]
+    },
+    {
+      "kind": "stair landing",
+      "name": "Lock-Landing",
+      "lines": [
+        "The stair ends at a copper landing, green with age, and you can feel one more of the nine locks somewhere below you, the way you feel frost before it comes.",
+        "A landing hung with salt-crusted chains. Each link is stamped with a word of an old song, and the song stops halfway."
+      ]
     }
   ],
   "monster_flavor": {
@@ -329,6 +337,24 @@
     "short_rest": [
       "You rest against warm stones by the millrace. The grinding below keeps time, slow and steady, like a heartbeat.",
       "An hour of salt-crust bread and quiet. The frost creeps no closer while the mill turns."
+    ]
+  },
+  "door_lines": {
+    "locked": [
+      "A lock, and every lock here was sung shut. Know its making and it may open for you.",
+      "Copper on copper, word on word: a door that keeps the mill's secret."
+    ],
+    "trapped": [
+      "The smiths of the mill guarded their work, and guarded it twice.",
+      "A cruel little craft, forged in the same fire as the mill itself."
+    ],
+    "secret": [
+      "The stone gives way where the song said it would, if you had listened.",
+      "A door with no hinges, only a verse; you found the verse."
+    ],
+    "stairs": [
+      "A stair winds down, and the grinding of the mill grows louder below.",
+      "Down toward the next lock, as the old song goes, down and down again."
     ]
   }
 }

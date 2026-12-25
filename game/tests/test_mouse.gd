@@ -20,6 +20,7 @@ static func run(t: Node) -> void:
 	_test_walk_as_a_client(t)
 	_test_click_actions(t)
 	_test_tooltip_words(t)
+	_test_door_kinds(t)
 	_test_hints_and_help(t)
 	_test_sheet_numbers(t)
 	await _test_sheet_layout(t)
@@ -223,6 +224,9 @@ static func _test_walk_stops_on_change(t: Node) -> void:
 	var mc3 := _controller(sent3)
 	var door := hpos + Vector2i(3, 0)
 	d.tiles[door] = DungeonGenerator.Tile.DOOR_UNEXPLORED
+	if d.rooms.is_empty():   # the arena is one big hall with no room record: give it one
+		d.rooms.append({"id": 0, "rect": Rect2i(FAR, Vector2i(40, 15)), "depth": 0, "kind": "hall", "center": FAR + Vector2i(10, 7), "entry": FAR})
+	d.doors[door] = {"dir": Vector2i.RIGHT, "room": 0}   # a known, plain door
 	var version := GameState.map_version
 	mc3.click(id3, door)
 	_walk_out(mc3)
@@ -312,6 +316,59 @@ static func _test_tooltip_words(t: Node) -> void:
 	t.check(_hero(0)["name"] in hero_text and "HP %d/%d" % [_hero(0)["hp"], _hero(0)["max_hp"]] in hero_text, "a hero's tooltip shows their HP")
 
 
+
+## The door kinds and the stairs (doors and dungeon levels): a found secret door is a door,
+## a locked door and a found trap are goals only (the last step works them), the stairs
+## are floor to walk over and a goal of their own, and a hidden secret door (wall on the
+## map) is never a way through. The tooltip says what each is.
+static func _test_door_kinds(t: Node) -> void:
+	for cls in ["fighter", "rogue"]:
+		_hall([cls])
+		var d: DungeonGenerator = GameState.dungeon
+		var id: String = GameState.player_order[0]
+		var T := DungeonGenerator.Tile
+		d.rooms.append({"id": 0, "rect": Rect2i(FAR, Vector2i(40, 15)), "depth": 0, "kind": "hall", "center": FAR + Vector2i(10, 7), "entry": FAR})
+		for y in 15:
+			d.tiles[FAR + Vector2i(25, y)] = T.WALL
+		var kinds := {2: T.DOOR_LOCKED, 4: T.DOOR_TRAPPED, 6: T.DOOR_SECRET, 8: T.WALL, 10: T.DOOR_UNEXPLORED}
+		for y in kinds:
+			var p := FAR + Vector2i(25, y)
+			d.tiles[p] = kinds[y]
+			d.doors[p] = {"dir": Vector2i.RIGHT, "room": 0}
+		d.doors[FAR + Vector2i(25, 2)]["lock"] = true
+		d.doors[FAR + Vector2i(25, 4)].merge({"trap": "poisoned_needle", "trap_found": true})
+		d.doors[FAR + Vector2i(25, 6)].merge({"secret": true, "found": true})
+		d.doors[FAR + Vector2i(25, 8)]["secret"] = true   # not found: the map shows wall
+		var stairs := FAR + Vector2i(6, 12)
+		d.tiles[stairs] = T.STAIRS_DOWN
+		var mc := _controller([])
+		var want := {2: "lock", 4: "trap", 6: "door", 8: "none", 10: "door"}
+		for y in want:
+			var p := FAR + Vector2i(25, y)
+			var pl := mc.plan(id, p)
+			var ok: bool = str(pl["kind"]) == want[y] and (want[y] == "none" or ((pl["path"] as Array).back() == p and (pl["path"] as Array).filter(func(q): return q.x == p.x).size() == 1))
+			t.check(ok, "%s: a click on the %s at y=%d plans %s (%s)" % [cls, ["locked door", "found trap", "found secret door", "hidden secret door", "plain door"][[2, 4, 6, 8, 10].find(y)], y, want[y], pl["kind"]])
+		t.check(str(mc.plan(id, FAR + Vector2i(30, 8))["kind"]) in ["blocked", "none"], "%s: no path runs through a closed or hidden door to the far side" % cls)
+		var sp := mc.plan(id, stairs)
+		var through := mc.plan(id, FAR + Vector2i(8, 12))
+		t.check(str(sp["kind"]) == "stairs" and stairs in (through["path"] as Array), "%s: the stairs are a goal of their own and floor to walk over" % cls)
+		var lock_words := mc.describe(id, FAR + Vector2i(25, 2))
+		var tools: bool = cls == "rogue"
+		t.check("A locked door" in lock_words and (("Thieves" in lock_words and "pick the lock" in lock_words) if tools else ("force" in lock_words)),
+			"%s: the tooltip says a locked door and how this hero gets through (%s)" % [cls, lock_words.replace("\n", " / ")])
+		var trap_words := mc.describe(id, FAR + Vector2i(25, 4))
+		t.check("poisoned needle" in trap_words and "Careful" in trap_words and "make the trap safe" in trap_words, "%s: a found trap: its name, a warning, the click (%s)" % [cls, trap_words.replace("\n", " / ")])
+		t.check("hidden door" in mc.describe(id, FAR + Vector2i(25, 6)) and "Stairs down" in mc.describe(id, stairs), "%s: found secret door and stairs named" % cls)
+		t.check(not "door" in mc.describe(id, FAR + Vector2i(25, 8)).to_lower(), "%s: a hidden secret door says nothing" % cls)
+		# a click on the locked door walks there and its last step works the lock
+		var sent: Array = []
+		var mc2 := _controller(sent)
+		mc2.click(id, FAR + Vector2i(25, 2))
+		_walk_out(mc2)
+		var last: Dictionary = sent.back() if not sent.is_empty() else {}
+		t.check(not sent.is_empty() and Vector2i(_hero(0)["pos"]) + Vector2i(last.get("dir", Vector2i.ZERO)) == FAR + Vector2i(25, 2) or d.get_tile(FAR + Vector2i(25, 2)) != T.DOOR_LOCKED,
+			"%s: clicking a locked door walks to it and steps into it (%d steps, %s)" % [cls, sent.size(), mc2.last_stop])
+
 static func _test_hints_and_help(t: Node) -> void:
 	InputBindings.apply(null)
 	var h := Hints.new(Settings.load_config("user://test_mouse_hints_missing.cfg"))
@@ -352,6 +409,20 @@ static func _test_sheet_numbers(t: Node) -> void:
 		var feats: String = " ".join(m["features"])
 		ok = ok and (("Sneak Attack" in feats) == (Character.sneak_attack_dice(h) != "")) and (("Second Wind" in feats) == (Character.second_wind_max(h) > 0))
 		t.check(ok, "the %s's sheet: abilities, AC, HP, attacks, skills and features match the rules" % cls)
+		t.check((("Thieves' Tools" in feats) == GameState.has_thieves_tools(h)) and m["defence"].any(func(r): return r[0] == "Experience" and "0 of 300 XP for level 2" in r[1]),
+			"the %s's sheet: Thieves' Tools only when proficient, XP toward level 2" % cls)
+		# at level 5 the sheet lists the level features the engine plays, with uses left
+		h.merge(Character.level_state(h), false)
+		while int(h["level"]) < 5:
+			h["xp"] = Character.xp_for_level(int(h["level"]) + 1)
+			Character.level_up(h)
+		var f5: String = " ".join(sheet.model(h)["features"])
+		var want: Dictionary = {"fighter": ["Action Surge: 1 of 1", "Improved Critical", "Extra Attack: 2 attacks", "Second Wind: 3 of 3"],
+			"rogue": ["Cunning Action", "Steady Aim", "Uncanny Dodge", "Sneak Attack: +3d6"],
+			"cleric": ["Divine Spark: 2 of 2"], "wizard": ["Scholar: Expertise in Arcana", "Potent Cantrip"]}
+		var missing: Array = want.get(cls, []).filter(func(w): return not w in f5)
+		t.check(missing.is_empty() and "the highest level" in str(sheet.model(h)["defence"].filter(func(r): return r[0] == "Experience")),
+			"the level-5 %s's sheet lists its features and XP at the top level (missing %s)" % [cls, str(missing)])
 	# the inventory in the world's words, potions grouped, with a reason when it can't be used
 	GameState.new_game(77, ["Ann"], 1, [{"class": "fighter"}], "hollow_hill")
 	var h2: Dictionary = GameState.players[GameState.player_order[0]]

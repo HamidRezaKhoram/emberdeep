@@ -85,6 +85,19 @@ rules.omnisgm.com (the SRD PDF could not be read from the machine that did the c
 against the PDF before release. How Emberdeep spends that budget (depth bands, the share, breather
 rooms, group caps) is our own, not SRD text.
 
+`game/data/srd/traps.json` holds rules data derived from the SRD 5.2.1: five traps from the
+Gameplay Toolbox (Poisoned Needle, Poisoned Darts, Hidden Pit, Spiked Pit, Collapsing Roof: their
+severity, triggers, detection and disarm checks, saves, damage and higher-level versions), and
+Thieves' Tools from Equipment, Tools (Dexterity; Pick a lock, DC 15; Disarm a trap, DC 15; Tool
+Proficiency's Advantage with a matching skill), with the Rogue's and the Criminal background's
+proficiency (Classes, Character Origins). The DCs for forcing a locked door (Strength (Athletics))
+and finding a secret door (Wisdom (Perception)) follow Playing the Game (Typical Difficulty
+Classes, Medium 15; finding hidden objects; the Search action) and the Rules Glossary (Search,
+Study, Passive Perception). Each entry's `_srd` says what Emberdeep simplified (traps sit on
+doors, the Poisoned condition and the Falling Net are left out). Checked in December 2026 against
+the SRD 5.2.1 text as converted at rules.omnisgm.com; recheck against the PDF before release.
+The door kinds' odds, noise, stairs and levels are our own, not SRD text.
+
 ## Settings and design references
 
 `game/data/settings/*.json` and `docs/settings/` are original text written for Emberdeep. They

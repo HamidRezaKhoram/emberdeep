@@ -5,7 +5,8 @@
 **F5** quick-saves, **F9** quick-loads, and the menu's **Continue** button loads the quick save.
 Files go to `user://saves/<slot>.sav` (macOS: `~/Library/Application Support/Godot/app_userdata/Emberdeep/saves/`).
 
-What's stored (`GameState.to_save()`): seed, the doors opened (in order), heroes, monsters, items,
+What's stored (`GameState.to_save()`): seed, the level, the doors opened on it (in order) and the
+records of those still unopened (locks, traps, secret doors), who searched where, heroes, monsters, items,
 mode, initiative, log, id counters, the dice's RNG state, the world (`setting`, a setting id or
 `""` for the classic dungeon) with the secrets the GM revealed (`secrets_known`), the GM's world
 memory (`memory`) and threat clock (`threat`, `portent_pending`), and the AI game master's
@@ -60,9 +61,22 @@ level 1), the uses of Action Surge and Channel Divinity (full; 0 for a level-1 h
 neither), and the turn's `attacks_left` (Extra Attack) and `steady_aim` (`Character.upgrade_hero_levels()`).
 Numbers are unchanged; the rules now award XP, so an old game levels up from its next fight on, and
 an old replay reports `data_changed`.
+Format 9 (doors and dungeon levels, dungeon generator v2) adds `level` (which level of the deep the party
+is on, 0 = the first), `doors` (the records of the unexplored doors of that level: a lock picked,
+a trap found or made safe, a secret door found, the GM's locks and traps), `searched` (room id ->
+the heroes who searched it), `hinted` (rooms where the GM hinted at a secret door), `gm_doors`
+(the GM's door features per room) and `legacy_openings`. Its migration is its own step (`8:` in
+`_migrate()`, after levels' `7:` step): an older save is on the first level with nothing searched,
+and since generator v1 had no door kinds, the save's generator version 1 becomes 2 with
+`legacy_openings` set to the doors it had opened: the rebuilt map builds those openings (and the
+start room) as v1 rooms, plain doors and no stairs, so it matches the saved map hash tile for
+tile, and only doors opened after the load are v2 doors. On load the doors are
+rebuilt from the seed and the doors opened, each saved record is put back, and a save whose doors
+don't match the rebuilt ones (a different set, or a secret door where the map has none) is refused.
 Replays that start from an old save get the same treatment in `GameState.load_save()` (a missing
-world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field and
-`GameState.upgrade_monster()` every creature field).
+world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field, levels'
+included (`upgrade_hero_levels()`), `GameState.upgrade_monster()` every creature field, and a state
+without `level` is on the first dungeon level with v1 rooms for the doors it had opened).
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety

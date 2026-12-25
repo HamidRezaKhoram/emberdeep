@@ -25,7 +25,7 @@ static func run(t: Node) -> void:
 
 static func act(fields: Dictionary) -> Dictionary:
 	var a := {"type": "none", "ability": "", "skill": "", "dc": 0, "mode": "", "monster": "", "count": 0, "item": "",
-		"secret": 0, "kind": "", "name": "", "note": "", "reason": ""}
+		"secret": 0, "kind": "", "name": "", "note": "", "door": 0, "feature": "", "trap": "", "reason": ""}
 	a.merge(fields, true)
 	return a
 

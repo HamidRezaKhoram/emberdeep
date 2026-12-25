@@ -120,6 +120,37 @@ def door(is_open):
     return im
 
 
+def door_kind(kind):
+    """Closed doors that say what the party knows: a lock, a found trap, a found secret door."""
+    if kind == "secret":
+        im = stone("secret")
+        for x in range(6, 26, 3):
+            im.rect(x, 4, 2, 2, rgb("c9a25a"))
+        for y in range(4, 28, 3):
+            im.rect(6, y, 2, 2, rgb("c9a25a"))
+            im.rect(24, y, 2, 2, rgb("c9a25a"))
+        return im
+    im = door(False)
+    if kind == "locked":
+        im.rect(12, 11, 8, 13, rgb("3b3b40"))
+        im.oval(16, 15, 2, 2, rgb("1a1a1e"))
+        im.rect(15, 16, 2, 5, rgb("1a1a1e"))
+    elif kind == "trapped":
+        for i in range(6, 26):
+            im.rect(i - 1, i - 1, 3, 3, rgb("d8443a"))
+            im.rect(31 - i - 1, i - 1, 3, 3, rgb("d8443a"))
+    return im
+
+
+def stairs():
+    im = floor("stairs")
+    for k in range(5):
+        shade = 0x8a - k * 0x16
+        im.rect(3 + k * 2, 3 + k * 5, 26 - k * 4, 4, (shade, shade - 8, shade - 14, 255))
+        im.rect(3 + k * 2, 7 + k * 5, 26 - k * 4, 1, rgb("1e1a1c"))
+    return im
+
+
 def rubble():
     im = floor("rubble")
     rng = random.Random("rubble")
@@ -359,7 +390,9 @@ def art():
     files = {"tiles/floor": floor("a"), "tiles/floor_2": floor("b"), "tiles/floor_3": floor("c"),
              "tiles/wall": stone("a"), "tiles/wall_2": stone("b"), "tiles/wall_autotile": autotile(),
              "tiles/door_closed": door(False), "tiles/door_open": door(True),
-             "tiles/rubble": rubble(), "tokens/hero": hero()}
+             "tiles/rubble": rubble(), "tokens/hero": hero(),
+             "tiles/door_locked": door_kind("locked"), "tiles/door_trapped": door_kind("trapped"),
+             "tiles/door_secret": door_kind("secret"), "tiles/stairs_down": stairs()}
     files.update({"monsters/" + k: v for k, v in monsters().items()})
     files.update({"items/" + k: v for k, v in items().items()})
     return {"art/%s.png" % k: v.png() for k, v in files.items()}
@@ -420,6 +453,15 @@ def sfx():
         "step": noise("step", 0.07, 0.5, 0.85),
         "door_open": mix(tone(110, 0.45, 0.25, 1.6, "square"), noise("door", 0.45, 0.3, 0.9)),
         "door_blocked": mix(noise("rubble", 0.5, 0.9, 0.9), tone(70, 0.3, 0.4, 0.6)),
+        "door_locked": mix(tone(140, 0.12, 0.3, 1.0, "square"), noise("rattle", 0.25, 0.4, 0.4)),
+        "lock_picked": notes([1175, 1568], 0.05, vol=0.25),
+        "door_forced": mix(noise("crash", 0.5, 0.9, 0.85), tone(60, 0.4, 0.5, 0.5)),
+        "trap_triggered": seq(noise("snap", 0.05, 0.8, 0.1), tone(300, 0.3, 0.35, 0.3, "square")),
+        "trap_found": notes([440, 660], 0.09, vol=0.22),
+        "trap_disarmed": notes([660, 880, 1175], 0.06, vol=0.2),
+        "secret_found": notes([523, 659, 784, 1047], 0.09, vol=0.22),
+        "search": noise("search", 0.3, 0.25, 0.7),
+        "descend": seq(*[mix(noise("st%d" % i, 0.09, 0.4, 0.85), tone(220 - i * 25, 0.09, 0.2)) for i in range(6)]),
         "combat_start": notes([196, 196, 294], 0.16, "square"),
         "combat_end": notes([392, 494, 587], 0.16),
         "turn_start": notes([660, 880], 0.08, vol=0.2),

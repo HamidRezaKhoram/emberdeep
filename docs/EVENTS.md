@@ -26,6 +26,17 @@ input → GameState (rules, instant) ──game_event──► Presenter (timing
   | `healed` | green flash, green ring, "+N" | `healed_<item_id>` → `healed` |
   | `door_open` | warm ring at the door, the room's name floats up over it | `door_open` |
   | `door_blocked` | grey ring, "blocked" | `door_blocked` |
+  | `door_locked` | grey ring, "locked" | `door_locked` |
+  | `lock_picked` | warm ring, "click" | `lock_picked` |
+  | `door_forced` | orange ring, "crash!", a small shake | `door_forced` |
+  | `noise` | a faint wide ring at the door | (the `door_forced` / `door_locked` sound) |
+  | `trap_triggered` | red ring, the trap's name, the hero flashes, damage floats up | `trap_<trap id>` → `trap_triggered` |
+  | `trap_found` | red ring, "trap: <name>" | `trap_found` |
+  | `trap_disarmed` | green ring closing in, "disarmed" | `trap_disarmed` |
+  | `secret_found` | gold ring, "hidden door!" | `secret_found` |
+  | `search` | a ring spreading from the hero, "nothing" when nothing turns up | `search` |
+  | `descend` | the screen clears; "Level N" over the landing | `descend` (and the explore music) |
+  | `descend_wait` | "gather first" over the hero | |
   | `turn_start` | a pulse closing in on the hero whose turn it is | `turn_start` |
   | `ranged_attack` | the shot flies from `from` to `to` (an arrow, or a fire bolt for a spell), then lands as an `attack` | `launch_<with>` → `launch_shot` / `launch_spell` as it leaves; then `<with>_hit` / `<with>_miss`, then as an `attack` |
   | `save` (a hero's spell) | a column of light falls on the creature; radiant flash, ring and damage, or "saved" | `launch_<with>` → `launch_spell`; then `<with>_fail` / `<with>_success` → `attack_hit` / `attack_miss` |
@@ -36,7 +47,7 @@ input → GameState (rules, instant) ──game_event──► Presenter (timing
   | `action_surge` | an orange ring and "Action Surge" over the Fighter | `action_surge` |
   | `dash`, `steady_aim`, `uncanny_dodge` | "dash", "steady aim" (a ring closing in), "dodge" over the hero | `dash`, `steady_aim`, `uncanny_dodge` |
   | `divine_spark` | a ring of light and "Divine Spark" over the Cleric; a `healed` or a `save` (the column of light on a foe) follows | `divine_spark`, then `healed_divine_spark` → `healed` or as a `save` |
-  | any roll (`attack`, `ranged_attack`, `save`, `death_save`, `check_*` with `natural`, `healed`) | the dice roller (below) | `dice_roll` as a hero's die starts (creatures roll quietly) |
+  | any roll (`attack`, `ranged_attack`, `save`, `death_save`, `check_*` with `natural`, `healed`, `search`, `trap_triggered` with a save) | the dice roller (below) | `dice_roll` as a hero's die starts (creatures roll quietly) |
 
 - **DiceRoller** (`scripts/view/dice_roller.gd`): a d20 in the map's bottom-left corner tumbles
   when a roll starts playing and lands on the event's `natural` (a heal shows its `rolled` total);
@@ -70,6 +81,17 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `moved` | `actor, from, to` | one step by a hero or monster |
 | `door_open` | `actor, pos, room, kind, name` | an unexplored door opens onto a new room; `name` is the room's name in this delve's world ("Feasting Hall"), or its kind in the classic dungeon |
 | `door_blocked` | `actor, pos` | the door turns out to be rubble |
+| `door_locked` | `actor, pos, method?, by?` | a try at a locked door failed (`method` `pick` or `force`; a `check_fail` with `door` and `method` came first), or the GM locked it (`by: gm`, `actor` "") |
+| `lock_picked` / `door_forced` | `actor, pos` | the lock gave way (a `check_success` with `door` and `method` came first); the door opens next (`door_open`) |
+| `noise` | `actor, pos` | a loud try at a door: sleeping creatures within `noise_tiles` wake (`woke` events follow) |
+| `trap_triggered` | `actor, pos, trap, name, save, damage, success, natural?, rolls?, modifier?, total?, dc?` | a trap went off on the hero opening its door (or failing to disarm the needle); with a save, the roll; `damage` taken (the hero's `hero_down` may follow) |
+| `trap_found` | `actor, pos, trap, name` | a trap on a door was found (passive Perception or a search); the tile becomes `DOOR_TRAPPED` |
+| `trap_disarmed` | `actor, pos, trap, name` | the trap is made safe |
+| `secret_found` | `actor, pos` | a hidden door was found; the tile becomes `DOOR_SECRET` |
+| `secret_hinted` | `actor, room` | the GM hinted at a secret door here (`hint_secret`): searches here have Advantage |
+| `search` | `actor, room, natural, rolls, mode, perception, investigation, found` | a hero searched its room (`found`: how many things turned up; their `secret_found` / `trap_found` events come just before it) |
+| `descend` | `actor, level, depth, pos` | the party went down the stairs: `level` counts from 1, `pos` is the landing's center; the old level is gone (the Presenter clears the screen), `spawned` for every hero follows |
+| `descend_wait` | `actor, missing` | a hero on the stairs tried to go down with `missing` living heroes elsewhere |
 | `woke` | `actor` | a monster notices the party |
 | `lost_track` | `actor` | a monster gives up and goes back to sleep |
 | `combat_start` / `combat_end` | | |

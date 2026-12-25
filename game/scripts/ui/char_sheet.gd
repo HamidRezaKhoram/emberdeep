@@ -30,6 +30,7 @@ var use_buttons: Array[Button] = []
 ## main.gd sets this: which heroes this screen may act for ((id) -> bool).
 var is_mine: Callable = func(_id: String) -> bool: return true
 var _cards: Array = []
+var _stick_down := false   # the sheet's stick binding is pushed (a push that opened the sheet doesn't close it)
 
 
 func _init() -> void:
@@ -88,6 +89,7 @@ func _fit() -> void:
 
 func open(id: String) -> void:
 	hero_id = id
+	_stick_down = InputBindings.axis_held("sheet") if InputMap.has_action("sheet") else false
 	visible = true
 	refresh()
 	_fit()
@@ -113,6 +115,15 @@ func _step(by: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
+		return
+	if event is InputEventJoypadMotion:
+		# the stick that opened the sheet (right stick up) closes it on a new push only
+		if InputMap.has_action("sheet") and InputMap.event_is_action(event, "sheet"):
+			var pushed := event.is_action_pressed("sheet")
+			if pushed and not _stick_down:
+				close()
+			_stick_down = pushed
+			get_viewport().set_input_as_handled()
 		return
 	if UiScreen.is_back(event) or event.is_action_pressed("sheet") or (InputMap.has_action("pause") and event.is_action_pressed("pause")):
 		close()
@@ -268,6 +279,8 @@ func model(h: Dictionary) -> Dictionary:
 		["Speed", "%d ft (%d squares)" % [int(h.get("speed", 6)) * feet, int(h.get("speed", 6))]],
 		["Initiative", "%+d" % Character.initiative_bonus(h)],
 	]
+	var next := Character.next_level_xp(h)
+	defence.append(["Experience", ("%d of %d XP for level %d" % [int(h.get("xp", 0)), next, level + 1]) if next >= 0 else "%d XP (the highest level played)" % int(h.get("xp", 0))])
 	var cond := GameState.hero_condition(h)
 	if cond != "ok":
 		defence.append(["Condition", cond])
@@ -295,12 +308,19 @@ func model(h: Dictionary) -> Dictionary:
 			"bonus": Rules.check_modifier(h, spec.ability, s), "trained": s in h.get("skills", []), "expert": s in h.get("expertise", [])})
 	out["skills"] = skills
 	var features: Array = []
+	var key1 := Hints.keys_for("class_action").get_slice(" ", 0)
+	var key2 := Hints.keys_for("class_action_2").get_slice(" ", 0)
 	var sneak := Character.sneak_attack_dice(h)
 	if sneak != "":
-		features.append("Sneak Attack: +%s once a turn with a finesse or ranged weapon, when an ally stands next to the target" % sneak)
+		features.append("Sneak Attack: +%s once a turn with a finesse or ranged weapon, with Advantage or when an ally stands next to the target" % sneak)
 	if Character.second_wind_max(h) > 0:
 		features.append("Second Wind: %d of %d left; a bonus action, regain %s + %d HP (%s)" % [int(h.get("second_wind", 0)), Character.second_wind_max(h),
-			Character.second_wind_dice(h), level, Hints.keys_for("class_action").get_slice(" ", 0)])
+			Character.second_wind_dice(h), level, key1])
+	features.append_array(level_features(h, key1, key2))
+	if GameState.has_thieves_tools(h):
+		var tc := GameState.tool_check(h)
+		features.append("%s: pick locks and make traps safe, %+d%s (walk into the door)" % [GameData.thieves_tools.name, int(tc["modifier"]),
+			", with Advantage (%s)" % GameData.skill(GameData.thieves_tools.skill).name if int(tc["mode"]) > 0 else ""])
 	if Character.is_lucky(h):
 		features.append("Luck: a natural 1 on a d20 is rolled again, once")
 	if sp and sp.hp_per_level > 0:
@@ -332,6 +352,36 @@ func model(h: Dictionary) -> Dictionary:
 		if int(entry["count"]) > 1:
 			entry["name"] += "  ×%d" % int(entry["count"])
 	out["inventory"] = inventory
+	return out
+
+
+## The class features of levels 2-5 the hero has and the engine plays, in words, with
+## uses left and keys (docs/DATA.md, Levels). Second Wind and Sneak Attack are listed above.
+static func level_features(h: Dictionary, key1: String, key2: String) -> Array:
+	var out: Array = []
+	if Character.has_feature(h, "action_surge"):
+		out.append("Action Surge: %d of %d left; one more action this turn, back on a short rest (%s)" % [int(h.get("action_surge", 0)), Character.action_surge_max(h), key2])
+	if Character.has_feature(h, "improved_critical"):
+		out.append("Improved Critical: weapon attacks crit on a %d-20" % Character.crit_on(h))
+	if Character.has_feature(h, "remarkable_athlete"):
+		out.append("Remarkable Athlete: Advantage on Initiative")
+	if Character.has_feature(h, "extra_attack"):
+		out.append("Extra Attack: %d attacks when you take the Attack action; you may move between them" % Character.attacks_per_action(h))
+	if Character.has_feature(h, "cunning_action"):
+		out.append("Cunning Action: Dash (%s) or Disengage (%s) as a bonus action" % [key2, Hints.keys_for("disengage").get_slice(" ", 0)])
+	if Character.has_feature(h, "steady_aim"):
+		out.append("Steady Aim: a bonus action before you move, Advantage on your next attack (%s)" % key1)
+	if Character.has_feature(h, "uncanny_dodge"):
+		out.append("Uncanny Dodge: your Reaction halves a hit's damage")
+	if Character.has_feature(h, "divine_spark"):
+		var f := Character.feature("divine_spark")
+		out.append("Divine Spark: %d of %d Channel Divinity left; heal %s + Wis within %d ft, or a foe saves against radiant (%s)" % [int(h.get("channel_divinity", 0)),
+			Character.channel_divinity_max(h), f.dice, f.range, key1])
+	if Character.has_feature(h, "scholar"):
+		var picked: Array = Character.feature("scholar").skills.filter(func(sk): return sk in h.get("expertise", []))
+		out.append("Scholar: Expertise in %s" % (", ".join(picked.map(func(sk): return GameData.skill(sk).name)) if not picked.is_empty() else "a study"))
+	if Character.has_feature(h, "potent_cantrip"):
+		out.append("Potent Cantrip: a cantrip that misses or is saved against still deals half")
 	return out
 
 

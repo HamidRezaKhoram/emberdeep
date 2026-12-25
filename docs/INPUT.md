@@ -20,12 +20,17 @@ Defaults live in `game/data/input/bindings.json`.
 | `class_action_2` (the second: a Fighter's Action Surge from level 2; otherwise Dash, the action, or a Rogue's bonus action with Cunning Action) | V | left stick click (`left_stick`) |
 | `disengage` (your action, or a Rogue's bonus action with Cunning Action from level 2: step away from foes without opportunity attacks this turn) | X | right stick click (`right_stick`) |
 | `sheet` (the character sheet and inventory; also a click on your own hero) | I | right stick up (`joy_axis:right_y-`) |
+| `search` (search the room you stand in for hidden doors and traps, each hero once, your action in a fight; on the stairs: take the party down, and press again within 4 s to lead everyone down when someone is elsewhere: only the host's counts) | E | right stick down (`joy_axis:right_y+`) |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
 | `pause` (the in-game menu: Resume, Settings, Credits, Leave game) | Escape | Back / View |
 | `restart` (new delve after a loss) | R | Start |
 | `quick_save` / `quick_load` | F5 / F9 | |
 | `save_replay` (for bug reports, see [SAVES.md](SAVES.md)) | F12 | |
+
+Doors need no key of their own: walk into a locked door to pick or force its lock, and into a door
+with a trap you found to make it safe (see [MAP_GENERATION.md](MAP_GENERATION.md#doors)). The help
+line under the log names E; it no longer repeats Escape (the menu), to keep its two lines.
 
 Letters are bound by **physical position**, so WASD stays where it is on AZERTY or Dvorak keyboards.
 
@@ -54,10 +59,13 @@ holds the logic; `main.gd` feeds it the pointer and the frame times.
 
 | Mouse | Does |
 |---|---|
-| hover a square | dots show the path there (warm: walkable now; dim red: past this turn's moves), and a tooltip says what stands there and what a click would do |
+| hover a square | dots show the path there (warm: walkable now; dim red: past this turn's moves), and a tooltip says what stands there (a door: closed, locked and how this hero gets through, a found trap by name, a found secret door; the stairs) and what a click would do |
 | hover a creature or hero | its name in this world's words, a creature's state in words (unhurt, wounded, badly wounded; awake or asleep), a hero's HP and condition |
 | left-click a square | walk there, one `move` per step on the game's clock (the held-move interval, Settings > Controls). In a fight, as far as your moves go |
-| left-click a closed door | walk there and open it |
+| left-click a closed door | walk there and open it (a secret door someone found too) |
+| left-click a locked door | walk there and work the lock: pick it with Thieves' Tools or force it (loud); in a fight, your action |
+| left-click a door with a trap you found | walk there and make it safe (the tooltip warns when a failed try springs it) |
+| left-click the stairs down | walk onto them (E or right stick down there takes the party down) |
 | left-click a foe next to you | attack it (a `move` into it) |
 | left-click a foe in reach of your bow or cantrip | open the targeting mode on it; click it again to let fly (`ranged`), anywhere else to put it away |
 | left-click a farther foe or dying ally | walk next to them |
@@ -67,7 +75,9 @@ holds the logic; `main.gd` feeds it the pointer and the frame times.
 | wheel | zoom the map in and out (0.75x to 2x; the camera keeps following your hero, so there is no edge scrolling) |
 
 What the preview may know: only squares the party has explored, of the kinds anyone can plainly
-walk on (floor, open doors; a closed door only as the goal), and only creatures the map shows.
+walk on (floor, open doors, the stairs; a closed, locked, trapped or found secret door only as the
+goal, never a way through; a hidden secret door is wall on the map, so the preview never finds
+it), and only creatures the map shows.
 So a path never runs through unexplored dark, never finds a hidden way and never bends round a
 creature you can't see. It is read from one flood from the hero (`PATH_BUDGET` squares, made once
 per state change), so hovering a new square costs about 0.03 ms (`scripts/bench.sh`).
@@ -88,8 +98,10 @@ default on) turns off walking by click; clicks on creatures and heroes still act
 
 I (pad: right stick up), or a click on your own hero, opens the acting hero's sheet over the game (which goes
 on underneath): class, species, background and level; abilities with modifiers; Armor Class, HP,
-Hit Point Dice, speed and initiative; each attack with its odds and damage (melee, and the ranged
-weapon or cantrip); features (Sneak Attack, Second Wind uses, Luck, feats); every skill with its
+Hit Point Dice, speed, initiative and XP toward the next level; each attack with its odds and damage (melee, and the ranged
+weapon or cantrip); features (Sneak Attack, Second Wind uses, Luck, feats; the level features the hero has, with uses
+left: Action Surge, Improved Critical, Extra Attack, Cunning Action, Steady Aim, Uncanny Dodge,
+Divine Spark's Channel Divinity, Scholar, Potent Cantrip; Thieves' Tools for a Rogue or a Criminal); every skill with its
 bonus, trained and expert ones marked; and what the hero carries, in this world's words, with a
 Use button on potions (the `use_item` intent; "Give to …" when a dying ally stands next to you).
 A disabled Use says why (not your turn, bonus action used, not hurt). ‹ Hero / Hero › show the

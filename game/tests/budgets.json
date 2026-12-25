@@ -8,6 +8,8 @@
   "awareness_ms": 1.0,
   "fight_round_ms": 10.0,
   "hero_step_ms": 2.0,
+  "search_ms": 2.0,
+  "descend_ms": 20.0,
   "save_write_ms": 400.0,
   "save_load_ms": 800.0,
   "snapshot_kb_no_map": 200.0,

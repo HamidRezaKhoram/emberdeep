@@ -20,6 +20,7 @@ const ROOM_LINES := {
 	"barracks": "Rows of rotten bunks. Someone left in a hurry.",
 	"well room": "A round well sits in the centre of the room; you hear water far below.",
 	"kennel": "Iron rings in the wall and gnawed bones. Something was kept here.",
+	"stair landing": "The stair ends on a cold landing. Above, the level you left; ahead, doors into the deeper dark.",
 }
 const CLASSIC_LINES := {
 	"check_result": ["The dice have spoken."],

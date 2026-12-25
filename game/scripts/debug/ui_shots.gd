@@ -7,8 +7,9 @@ extends RefCounted
 ##   title, play, host, join, creator (hand-picked hero: point buy), creator-bottom,
 ##   play-custom (the hero card after Done), settings, settings-display (sound, display and hints),
 ##   settings-bottom, credits, credits-bottom (the engine's components), game (hint showing),
-##   mouse-path (a hovered path and its tooltip), sheet, sheet-bottom, combat, mouse-foe (a
-##   hovered creature), mouse-combat-path (moves left in a fight),
+##   mouse-path (a hovered path and its tooltip), sheet, sheet-bottom, doors (the start room's
+##   doors locked, trapped and secret, and stairs: /doors), mouse-doors (a hovered locked door),
+##   combat, mouse-foe (a hovered creature), mouse-combat-path (moves left in a fight),
 ##   pause, pause-leave (the confirm), title-after-leave, hosting (4 heroes; on --port or
 ##   24860), hosting-leave
 
@@ -83,6 +84,19 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	main.sheet.scroll.scroll_vertical = 100000
 	await shot.call("sheet-bottom")
 	main.sheet.close()
+	if main.debug:
+		main.debug.run("/doors")   # every door look (locked, found trap, found secret) and stairs
+		await shot.call("doors")
+		# the tooltip over a found trap (or else a locked door): what it is and the warning
+		var goal := MouseController.NO_TILE
+		for want in [DungeonGenerator.Tile.DOOR_TRAPPED, DungeonGenerator.Tile.DOOR_LOCKED]:
+			for p in GameState.dungeon.doors:
+				if goal == MouseController.NO_TILE and GameState.dungeon.get_tile(p) == want:
+					goal = p
+		if goal != MouseController.NO_TILE:
+			hover(main, goal)
+			await shot.call("mouse-doors")
+		hover(main, GameState.players[main._acting_id()]["pos"])
 	for i in 6:
 		main._smoke_press(KEY_D if i % 2 == 0 else KEY_S)
 		await tree.process_frame

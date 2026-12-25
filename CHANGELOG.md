@@ -18,38 +18,6 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   back to the suggested hero. The build is remembered (`[player] build` in settings.cfg) and
   `--build=JSON` sets one from the command line. SRD 5.2.1 rules and data: docs/DATA.md
   (Character creation by hand).
-
-### Changed
-- Network protocol `emberdeep/6`: the hello's `hero` carries the hand-picked parts, and the host
-  checks each one against the rules on its own (a broken part falls back to the suggested build,
-  never the whole hero). Heroes built by hand carry their choice (`choice`) in snapshots and
-  saves, so their kit and feat apply in play, after loading and after a new delve; heroes with
-  the suggested build are stored exactly as before (save format unchanged, old replays still
-  reproduce).
-- Mouse play. Hover a square and dots show the path there, warm as far as you can walk now and
-  dim red beyond (in a fight, your moves left); click and the hero walks it, one move per step on
-  the game's clock, stopping when a door opens, a creature wakes, a fight starts, the turn passes,
-  the hero is hurt or a step doesn't land. The preview only knows explored squares and creatures
-  you can see, so it never reveals the dark. Click a foe next to you to attack, one in reach of
-  your bow or cantrip to aim (click again to let fly), a dying friend next to you to steady them,
-  your own hero for the sheet; right-click or Esc stops a walk; the wheel zooms (0.75x-2x).
-  A tooltip names what's under the pointer in the world's words (creatures' state in words, not
-  numbers) and what a click does, and warns when a step gives a foe a free swing. The HUD, banner,
-  hint box, sheet and menus catch the mouse, so clicks on panels never move a hero. Online a click
-  only ever acts for your own hero. Settings > Controls > "Click to move" (on by default).
-- The character sheet and inventory (I, pad right stick up, or click your hero): class, species, background,
-  abilities and modifiers, AC, HP, Hit Point Dice, speed, initiative, each attack's odds and
-  damage, features (Sneak Attack, Second Wind uses, Luck, feats), every skill with its bonus and
-  trained/expert marks, and what the hero carries in the world's words, with Use on potions
-  (or Give to a dying ally next to you). Keyboard and controller navigable; ‹ Hero › shows the
-  party. Fits 1280x720 at every UI scale.
-- First-run hints for the mouse and the sheet; the key help names I.
-- `scripts/smoke.sh <shot> <steps> --mouse`: the smoke bot walks to doors and strikes foes by
-  clicking, through real mouse events; `--bot-mouse` for net bots, and in `scripts/net-test.sh`
-  Ann now plays by mouse (her walks cross the network a step at a time). `--ui-shots` adds
-  `mouse-path`, `sheet`, `sheet-bottom`, `mouse-foe`, `mouse-combat-path`.
-- Bench budgets for the path preview: a newly hovered square (`path_preview_ms`), the flood after
-  a state change (`path_preview_flood_ms`), a mouse move within a square (`path_preview_cached_ms`).
 - Levels 1-5 (roadmap M4): when a creature falls the party shares its XP (the SRD 5.2.1 XP by CR,
   x 12: `balance.json` `advancement.xp_multiplier`; the dead get none, the dying do) and heroes
   level up right after the fight: the SRD's Character Advancement thresholds (300 / 900 / 2,700 /
@@ -68,16 +36,86 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   gets up, or a Con save for radiant damage; two uses, one back on a short rest); the Wizard's
   Scholar (Expertise in Arcana) and Potent Cantrip (a miss still deals half); Fire Bolt 2d10 and
   Sacred Flame 2d8 at level 5. Dash (V) for everyone, with the action.
+- Doors with something behind them. A door can be locked (walk into it: a Rogue or a Criminal
+  picks it with Thieves' Tools, Dexterity DC 15, anyone else forces it with Strength (Athletics)
+  DC 15, and forcing, or failing, is loud enough to wake what sleeps nearby), trapped (one of five
+  SRD 5.2.1 traps: a poisoned needle in the lock, poisoned darts, a hidden or spiked pit, a
+  collapsing roof; it goes off on whoever opens the door unless someone spots it first, by passive
+  Perception or a search, and makes it safe) or secret (a wall until found; the room behind holds
+  something worth finding). Odds grow with depth; the entrance hall's doors are always plain, and
+  a way on that needs no search always remains.
+- Searching: E (pad right stick down) searches the room you stand in (each hero once; your action
+  in a fight): one d20, Wisdom (Perception) for hidden doors and most traps, Intelligence
+  (Investigation) for pits.
+- Stairs down: one per level, found deeper in; gather the party in the stairs' room and press E
+  on them (the host may lead everyone down). The next level is a new map, deeper and harder; the
+  heroes keep everything, and only one level is loaded at a time.
+- The GM sees the room's doors in STATE and may lock or trap one (`secure_door`) or hint at a
+  hidden door (`hint_secret`: the room's searches get Advantage), each validated by the engine.
+- Every world has lines for locked, trapped and secret doors and the stairs, and names its stair
+  landing. New sounds and tiles by file name (`door_locked`, `trap_triggered`, `tiles/door_*.png`,
+  `stairs_down.png`), with stand-ins from `scripts/make-placeholders.py` and drawn fallbacks.
+- Mouse play. Hover a square and dots show the path there, warm as far as you can walk now and
+  dim red beyond (in a fight, your moves left); click and the hero walks it, one move per step on
+  the game's clock, stopping when a door opens, a creature wakes, a fight starts, the turn passes,
+  the hero is hurt or a step doesn't land. The preview only knows explored squares and creatures
+  you can see, so it never reveals the dark. Click a foe next to you to attack, one in reach of
+  your bow or cantrip to aim (click again to let fly), a dying friend next to you to steady them,
+  your own hero for the sheet; right-click or Esc stops a walk; the wheel zooms (0.75x-2x).
+  A tooltip names what's under the pointer in the world's words (creatures' state in words, not
+  numbers) and what a click does, and warns when a step gives a foe a free swing. The HUD, banner,
+  hint box, sheet and menus catch the mouse, so clicks on panels never move a hero. Online a click
+  only ever acts for your own hero. Settings > Controls > "Click to move" (on by default).
+  Doors too: a locked door is walked to and worked (picked or forced), a found trap made safe
+  (the tooltip warns when a failed try springs it), the stairs walked onto; a hidden secret door is
+  never a way. The tooltip names each kind of door and the stairs.
+- The character sheet and inventory (I, pad right stick up, or click your hero): class, species, background,
+  abilities and modifiers, AC, HP, Hit Point Dice, speed, initiative, each attack's odds and
+  damage, XP toward the next level, features (Sneak Attack, Second Wind uses, Luck, feats, the
+  level features with their uses left, Thieves' Tools), every skill with its bonus and
+  trained/expert marks, and what the hero carries in the world's words, with Use on potions
+  (or Give to a dying ally next to you). Keyboard and controller navigable; ‹ Hero › shows the
+  party. Fits 1280x720 at every UI scale.
+- First-run hints for the mouse, the sheet, locks, found traps, the stairs and searching. The help
+  line names every key in two rows: move, F, C/V, X, Space, Tab, Q, Z, E, I, Enter and Esc.
+- `scripts/smoke.sh <shot> <steps> --mouse`: the smoke bot walks to doors and strikes foes by
+  clicking, through real mouse events; `--bot-mouse` for net bots, and in `scripts/net-test.sh`
+  Ann now plays by mouse (her walks cross the network a step at a time). `--ui-shots` adds
+  `mouse-path`, `sheet`, `sheet-bottom`, `mouse-foe`, `mouse-combat-path`.
+- `/doors` (debug) dresses the room's doors in every look; `--ui-shots` saves a `doors` picture. (`mouse-doors`: the tooltip over a found trap).
 - `scripts/playtest.sh` reports the party's level at rooms 4-20, level-ups, XP and the new
   features per game, and fights by the party's level (is the budget fair at levels 2-5?).
+  The bot also searches, works locks and traps and takes the stairs, and reports doors per game.
+- Bench budgets for the path preview: a newly hovered square (`path_preview_ms`), the flood after
+  a state change (`path_preview_flood_ms`), a mouse move within a square (`path_preview_cached_ms`).
+- Bench budgets `search_ms` and `descend_ms`.
 
 ### Changed
-- Saves are format 8 (each hero's XP and feature uses; older heroes are level 1 with 0 XP).
-  Protocol `emberdeep/6` (heroes carry XP and feature uses; the intents `action_surge`, `dash`,
-  `steady_aim`, `divine_spark`).
+- Network protocol `emberdeep/6`, three changes in one number (docs/NETWORKING.md): the hello's
+  `hero` carries the hand-picked parts, each checked by the host on its own (a broken part falls
+  back to the suggested build, never the whole hero), and heroes built by hand carry `choice`;
+  heroes carry XP and feature uses (intents `action_surge`, `dash`, `steady_aim`,
+  `divine_spark`); and doors and dungeon levels (intents `search` and `descend`, door and stairs
+  tiles and events; peers aren't sent hidden doors or unfound traps).
+- Saves are format 9, two steps from 7: format 8 gives each hero XP and feature uses (older heroes
+  are level 1 with 0 XP and keep their numbers), format 9 adds the dungeon level and the unopened
+  doors' state (dungeon generator v2): a generator-v1 save keeps its own doors plain, so its map
+  rebuilds tile for tile. Hand-picked heroes' `choice` is an optional field, not a format.
+  Replays recorded with generator v1 are refused.
+- Level-ups work AC, attack and damage out with the hero's own starting kit, by the functions
+  `build()` uses, so a Fighter with kit B levels with its Scimitar, Studded Leather and Longbow.
+- Controller: the character sheet is the right stick pushed up and searching / the stairs the
+  right stick pushed down (each push acts once), so the left stick click stays the second class
+  feature (Dash, Action Surge). The menu is still Back, the help line's Escape reads "Esc".
 - Balance (docs/DESIGN_NOTES.md, Levels): 72% of bot parties survive 16 rooms (47% before), 81%
   are level 3 or more when room 16 opens; the first 8 rooms change little (91 / 94 / 93% survive).
   Fights get easy from level 4 (a room's creatures are capped by depth); a CR cap by level is next.
+- Dice roll d3s (the darts).
+
+### Fixed
+- A hand-picked hero whose earlier picks used up a source's own skill list (an Elf Acolyte
+  Fighter who took Perception and Survival leaves Keen Senses nothing) got one skill too few; it
+  takes another skill now. The fuzz test that found it shuffles with its own seeded generator.
 
 ## [0.5.0] - 2026-12-25 - Combat choices, a GM that remembers, ready to hand out
 
