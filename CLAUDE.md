@@ -11,6 +11,7 @@ host-authoritative multiplayer (hot-seat, LAN, later Steam). Read `docs/ARCHITEC
 - `scripts/export-linux.sh`: builds `build/linux/emberdeep.x86_64`; `scripts/export-all.sh` builds Linux, Windows
   and macOS into `build/{linux,windows,macos}` (`--package` adds `build/dist/`; see `docs/RELEASING.md`)
 - `.tools/godot --path game`: run the game
+- `scripts/net-test.sh`: headless host + bot friends on this machine must agree on the whole state (LAN play); must pass
 - `scripts/smoke.sh`: a bot plays a seeded 2-hero game through real key events in a window,
   saves `build/smoke.png` and prints a summary; use it to check UI/gameplay changes for real
 - `.tools/godot --path game -- --play --seed=42 --overlay`: straight into a game with the debug overlay

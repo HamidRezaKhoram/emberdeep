@@ -5,8 +5,9 @@ creatures and calls for rolls, and the **dungeon is built room by room as you op
 Rules follow the fifth-edition **SRD 5.2.1**. Play solo, hot-seat on one screen, or with
 friends over **LAN** (Steam lobbies planned). Built with **Godot 4.6**, with native executables for Linux, Windows and macOS.
 
-> Status: **skeleton (M0).** Everything below runs, but it is bare: colored squares for art,
-> one pregenerated Fighter, six monsters. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> Status: **0.2.0, playable with friends on a LAN** ([how](docs/PLAY_WITH_FRIENDS.md)). Still
+> bare: placeholder art, one pregenerated Fighter, six monsters. See [docs/ROADMAP.md](docs/ROADMAP.md)
+> and [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start (Linux, macOS)
 
@@ -80,6 +81,8 @@ Docs:
 [AI game master](docs/AI_GAME_MASTER.md) ·
 [Map generation](docs/MAP_GENERATION.md) ·
 [Networking](docs/NETWORKING.md) ·
+[Play with friends](docs/PLAY_WITH_FRIENDS.md) ·
+[Changelog](CHANGELOG.md) ·
 [Roadmap](docs/ROADMAP.md) ·
 [Releasing](docs/RELEASING.md) ·
 [Legal](docs/LEGAL.md)
