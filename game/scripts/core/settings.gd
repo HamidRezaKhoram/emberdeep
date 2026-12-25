@@ -7,7 +7,7 @@ extends RefCounted
 const PATH := "user://settings.cfg"
 
 const DEFAULTS := {
-	"player": {"name": "Adventurer"},
+	"player": {"name": "Adventurer", "build": {}},   # also class, species, background; build: the hand-picked parts (Character.CUSTOM_KEYS), {} = quick
 	"controls": {
 		"move_repeat_delay": 0.22,      # seconds before a held move repeats
 		"move_repeat_interval": 0.11,   # seconds between repeats while held

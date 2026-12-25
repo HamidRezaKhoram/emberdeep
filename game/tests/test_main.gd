@@ -65,6 +65,7 @@ func _ready() -> void:
 	WorldTests.run(self)   # settings ("worlds"), secrets, story so far: tests/test_worlds.gd
 	CombatTests.run(self)  # ranged attacks, opportunity attacks, Disengage, Second Wind: tests/test_combat.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
+	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd
 	_test_hints()
 	_test_hud_party_text()
 	_test_theme_check_icons()
@@ -1926,7 +1927,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0"}
-	check(Net.PROTOCOL == "emberdeep/5", "protocol is emberdeep/5 (combat choices: ranged, second_wind and disengage intents; turn flags on heroes)")
+	check(Net.PROTOCOL == "emberdeep/6", "protocol is emberdeep/6 (hand-picked heroes: the hello carries the whole build)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")

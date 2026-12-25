@@ -2,6 +2,8 @@
   "_note": "Level-1 character creation. Classes, species, backgrounds, feats, weapons and armor follow SRD 5.2.1 (CC-BY-4.0, see docs/LEGAL.md): sections Character Creation, Classes, Character Origins, Feats, Equipment. Each class's ranged option (ranged: a weapon id here or a cantrip in data/srd/spells.json, \"\" for none), its spellcasting ability and its Second Wind are explained in docs/DATA.md (Combat choices). Only the mechanics the engine plays today are here; docs/DATA.md says what each key does and what is left out.",
   "default_class": "fighter",
   "standard_array": [15, 14, 13, 12, 10, 8],
+  "_point_buy_note": "SRD 5.2.1 Character Creation, Step 3: Ability Scores, Generate Your Scores: Point Cost. 27 points; a score of 8 to 15 costs 0, 1, 2, 3, 4, 5, 7 or 9 points. The standard array may be assigned to any abilities (the class's assignment is the 'Standard Array by Class' suggestion). Hand-picked creation: docs/DATA.md (Character creation by hand).",
+  "point_buy": {"budget": 27, "costs": {"8": 0, "9": 1, "10": 2, "11": 3, "12": 4, "13": 5, "14": 7, "15": 9}},
   "_hit_dice_per_level_note": "SRD 5.2.1 Character Creation: at level 1 a character has 1 Hit Point Die (its class's hit_die) and gains one per level. Spent on short rests (balance.json, rest); a long rest would restore them (not in the game yet).",
   "hit_dice_per_level": 1,
   "_background_increases_note": "SRD: a background lists three abilities; increase one by 2 and another by 1, or all three by 1. Each pattern goes on distinct abilities of the three. The engine picks the one that raises the most modifiers, weighted by each class's ability_priority (docs/DATA.md).",
@@ -22,6 +24,8 @@
       "expertise_count": 0,
       "weapon": "greatsword",
       "armor": "chain_mail",
+      "equipment_name": "Chain Mail, Greatsword",
+      "equipment_options": {"b": {"name": "Studded Leather Armor, Scimitar, Longbow", "weapon": "scimitar", "armor": "studded_leather", "shield": false, "ranged": "longbow", "_srd": "SRD 5.2.1 Core Fighter Traits, Starting Equipment B (Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows; the Shortsword is left out: two-weapon fighting is not played). C (155 GP) is left out: gold buys nothing yet"}},
       "shield": false,
       "armored_ac_bonus": 1,
       "sneak_attack": "",
@@ -44,6 +48,7 @@
       "expertise_count": 2,
       "weapon": "shortsword",
       "armor": "leather",
+      "equipment_name": "Leather Armor, Shortsword, Shortbow",
       "shield": false,
       "armored_ac_bonus": 0,
       "sneak_attack": "1d6",
@@ -66,6 +71,7 @@
       "expertise_count": 0,
       "weapon": "mace",
       "armor": "chain_shirt",
+      "equipment_name": "Chain Shirt, Shield, Mace",
       "shield": true,
       "armored_ac_bonus": 0,
       "sneak_attack": "",
@@ -88,6 +94,7 @@
       "expertise_count": 0,
       "weapon": "dagger",
       "armor": "",
+      "equipment_name": "2 Daggers (no armor)",
       "shield": false,
       "armored_ac_bonus": 0,
       "sneak_attack": "",
@@ -99,12 +106,12 @@
       "note": "Fire Bolt (F): a cantrip, 120 ft, a ranged spell attack for 1d10 fire. Up close, a dagger. Other spells arrive in a later update."
     }
   },
-  "_species_note": "SRD 5.2.1 Character Origins. speed in feet. hp_per_level: Dwarven Toughness. skill_choices + skill_count: Keen Senses (Elf), Skillful (Human). feat: Versatile (Human; Skilled, as the SRD recommends). lucky: Halfling Luck (a natural 1 on a d20 Test is rerolled once). Traits the engine can't play yet (darkvision, resistances, Brave, Trance, Stonecunning...) are left out.",
+  "_species_note": "SRD 5.2.1 Character Origins. speed in feet. hp_per_level: Dwarven Toughness. skill_choices + skill_count: Keen Senses (Elf), Skillful (Human). feat: Versatile (Human; Skilled, as the SRD recommends); feat_choices: the Origin feats a hand-picked Human may take instead (Versatile: \"an Origin feat of your choice\"; Magic Initiate is left out until it does something). lucky: Halfling Luck (a natural 1 on a d20 Test is rerolled once). Traits the engine can't play yet (darkvision, resistances, Brave, Trance, Stonecunning...) are left out.",
   "species": {
     "dwarf": {"name": "Dwarf", "speed": 30, "hp_per_level": 1, "skill_choices": [], "skill_count": 0, "feat": "", "lucky": false},
     "elf": {"name": "Elf", "speed": 30, "hp_per_level": 0, "skill_choices": ["insight", "perception", "survival"], "skill_count": 1, "feat": "", "lucky": false},
     "halfling": {"name": "Halfling", "speed": 30, "hp_per_level": 0, "skill_choices": [], "skill_count": 0, "feat": "", "lucky": true},
-    "human": {"name": "Human", "speed": 30, "hp_per_level": 0, "skill_choices": ["acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival"], "skill_count": 1, "feat": "skilled", "lucky": false}
+    "human": {"name": "Human", "speed": 30, "hp_per_level": 0, "skill_choices": ["acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival"], "skill_count": 1, "feat": "skilled", "feat_choices": ["skilled", "alert", "savage_attacker"], "lucky": false}
   },
   "_backgrounds_note": "SRD 5.2.1 Character Origins: the four SRD backgrounds, each with its three abilities, two skills and Origin feat. Tool proficiencies and equipment are left out (no tool checks or gold yet).",
   "backgrounds": {
@@ -113,19 +120,21 @@
     "sage": {"name": "Sage", "abilities": ["con", "int", "wis"], "skills": ["arcana", "history"], "feat": "magic_initiate_wizard"},
     "soldier": {"name": "Soldier", "abilities": ["str", "dex", "con"], "skills": ["athletics", "intimidation"], "feat": "savage_attacker"}
   },
-  "_feats_note": "SRD 5.2.1 Feats (Origin feats). initiative_proficiency: Alert adds the Proficiency Bonus to Initiative (Initiative Swap is left out). extra_skills: Skilled (skills only, no tools). reroll_weapon_damage: Savage Attacker rolls the weapon's damage dice twice and keeps the higher (a hero attacks at most once per turn, so 'once per turn' holds). Magic Initiate grants spells, which arrive in M4: no effect yet.",
+  "_feats_note": "SRD 5.2.1 Feats (Origin feats). initiative_proficiency: Alert adds the Proficiency Bonus to Initiative (Initiative Swap is left out). extra_skills: Skilled (skills only, no tools). reroll_weapon_damage: Savage Attacker rolls the weapon's damage dice twice and keeps the higher (a hero attacks at most once per turn, so 'once per turn' holds). Magic Initiate grants spells, which arrive in M4: no effect yet. repeatable: SRD 5.2.1 Feats, Parts of a Feat: a feat can be taken only once unless it says Repeatable (Skilled; Magic Initiate with a different spell list).",
   "feats": {
-    "alert": {"name": "Alert", "initiative_proficiency": true, "extra_skills": 0, "reroll_weapon_damage": false},
-    "magic_initiate_cleric": {"name": "Magic Initiate (Cleric)", "initiative_proficiency": false, "extra_skills": 0, "reroll_weapon_damage": false},
-    "magic_initiate_wizard": {"name": "Magic Initiate (Wizard)", "initiative_proficiency": false, "extra_skills": 0, "reroll_weapon_damage": false},
-    "savage_attacker": {"name": "Savage Attacker", "initiative_proficiency": false, "extra_skills": 0, "reroll_weapon_damage": true},
-    "skilled": {"name": "Skilled", "initiative_proficiency": false, "extra_skills": 3, "reroll_weapon_damage": false}
+    "alert": {"name": "Alert", "initiative_proficiency": true, "extra_skills": 0, "reroll_weapon_damage": false, "repeatable": false},
+    "magic_initiate_cleric": {"name": "Magic Initiate (Cleric)", "initiative_proficiency": false, "extra_skills": 0, "reroll_weapon_damage": false, "repeatable": true},
+    "magic_initiate_wizard": {"name": "Magic Initiate (Wizard)", "initiative_proficiency": false, "extra_skills": 0, "reroll_weapon_damage": false, "repeatable": true},
+    "savage_attacker": {"name": "Savage Attacker", "initiative_proficiency": false, "extra_skills": 0, "reroll_weapon_damage": true, "repeatable": false},
+    "skilled": {"name": "Skilled", "initiative_proficiency": false, "extra_skills": 3, "reroll_weapon_damage": false, "repeatable": true}
   },
   "_weapons_note": "SRD 5.2.1 Equipment, Weapons. finesse: attack and damage use the higher of Strength and Dexterity (the SRD lets you choose). range: [normal, long] in feet for a ranged weapon (SRD 5.2.1 Equipment, Weapon properties, Range: beyond normal range the attack roll has Disadvantage, beyond long range it can't be made); a ranged weapon attacks with Dexterity (SRD 5.2.1 Playing the Game, Attack Rolls). No range: a melee weapon. Ammunition is not counted (an Emberdeep simplification; the SRD lets you recover half after a fight). Thrown, Versatile and mastery properties are not played yet.",
   "weapons": {
     "dagger": {"name": "dagger", "damage": "1d4", "finesse": true},
     "greatsword": {"name": "greatsword", "damage": "2d6", "finesse": false},
+    "longbow": {"name": "longbow", "damage": "1d8", "finesse": false, "range": [150, 600], "_srd": "SRD 5.2.1 Equipment, Weapons: Longbow, 1d8 Piercing, Ammunition (Range 150/600; Arrow), Heavy, Two-Handed"},
     "mace": {"name": "mace", "damage": "1d6", "finesse": false},
+    "scimitar": {"name": "scimitar", "damage": "1d6", "finesse": true, "_srd": "SRD 5.2.1 Equipment, Weapons: Scimitar, 1d6 Slashing, Finesse, Light"},
     "shortsword": {"name": "shortsword", "damage": "1d6", "finesse": true},
     "shortbow": {"name": "shortbow", "damage": "1d6", "finesse": false, "range": [80, 320], "_srd": "SRD 5.2.1 Equipment, Weapons: Shortbow, 1d6 Piercing, Ammunition (Range 80/320; Arrow), Two-Handed"}
   },
@@ -134,6 +143,7 @@
   "armor": {
     "leather": {"name": "Leather Armor", "base": 11, "dex_max": -1},
     "chain_shirt": {"name": "Chain Shirt", "base": 13, "dex_max": 2},
-    "chain_mail": {"name": "Chain Mail", "base": 16, "dex_max": 0}
+    "chain_mail": {"name": "Chain Mail", "base": 16, "dex_max": 0},
+    "studded_leather": {"name": "Studded Leather Armor", "base": 12, "dex_max": -1}
   }
 }

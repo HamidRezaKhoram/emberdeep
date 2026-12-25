@@ -17,10 +17,26 @@ const MAX_ID_LENGTH := 32
 ## opportunity attacks), disengaged (Disengage this turn: moving away provokes no
 ## opportunity attacks), sneak_used (Sneak Attack is once per turn, anyone's turn).
 const TURN_DEFAULTS := {"has_bonus_action": true, "has_reaction": true, "disengaged": false, "sneak_used": false}
+## What a hand-picked choice may add to {class, species, background} (docs/DATA.md,
+## "Character creation by hand"): method ("array" | "pointbuy"; absent: the class's
+## suggested assignment) with scores {str..cha} before the background's increase;
+## increase {ability: points} (absent: the best for the class); skills (the class's
+## picks), species_skills (Keen Senses, Skillful), feat (Versatile), feat_skills
+## (Skilled), expertise (Rogue), equipment (a starting-equipment option id; absent: "a").
+const CUSTOM_KEYS := ["method", "scores", "increase", "skills", "species_skills", "feat", "feat_skills", "expertise", "equipment"]
+const METHODS := ["array", "pointbuy"]
+## How many entries of a list in a choice are looked at (hellos are untrusted).
+const MAX_LIST := 32
 
 
-## A known {class, species, background}. Unknown or missing ids fall back: the class to
-## the default class, species and background to what that class suggests.
+## A known {class, species, background}, plus the hand-picked parts the raw choice
+## carries and gets right (docs/DATA.md, "Character creation by hand"). Unknown or
+## missing ids fall back: the class to the default class, species and background to
+## what that class suggests. Each hand-picked part is checked on its own and dropped
+## when it breaks a rule, so build() falls back to the suggested build for that part
+## alone. A choice with none of them is exactly {class, species, background}, as
+## before hand-picking (replays, saves and hellos from then build the same heroes).
+## choice(choice(x)) == choice(x).
 static func choice(raw: Variant) -> Dictionary:
 	GameData.ensure_loaded()
 	var d: Dictionary = raw if typeof(raw) == TYPE_DICTIONARY else {}
@@ -34,7 +50,12 @@ static func choice(raw: Variant) -> Dictionary:
 	var bg := _id(d.get("background", ""))
 	if not GameData.backgrounds.has(bg):
 		bg = c.suggested_background
-	return {"class": cls, "species": sp, "background": bg}
+	var out := {"class": cls, "species": sp, "background": bg}
+	for k in CUSTOM_KEYS:
+		if d.has(k):
+			_clamp_custom(d, out)
+			break
+	return out
 
 
 ## What a class suggests: its own species and background.
@@ -67,41 +88,35 @@ static func build(raw_choice: Variant) -> Dictionary:
 	var rules: GameData.HeroRules = GameData.heroes
 	var level := 1
 	var prof := Rules.proficiency_bonus(level)
-	var abilities := background_increase(cls, bg)
+	var abilities := final_abilities(ch)
 	var mods := {}
 	for a in Rules.ABILITIES:
 		mods[a] = Rules.ability_modifier(int(abilities[a]))
-	# Skills: the background's two, then the class's picks from its own list, then the
-	# species' (Keen Senses, Skillful), then any feat's (Skilled). The same skill from
-	# two sources counts once, so each pick takes the next one the hero lacks.
-	var skills: Array[String] = []
-	for s in bg.skills:
-		_add(skills, s)
-	_pick(skills, cls.skill_choices, cls.skill_count, cls.skill_preference)
-	_pick(skills, sp.skill_choices, sp.skill_count, cls.skill_preference)
-	for f in _feats_of(ch):
-		_pick(skills, GameData.skills.keys(), f.extra_skills, cls.skill_preference)
+	var skills := _skills_for(ch, cls, sp, bg)
 	var expertise: Array[String] = []
-	_pick(expertise, skills, cls.expertise_count, cls.skill_preference)
+	for s in ch.get("expertise", []):
+		_add(expertise, s)
+	_pick(expertise, skills, cls.expertise_count - expertise.size(), cls.skill_preference)
 	# Armor Class: armor (or none) + Dexterity up to the armor's limit, a shield, and
 	# the Defense fighting style while armored.
+	var gear := kit_of(cls, ch)
 	var ac := rules.unarmored_ac + int(mods["dex"])
-	var worn: GameData.ArmorSpec = GameData.armor_of(cls.armor)
+	var worn: GameData.ArmorSpec = GameData.armor_of(gear.armor)
 	if worn:
 		var dex := int(mods["dex"])
 		if worn.dex_max >= 0:
 			dex = mini(dex, worn.dex_max)
 		ac = worn.base + dex + cls.armored_ac_bonus
-	if cls.shield:
+	if gear.shield:
 		ac += rules.shield_ac
 	# Attack: proficiency (every class is proficient with its starting weapon) plus
 	# Strength, or the better of Strength and Dexterity with a finesse weapon.
-	var w: GameData.WeaponSpec = GameData.weapon(cls.weapon)
+	var w: GameData.WeaponSpec = GameData.weapon(gear.weapon)
 	var attack_mod := int(mods["str"])
 	if w.finesse:
 		attack_mod = maxi(attack_mod, int(mods["dex"]))
 	var hp := maxi(1, cls.hit_die + int(mods["con"]) + sp.hp_per_level * level)
-	return {
+	var hero := {
 		"class": cls.name, "class_id": cls.id, "species": sp.id, "background": bg.id, "level": level,
 		"abilities": abilities, "skills": _plain(skills), "expertise": _plain(expertise),
 		"hp": hp, "max_hp": hp, "ac": ac, "attack_bonus": prof + attack_mod,
@@ -110,6 +125,93 @@ static func build(raw_choice: Variant) -> Dictionary:
 		"hit_die": cls.hit_die, "hit_dice": level * rules.hit_dice_per_level,
 		"second_wind": cls.second_wind_uses,
 	}
+	if is_custom(ch):
+		hero["choice"] = ch   # what feats and kit read in play; left out for a suggested build (older hashes stay)
+	return hero
+
+
+## True when the choice carries hand-picked parts (not just class, species, background).
+static func is_custom(ch: Dictionary) -> bool:
+	for k in CUSTOM_KEYS:
+		if ch.has(k):
+			return true
+	return false
+
+
+## The ability scores a (clamped) choice ends with: its scores (hand-picked, or the
+## class's suggested assignment of the standard array), then the background's
+## increase (hand-picked, or the best for the class).
+static func final_abilities(ch: Dictionary) -> Dictionary:
+	var cls: GameData.HeroClass = GameData.classes[ch["class"]]
+	var bg: GameData.BackgroundSpec = GameData.backgrounds[ch["background"]]
+	var base: Dictionary = base_scores(ch)
+	if ch.has("increase"):
+		var out := base.duplicate()
+		for a in ch["increase"]:
+			out[a] = mini(int(out[a]) + int(ch["increase"][a]), GameData.heroes.max_ability_score)
+		return out
+	return _best_increase(base, cls.ability_priority, bg)
+
+
+## Scores before the background's increase.
+static func base_scores(ch: Dictionary) -> Dictionary:
+	var cls: GameData.HeroClass = GameData.classes[ch["class"]]
+	return (ch["scores"] if ch.has("scores") else cls.abilities).duplicate()
+
+
+## The background's increase that a choice ends with: {ability: points}.
+static func increase_of(ch: Dictionary) -> Dictionary:
+	var base := base_scores(ch)
+	var fin := final_abilities(ch)
+	var out := {}
+	for a in Rules.ABILITIES:
+		if int(fin[a]) != int(base[a]):
+			out[a] = int(fin[a]) - int(base[a])
+	return out
+
+
+## What scores cost under Point Cost (SRD 5.2.1): the sum of each score's cost, or -1
+## if a score isn't one the table prices.
+static func point_cost(scores: Dictionary) -> int:
+	var costs: Dictionary = GameData.heroes.point_costs
+	var total := 0
+	for a in Rules.ABILITIES:
+		var v := int(scores.get(a, -1))
+		if not costs.has(v):
+			return -1
+		total += int(costs[v])
+	return total
+
+
+## Every increase a background allows (SRD: +2 and +1, or +1 to all three of its
+## abilities), as {ability: points} in pattern then ability order.
+static func increase_options(background_id: String) -> Array:
+	var bg: GameData.BackgroundSpec = GameData.background_of(background_id)
+	var out: Array = []
+	if bg == null:
+		return out
+	for pattern in GameData.heroes.background_increases:
+		for order in _orders(bg.abilities, pattern.size()):
+			var inc := {}
+			for i in pattern.size():
+				inc[order[i]] = int(pattern[i])
+			inc = _in_ability_order(inc)
+			if not inc in out:   # +1/+1/+1 in any order is one increase
+				out.append(inc)
+	return out
+
+
+## The starting-equipment option a hero or a choice carries: a hero keeps its
+## hand-picked choice under "choice"; anything unknown is option A.
+static func kit(d: Dictionary) -> GameData.Kit:
+	var cls: GameData.HeroClass = GameData.classes.get(str(d.get("class_id", d.get("class", ""))), GameData.classes[GameData.default_class])
+	return kit_of(cls, d)
+
+
+static func kit_of(cls: GameData.HeroClass, d: Dictionary) -> GameData.Kit:
+	var c := _custom_of(d)
+	var id := str(c.get("equipment", "a")) if typeof(c.get("equipment", "a")) == TYPE_STRING else "a"
+	return cls.kits[id] if id != "a" and cls.kits.has(id) else cls.kit_a()
 
 
 ## The class's standard array after the background's increase (SRD: +2 and +1, or +1
@@ -118,8 +220,12 @@ static func build(raw_choice: Variant) -> Dictionary:
 ## ability_priority (its primary first), wins; among equals, the one putting more
 ## points on the more important abilities; then the earlier pattern.
 static func background_increase(cls: GameData.HeroClass, bg: GameData.BackgroundSpec) -> Dictionary:
-	var base: Dictionary = cls.abilities.duplicate()
-	var rank: Array = cls.ability_priority
+	return _best_increase(cls.abilities, cls.ability_priority, bg)
+
+
+## The best increase of `base` scores for a class ranking abilities by `rank`.
+static func _best_increase(base_scores_in: Dictionary, rank: Array, bg: GameData.BackgroundSpec) -> Dictionary:
+	var base: Dictionary = base_scores_in.duplicate()
 	var best := base
 	var best_score := -1
 	for pattern in GameData.heroes.background_increases:
@@ -172,10 +278,11 @@ static func sneak_attack_dice(hero: Dictionary, ranged: bool = false) -> String:
 	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")))
 	if cls == null or cls.sneak_attack == "":
 		return ""
+	var gear := kit_of(cls, hero)
 	if ranged:
-		var rw: GameData.WeaponSpec = GameData.weapon(cls.ranged)
+		var rw: GameData.WeaponSpec = GameData.weapon(gear.ranged)
 		return cls.sneak_attack if rw and rw.is_ranged() else ""
-	var w: GameData.WeaponSpec = GameData.weapon(cls.weapon)
+	var w: GameData.WeaponSpec = GameData.weapon(gear.weapon)
 	return cls.sneak_attack if w and (w.finesse or w.is_ranged()) else ""
 
 
@@ -189,17 +296,20 @@ static func sneak_attack_dice(hero: Dictionary, ranged: bool = false) -> String:
 ## A spell has one range (normal = long).
 static func ranged_option(hero: Dictionary) -> Dictionary:
 	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")))
-	if cls == null or cls.ranged == "":
+	if cls == null:
+		return {}
+	var ranged_id := kit_of(cls, hero).ranged
+	if ranged_id == "":
 		return {}
 	var prof := Rules.proficiency_bonus(int(hero.get("level", 1)))
 	var feet := GameData.heroes.feet_per_square
-	var w: GameData.WeaponSpec = GameData.weapon(cls.ranged)
+	var w: GameData.WeaponSpec = GameData.weapon(ranged_id) if GameData.weapons.has(ranged_id) else null
 	if w != null and w.is_ranged():
 		var dex := Rules.ability_modifier(int(hero["abilities"]["dex"]))
-		return {"id": cls.ranged, "name": w.name, "kind": "weapon", "bonus": prof + dex,
+		return {"id": ranged_id, "name": w.name, "kind": "weapon", "bonus": prof + dex,
 			"damage": w.damage + ("%+d" % dex if dex != 0 else ""), "normal": w.normal_range / feet, "long": w.long_range / feet,
 			"normal_ft": w.normal_range, "long_ft": w.long_range, "dc": 0, "save": "", "damage_type": ""}
-	var sp := GameData.spell(cls.ranged)
+	var sp := GameData.spell(ranged_id)
 	if sp == null or cls.spellcasting == "":
 		return {}
 	var mod := Rules.ability_modifier(int(hero["abilities"][cls.spellcasting]))
@@ -273,14 +383,34 @@ static func upgrade_hero(h: Dictionary) -> void:
 		if not h.has(key):
 			h[key] = TURN_DEFAULTS[key]
 
+## The Origin feats of a choice or a hero: the background's, then the species' (a
+## Versatile pick from feat_choices replaces the species' own, if the rules allow it).
 static func _feats_of(d: Dictionary) -> Array:
 	var out: Array = []
 	var sp: GameData.SpeciesSpec = GameData.species_of(str(d.get("species", "")))
 	var bg: GameData.BackgroundSpec = GameData.background_of(str(d.get("background", "")))
-	for id in [bg.feat if bg else "", sp.feat if sp else ""]:
+	var species_feat := sp.feat if sp else ""
+	var picked = _custom_of(d).get("feat", "")
+	if sp and typeof(picked) == TYPE_STRING and _feat_allowed(sp, bg, picked):
+		species_feat = picked
+	for id in [bg.feat if bg else "", species_feat]:
 		if GameData.feats.has(id):
 			out.append(GameData.feats[id])
 	return out
+
+
+## A hero keeps its hand-picked choice under "choice"; a choice is its own.
+static func _custom_of(d: Dictionary) -> Dictionary:
+	var c = d.get("choice")
+	return c if typeof(c) == TYPE_DICTIONARY else d
+
+
+## Versatile: one of the species' feat_choices, and not the background's own feat
+## unless the feat is Repeatable (SRD 5.2.1 Feats, Parts of a Feat).
+static func _feat_allowed(sp: GameData.SpeciesSpec, bg: GameData.BackgroundSpec, feat_id: String) -> bool:
+	if not feat_id in sp.feat_choices or not GameData.feats.has(feat_id):
+		return false
+	return bg == null or bg.feat != feat_id or GameData.feats[feat_id].repeatable
 
 
 ## Adds `count` skills from `from` that `known` lacks, in `preference` order, then
@@ -326,3 +456,135 @@ static func _orders(items: Array, n: int) -> Array:
 
 static func _id(v: Variant) -> String:
 	return str(v).strip_edges().left(MAX_ID_LENGTH) if typeof(v) == TYPE_STRING else ""
+
+
+# --- hand-picked choices ------------------------------------------------------------
+
+## Skills, in the order the SRD hands them out: the background's two, then every
+## hand-picked skill (class picks, species, Skilled), then what each source still owes,
+## taking the next skill in the class's skill_preference the hero lacks. The same skill
+## from two sources counts once. Without hand-picked skills this is the suggested build.
+static func _skills_for(ch: Dictionary, cls: GameData.HeroClass, sp: GameData.SpeciesSpec, bg: GameData.BackgroundSpec) -> Array[String]:
+	var skills: Array[String] = []
+	for s in bg.skills:
+		_add(skills, s)
+	for key in ["skills", "species_skills", "feat_skills"]:
+		for s in ch.get(key, []):
+			_add(skills, s)
+	_pick(skills, cls.skill_choices, cls.skill_count - ch.get("skills", []).size(), cls.skill_preference)
+	_pick(skills, sp.skill_choices, sp.skill_count - ch.get("species_skills", []).size(), cls.skill_preference)
+	var extra := 0
+	for f in _feats_of(ch):
+		extra += f.extra_skills
+	_pick(skills, GameData.skills.keys(), extra - ch.get("feat_skills", []).size(), cls.skill_preference)
+	return skills
+
+
+## Checks each hand-picked part of `d` against the rules and copies the good ones into
+## `out` (which holds the clamped class, species and background).
+static func _clamp_custom(d: Dictionary, out: Dictionary) -> void:
+	var cls: GameData.HeroClass = GameData.classes[out["class"]]
+	var sp: GameData.SpeciesSpec = GameData.species[out["species"]]
+	var bg: GameData.BackgroundSpec = GameData.backgrounds[out["background"]]
+	# Ability scores: the standard array in any order, or Point Cost.
+	var method := _id(d.get("method", ""))
+	if method in METHODS:
+		var scores := _scores(d.get("scores"), method)
+		if not scores.is_empty():
+			out["method"] = method
+			out["scores"] = scores
+	var inc := _increase(d.get("increase"), bg, base_scores(out))
+	if not inc.is_empty():
+		out["increase"] = inc
+	# Feat first (Skilled's picks depend on it), then skills in build order.
+	var feat := _id(d.get("feat", ""))
+	if feat != "" and feat != sp.feat and _feat_allowed(sp, bg, feat):
+		out["feat"] = feat
+	var known: Array[String] = []
+	for s in bg.skills:
+		_add(known, s)
+	var extra := 0
+	for f in _feats_of(out):
+		extra += f.extra_skills
+	for part in [["skills", cls.skill_choices, cls.skill_count], ["species_skills", sp.skill_choices, sp.skill_count],
+			["feat_skills", GameData.skills.keys(), extra]]:
+		var picks := _given(d.get(part[0]), part[1], int(part[2]), known)
+		if not picks.is_empty():
+			out[part[0]] = picks
+	var gear := _id(d.get("equipment", ""))
+	if gear != "a" and cls.kits.has(gear):
+		out["equipment"] = gear
+	if cls.expertise_count > 0:
+		var none: Array[String] = []
+		var ex := _given(d.get("expertise"), _skills_for(out, cls, sp, bg), cls.expertise_count, none)
+		if not ex.is_empty():
+			out["expertise"] = ex
+
+
+## Six whole scores {str..cha}: a permutation of the standard array ("array"), or
+## scores the Point Cost table prices within the budget ("pointbuy"); {} otherwise.
+static func _scores(raw: Variant, method: String) -> Dictionary:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return {}
+	var out := {}
+	for a in Rules.ABILITIES:
+		var v = raw.get(a)
+		if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(v)) or float(v) != floorf(float(v)) or absf(float(v)) > 1000.0:
+			return {}
+		out[a] = int(v)
+	if method == "array":
+		var got: Array = out.values()
+		got.sort()
+		var want: Array = GameData.heroes.standard_array.duplicate()
+		want.sort()
+		return out if got == want else {}
+	var cost := point_cost(out)
+	return out if cost >= 0 and cost <= GameData.heroes.point_buy_budget else {}
+
+
+## A background increase {ability: points} that matches one of the SRD's patterns on
+## the background's own abilities and keeps every score at or under the maximum; {} otherwise.
+static func _increase(raw: Variant, bg: GameData.BackgroundSpec, base: Dictionary) -> Dictionary:
+	if typeof(raw) != TYPE_DICTIONARY or raw.size() > 3:
+		return {}
+	var inc := {}
+	for k in raw:
+		var v = raw[k]
+		var a := str(k)
+		if typeof(k) != TYPE_STRING or not a in bg.abilities or typeof(v) not in [TYPE_INT, TYPE_FLOAT] or float(v) != floorf(float(v)):
+			return {}
+		if int(v) < 1 or int(base.get(a, 0)) + int(v) > GameData.heroes.max_ability_score:
+			return {}
+		inc[a] = int(v)
+	var got: Array = inc.values()
+	got.sort()
+	for pattern in GameData.heroes.background_increases:
+		var want: Array = pattern.duplicate()
+		want.sort()
+		if got == want:
+			return _in_ability_order(inc)
+	return {}
+
+
+## The valid picks of `raw` (a list of skill ids): each in `allowed`, not in `known`
+## (which gains them), at most `count`. Anything else in the list is skipped.
+static func _given(raw: Variant, allowed: Array, count: int, known: Array[String]) -> Array:
+	var out: Array = []
+	if typeof(raw) != TYPE_ARRAY or count <= 0:
+		return out
+	for v in raw.slice(0, MAX_LIST):
+		if out.size() >= count:
+			break
+		var s := _id(v)
+		if s != "" and s in allowed and not s in known:
+			known.append(s)
+			out.append(s)
+	return out
+
+
+static func _in_ability_order(inc: Dictionary) -> Dictionary:
+	var out := {}
+	for a in Rules.ABILITIES:
+		if inc.has(a):
+			out[a] = inc[a]
+	return out

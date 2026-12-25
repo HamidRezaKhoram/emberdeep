@@ -4,7 +4,8 @@ extends RefCounted
 ## in turn and saves a picture of each to DIR, then quits. For judging the layout at a
 ## window size (Godot's own `--resolution 1920x1080`) and UI scale without clicking
 ## through by hand. Nothing is saved to settings. docs/DEBUG.md.
-##   title, play, host, join, settings, settings-display (sound, display and hints),
+##   title, play, host, join, creator (hand-picked hero: point buy), creator-bottom,
+##   play-custom (the hero card after Done), settings, settings-display (sound, display and hints),
 ##   settings-bottom, credits, credits-bottom (the engine's components), game (hint showing), combat,
 ##   pause, pause-leave (the confirm), title-after-leave, hosting (4 heroes; on --port or
 ##   24860), hosting-leave
@@ -31,6 +32,24 @@ static func run(main: Node, dir: String, scale: float) -> void:
 			main.title.add_lan_game({"address": "192.168.1.20", "name": "Ann", "players": 2, "max": 6})
 			main.title.add_lan_game({"address": "192.168.1.31:24600", "name": "Bartholomew the Unready", "players": 5, "max": 6})
 		await shot.call(mode)
+	# character creation by hand: a point-buy Human Fighter with kit B, then its skills
+	main.title.show_sub("play")
+	main.title.select_choice({"class": "fighter", "species": "human", "background": "soldier"})
+	main.title.open_creator()
+	var c: HeroCreator = main.title.creator
+	c.method_option.select(2)
+	c._on_method()
+	c._on_score("str", 13)
+	c._on_score("dex", 15)
+	c.skill_checks["perception"].button_pressed = true
+	c.equipment_option.select(1)
+	c._changed()
+	await shot.call("creator")
+	c.scroll.scroll_vertical = 100000
+	await shot.call("creator-bottom")
+	c._done()
+	await shot.call("play-custom")
+	main.title.select_choice(Character.suggested("fighter"))
 	main.title.show_main()
 	main._open_settings(false)
 	await shot.call("settings")

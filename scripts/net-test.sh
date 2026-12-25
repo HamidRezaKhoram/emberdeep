@@ -3,7 +3,8 @@
 # headless friends on 127.0.0.1, each played by the smoke bot (main.gd --bot; docs/DEBUG.md).
 # Checks that
 #   - every peer ends each round with the same party (names, owners), map and view hash;
-#   - each friend gets the class, species and background it asked for in its hello;
+#   - each friend gets the class, species and background it asked for in its hello, and
+#     Ann's hand-picked build (point buy, her own background increase and skills) too;
 #   - the host's new delve (as R after a wipe) reaches both friends, who keep a hero each;
 #   - a friend with another version is turned away with a readable reason;
 #   - friends land back in the menu, saying why, when the host quits.
@@ -41,7 +42,12 @@ run() {
 
 run host --host --port="$PORT" --seed=42 --heroes=2 --name=Host --class=fighter --bot="$STEPS" --wait-friends=2 --restart --hold=4
 sleep 2
-run ann --join="127.0.0.1:$PORT" --name=Ann --class=wizard --species=dwarf --background=soldier --bot="$STEPS" --restart
+# Ann hand-picks her hero (character creation by hand): point buy 8/14/15/15/10/8 (27
+# points), Soldier's +2 Con +1 Dex, Nature and Religion: a Dwarf Wizard with max HP 10
+# (6 + Con 17's +3 + Dwarven Toughness), AC 12, scores 8.15.17.15.10.8, a dagger.
+ANN_BUILD='{"method":"pointbuy","scores":{"str":8,"dex":14,"con":15,"int":15,"wis":10,"cha":8},"increase":{"con":2,"dex":1},"skills":["nature","religion"]}'
+ANN_EXPECT="10/12/8.15.17.15.10.8/dagger"
+run ann --join="127.0.0.1:$PORT" --name=Ann --class=wizard --species=dwarf --background=soldier --build="$ANN_BUILD" --bot="$STEPS" --restart
 run bob --join="localhost:$PORT" --name=Bob --class=cleric --bot="$STEPS" --restart
 run old --join="127.0.0.1:$PORT" --name=Old --bot --fake-version=0.0.0-old
 
@@ -82,7 +88,7 @@ for round in 1 2; do
   [[ "$(field "$h" authority)" == "true" && "$(field "$a" authority)" == "false" ]] || fail "round $round: wrong authority"
   ann_peer="$(field "$a" peer)"
   bob_peer="$(field "$b" peer)"
-  for key in rooms mode game_over view heroes; do
+  for key in rooms mode game_over view heroes builds; do
     hv="$(field "$h" $key)"
     [[ "$hv" == "$(field "$a" $key)" && "$hv" == "$(field "$b" $key)" ]] || fail "round $round: peers disagree on $key"
   done
@@ -96,6 +102,7 @@ for round in 1 2; do
   [[ "$(field "$h" heroes)" == "Human-Fighter|Halfling-Rogue|"* ]] || fail "round $round: host's heroes are not Fighter + Rogue [$(field "$h" heroes)]"
   [[ "|$(field "$h" heroes)|" == *"|Dwarf-Wizard|"* && "|$(field "$h" heroes)|" == *"|Dwarf-Cleric|"* ]] \
     || fail "round $round: friends didn't get the heroes they chose [$(field "$h" heroes)]"
+  [[ "|$(field "$h" builds)|" == *"|$ANN_EXPECT|"* ]] || fail "round $round: Ann's hand-picked build didn't arrive whole [$(field "$h" builds)]"
 done
 
 # The host's HUD tells friends where to join.
@@ -129,4 +136,4 @@ if [[ $FAILS -gt 0 ]]; then
   echo "net-test: $FAILS failure(s)" >&2
   exit 1
 fi
-echo "net-test: ok (host + 2 friends agree over 2 delves; wrong version refused; friends back in menu when host quits)"
+echo "net-test: ok (host + 2 friends agree over 2 delves; a hand-picked hero arrives whole; wrong version refused; friends back in menu when host quits)"
