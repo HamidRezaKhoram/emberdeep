@@ -37,7 +37,8 @@ const PAD_LABELS := {
 const DPAD_WORDS := {"dpad_up": "D-pad up", "dpad_down": "D-pad down", "dpad_left": "D-pad left", "dpad_right": "D-pad right"}
 ## Short key names for pictures and words ("Escape" is "Esc" on most keyboards).
 const KEY_SHORT := {"Escape": "Esc", "Kp Enter": "Enter", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→",
-	"Backspace": "Bksp", "Delete": "Del", "Shift": "Shift", "Ctrl": "Ctrl", "Alt": "Alt", "PageUp": "PgUp", "PageDown": "PgDn"}
+	"Backspace": "Bksp", "Delete": "Del", "Shift": "Shift", "Ctrl": "Ctrl", "Alt": "Alt", "PageUp": "PgUp", "PageDown": "PgDn",
+	"Minus": "-", "Equal": "="}
 
 ## The device used last: "keyboard" (keys and mouse) or a pad family.
 static var device := "keyboard"
@@ -585,6 +586,10 @@ static func help_line(ctx: Dictionary) -> String:
 	add.call(tag("move"), "move or attack")
 	if all or ctx.get("ranged", false):
 		add.call(tag("fire"), "shoot/cast")
+	if all or ctx.get("spells", false):   # 0.8.0: the spell bar's keys, or the pad's wheel
+		add.call(tag("spell_1") + "\u2060-\u2060" + tag("spell_9") if device == "keyboard" else tag("spell_menu"), "spells")   # no line break inside "1-9"
+	if all or combat:
+		add.call(tag("examine"), "look")
 	add.call(tag("class_action") + " " + tag("class_action_2"), "class")
 	if all or combat:
 		add.call(tag("disengage"), "disengage")

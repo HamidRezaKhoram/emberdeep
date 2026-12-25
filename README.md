@@ -102,12 +102,16 @@ X (right stick) Disengages, so stepping away from a foe provokes no opportunity 
 Q (RB) drinks a potion (a bonus action), or gives it to a dying ally next to you ·
 Z (LB) takes a short rest: everyone hurt spends Hit Point Dice (out of a fight, nothing near) ·
 E (right stick down) searches the room for hidden doors and traps, or on the stairs takes the party down ·
+1-9 (right stick left: the spell wheel) casts a spell from the spell bar: the map shows its area and who it would catch (friends hatched, a second press needed), - / = (LB / RB) pick a higher or lower slot, F or Space casts, Esc puts it away ·
+L (right stick right) or a right-click looks closer at a creature or hero: its conditions, what the party has seen it do ·
 Tab (X) switches hero (hot-seat) · I (right stick up) opens the character sheet and inventory · Enter (Y) talks to the GM ·
 Esc opens the menu (Back on a controller), or leaves the text box (B) · F5 / F9 quick save / load · F12 saves a replay for bug reports.
 Mouse: hover a square to see the path, click to walk there (in a fight, as far as your moves go),
 click a foe to attack or aim, a dying friend to help, your hero for the sheet; right-click stops,
 the wheel zooms. Hovering a foe shows your chance to hit and its damage, and its chance to hit you.
-In a fight the turn bar over the map shows who acts and who is next; Bloodied foes are cracked.
+In a fight the turn bar over the map shows who acts and who is next; Bloodied foes are cracked;
+status icons show conditions on tokens, chips and party rows. A shot at a foe behind a friend or a
+wall's edge shows a shield: Half Cover (+2 AC) or Three-Quarters (+5), counted in the odds.
 A move that gives a foe a free swing asks once (press again to go). Settings: "Follow turns"
 (Display), "Enemy turns" normal / fast / instant and "Ask before a risky move" (Controls); any
 key skips a creature's turn as it plays.

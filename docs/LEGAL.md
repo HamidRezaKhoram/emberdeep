@@ -48,6 +48,14 @@ next to the builds.
 
 ## Data files
 
+`game/scripts/ui/status_icons.gd` (`FALLBACK`) holds one-line summaries of the SRD 5.2.1
+conditions (Rules Glossary, Conditions) and of Concentration, shown in tooltips until
+`data/rules/conditions.json` (0.8.0 T1) gives its own; they are derived from the SRD, marked so in
+the file. `Rules.area()` and `Rules.cover()` (`game/scripts/core/rules.gd`) put the SRD 5.2.1's
+Areas of Effect (Rules Glossary: Cone, Cube, Emanation, Line, Sphere, and the Area of Effect
+entry's blocked lines) and Cover on the grid; the grid templates and the corner test are ours,
+the SRD gives none (checked December 2026 at rules.omnisgm.com).
+
 `game/data/srd/` (monsters, skills, and in `spells.json` the cantrips Fire Bolt and Sacred Flame
 from the SRD 5.2.1 section Spells), `game/data/rules/heroes.json` (classes, species,
 backgrounds, Origin feats and which are Repeatable, weapons (the Shortbow's, Longbow's and

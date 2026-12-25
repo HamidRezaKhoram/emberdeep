@@ -15,6 +15,27 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - **Hook tests** (`tests/test_resolve.gd`): every hook point fires where it says, and what a
   provider writes changes the roll, the damage, the healing or the turn, in the log and the events.
 
+- **Seeing spells and tricks** (0.8.0 T4): the **spell bar** (keys 1-9; levels, slot pips,
+  Concentration; a tooltip with the numbers and a tiny picture of the area), the pad's **spell
+  wheel** (right stick left), and the **cast mode**: the area drawn on the map from the same squares
+  the rules use (`Rules.area()`: Sphere, Emanation, Cube, Cone, Line on the grid, walls stop them),
+  foes inside bracketed, friends hatched with a "!" (a second press casts anyway), each foe's
+  chance to fail and the expected damage, upcasting with - / = (LB / RB), aim by keys, pad or
+  mouse; one `cast` intent (the spell UI contract, docs/ARCHITECTURE.md). **Status icons** for
+  conditions and Concentration on tokens, turn-bar chips, party rows and tooltips. The **examine
+  panel** (right-click, L, right stick right): a creature's conditions, the tricks and resistances
+  the party has seen, its odds; a hero's summary. Hints for casting and looking; the help line
+  names 1-9 and L. `--ui-shots` adds `spellbar`, `radial`, `aoe-cone`, `aoe-allies`, `aoe-line`,
+  `cast-creature`, `cover`, `conditions`, `examine`, `examine-hero` (`--ui-shots-only=spells`).
+  Bench `area_preview_ms` (0.38 ms, budget 1) and `cover_ms`. Tests: `tests/test_targeting.gd`.
+- **Cover** (SRD 5.2.1): Half Cover +2 and Three-Quarters Cover +5 to AC against ranged weapon and
+  spell attacks (heroes' and creatures'), from friends and foes in the way and walls, read off the
+  grid with the corner test (`Rules.cover()`, `scripts/core/cover.gd`); the same to Dexterity saves
+  against an effect from a point. A shield mark in the targeting mode; the odds say why. Bot
+  playtest, seeds 1-25: 89 / 93 / 95 % of parties of 2 / 3 / 4 survive 8 rooms (was 90 / 90 / 96),
+  39 wipes in 300 games (was 47), median fight 3.1 / 3.5 / 4.2 rounds (was 3.0 / 3.3 / 4.1);
+  holdout 101-125: 96 / 96 / 95 % (was 96 / 94 / 93). The rules regression fixtures were recorded again.
+
 ### Changed
 - **Internal: the rules' resolution moved out of `game_state.gd`** (0.8.0 T0, no behaviour change:
   the fixtures, `playtest.sh` seeds 1-25 and 101-125, the sound census, the smoke runs and the

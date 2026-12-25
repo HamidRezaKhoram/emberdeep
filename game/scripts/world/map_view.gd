@@ -81,12 +81,21 @@ var reduce_motion := false:
 
 ## The targeting mode (F), set by main.gd while a hero aims, else {}: {origin: Vector2i,
 ## normal, long: range in squares, targets: Array of Vector2i (who can be hit), selected:
-## Vector2i, mode: -1 with Disadvantage, kind: "weapon" | "attack" | "save"}. Drawn
+## Vector2i, mode: -1 with Disadvantage, kind: "weapon" | "attack" | "save", cover: the
+## selected target's AC bonus from cover, 0 | 2 | 5 (a shield mark)}. Drawn
 ## above the shading: the squares in reach that the hero can see (dimmer beyond the
 ## normal range), a line of sight to the chosen target and brackets around it.
 var targeting: Dictionary = {}:
 	set(v):
 		targeting = v
+		if _effects:
+			_effects.queue_redraw()
+
+## The cast mode (CastMode.overlay()), set by main.gd while a hero aims a spell, else {}:
+## the area, who is inside, the aim (AreaPreview draws it, above the shading).
+var casting: Dictionary = {}:
+	set(v):
+		casting = v
 		if _effects:
 			_effects.queue_redraw()
 
@@ -245,6 +254,8 @@ func camera_subject() -> String:
 		return peek_id
 	if not targeting.is_empty() and GameState.players.has(str(targeting.get("actor", ""))):
 		return str(targeting["actor"])   # aiming: the shooter and its targets stay in view
+	if not casting.is_empty() and GameState.players.has(str(casting.get("actor", ""))):
+		return str(casting["actor"])   # casting: the caster and the area stay in view
 	if follow_turns and GameState.mode == "combat":
 		var shown := presenter.shown_actor
 		if presenter.busy() and shown != "" and _subject_pos(shown) != null:
@@ -584,6 +595,7 @@ class _TokenLayer:
 			draw_arc(center, TILE * 0.68, 0, TAU, 28, Color(UiTheme.CANDLE, 0.9), 2.0, true)
 		if not dead:
 			_draw_badge(at, int(h["color"]), font)
+		_draw_statuses(at, h)
 
 	## The hero's number (1-6) in its colour, at the token's lower right.
 	func _draw_badge(at: Vector2, index: int, font: Font) -> void:
@@ -621,6 +633,17 @@ class _TokenLayer:
 			draw_rect(Rect2(at * TILE, Vector2(TILE, TILE)).grow(-1), Palette.ACTIVE, false, 2.5)
 		if id == view.highlight_id:
 			draw_rect(Rect2(at * TILE, Vector2(TILE, TILE)).grow(3), Color(UiTheme.CANDLE, 0.9), false, 2.0)
+		if alpha >= 1.0 and GameState.monsters.has(id):
+			_draw_statuses(at, GameState.monsters[id])
+
+	## Status icons (StatusIcons: conditions, Concentration) along the top of a token, small
+	## enough to leave its face clear; the tooltip names them.
+	func _draw_statuses(at: Vector2, c: Dictionary) -> void:
+		if not c.has("conditions") and c.get("concentration", null) == null:
+			return
+		var items := StatusIcons.of(c)
+		if not items.is_empty():
+			StatusIcons.draw_row(self, items, at * TILE + Vector2(-2, -4), 10.0, 3)
 
 
 ## Floating numbers and rings, drawn above the light overlay so they always read.
@@ -632,8 +655,11 @@ class _EffectsLayer:
 		var pr: Presenter = view.presenter
 		var font := ThemeDB.fallback_font
 		var half := Vector2(TILE, TILE) / 2
-		if not view.path_preview.is_empty() and view.targeting.is_empty():
+		if not view.path_preview.is_empty() and view.targeting.is_empty() and view.casting.is_empty():
 			MouseController.draw_preview(self, view.path_preview, TILE)
+		if not view.casting.is_empty():
+			var drawn = view.presenter.position_of(str(view.casting.get("actor", "")), view.casting["origin"])
+			AreaPreview.draw(self, view.casting, TILE, view.light.seen, Vector2(drawn) if drawn != null else Vector2(-9999, -9999))
 		if not view.targeting.is_empty():
 			_draw_targeting(view.targeting, half)
 		for p in pr.projectiles:
@@ -690,6 +716,8 @@ class _EffectsLayer:
 					draw_line(p0, p1, Color(col, 0.45), 1.5)
 			else:
 				draw_dashed_line(a, b, Color(col, 0.8), 2.0, 6.0, true)
+			if int(t.get("cover", 0)) > 0:   # behind cover: a shield with its +2 or +5 (Palette "cover")
+				AreaPreview.draw_cover_mark(self, Rect2(Vector2(sel) * TILE, Vector2(TILE, TILE)), int(t["cover"]), TILE)
 			var rc := Rect2(Vector2(sel) * TILE, Vector2(TILE, TILE)).grow(3)
 			var arm := 9.0
 			for corner in [rc.position, Vector2(rc.end.x, rc.position.y), rc.end, Vector2(rc.position.x, rc.end.y)]:

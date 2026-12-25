@@ -39,6 +39,9 @@ const TARGET := YELLOW              # the chosen target, a clear shot: solid bra
 const TARGET_DISADV := REDDISH_PURPLE   # with Disadvantage: the target hatched, the line dotted
 const BLOODIED := HIT               # at half HP or less (SRD 5.2.1): a crack and an open ring
 const DOWN := VERMILLION            # down or dead in the turn bar: a cross over a dimmed token
+const AREA := ORANGE                # a spell's area of effect (0.8.0): filled squares with a solid edge
+const AREA_ALLY := SKY_BLUE         # an ally inside an area: hatched, a "!" over it, the banner names them
+const COVER := Color("c8c0a8")      # the shield mark on a target behind cover (its shape is the cue)
 
 ## The pairs a player must tell apart, each with its second cue (besides colour). The palette
 ## test checks every pair under the three simulations; the dev gallery draws them.
@@ -50,6 +53,7 @@ const PAIRS := [
 	["good", "bad", "the floater says \"save\" or \"failed\", the dice roller says made or missed"],
 	["hp", "heal", "the HP bar fills from the left; healing floats up as \"+N\""],
 	["crit", "hit", "a critical hit is bigger and has \"!\" after the number"],
+	["area", "area_ally", "an ally inside a spell's area is hatched, has a \"!\" over it and is named in the banner"],
 ]
 
 ## The second cue for meanings that colour alone would carry (the palette test checks each
@@ -63,6 +67,8 @@ const SECOND_CUE := {
 	"target": "solid brackets", "target_disadv": "a hatched square and a dotted line, and the banner says why",
 	"bloodied": "a crack across the token, an open (broken) ring, and \"Bloodied\" in the tooltip",
 	"down": "a cross over a dimmed token, and \"down\" or \"dead\" in the tooltip",
+	"area": "filled squares inside one solid outline", "area_ally": "hatching and a \"!\" over the ally, and the banner names them",
+	"cover": "a shield mark with \"+2\" or \"+5\", and the odds say Half or Three-Quarters Cover",
 }
 
 # --- heroes ----------------------------------------------------------------------------
@@ -144,6 +150,9 @@ static func state(name: String) -> Color:
 		"target_disadv": return TARGET_DISADV
 		"bloodied": return BLOODIED
 		"down": return DOWN
+		"area": return AREA
+		"area_ally": return AREA_ALLY
+		"cover": return COVER
 	return Color.MAGENTA
 
 

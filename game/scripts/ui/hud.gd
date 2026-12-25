@@ -54,6 +54,13 @@ var hint_label: RichTextLabel
 var hint_close: Button
 var side_width := SIDE_WIDTH
 var turn_bar: TurnBar
+## 0.8.0 T4: the spell bar (bottom of the map area, under the hint), the pad's spell wheel
+## (over the map area) and the examine panel (top left of the map area, under the banner).
+var spell_bar: SpellBar
+var radial: SpellRadial
+var examine: ExaminePanel
+var bottom_stack: VBoxContainer
+var hint_center: CenterContainer
 var confirm_panel: PanelContainer
 var confirm_label: RichTextLabel   # tagged text (Glyphs.rich), like the banner
 var confirm_text := ""
@@ -64,6 +71,14 @@ var _clock := 0.0
 var _rows: Array = []        # reused party rows
 var _hint_id := ""
 var _hint_yield := false
+var _hint_held := false   # while casting: the banner says what to press, the area needs the room
+
+
+## The hint waits while a spell is aimed (SpellView): the area preview and the banner need the room.
+func hold_hint(on: bool) -> void:
+	if on != _hint_held:
+		_hint_held = on
+		_show_hint_holder()
 
 
 func _init() -> void:
@@ -194,9 +209,24 @@ func _build_hint() -> void:
 	hint_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_holder.add_theme_constant_override("margin_top", 0)
 	add_child(hint_holder)
+	bottom_stack = VBoxContainer.new()
+	bottom_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_holder.add_child(bottom_stack)
 	var center := CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_holder.add_child(center)
+	bottom_stack.add_child(center)
+	hint_center = center
+	var bar_center := CenterContainer.new()
+	bar_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom_stack.add_child(bar_center)
+	spell_bar = SpellBar.new()
+	bar_center.add_child(spell_bar)
+	spell_bar.visibility_changed.connect(_show_hint_holder)
+	examine = ExaminePanel.new()
+	add_child(examine)
+	examine.visibility_changed.connect(_show_hint_holder)
+	radial = SpellRadial.new()
+	add_child(radial)
 	hint_panel = PanelContainer.new()
 	hint_panel.theme_type_variation = "HintPanel"
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP   # nor is a click on the hint
@@ -258,6 +288,19 @@ func _relayout() -> void:
 	confirm_label.custom_minimum_size.x = minf(ceilf(cw) + 2.0, minf(inner, 640 * s))
 	turn_bar.max_width = maxf(40.0, map_w - 2 * edge)
 	turn_bar.set_ui_scale(s)
+	spell_bar.max_width = maxf(40.0, map_w - 2 * edge)
+	spell_bar.set_ui_scale(s)
+	radial.ui_scale = s
+	radial.area = Rect2(0, 0, map_w, size.y)
+	var ring_top := top_reserve()
+	var bar_h := spell_bar.size.y + edge if spell_bar.visible else edge
+	radial.ring = Rect2(0, ring_top, map_w, maxf(0.0, size.y - ring_top - bar_h))   # over the hint: the wheel is modal
+	if radial.visible:
+		radial.position = Vector2.ZERO
+		radial.size = radial.area.size
+		radial.queue_redraw()
+	examine.ui_scale = s
+	_place_examine()
 	hint_label.custom_minimum_size.x = minf(520 * s, maxf(40.0, inner - hint_close.get_combined_minimum_size().x - 16 * s))
 
 
@@ -307,6 +350,7 @@ func show_party(entries: Array) -> void:
 		var cond := str(e.get("cond", "ok"))
 		row["stats"].text = stats_text(e) + ("  ·  low!" if is_low(e) else "")
 		row["gear"].text = gear_text(e)
+		row["icons"].show_items(e.get("statuses", []), roundf(14.0 * ui_scale))
 		# a fallen hero is shown gently: dimmed, not removed (docs/DESIGN_NOTES.md, UI)
 		row["root"].modulate = Color(1, 1, 1, 0.55) if int(e["hp"]) <= 0 else Color.WHITE
 		# below a third of HP the bar pulses (DESIGN_NOTES B6), and says so in words too
@@ -326,6 +370,10 @@ static func is_low(e: Dictionary) -> bool:
 ## The low-HP pulse: a slow glow on the bar (steady with reduce motion).
 func _process(delta: float) -> void:
 	_clock += delta
+	if examine.visible:
+		var top := top_reserve() + roundf(8 * ui_scale)
+		if absf(examine.position.y - top) > 0.5:
+			_place_examine()   # the banner above changed height
 	for row in _rows:
 		if row.get("low", false) and row["root"].visible:
 			var k := 1.0 if reduce_motion else 0.5 + 0.5 * sin(_clock * TAU * 0.9)
@@ -372,6 +420,8 @@ static func gear_text(e: Dictionary) -> String:
 		parts.append("Second Wind %d/%d" % [int(e["second_wind"]), int(e.get("second_wind_max", e["second_wind"]))])
 	for u in e.get("uses", []):   # Action Surge, Channel Divinity (levels)
 		parts.append(str(u))
+	for it in e.get("statuses", []):   # conditions in words too: the icons' second cue
+		parts.append(str(it["name"]))
 	var cond := str(e.get("cond", "ok"))
 	if cond != "ok":
 		parts.append(cond)
@@ -413,8 +463,11 @@ func _make_row() -> Dictionary:
 	sized(bar, Vector2(84, 10))
 	line.add_child(bar)
 	var stats := note(line, "")
+	var icons := StatusIcons.Row.new()   # conditions and Concentration (0.8.0), names in its tooltip
+	icons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(icons)
 	var gear := note(col, "")   # potions and condition, under the bar: world potion names are long
-	return {"root": root, "marker": marker, "badge": badge, "name": name_label, "bar": bar, "stats": stats, "gear": gear}
+	return {"root": root, "marker": marker, "badge": badge, "name": name_label, "bar": bar, "stats": stats, "gear": gear, "icons": icons}
 
 
 ## The hint steps aside while a roll shows and there is no room for both (a short window
@@ -431,8 +484,40 @@ func hint_height() -> float:
 
 
 func _show_hint_holder() -> void:
-	hint_holder.visible = _hint_text != "" and not confirm_panel.visible and not _hint_yield
+	# the hint waits under the risky-move question and the examine panel (no room for all on short windows)
+	hint_center.visible = _hint_text != "" and not confirm_panel.visible and not _hint_yield and not examine.visible and not _hint_held
+	hint_holder.visible = hint_center.visible or spell_bar.visible
 	_relayout()
+
+
+## The spell bar for `hero` (SpellBar.show_hero; hidden for a hero without spells), with
+## slot `selected` lit while it is being cast.
+func show_spells(hero: Dictionary, selected: int = -1) -> void:
+	spell_bar.selected = selected
+	spell_bar.show_hero(hero)
+	_show_hint_holder()
+
+
+## The examine panel sits at the top left of the map area, under the turn bar and banner, and
+## above the hint and the spell bar; it scrolls when it has more to say than room.
+func _place_examine() -> void:
+	if not examine.visible:
+		return
+	var s := ui_scale
+	var edge := roundf(16 * s)
+	var map_w := maxf(0.0, size.x - side_width)
+	var top := top_reserve() + roundf(8 * s)
+	var bottom := size.y - bottom_reserve() - edge
+	examine.max_size = Vector2(minf(360.0 * s, maxf(80.0, map_w - 2 * edge)), maxf(60.0, bottom - top))
+	examine.fit()
+	examine.position = Vector2(edge, top)
+
+
+## Opens the examine panel on creature or hero `id` (false: nothing there).
+func show_examine(id: String) -> bool:
+	var ok := examine.open(id)
+	_place_examine()
+	return ok
 
 
 ## How far down the map area the turn bar, banner and question reach, in pixels.

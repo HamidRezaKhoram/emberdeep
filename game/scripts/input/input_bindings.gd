@@ -28,8 +28,12 @@ static var defaults: Dictionary = {}
 ## actions marked "debug" in bindings.json (not on the rebinding screen, not in conflicts)
 static var debug_actions: Dictionary = {}
 ## Pairs of actions that may share a binding because they never listen at the same time
-## (Esc leaves the text box, and opens the menu when no text box is open).
-const SHAREABLE := [["cancel", "pause"]]
+## (Esc leaves the text box, and opens the menu when no text box is open; the shoulder
+## buttons pick a spell slot only while casting, when potions and rests wait).
+const SHAREABLE := [["cancel", "pause"], ["rest", "spell_level_down"], ["use_item", "spell_level_up"]]
+## action -> the action a pad reaches it through ("pad_via" in bindings.json: the spell keys
+## 1-9 have no pad input of their own; the pad's spell wheel casts them).
+static var pad_via: Dictionary = {}
 
 
 ## Registers every action. Returns problems found ("action: binding: what is wrong");
@@ -40,6 +44,7 @@ static func apply(cfg: ConfigFile = null) -> Array[String]:
 	bindings.clear()
 	defaults.clear()
 	debug_actions.clear()
+	pad_via.clear()
 	var data = JSON.parse_string(FileAccess.get_file_as_string(DEFAULTS_PATH))
 	if typeof(data) != TYPE_DICTIONARY or typeof(data.get("actions")) != TYPE_DICTIONARY:
 		errors.append("%s: missing or not valid JSON" % DEFAULTS_PATH)
@@ -54,6 +59,8 @@ static func apply(cfg: ConfigFile = null) -> Array[String]:
 		defaults[action] = defs
 		if spec.get("debug", false):
 			debug_actions[action] = true
+		if str(spec.get("pad_via", "")) != "":
+			pad_via[action] = str(spec["pad_via"])
 		if cfg and cfg.has_section_key("input", action):
 			list = str(cfg.get_value("input", action)).split(",", false)
 		var strings: Array[String] = []
@@ -268,6 +275,11 @@ static func player_action_for(event: InputEvent) -> String:
 ## True when `event` presses the debug action and no player action has taken that input.
 static func debug_pressed(event: InputEvent, action: String) -> bool:
 	return event.is_action_pressed(action) and player_action_for(event) == ""
+
+
+## True when actions a and b may share a binding (SHAREABLE).
+static func shareable(a: String, b: String) -> bool:
+	return _shareable(a, b)
 
 
 static func _shareable(a: String, b: String) -> bool:

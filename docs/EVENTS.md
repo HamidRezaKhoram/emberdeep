@@ -130,6 +130,13 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `threat` | `clock, of, why, portent, text` | the threat clock (worlds only) filled a step (`why`: doors, a long fight, a natural 1); on a portent step `portent` is the index of the world's portent and `text` its words, else -1 and "" |
 | `party_fallen` | | no hero is conscious |
 
+**What the view learns from events (0.8.0 T4).** The examine panel keeps what the party has seen,
+per kind of creature, from the events alone (view only, like the turn bar's "seen"): an event with
+a `trait` field (a trait id, the creature in `actor` or `attacker`) marks that trait seen; an event
+with `adjust` (`resisted`, `vulnerable`, `immune`) and `damage_type` marks how the `target` takes
+that damage. The creature traits engine (T3) and damage types (T1) emit those fields; `reset`
+forgets it all. No new event types.
+
 ## Adding an event
 
 1. `_emit("<type>", {...})` in `GameState`, right where the state changes. Positions as `Vector2i`.

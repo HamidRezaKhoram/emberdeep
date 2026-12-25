@@ -16,7 +16,7 @@ one goes over its budget in `game/tests/budgets.json`. CI runs it on every push.
 | awareness check (who wakes up) | 1 ms | 0.08 ms |
 | a hero's step while exploring | 2 ms | 0.10 ms |
 | a full round of a 20-monster fight | 10 ms | 1.9 ms |
-| a creature's turn in a close fight (8 creatures shoot and strike a sturdy hero; the rules' hot path) | 1 ms | 0.026 ms on 0.7.0; 0.035 ms with the rules' hooks (0.8.0 T0, no provider yet) (Linux CI box, 2026-12-25) |
+| a creature's turn in a close fight (8 creatures shoot and strike a sturdy hero; the rules' hot path) | 1 ms | 0.026 ms on 0.7.0; 0.035 ms with the rules' hooks (0.8.0 T0, no provider yet) (Linux CI box, 2026-12-25); same box, same run: 0.037 ms without a provider, 0.045 ms with a do-nothing `d20` provider (any provider), 0.062 ms with Cover (0.8.0 T4: every shot reads cover, in a crowded room) |
 | a search (the room's doors, among every unexplored door) | 2 ms | 0.02 ms (Linux CI box, 2026-12-25) |
 | taking the stairs (a new level, the party moved) | 20 ms | 1.1 ms (Linux CI box, 2026-12-25) |
 | save write / load, 300 rooms | 400 / 800 ms | 11 / 28 ms |
@@ -28,6 +28,8 @@ one goes over its budget in `game/tests/budgets.json`. CI runs it on every push.
 | mouse: a newly hovered square (path preview + tooltip) | 1 ms | 0.03 ms (Linux CI box, 2026-12-25) |
 | mouse: the first square after a state change (the flood, 2400 squares) | 15 ms | 5.2 ms (Linux CI box, 2026-12-25) |
 | mouse: a move within the same square (cached) | 0.01 ms | 0.001 ms |
+| an area preview (0.8.0 T4: the squares, who is inside, each one's odds and expected damage; the slowest of a Fireball, a Lightning Bolt and Burning Hands) | 1 ms | 0.38 ms (Linux CI box, 2026-12-25) |
+| cover: one attacker and target, the corner test | 0.5 ms | 0.006 ms (Linux CI box, 2026-12-25) |
 | the turn bar's entries, a fight of 12 (on each state change in a fight) | 0.5 ms | 0.06 ms (Linux CI box, 2026-12-25) |
 | a hovered foe's odds (melee, ranged and its chance to hit you) | 0.5 ms | 0.04 ms (Linux CI box, 2026-12-25) |
 

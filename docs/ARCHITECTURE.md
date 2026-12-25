@@ -140,7 +140,16 @@ from its stat block), `damage_type` and its `ranged.damage_type`.
   (Heavy Armor Master, a Shield of Faith) is a `damage_in` provider.
 - **A spell** (T2): its attack roll is `Resolve.attack_test(..., "spell")` + `roll_attack`; its
   save `Resolve.saving_throw`; its damage `adjust_damage` + `take_damage`; concentration a
-  `damaged` provider (Constitution save DC 10 or half the damage, at most 30).
+  `damaged` provider (Constitution save DC 10 or half the damage, at most 30). Who an area spell
+  catches is `Rules.spell_area()` (below, the same squares the preview draws); pass the area's
+  point of origin as `origin` in the save's extra so Cover gives its +2 / +5 to Dexterity saves,
+  and `ignores_cover: true` for a spell that ignores it (Sacred Flame).
+- **Cover** (T4, `scripts/core/cover.gd`, installed in `Hooks.install()`): a `d20` provider. For a
+  ranged weapon or spell attack it appends `ac_bonus` `{amount: 2 | 5, why: "Half Cover (+2 AC)",
+  cover: "half" | "three_quarters"}`; for a Dexterity save with `origin` it appends `bonuses` the
+  same way. The degree is `Rules.cover(from, to, map, occupied)` (the corner test, DATA.md);
+  `Cover.between(gs, from, to)` passes the creature index and the heroes' squares. `Odds` reports it
+  as `cover` and `cover_words`.
 
 ### Proof of no change
 
@@ -148,6 +157,63 @@ from its stat block), `damage_type` and its `ranged.damage_type`.
 every class, levels 1-5); `run-tests.sh` replays each to the same state hash, the same event
 stream and the same log text ([TESTING.md](TESTING.md#rules-regression-fixtures)). A change that is
 meant to change games records them again, on purpose.
+
+## Spell UI contract
+
+What the spell bar, the pad's spell wheel and the cast mode (0.8.0 T4) read, and the one intent they
+send; the spellcasting engine (T2) implements the other side. UI code never changes state.
+
+**A spell entry** (one per spell the hero can cast now, in bar order: cantrips first, then by level
+and name; at most 9):
+
+```
+{id, name, level (0: cantrip), range_tiles (0: self, 1: touch), target: "creature" | "self" | "point",
+ count? (creatures it may target, default 1), count_per_level? (one more per slot level above),
+ ally? (picks heroes: heals, Bless), area?: {shape: "sphere" | "cube" | "cone" | "line" | "emanation",
+ size_tiles}, save?: ability id, half_on_save?, attack?: true, dc?, bonus? (the caster's; worked out
+ from the class's spellcasting ability when absent), damage? ("8d6"), damage_at? ({"4": "9d6"}),
+ damage_type?, heal?, concentration?, foes_only? (an area that spares the caster's allies: Spirit
+ Guardians), ignores_cover?, time? ("action" | "bonus" | "reaction"), upcast? (words), summary?}
+```
+
+`SpellUi.entries(hero)` asks, first that answers: `SpellUi.provider` (tests, pictures), the engine's
+`Spellcasting.ui_entries(hero)` (and `ui_slots(hero)`) when that class exists, else the hero's own
+`cantrips` / `spells` / `prepared` lists (entries, or ids in `data/srd/spells.json`, read by
+`SpellUi.from_data()`: ranges and sizes in feet; target `foe` | `ally` | `self` | `self_area` |
+`point` | `space` | `dying` | `dead`; kind `attack` | `save` | `auto` | `heal` | `effect`; `half`;
+`casting`; `count`, `count_per_level`; `upcast` `{damage | heal}` per slot level; `foes_only`).
+**Slots:** `SpellUi.slots(hero)` -> `{level: [left, max]}`, from `ui_slots`, else the hero's
+`slots` / `slots_max` (`{level: n}` or an array indexed by level). **Concentration:** the hero's
+`concentration` (a spell id or `{spell}`) shows on the bar and as a status.
+
+**The cast intent:**
+
+```
+{type: "cast", actor: hero id, spell: spell id, level: slot level (0 for a cantrip),
+ target?: creature or hero id (count 1), targets?: [ids] (count > 1),
+ point?: Vector2i (a point spell's point, or the aim of a Cone / Cube / Line from the caster)}
+```
+
+**Areas** (`Rules.area(shape, origin, size, toward, map)`, `Rules.spell_area(entry, caster,
+point, map)`; pure, the preview and the rules use the same squares): SRD 5.2.1 Areas of Effect put
+on the grid with the game's one distance rule (a diagonal step is one square, as range counts it):
+
+| Shape | Squares (size n) | Origin |
+|---|---|---|
+| sphere (a point spell; also a cylinder) | every square within n of the point: (2n+1)² | included |
+| emanation (from the caster) | as a sphere round the caster | the caster left out |
+| cube at a point (`square`) | n x n centred on the point (even n: one more right and down) | included |
+| cube from the caster | n x n beside the caster, its near face touching the caster's square, towards the aim (8 directions; diagonally off the corner) | left out |
+| cone | n rows towards the aim (8 directions); row k holds 2*floor(k/2)+1 squares (1, 3, 3, 5, 5...): as wide as far, at its far edge; 15 ft = 7 squares in every direction | left out |
+| line | n squares towards the aim in any direction, 1 wide, one square a step | left out |
+
+With a map, a square is in only if light passes through it (no wall, no closed door) and the
+origin has a line of sight to it (`DungeonGenerator.has_line_of_sight`): SRD 5.2.1, a location all
+of whose lines from the origin are blocked by Total Cover is not in the area. A line stops at the
+first square it can't enter, or where it would slip between two blocked squares meeting at a
+corner. The cast mode (`CastMode`) aims within range and sight; `SpellUi.preview()` gives the area,
+the foes and allies inside (only creatures the party sees), each one's odds through Resolve's
+pipeline (conditions, cover from the area's origin) and the expected damage.
 
 ## Files
 
@@ -159,7 +225,8 @@ meant to change games records them again, on purpose.
 | `game/scripts/core/odds.gd` | `Odds`: the odds on screen (hover, targeting, the sheet), from the same pipeline as the rolls (`Resolve.attack_test`, `save_test`, preview on). |
 | `game/scripts/core/game_data.gd` | `GameData`: loads and validates every file in `game/data/` into typed rules (balance, dungeon, classes, monsters, items); data fingerprint. See [DATA.md](DATA.md). |
 | `game/scripts/core/dice.gd` | `Dice`: seeded roller, `NdM+K` parser, d20 with advantage. |
-| `game/scripts/core/rules.gd` | `Rules`: SRD math (modifiers, checks, attacks, damage). Pure functions. |
+| `game/scripts/core/rules.gd` | `Rules`: SRD math (modifiers, checks, attacks, damage), areas of effect on the grid (`area()`, `spell_area()`, `direction_8()`) and cover (`cover()`). Pure functions. |
+| `game/scripts/core/cover.gd` | `Cover`: the `d20` provider that gives cover's +2 / +5 to AC against ranged and spell attacks and to Dexterity saves from a point; `between()`, `words()`. |
 | `game/scripts/core/character.gd` | `Character`: character creation. Clamps an untrusted {class, species, background} choice, builds a level-1 hero's numbers from it, hot-seat defaults, and the origin features played at the table (Luck, Alert, Savage Attacker, Sneak Attack). See [DATA.md](DATA.md#character-creation). |
 | `game/scripts/core/save_game.gd` | `SaveGame`: versioned save files, checks, migrations. See [SAVES.md](SAVES.md). |
 | `game/scripts/core/replay.gd` | `Replay`: write, read, run and verify recordings of every input. |
@@ -191,6 +258,13 @@ meant to change games records them again, on purpose.
 | `game/scripts/ui/credits_screen.gd` | `CreditsScreen`: the attributions [LEGAL.md](LEGAL.md) requires, built from `data/credits.json`, the worlds' `sources` and the engine's own license and copyright info; scrolls by keyboard, d-pad and right stick. `plain_text()` is also written next to release builds (`scripts/debug/write_credits.gd`). |
 | `game/scripts/ui/hud.gd` | `Hud`: side panel (hosting line, then party rows with HP, Hit Point Dice and potions in a capped `ScrollContainer`, log that always keeps its room, text box, key help), the current-turn banner and the hint box over the map area. Never takes focus but in the text box. |
 | `game/scripts/ui/char_sheet.gd` | `CharSheet`: the character sheet and inventory (I, pad right stick up, a click on your hero), cards in a flow that fits any width; `model()` computes every number from the hero and `Character` / `Rules`; Use emits `use_requested` and `main.gd` sends `use_item`. |
+| `game/scripts/ui/spell_ui.gd` | `SpellUi`: the [spell UI contract](#spell-ui-contract): entries, slots, levels, can-cast, the cast intent, the numbers line, the preview (who is inside, odds, expected damage). Read-only. |
+| `game/scripts/ui/cast_mode.gd` | `CastMode`: aiming a spell (point, direction, creatures, picks, slot level), the ally question, the banner, the map overlay. View state only. |
+| `game/scripts/ui/spell_bar.gd`, `spell_radial.gd` | `SpellBar`: the spell bar (keys 1-9, levels, slot pips, Concentration, tooltips with a tiny area picture). `SpellRadial`: the pad's spell wheel. |
+| `game/scripts/ui/spell_view.gd` | `SpellView`: wires the bar, the wheel, the cast mode, the area preview and the examine panel to the game (main.gd calls `on_input`, `on_mouse`, `refresh`); sends only the cast intent. |
+| `game/scripts/ui/examine_panel.gd` | `ExaminePanel`: a closer look at a creature (what the party has seen: conditions, traits, damage it resists) or a hero (a summary); the party's knowledge per kind of creature, from events. |
+| `game/scripts/ui/status_icons.gd` | `StatusIcons`: conditions and Concentration as badges (tokens, turn bar, party rows, examine) with names and one-line rules; `Row`, a control that shows them. |
+| `game/scripts/view/area_preview.gd` | `AreaPreview`: draws the cast mode on the map's effects layer (range, area, foes and allies inside, the aim), the cover shield, and the tiny area pictures. |
 | `game/scripts/ui/map_tooltip.gd` | `MapTooltip`: the note beside the pointer over the map (never takes the mouse, stays left of the side panel). |
 | `game/scripts/ui/hints.gd` | `Hints`: first-run hints (move, attack, end turn, potion, talk, switch hero): which one applies now, done once per profile (`[hints]` in `settings.cfg`). Pure logic, tested headless. |
 | `game/scripts/debug/ui_shots.gd` | `UiShots` (debug builds): `--ui-shots=DIR` saves a picture of every screen. See [DEBUG.md](DEBUG.md). |
@@ -233,7 +307,7 @@ Room: `{id, rect: Rect2i, depth, kind, center, entry, stairs?: Vector2i, secret?
 Unexplored door (`DungeonGenerator.doors`): `{room, dir, lock?, trap?: trap id, trap_found?, secret?, found?}`;
 the tile shows what the party knows (`door_tile()`). See [MAP_GENERATION.md](MAP_GENERATION.md#doors).
 
-Intent: `{type: "move"|"end_turn"|"say"|"use_item"|"rest"|"ranged"|"second_wind"|"disengage"|"search"|"descend", actor: hero id,
+Intent: `{type: "move"|"end_turn"|"say"|"use_item"|"rest"|"ranged"|"second_wind"|"disengage"|"search"|"descend"|"cast" (0.8.0, [above](#spell-ui-contract)), actor: hero id,
 dir?: Vector2i, text?: String, item?: inventory index | consumable id | item name (default: first consumable),
 target?: hero id (use_item: an adjacent ally) | creature id (ranged: who to shoot or cast at)}`. Every one
 checks that the sender owns the hero, and in a fight that it is that hero's turn.

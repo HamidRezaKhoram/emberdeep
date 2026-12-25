@@ -14,7 +14,9 @@ extends RefCounted
 ##   pause, pause-leave (the confirm), title-after-leave, hosting (4 heroes; on --port or
 ##   24860), hosting-leave; controls: settings-colours, settings-controls, rebind (the rebinding screen),
 ##   rebind-capture, rebind-conflict, rebind-pad (Xbox pictures), glyphs-pad (the game as a
-##   PlayStation pad shows it), palette-cb (the game in the deuteranopia colour set)
+##   PlayStation pad shows it), palette-cb (the game in the deuteranopia colour set);
+##   0.8.0 T4 (scripts/debug/spell_shots.gd): spellbar, radial, aoe-cone, aoe-allies, aoe-line,
+##   cast-creature, cover, conditions, examine, examine-hero (`--ui-shots-only=spells`: just these)
 
 
 static func run(main: Node, dir: String, scale: float) -> void:
@@ -30,6 +32,14 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		var path := dir.path_join(name + ".png")
 		main.get_viewport().get_texture().get_image().save_png(path)
 		print("UISHOT %s" % path)
+	if "--ui-shots-only=spells" in OS.get_cmdline_user_args():   # only spellbar ... examine-hero (SpellShots)
+		main.seed_edit.text = "4242"
+		main.provider_option.select(0)
+		main._start_local()
+		await tree.create_timer(0.5).timeout
+		await SpellShots.run(main, shot)
+		tree.quit(0)
+		return
 	main.title.show_main()
 	await shot.call("title")
 	for mode in ["play", "host", "join"]:
@@ -125,6 +135,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	hover(main, far_floor(main._acting_id(), 9))
 	await shot.call("mouse-combat-path")
 	await FightShots.run(main, shot)   # turnbar, odds-melee, odds-ranged, dice-sum, bloodied, confirm (T3)
+	await SpellShots.run(main, shot)   # spellbar, radial, aoe-cone, aoe-allies, aoe-line, cast-creature, cover, conditions, examine, examine-hero (0.8.0 T4)
 	main._open_pause()
 	await shot.call("pause")
 	main.pause_menu._on_leave()

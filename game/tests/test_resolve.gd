@@ -26,7 +26,7 @@ static func run(t: Node) -> void:
 	_test_turn_hooks(t)
 	_test_rest_and_combat_end(t)
 	Hooks.reset()
-	t.check(Hooks.listing().is_empty(), "hooks: reset leaves no provider (0.7.0 rules have none of their own)")
+	t.check(Hooks.listing().keys() == ["d20"] and Hooks.listing()["d20"] == ["cover"], "hooks: reset leaves only the rules modules' own providers (0.8.0 T4: cover)")
 
 
 static func _hero(i: int) -> Dictionary:
@@ -54,7 +54,7 @@ static func _log_has(text: String, last_n: int = 6) -> bool:
 # --- the registry ---------------------------------------------------------------------------
 
 static func _test_registry(t: Node) -> void:
-	t.check(Hooks.listing().is_empty(), "hooks: no provider is installed by the 0.7.0 rules")
+	t.check(Hooks.listing().keys() == ["d20"] and Hooks.listing()["d20"] == ["cover"], "hooks: the rules' own providers are installed, and only those (0.8.0 T4: cover) %s" % str(Hooks.listing()))
 	var seen: Array = []
 	Hooks.add("turn_end", "b", func(_gs, _c): seen.append("b"), 10)
 	Hooks.add("turn_end", "a", func(_gs, _c): seen.append("a"), 10)

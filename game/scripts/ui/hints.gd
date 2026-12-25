@@ -9,7 +9,7 @@ extends RefCounted
 ## ConfigFile and a context dictionary (see `pick()`).
 
 ## In the order they are offered when several apply at once.
-const ORDER := ["move", "attack", "end_turn", "fire", "class_action", "potion", "disengage", "stairs", "trap", "door_lock", "talk", "search", "switch_hero", "click", "sheet"]
+const ORDER := ["move", "attack", "end_turn", "fire", "cast", "class_action", "potion", "disengage", "stairs", "trap", "door_lock", "talk", "search", "switch_hero", "click", "sheet", "examine"]
 
 ## The action that completes each hint (an attack is done by walking into a foe).
 const DONE_BY := {
@@ -20,6 +20,8 @@ const DONE_BY := {
 	"potion": ["use_item"],
 	"attack": [],
 	"fire": ["fire"],
+	"cast": ["cast"],          # a spell cast through the spell bar or wheel (SpellView)
+	"examine": ["examine"],    # the examine panel opened (the input, a right-click)
 	"class_action": ["class_action"],
 	"disengage": ["disengage"],
 	"click": ["mouse_click"],   # main.gd: a left click on the map
@@ -77,7 +79,8 @@ static func hint_for_action(action: String) -> String:
 ##   Fighter with a Second Wind left and a bonus action), caster_in_melee (bool: a hero
 ##   with a ranged option stands next to an awake foe with its action left), next_to_lock
 ##   (bool: next to a locked door), next_to_trap (next to a door with a trap you found),
-##   on_stairs (on the stairs down), in_room (standing in a room, not a passage).
+##   on_stairs (on the stairs down), in_room (standing in a room, not a passage), has_spells
+##   (the acting hero has spells on the spell bar).
 func pick(ctx: Dictionary) -> String:
 	if not enabled() or ctx.get("game_over", false):
 		return ""
@@ -101,6 +104,10 @@ static func _applies(id: String, ctx: Dictionary) -> bool:
 			return ctx.get("hurt_with_potion", false)
 		"fire":
 			return combat and my_turn and ctx.get("can_shoot", false)
+		"cast":
+			return my_turn and ctx.get("has_spells", false)
+		"examine":
+			return combat and my_turn and int(ctx.get("steps", 0)) >= 6
 		"class_action":
 			return combat and my_turn and ctx.get("second_wind", false)
 		"disengage":
@@ -165,6 +172,12 @@ static func template(id: String) -> String:
 			return "You're hurt. {{use_item}} drinks a potion (a bonus action: you can still attack); next to a fallen friend, it gives the potion to them."
 		"fire":
 			return "A foe in sight! {{fire}} aims your shot or cantrip; the move keys or {{switch_hero}} pick the foe, {{fire}} again lets fly, {{cancel}} puts it away."
+		"cast":
+			if Glyphs.device != "keyboard":
+				return "Spells: {{spell_menu}} opens your spell wheel; pick one with {{end_turn}}, aim with {{move}}, {{fire}} casts. The map shows who it would catch."
+			return "Spells: {{spell_1}} to {{spell_9}} (or a click on the spell bar) picks one; aim with {{move}} or the mouse, {{fire}} casts. The map shows who it would catch."
+		"examine":
+			return "Not sure what you face? {{examine}} (or a right-click) looks closer at a creature: how hurt it is, its conditions, the tricks you've seen it use."
 		"class_action":
 			return "Hard pressed? {{class_action}}: Second Wind, a bonus action, gives back 1d10 + your level in HP. Twice a delve; a short rest gives one back."
 		"disengage":

@@ -72,6 +72,7 @@ var continue_button: Button
 # HUD widgets (inside the Hud)
 var hud: Hud
 var fight: FightView   # turn bar, odds, camera follow, enemy speed, risky-move question (T3)
+var spells: SpellView  # 0.8.0 T4: spell bar, pad spell wheel, cast mode and area previews, examine
 var status_label: Label    # the HUD's text form (hidden); NETHUD prints its first line
 var log_label: NarrationLog
 var dice_roller: DiceRoller
@@ -115,6 +116,11 @@ func _ready() -> void:
 	fight.setup(hud, map_view, cfg, _acting_id)
 	fight.dice = dice_roller
 	fight.never_changed.connect(_save_cfg)
+	spells = SpellView.new()
+	add_child(spells)
+	spells.setup(hud, map_view, _acting_id, func(intent: Dictionary): Net.send_intent(intent))
+	spells.note_action = _note_action
+	spells.aim_target = aim_target
 	_apply_ui_scale()
 	GameState.log_added.connect(_on_log)
 	GameState.changed.connect(_on_state_changed)
@@ -529,6 +535,7 @@ func _return_to_menu(reason: String) -> void:
 	log_label.clear()
 	title.clear_lan_games()   # stale entries; live hosts re-announce within a second
 	controlled_id = ""
+	spells.clear()
 	_aim = {}
 	map_view.targeting = {}
 	mouse.stop("left")
@@ -684,7 +691,8 @@ func _help_context() -> Dictionary:
 	var h: Dictionary = GameState.players.get(id, {})
 	var mine := GameState.player_order.filter(func(p): return int(GameState.players[p]["owner"]) == Net.local_peer_id())
 	return {"in_game": true, "combat": GameState.mode == "combat", "game_over": GameState.game_over,
-		"ranged": not h.is_empty() and not Character.ranged_option(h).is_empty(), "heroes": mine.size()}
+		"ranged": not h.is_empty() and not Character.ranged_option(h).is_empty(), "heroes": mine.size(),
+		"spells": not hud.spell_bar.entries.is_empty() and hud.spell_bar.visible}
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -709,6 +717,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not _aim.is_empty():
 		_aim_input(event)
+		return
+	if spells.on_input(event):   # the spell keys and wheel, the cast mode, examine (SpellView)
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventJoypadMotion:
 		# triggers (fire, class feature) and right-stick pushes (sheet up, search down) act
@@ -844,6 +855,7 @@ func _start_aim() -> void:
 	if not GameState.players.has(id) or int(GameState.players[id]["hp"]) <= 0:
 		return
 	_new_repeater()   # a held move must not carry into the aim
+	spells.clear()    # one aim at a time: the cast mode goes
 	_aim = {"actor": id, "targets": GameState.ranged_targets(GameState.players[id]), "index": 0}
 	_update_aim()
 
@@ -852,6 +864,8 @@ func _aim_input(event: InputEvent) -> void:
 	var handled := true
 	if _just(event, "cancel") or _just(event, "pause"):
 		_end_aim()
+	elif _just(event, "examine"):
+		spells.examine_near()   # free: the aim stays
 	elif _just(event, "fire") or _just(event, "end_turn") or _just(event, "talk"):
 		_aim_fire()
 	elif _just(event, "switch_hero") or _just(event, "move_right") or _just(event, "move_down"):
@@ -937,6 +951,8 @@ func _update_aim() -> void:
 	if sel != "":
 		t["selected"] = GameState.monsters[sel]["pos"]
 		t["mode"] = int(GameState.ranged_check(hero, sel)["mode"])
+		if str(opt.get("kind", "")) != "save":   # Sacred Flame ignores cover
+			t["cover"] = int(Cover.between(GameState, hero["pos"], GameState.monsters[sel]["pos"])["bonus"])
 	map_view.targeting = t
 	hud.show_banner(aim_text(hero, sel), GameState.mode == "combat")
 
@@ -1018,7 +1034,7 @@ func _on_state_changed() -> void:
 			"potions": GameState.potion_count(h), "potion_name": potion_name, "hit_dice": int(h.get("hit_dice", -1)),
 			"second_wind": int(h.get("second_wind", 0)) if Character.second_wind_max(h) > 0 else -1, "second_wind_max": Character.second_wind_max(h),
 			"level": int(h.get("level", 1)), "xp": int(h.get("xp", 0)), "xp_next": Character.next_level_xp(h), "uses": _feature_uses(h),
-			"cond": cond, "acting": id == acting, "color": int(h.get("color", 0)),
+			"cond": cond, "acting": id == acting, "color": int(h.get("color", 0)), "statuses": StatusIcons.of(h),
 			"mine": int(h["owner"]) == Net.local_peer_id()})
 	var header := "Exploring" if GameState.mode == "explore" else "COMBAT, round %d" % GameState.round_num
 	var cur := GameState.current_actor()
@@ -1031,6 +1047,7 @@ func _on_state_changed() -> void:
 	hud.show_help(Glyphs.help_line(_help_context()))
 	if not _aim.is_empty():
 		_update_aim()   # after the banner: the aim's own line replaces it
+	spells.refresh()   # the spell bar; while casting, the cast's own banner replaces the turn's
 	hud.show_host(_hosting_line() if Net.is_hosting() else "")
 	hud.show_party(party)
 	fight.refresh()
@@ -1054,6 +1071,10 @@ func _mouse_input(event: InputEventMouse) -> void:
 		return
 	_mouse_screen = event.position
 	var tile: Vector2i = map_view.screen_to_tile(event.position)
+	if _aim.is_empty() and spells.on_mouse(event, tile):   # casting: aim and cast; a right-click examines
+		mouse.hover = tile
+		_refresh_mouse()
+		return
 	if event is InputEventMouseMotion:
 		if tile != mouse.hover:
 			_set_hover(tile)
@@ -1133,6 +1154,15 @@ func _refresh_mouse() -> void:
 		return
 	var p := mouse.plan(id, mouse.hover)
 	var text := ""
+	if spells.casting():   # the cast mode: what is there, and what a click does
+		map_view.path_preview = {}
+		var first := mouse.describe(id, mouse.hover).get_slice("\n", 0) if mouse.visible_monster_at(mouse.hover) != "" else ""
+		text = (first + "\n" if first != "" else "") + "Click: cast %s here  ·  right-click: put it away" % spells.cast.entry.get("name", "")
+		tooltip.area_right = get_viewport().get_visible_rect().size.x - hud.side_width
+		tooltip.avoid = map_view.tile_to_screen(GameState.players[id]["pos"])
+		tooltip.show_at(_mouse_screen, text)
+		_set_cursor("aim")
+		return
 	if _aim.is_empty():
 		map_view.path_preview = p if not str(p["kind"]) in ["none", "self"] and not mouse.walking() else {}
 		text = mouse.describe(id, mouse.hover)
@@ -1150,6 +1180,8 @@ func _refresh_mouse() -> void:
 	tooltip.area_right = get_viewport().get_visible_rect().size.x - hud.side_width
 	tooltip.avoid = map_view.tile_to_screen(GameState.players[id]["pos"])
 	tooltip.show_at(_mouse_screen, text)
+	if hud.examine.visible:
+		tooltip.visible = false   # the examine panel says it all (and more), never under a note
 	_set_cursor(str(p["kind"]))
 
 
@@ -1188,6 +1220,7 @@ func _open_sheet(id: String) -> void:
 	_new_repeater()
 	if not _aim.is_empty():
 		_end_aim()
+	spells.clear()
 	_set_hover(MouseController.NO_TILE)
 	sheet.open(id)
 
@@ -1309,7 +1342,8 @@ func _hint_context() -> Dictionary:
 	return {"combat": combat, "my_turn": combat and GameState.players.has(cur) and int(GameState.players[cur]["owner"]) == Net.local_peer_id(),
 		"own_heroes": mine.size(), "steps": _hint_steps, "hurt_with_potion": hurt, "game_over": GameState.game_over,
 		"can_shoot": can_shoot, "second_wind": second_wind, "caster_in_melee": caster_in_melee,
-		"next_to_lock": next_to_lock, "next_to_trap": next_to_trap, "on_stairs": on_stairs, "in_room": in_room}
+		"next_to_lock": next_to_lock, "next_to_trap": next_to_trap, "on_stairs": on_stairs, "in_room": in_room,
+		"has_spells": not hud.spell_bar.entries.is_empty() and hud.spell_bar.visible}
 
 
 func _update_hint() -> void:
