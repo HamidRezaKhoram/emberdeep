@@ -124,6 +124,12 @@ func _ready() -> void:
 	var elapsed := _ms(t)
 	GameState.game_event.disconnect(count_blows)
 	report("creature_turn_ms", elapsed / maxi(turns, 1), "%d creature turns, %d creatures, %d attacks" % [turns, GameState.initiative.size() - 1, blows[0]])
+	# 0.9.0 T3: the intent icons' preview of every creature in that fight (once per state change)
+	var previews := 0
+	t = Time.get_ticks_usec()
+	for k in 20:
+		previews = IntentPreview.all(GameState).size()
+	report("intent_preview_ms", _ms(t) / 20.0, "every creature's intent in a fight of %d (IntentPreview.all, once per state change)" % previews)
 
 	# saves and network snapshots at the big size
 	GameState.new_game(4242, ["Ann", "Bob"], 1)

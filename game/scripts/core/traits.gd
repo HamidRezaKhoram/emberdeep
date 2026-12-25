@@ -495,8 +495,8 @@ static func _turn_start_flee(gs: Node, ctx: Dictionary) -> void:
 	var c: Dictionary = ctx["creature"]
 	if ctx.get("hero", false) or not c.has("turned_by"):
 		return
-	var cleric: Dictionary = gs.players.get(str(c["turned_by"]), {})
-	if cleric.is_empty() or int(cleric["hp"]) <= 0 or cleric.get("dead", false) or incapacitated(cleric):
+	var cleric := turned_from(gs, c)
+	if cleric.is_empty():
 		_end_turning(gs, c, "the Cleric's power fails")
 		return
 	c["has_reaction"] = false
@@ -521,6 +521,17 @@ static func _turn_start_flee(gs: Node, ctx: Dictionary) -> void:
 	if gs.monsters.has(id):
 		ctx["skip"] = "turned"
 		gs.add_log("combat", "The %s cowers from %s's holy symbol." % [c["name"], cleric["name"]])
+
+
+## The Cleric a turned creature flees from on its turn, or {} (not turned, or the turning
+## fails at its turn's start: the Cleric down, dead or Incapacitated). Pure.
+static func turned_from(gs: Node, c: Dictionary) -> Dictionary:
+	if not c.has("turned_by"):
+		return {}
+	var cleric: Dictionary = gs.players.get(str(c["turned_by"]), {})
+	if cleric.is_empty() or int(cleric["hp"]) <= 0 or cleric.get("dead", false) or incapacitated(cleric):
+		return {}
+	return cleric
 
 
 static func _turn_start(gs: Node, ctx: Dictionary) -> void:
@@ -648,15 +659,40 @@ static func creature_speed(gs: Node, m: Dictionary) -> int:
 	return speed
 
 
-## A creature's turn when a trait plays it (true: the turn is done). Nimble Escape (Goblin):
-## next to a hero with a bow, it Disengages (a Bonus Action), steps back to a square with a
-## clear shot and no hero within 5 ft, and shoots.
+## The Speed creature_speed() would give `m` at the start of its turn, without standing it
+## up or touching anything (the intent preview): a Prone creature pays half its Speed.
+static func creature_speed_preview(_gs: Node, m: Dictionary) -> int:
+	var stood := int(m.get("stood_up", 0))
+	if Conditions.has(m, "prone") and not Conditions.speed_zero(m):
+		@warning_ignore("integer_division")
+		stood += int(m["speed"]) / 2
+	var speed := int(m["speed"]) if not m.has("conditions") and stood == 0 else maxi(0, Conditions.speed(m) - stood)
+	if typeof(m.get("slowed")) == TYPE_DICTIONARY:
+		speed = maxi(0, speed - int(m["slowed"]["squares"]))
+	return speed
+
+
+## A creature's turn when a trait plays it (true: the turn is done): escape_plan(), then
+## play_escape(). Kept for callers that ask a trait first.
 static func creature_turn(gs: Node, m: Dictionary) -> bool:
+	var plan := escape_plan(gs, m)
+	if plan.is_empty():
+		return false
+	play_escape(gs, m, plan)
+	return true
+
+
+## Nimble Escape (Goblin), as a choice: next to a hero with a bow, it Disengages (a Bonus
+## Action), steps back to a square with a clear shot and no hero within 5 ft, and shoots.
+## {kind: "escape", trait, path: Array[Vector2i], target: the hero it shoots from there ("" if
+## none)}, or {} when it wouldn't. Pure but for its Speed: `preview` asks
+## creature_speed_preview(); the turn asks creature_speed() as it always did.
+static func escape_plan(gs: Node, m: Dictionary, preview: bool = false) -> Dictionary:
 	if not has_trait(m, "nimble_escape") or typeof(m.get("ranged")) != TYPE_DICTIONARY or not GameData.balance.monsters_shoot:
-		return false
+		return {}
 	if not _hero_near(gs, m["pos"]):
-		return false
-	var steps := creature_speed(gs, m)
+		return {}
+	var steps := creature_speed_preview(gs, m) if preview else creature_speed(gs, m)
 	var normal := int(m["ranged"]["normal"]) / GameData.heroes.feet_per_square
 	# breadth-first over open squares within its speed, nearest first, in a fixed order
 	var seen := {m["pos"]: Vector2i(-99999, -99999)}
@@ -677,23 +713,28 @@ static func creature_turn(gs: Node, m: Dictionary) -> bool:
 			break
 		frontier = next
 	if goal.x == -99999:
-		return false
+		return {}
 	var path: Array = []
 	var p := goal
 	while p != m["pos"]:
 		path.push_front(p)
 		p = seen[p]
+	return {"kind": "escape", "trait": "nimble_escape", "path": path, "target": _shot_from(gs, goal, normal)}
+
+
+## Plays escape_plan()'s choice: Disengage, the steps, then the shot from where it lands.
+static func play_escape(gs: Node, m: Dictionary, plan: Dictionary) -> void:
+	var normal := int(m["ranged"]["normal"]) / GameData.heroes.feet_per_square
 	show_trait(gs, m, "nimble_escape", TRAIT_NAMES["nimble_escape"])
 	gs._emit("disengage", {"actor": m["id"], "bonus": true})
 	gs.add_log("combat", "The %s slips away (Nimble Escape: Disengage as a bonus action)." % m["name"])
-	for q in path:
+	for q in plan["path"]:
 		gs.move_monster(str(m["id"]), q)
 	m["lost_turns"] = 0
 	var shot := _shot_from(gs, m["pos"], normal)
 	if shot != "":
 		Resolve.monster_ranged(gs, m, gs.players[shot])
 	gs._check_party_fallen()
-	return true
 
 
 ## A conscious hero within 5 ft of p (any of the eight squares around it).
@@ -719,24 +760,21 @@ static func _shot_from(gs: Node, p: Vector2i, normal: int) -> String:
 
 ## A creature's melee turn on `hero`: its Multiattack, or the attack whose rider pays now
 ## (a Ghoul's Claw on a hero who can be paralysed while another creature stands by to
-## strike), or its stat line's attack (Resolve.monster_melee).
+## strike), or its stat line's attack (Resolve.monster_melee). melee_choice() decides.
 static func creature_melee(gs: Node, m: Dictionary, hero: Dictionary) -> void:
+	var choice := melee_choice(gs, m, hero)
+	match str(choice["kind"]):
+		"plain":
+			Resolve.monster_melee(gs, m, hero)
+			return
+		"rider":
+			Resolve.monster_melee(gs, m, hero, false, choice["attack"])
+			return
 	var sp := spec_of(m)
-	if sp == null or sp.attacks.is_empty():
-		Resolve.monster_melee(gs, m, hero)
-		return
-	var rider_attack := {}
-	for a in sp.attacks:
-		if a.has("rider") and a != sp.attacks[0]:
-			rider_attack = a
-	if not rider_attack.is_empty() and _rider_worth(gs, m, hero, rider_attack):
-		Resolve.monster_melee(gs, m, hero, false, rider_attack)
-		return
-	var seq: Array = sp.multiattack if not sp.multiattack.is_empty() else [sp.attacks[0]["id"]]
-	if sp.multiattack.size() > 1:
+	if bool(choice["multi"]):
 		show_trait(gs, m, "multiattack", TRAIT_NAMES["multiattack"])
 	var target := hero
-	for aid in seq:
+	for aid in choice["seq"]:
 		if not gs.monsters.has(str(m["id"])) or gs.game_over:
 			return
 		if int(target["hp"]) <= 0:
@@ -744,6 +782,24 @@ static func creature_melee(gs: Node, m: Dictionary, hero: Dictionary) -> void:
 			if target.is_empty():
 				return
 		Resolve.monster_melee(gs, m, target, false, sp.attack(str(aid)))
+
+
+## Which blow creature `m` would strike `hero` with (pure; creature_melee() and the intent
+## preview): {kind: "plain" (its stat line's attack) | "rider" (attack: the attack whose rider
+## pays now) | "sequence" (seq: attack ids, multi: true for a Multiattack), name: the
+## attack's name ("" for the stat line's)}.
+static func melee_choice(gs: Node, m: Dictionary, hero: Dictionary) -> Dictionary:
+	var sp := spec_of(m)
+	if sp == null or sp.attacks.is_empty():
+		return {"kind": "plain", "name": ""}
+	var rider_attack := {}
+	for a in sp.attacks:
+		if a.has("rider") and a != sp.attacks[0]:
+			rider_attack = a
+	if not rider_attack.is_empty() and _rider_worth(gs, m, hero, rider_attack):
+		return {"kind": "rider", "attack": rider_attack, "name": str(rider_attack.get("name", ""))}
+	var seq: Array = sp.multiattack if not sp.multiattack.is_empty() else [sp.attacks[0]["id"]]
+	return {"kind": "sequence", "seq": seq, "multi": sp.multiattack.size() > 1, "name": str(sp.attacks[0].get("name", ""))}
 
 
 ## A rider attack is worth its weaker damage when the hero can suffer it, doesn't already,

@@ -51,6 +51,7 @@ var _axis_down: Dictionary = {}   # action -> true while a trigger or stick hold
 ## Mouse play: path preview, clicks and click-to-move walks (docs/INPUT.md, "Mouse").
 var mouse: MouseController
 var tooltip: MapTooltip
+var _tooltip_more := false   # tooltip_more held: the long tooltip (MapTooltip.long_text)
 var sheet: CharSheet
 var _mouse_screen := Vector2(-1, -1)   # where the pointer was last seen over the map
 
@@ -799,7 +800,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_inspiration()
 	elif event.is_action_pressed("search"):
 		_search_or_descend()
-	elif event.is_action_pressed("talk"):
+	elif event.is_action_pressed("talk") and not (event is InputEventJoypadButton and tooltip.visible):   # pad Y over a tooltip: its long size (tooltip_more)
 		input_line.grab_focus.call_deferred()   # deferred: the same key must not also submit the box
 	elif event.is_action_pressed("restart") and GameState.game_over and Net.is_authority():
 		if Net.is_online():
@@ -822,6 +823,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if in_game:
 		_mouse_process(delta)
+		var more := InputMap.has_action("tooltip_more") and Input.is_action_pressed("tooltip_more") and not input_line.has_focus()
+		if more != _tooltip_more:
+			_tooltip_more = more   # held: the long tooltip (0.9.0 T3)
+			_refresh_mouse()
 	if not in_game or input_line.has_focus() or pause_menu.visible or settings_screen.visible or credits_screen.visible:
 		return
 	var held := repeater.held()
@@ -1187,7 +1192,8 @@ func _refresh_mouse() -> void:
 		return
 	if _aim.is_empty():
 		map_view.path_preview = p if not str(p["kind"]) in ["none", "self"] and not mouse.walking() else {}
-		text = mouse.describe(id, mouse.hover)
+		# two sizes (0.9.0 T3): short on hover, long while tooltip_more is held
+		text = MapTooltip.long_text(mouse, id, mouse.hover) if _tooltip_more else MapTooltip.short_text(mouse, id, mouse.hover)
 	else:
 		map_view.path_preview = {}
 		var mid := mouse.visible_monster_at(mouse.hover)

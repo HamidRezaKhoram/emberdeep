@@ -35,6 +35,8 @@ jobs:
         run: scripts/net-scenarios.sh
       - name: Performance budgets
         run: scripts/bench.sh
+      - name: Intent icons honesty check (200 seeded bot fights, 0.9.0)
+        run: scripts/intent-check.sh --fights=200
       - name: One-minute bot soak (joins, leaves, crashes, restarts; the long one is the soak job)
         run: scripts/soak.sh --minutes=1 --port=25400
 

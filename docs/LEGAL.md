@@ -152,6 +152,14 @@ December 2026 against the SRD 5.2.1 text as converted at rules.omnisgm.com; rech
 PDF before release. Arming the reroll ahead of time, the lowest d20, the GM's limits and the
 storyteller's lines are our own, not SRD text.
 
+`game/data/rules/glossary.json` (0.9.0 T3, the tooltips' keywords: Advantage, Bloodied, Cover,
+Concentration, Opportunity Attack, Reaction, Saving Throw and the rest) is written in our own
+words after the SRD 5.2.1's Rules Glossary and Playing the Game (CC-BY-4.0, credited above and in
+the file's `_srd`); its conditions come from `conditions.json`. The terms the SRD names and the
+game doesn't play yet are marked `played: false`. The intent icons (`game/art/ui/intents/`,
+drawn by `scripts/make-intent-icons.py`) are our own drawings; the idea of showing a foe's next
+move over it is borrowed from Slay the Spire (a design idea, no art or text of theirs).
+
 ## Settings and design references
 
 `game/data/settings/*.json` and `docs/settings/` are original text written for Emberdeep. They

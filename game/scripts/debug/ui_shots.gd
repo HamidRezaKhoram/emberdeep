@@ -20,6 +20,9 @@ extends RefCounted
 ##   0.8.0 T4 (scripts/debug/spell_shots.gd): spellbar, radial, aoe-cone, aoe-allies, aoe-line,
 ##   cast-creature, cover, conditions, examine, examine-hero, sheet-spells, long-rest
 ##   (`--ui-shots-only=spells`: just these)
+##   0.9.0 T3 (scripts/debug/intent_shots.gd): intents (the foes' intent icons and a short
+##   tooltip), tooltip-keyword (the long tooltip, its keywords and their rules)
+##   (`--ui-shots-only=intents`: just these)
 ##   0.8.1 T1 (the performance overlay, perf_shots()): perf-compact (Show FPS's corner readout
 ##   over the game), perf-full (F1's full step), perf-net (the full step while hosting, with two
 ##   headless bot friends started for it; if they can't join in 30 s, a faked net section,
@@ -45,6 +48,14 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		main._start_local()
 		await tree.create_timer(0.5).timeout
 		await SpellShots.run(main, shot)
+		tree.quit(0)
+		return
+	if "--ui-shots-only=intents" in OS.get_cmdline_user_args():   # only intents, tooltip-keyword (IntentShots)
+		main.seed_edit.text = "4242"
+		main.provider_option.select(0)
+		main._start_local()
+		await tree.create_timer(0.5).timeout
+		await IntentShots.run(main, shot)
 		tree.quit(0)
 		return
 	main.title.show_main()
@@ -144,6 +155,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	await FightShots.run(main, shot)   # turnbar, odds-melee, odds-ranged, dice-sum, bloodied, confirm (T3)
 	await condition_shots(main, shot)   # conditions-live, sheet-conditions (0.8.0 T1)
 	await SpellShots.run(main, shot)   # spellbar, radial, aoe-cone, aoe-allies, aoe-line, cast-creature, cover, conditions, examine, examine-hero (0.8.0 T4)
+	await IntentShots.run(main, shot)   # intents, tooltip-keyword (0.9.0 T3)
 	await perf_shots(main, shot)   # perf-compact, perf-full (0.8.1 T1)
 	main._open_pause()
 	await shot.call("pause")

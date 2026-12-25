@@ -28,6 +28,7 @@ Defaults live in `game/data/input/bindings.json`.
 | `spell_menu` (the wheel: your spells on a ring, pick one, then aim; after them the actions a pad has no button for: Heroic Inspiration) | B | right stick left (`joy_axis:right_x-`) |
 | `spell_level_down` / `spell_level_up` (while casting: a lower or higher spell slot, to upcast) | - / = | LB / RB (shared with `rest` and `help_action` / `use_item`, which never listen while casting: the cast mode takes every key and button; `SHAREABLE`) |
 | `examine` (look closer at a creature or hero: the examine panel, below; also a right-click on it) | L | right stick right (`joy_axis:right_x+`) |
+| `tooltip_more` (hold: the map tooltip's long size, every number and the rules of its keywords; 0.9.0 T3) | Alt | Y, only while a tooltip shows (else Y is `talk`: the two share it, `InputBindings.SHAREABLE`) |
 | `inspiration` (Heroic Inspiration: ready it for your next failed d20 roll, or keep it for later; free, any time; it is ready as soon as it is gained) | H | none of its own: the wheel (`pad_via: spell_menu`; its last entry, "Inspiration") |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
@@ -114,6 +115,27 @@ it use (its traits), the damage it was seen to shrug off or take double, how man
 unknown, and your hero's odds against it. A hero shows a summary (class, level, HP, AC, conditions,
 Concentration, spell slots, spells, Hit Point Dice, potions). The move keys step to the next one;
 Esc, L again or a right-click elsewhere closes it.
+
+## Tooltips in two sizes, keywords and intents (0.9.0 T3)
+
+Hovering a square shows the **short tooltip**: the name and its state (Bloodied, its
+conditions), a foe's next turn in a fight ("Next: Strikes Mara"), and what a click does with the
+number that matters first ("Click: attack · 55 % to hit · 4-11"). **Hold Alt** (pad Y while a
+tooltip shows) for the **long tooltip**: every line (its attack's odds against you, every
+Advantage and Disadvantage and why, a free swing's warning), its next turn and what could change
+it (a save it still has to make, an opportunity attack on its way), and a "Rules:" part with the
+rule of every game word in it. Game words (every condition, Bloodied, Advantage, Disadvantage,
+Cover, Concentration, Opportunity Attack, Reaction, Bonus Action, Saving Throw, Heroic
+Inspiration...) are **keywords**: coloured and underlined in both sizes; their rules come from
+`data/rules/conditions.json` and `data/rules/glossary.json` (`Keywords`).
+
+In a fight each foe the party sees wears an **intent icon** over its token: what it will do on its
+turn (a sword: strike; two swords: Multiattack; a sword and a drop: a blow with a rider; a bow:
+shoot; an arc and an arrow: slip away and shoot; chevrons: close in; an arrow away: flee; a
+barred ring: can't act; a web: tear free; an eye: look for a way to you), with the badge of the
+hero it means. It is the creature AI's own choice (`IntentPreview`), so it says what will happen
+unless the board changes first (a hero moves, a creature before it acts) or a roll in its turn
+does (an opportunity attack fells it). The icons hide while that creature's turn plays.
 
 ## Status icons
 

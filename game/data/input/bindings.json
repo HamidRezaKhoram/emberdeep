@@ -33,6 +33,7 @@
     "spell_level_down": {"label": "While casting: a lower spell slot", "bind": ["key:Minus", "joy_button:left_shoulder"]},
     "spell_level_up":   {"label": "While casting: a higher spell slot (upcast)", "bind": ["key:Equal", "joy_button:right_shoulder"]},
     "examine":     {"label": "Look closer: what the party knows of a creature or a hero (or right-click it)", "bind": ["key:L", "joy_axis:right_x+"]},
+    "tooltip_more": {"label": "Hold: the long tooltip (every number and the rules of its words)", "bind": ["key:Alt", "joy_button:y"]},
     "cancel":      {"label": "Leave text box",   "bind": ["key:Escape", "joy_button:b"]},
     "pause":       {"label": "Menu: resume, settings, leave", "bind": ["key:Escape", "joy_button:back"]},
     "restart":     {"label": "New delve (after a loss)", "bind": ["key:R", "joy_button:start"]},
