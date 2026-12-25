@@ -13,6 +13,7 @@ Defaults live in `game/data/input/bindings.json`.
 | `move_up` / `move_down` / `move_left` / `move_right` | W A S D, arrow keys | D-pad, left stick |
 | `end_turn` | Space | A |
 | `switch_hero` | Tab | X |
+| `use_item` (drink a potion; next to a dying ally, give it to them) | Q | RB (`right_shoulder`) |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
 | `restart` (new delve after a loss) | R | Start |

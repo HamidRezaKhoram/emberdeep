@@ -9,6 +9,8 @@
   "max_log": 200,
   "max_party": 6,
   "_max_party_note": "Most heroes in one game (hot-seat heroes plus online friends, 1 to 8). Joins beyond it are turned away.",
+  "_starting_items_note": "What every new hero carries (item names; consumables in items.json can be used). An Emberdeep choice, not SRD starting equipment: one potion so a party can recover.",
+  "starting_items": ["a potion of healing"],
   "gm": {
     "max_spawns_per_room": 3,
     "max_actions_per_turn": 4,

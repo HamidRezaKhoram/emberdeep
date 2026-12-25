@@ -7,6 +7,7 @@
     "move_right":  {"label": "Move right",       "bind": ["key:D", "key:Right", "joy_button:dpad_right", "joy_axis:left_x+"]},
     "end_turn":    {"label": "End turn",         "bind": ["key:Space", "joy_button:a"]},
     "switch_hero": {"label": "Switch hero",      "bind": ["key:Tab", "joy_button:x"]},
+    "use_item":    {"label": "Drink a potion (or give it to a dying ally next to you)", "bind": ["key:Q", "joy_button:right_shoulder"]},
     "talk":        {"label": "Talk to the GM",   "bind": ["key:Enter", "key:Kp Enter", "joy_button:y"]},
     "cancel":      {"label": "Leave text box",   "bind": ["key:Escape", "joy_button:b"]},
     "restart":     {"label": "New delve (after a loss)", "bind": ["key:R", "joy_button:start"]},

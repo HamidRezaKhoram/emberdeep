@@ -210,6 +210,7 @@ game/audio/
 | `hero_die` | a hero dies after 3 failed death saves |
 | `woke` / `lost_track` | a monster notices you / gives up |
 | `stabilized` / `revived` | a dying hero is stable / back on their feet |
+| `healed` (or `healed_potion_of_healing`) | a hero drinks or is given a potion |
 | `gm_speak` | GM narration arrives (a soft page-turn or quill sound) |
 | `ui_click` / `ui_confirm` | menus |
 

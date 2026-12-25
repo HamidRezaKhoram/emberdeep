@@ -327,6 +327,7 @@ def sfx():
         "lost_track": tone(420, 0.35, 0.2, 0.6),
         "stabilized": notes([440, 440, 554], 0.1),
         "revived": notes([392, 523, 659, 784], 0.1),
+        "healed": mix(notes([523, 659, 784, 1047], 0.07, vol=0.22), noise("bubble", 0.28, 0.12, 0.3)),
         "gm_speak": noise("quill", 0.25, 0.25, 0.1),
     }
 

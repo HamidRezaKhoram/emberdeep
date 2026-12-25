@@ -30,6 +30,8 @@ func _ready() -> void:
 	_test_initiative_ties()
 	_test_death_saves()
 	_test_stabilize()
+	_test_potions()
+	_test_potion_replay()
 	_test_replay_determinism()
 	_test_event_stream_complete()
 	_test_presenter_playback()
@@ -598,6 +600,183 @@ func _test_stabilize() -> void:
 	check(int(b["hp"]) == 1 and not b["stable"], "a trained Medicine check stabilizes and revives the ally")
 
 
+## Puts hero b on a floor tile next to hero a (out of combat). Returns the direction.
+func _place_next_to(a: Dictionary, b: Dictionary) -> Vector2i:
+	for d in DungeonGenerator.DIRS:
+		if GameState.dungeon.get_tile(a["pos"] + d) == DungeonGenerator.Tile.FLOOR and GameState.monster_at(a["pos"] + d).is_empty():
+			b["pos"] = a["pos"] + d
+			return d
+	return Vector2i.ZERO
+
+
+func _last_event(type: String) -> Dictionary:
+	for i in range(GameState.recent_events.size() - 1, -1, -1):
+		if GameState.recent_events[i]["type"] == type:
+			return GameState.recent_events[i]
+	return {}
+
+
+func _test_potions() -> void:
+	# data: SRD 5.2.1 Potion of Healing, validated
+	var spec := GameData.consumable_named("a potion of healing")
+	check(spec != null and spec.id == "potion_of_healing" and spec.effect == "heal" and spec.amount == "2d4+2", "Potion of Healing heals 2d4+2 (SRD 5.2.1)")
+	check(GameData.consumable_named("a rusted key") == null, "flavor items are not consumables")
+	check("a potion of healing" in GameData.balance.starting_items, "heroes start with a potion")
+	var bad: Array[String] = []
+	var c := GameData.ConsumableSpec.new(GameData._Reader.new({"name": "x", "effect": "explode", "amount": "lots"}, "items.json: consumables.x", bad))
+	check(c.effect == "heal" and c.amount == "1d4" and bad.size() == 2, "bad consumable effect and dice are reported (%s)" % str(bad))
+	var bad_b: Array[String] = []
+	var bb := GameData.Balance.new(GameData._Reader.new({"starting_items": ["", 5, "a rope"]}, "b.json", bad_b))
+	check(bb.starting_items == ["a rope"] and "starting_items: every entry" in "\n".join(bad_b), "bad starting items are reported and skipped")
+	var dup: Array[String] = []
+	var saved_consumables := GameData.consumables.duplicate()
+	GameData._load_items(GameData._Reader.new({"flavor_items": ["a"], "consumables": {"p": {"name": "a", "effect": "heal", "amount": "1d4"}, "q": {"name": "a", "effect": "heal", "amount": "1d4"}}}, "i.json", dup))
+	check(GameData.consumables.size() == 1 and "used by another consumable" in "\n".join(dup), "two consumables with one name are refused")
+	GameData.load_all()
+	check(GameData.consumables.size() == saved_consumables.size(), "shipped consumables reload")
+
+	GameState.new_game(1212, ["Ava", "Bo"], 1)
+	var a: Dictionary = GameState.players[GameState.player_order[0]]
+	var b: Dictionary = GameState.players[GameState.player_order[1]]
+	check(GameState.potion_count(a) == 1 and a["inventory"] == ["a potion of healing"], "a new hero carries one potion")
+	# heal amount: always 2d4+2 (4..10), checked against a twin of the dice, capped at max HP
+	var seen := {}
+	for s in range(1, 120):
+		GameState.dice = Dice.new(s)
+		var twin := Dice.new(s)
+		var expect := int(twin.roll("2d4+2")["total"])
+		a["inventory"] = ["a potion of healing"]
+		a["hp"] = 1   # 1 + up to 10 never passes 11 (max HP)
+		var before := int(a["hp"])
+		GameState.handle_intent(1, {"type": "use_item", "actor": a["id"]})
+		var gained := int(a["hp"]) - before
+		if gained != expect or gained < 4 or gained > 10 or not a["inventory"].is_empty():
+			check(false, "potion heals 2d4+2 = %d (seed %d, gained %d)" % [expect, s, gained])
+			return
+		seen[gained] = true
+	check(seen.size() >= 6 and seen.has(4) and seen.has(10), "heals span 4..10 over 119 seeds (%s)" % str(seen.keys()))
+	var ev := _last_event("healed")
+	check(ev.get("actor") == a["id"] and ev.get("by") == a["id"] and ev.get("item_id") == "potion_of_healing" and int(ev.get("hp", 0)) == int(a["hp"]), "a healed event names who, by whom, the potion and the new HP")
+	a["hp"] = int(a["max_hp"]) - 1
+	a["inventory"] = ["a rusted key", "a potion of healing"]
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": 1})
+	check(int(a["hp"]) == int(a["max_hp"]) and a["inventory"] == ["a rusted key"], "healing is capped at max HP; item by inventory index")
+	check(int(_last_event("healed")["amount"]) == 1, "the event reports HP actually regained")
+	# no-ops: nothing to drink, not hurt, a flavor item, bad indexes
+	var hash_before := GameState.state_hash()
+	a["hp"] = 3
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"]})
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": 0})
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": 7})
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": -1})
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": 0.5})
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": [1]})
+	check(int(a["hp"]) == 3 and a["inventory"] == ["a rusted key"], "no potion: nothing happens (only a log line)")
+	check(hash_before != GameState.state_hash(), "a refused use still says why in the log")
+	a["hp"] = int(a["max_hp"])
+	a["inventory"] = ["a potion of healing"]
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": "potion_of_healing"})
+	check(a["inventory"].size() == 1, "a hero at full HP keeps the potion; item by id")
+	# ownership: a peer can't make someone else's hero drink
+	a["hp"] = 2
+	GameState.handle_intent(2, {"type": "use_item", "actor": a["id"]})
+	check(int(a["hp"]) == 2 and a["inventory"].size() == 1, "a peer can't use an item for a hero it does not own")
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": "a potion of healing"})
+	check(int(a["hp"]) > 2 and a["inventory"].is_empty(), "item by name")
+	# giving a potion to a dying ally revives them; the ally must be next to you
+	a["inventory"] = ["a potion of healing"]
+	var dir := _place_next_to(a, b)
+	check(dir != Vector2i.ZERO, "found a tile next to the hero")
+	b["hp"] = 0
+	b["death_successes"] = 2
+	b["death_failures"] = 2
+	check(GameState.is_dying(b) and GameState.dying_ally_next_to(a["pos"]) == b["id"], "the UI finds the dying ally next to the hero")
+	GameState.handle_intent(1, {"type": "use_item", "actor": b["id"]})
+	check(int(b["hp"]) == 0 and GameState.potion_count(b) == 1, "a dying hero can't drink by themselves")
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "target": "h999"})
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "target": 5})
+	check(a["inventory"].size() == 1, "an unknown target is refused")
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "target": b["id"]})
+	check(int(b["hp"]) >= 4 and int(b["hp"]) <= 10 and not GameState.is_dying(b), "a potion given to a dying ally revives them")
+	check(int(b["death_successes"]) == 0 and int(b["death_failures"]) == 0 and not b["stable"], "being healed resets death saves")
+	check(a["inventory"].is_empty() and GameState.potion_count(b) == 1, "the giver's potion is used, the ally keeps theirs")
+	check(not _last_event("revived").is_empty() and _last_event("healed").get("by") == a["id"], "revived and healed events are emitted")
+	b["hp"] = 0
+	b["dead"] = true
+	a["inventory"] = ["a potion of healing"]
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "target": b["id"]})
+	check(int(b["hp"]) == 0 and a["inventory"].size() == 1, "a potion can't bring back the dead")
+	b["dead"] = false
+	b["pos"] = a["pos"] + dir * 3
+	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "target": b["id"]})
+	check(int(b["hp"]) == 0 and a["inventory"].size() == 1, "a potion can only be given to an ally next to you")
+
+	# combat: on your turn only, and it uses your action
+	GameState.new_game(1313, ["Cy", "Di"], 1)
+	var cy: Dictionary = GameState.players[GameState.player_order[0]]
+	var di: Dictionary = GameState.players[GameState.player_order[1]]
+	GameState.apply_gm_response({"narration": "", "actions": [{"type": "spawn_monster", "ability": "", "dc": 0, "monster": "zombie", "count": 1, "item": "", "reason": ""}]}, {"kind": "player_action", "text": "", "actor": cy["id"], "chain": 0})
+	check(GameState.mode == "combat", "a fight started")
+	var mid: String = GameState.monsters.keys()[0]
+	GameState.initiative = [cy["id"], di["id"], mid]
+	GameState.turn_index = 0
+	cy["has_action"] = true
+	cy["moves_left"] = 3
+	cy["hp"] = 2
+	di["hp"] = 2
+	GameState.handle_intent(1, {"type": "use_item", "actor": di["id"]})
+	check(int(di["hp"]) == 2 and GameState.potion_count(di) == 1, "in combat, not your turn: no potion")
+	GameState.handle_intent(1, {"type": "use_item", "actor": cy["id"]})
+	check(int(cy["hp"]) > 2 and not cy["has_action"] and GameState.potion_count(cy) == 0, "drinking in combat uses the action")
+	check(GameState.current_actor() == cy["id"], "with moves left, the turn goes on after drinking")
+	cy["inventory"] = ["a potion of healing"]
+	var hp_now := int(cy["hp"])
+	GameState.handle_intent(1, {"type": "use_item", "actor": cy["id"]})
+	check(int(cy["hp"]) == hp_now and GameState.potion_count(cy) == 1, "no second potion once the action is spent")
+	cy["has_action"] = true
+	cy["moves_left"] = 0
+	cy["hp"] = 2
+	GameState.handle_intent(1, {"type": "use_item", "actor": cy["id"]})
+	check(GameState.current_actor() != cy["id"], "with no moves and no action left, the turn ends")
+	check(_invariant_error().is_empty(), "invariants hold after potions (%s)" % _invariant_error())
+	# presentation hooks
+	var pr := Presenter.new()
+	pr.push({"seq": 1, "type": "spawned", "actor": "h1", "pos": Vector2i(2, 2)})
+	pr.push({"seq": 2, "type": "healed", "actor": "h1", "by": "h1", "item": "a potion of healing", "item_id": "potion_of_healing", "amount": 7, "rolled": 7, "hp": 9})
+	var tf := func() -> Dictionary: return {"h1": Vector2i(2, 2)}
+	for i in 10:
+		pr.advance(0.05, tf)
+	var texts: Array = pr.floaters.map(func(f): return f["text"])
+	check("+7" in texts, "a heal floats +7 over the hero (%s)" % str(texts))
+	check(AudioDirector.sound_for({"type": "healed", "item_id": "potion_of_healing"}, true) == ["healed_potion_of_healing", "healed"], "potion sound: item-specific first, then healed")
+	check(AudioDirector.sound_for({"type": "healed"}, true) == ["healed"], "heal sound without an item id")
+
+
+## Potions are inputs like any other: a game where heroes drink and share them replays exactly.
+func _test_potion_replay() -> void:
+	GameState.new_game(2468, ["Eve", "Fin"], 1)
+	var e: Dictionary = GameState.players[GameState.player_order[0]]
+	var f: Dictionary = GameState.players[GameState.player_order[1]]
+	# make the state reachable through inputs only: GM spawns, then the bots fight and drink
+	GameState.apply_gm_response({"narration": "", "actions": [{"type": "spawn_monster", "ability": "", "dc": 0, "monster": "orc", "count": 2, "item": "", "reason": ""}, {"type": "place_item", "ability": "", "dc": 0, "monster": "", "count": 0, "item": "a potion of healing", "reason": ""}]}, {"kind": "player_action", "text": "", "actor": e["id"], "chain": 0})
+	_bot_continue(250)
+	var used := 0
+	for ev in GameState.recent_events:
+		if ev["type"] == "healed":
+			used += 1
+	var drank := 0
+	for op in GameState.recording.get("inputs", []):
+		if op[0] == "intent" and str(op[2].get("type", "")) == "use_item":
+			drank += 1
+	check(drank > 0, "the bot used potions in a fight (%d use_item inputs, %d heals)" % [drank, used])
+	var final := GameState.state_hash()
+	var rec := GameState.recording.duplicate(true)
+	rec["final_hash"] = final
+	var r := Replay.run(rec)
+	check(r["error"] == "" and r["matches"], "a game with potions replays exactly (%s)" % r["error"])
+	check(GameState.potion_count(e) + GameState.potion_count(f) + drank >= 2, "potions are used up, not duplicated")
+
+
 # --- replay: same seed + same inputs = same game -------------------------------------
 
 func _test_replay_determinism() -> void:
@@ -621,8 +800,11 @@ func _bot_game(seed_value: int, steps: int) -> Dictionary:
 		var id := _bot_actor()
 		if id.is_empty():
 			break
-		var d := _bot_step(id)
-		if d == Vector2i.ZERO:
+		var potion := _bot_potion(id)
+		var d := Vector2i.ZERO if not potion.is_empty() else _bot_step(id)
+		if not potion.is_empty():
+			GameState.handle_intent(1, potion)
+		elif d == Vector2i.ZERO:
 			if GameState.mode != "combat":
 				break
 			GameState.handle_intent(1, {"type": "end_turn", "actor": id})
@@ -633,6 +815,20 @@ func _bot_game(seed_value: int, steps: int) -> Dictionary:
 			if not err.is_empty():
 				err = "step %d: %s" % [i, err]
 	return {"hash": _state_hash(), "rooms": GameState.dungeon.rooms.size(), "error": err}
+
+
+## A use_item intent when the bot should use a potion now (give it to a dying ally
+## next to it, or drink it below half HP), else {}.
+func _bot_potion(id: String) -> Dictionary:
+	var hero: Dictionary = GameState.players[id]
+	if GameState.potion_count(hero) == 0 or (GameState.mode == "combat" and not hero["has_action"]):
+		return {}
+	var ally := GameState.dying_ally_next_to(hero["pos"])
+	if not ally.is_empty():
+		return {"type": "use_item", "actor": id, "target": ally}
+	if int(hero["hp"]) * 2 < int(hero["max_hp"]):
+		return {"type": "use_item", "actor": id}
+	return {}
 
 
 func _bot_actor() -> String:
@@ -756,7 +952,7 @@ func _test_game_data() -> void:
 func _test_input_bindings() -> void:
 	var errs := InputBindings.apply(null)
 	check(errs.is_empty(), "default bindings load without errors %s" % str(errs))
-	for action in ["move_up", "move_down", "move_left", "move_right", "end_turn", "switch_hero", "talk", "cancel", "restart"]:
+	for action in ["move_up", "move_down", "move_left", "move_right", "end_turn", "switch_hero", "use_item", "talk", "cancel", "restart"]:
 		check(InputMap.has_action(action) and InputMap.action_get_events(action).size() >= 2, "%s has keyboard and controller bindings" % action)
 	var w := InputBindings.parse("key:W") as InputEventKey
 	check(w != null and w.physical_keycode == KEY_W and w.keycode == KEY_NONE, "letters bind by physical key")
@@ -774,6 +970,12 @@ func _test_input_bindings() -> void:
 	ev.physical_keycode = KEY_W
 	ev.pressed = true
 	check(ev.is_action_pressed("move_up"), "pressing W triggers move_up")
+	var q := InputEventKey.new()
+	q.keycode = KEY_Q
+	q.physical_keycode = KEY_Q
+	q.pressed = true
+	check(q.is_action_pressed("use_item"), "pressing Q triggers use_item")
+	check("Q: potion" in InputBindings.help_text(), "the help line names the potion key")
 	# the player's override replaces the defaults for that action only
 	var cfg := ConfigFile.new()
 	cfg.set_value("input", "end_turn", "key:Enter, joy_button:start")
@@ -1048,6 +1250,10 @@ func _bot_continue(steps: int) -> void:
 		var id := _bot_actor()
 		if id.is_empty():
 			return
+		var potion := _bot_potion(id)
+		if not potion.is_empty():
+			GameState.handle_intent(1, potion)
+			continue
 		var d := _bot_step(id)
 		if d == Vector2i.ZERO:
 			if GameState.mode != "combat":

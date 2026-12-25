@@ -378,6 +378,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Net.send_intent({"type": "end_turn", "actor": _acting_id()})
 	elif event.is_action_pressed("switch_hero"):
 		_cycle_hero()
+	elif event.is_action_pressed("use_item"):
+		_use_potion()
 	elif event.is_action_pressed("talk"):
 		input_line.grab_focus.call_deferred()   # deferred: the same key must not also submit the box
 	elif event.is_action_pressed("restart") and GameState.game_over and Net.is_authority():
@@ -431,6 +433,18 @@ func _acting_id() -> String:
 	return controlled_id
 
 
+## Drink the first potion, or give it to a dying ally standing next to the hero.
+func _use_potion() -> void:
+	var id := _acting_id()
+	if not GameState.players.has(id):
+		return
+	var intent := {"type": "use_item", "actor": id}
+	var ally := GameState.dying_ally_next_to(GameState.players[id]["pos"])
+	if not ally.is_empty():
+		intent["target"] = ally
+	Net.send_intent(intent)
+
+
 func _cycle_hero() -> void:
 	var mine: Array = GameState.player_order.filter(func(id): return int(GameState.players[id]["owner"]) == Net.local_peer_id())
 	if mine.is_empty():
@@ -459,7 +473,7 @@ func _on_state_changed() -> void:
 		var h: Dictionary = GameState.players[id]
 		var marker := ">" if id == _acting_id() else " "
 		var cond := GameState.hero_condition(h)
-		lines.append("%s %s  HP %d/%d  AC %d%s" % [marker, h["name"], h["hp"], h["max_hp"], h["ac"], "" if cond == "ok" else "  (" + cond + ")"])
+		lines.append("%s %s  HP %d/%d  AC %d  Potions %d%s" % [marker, h["name"], h["hp"], h["max_hp"], h["ac"], GameState.potion_count(h), "" if cond == "ok" else "  (" + cond + ")"])
 	var header := "Exploring" if GameState.mode == "explore" else "COMBAT, round %d" % GameState.round_num
 	var cur := GameState.current_actor()
 	if GameState.players.has(cur):
@@ -687,13 +701,23 @@ func _run_smoke() -> void:
 	provider_option.select(0)
 	_start_local()
 	var keys := {Vector2i.UP: KEY_W, Vector2i.DOWN: KEY_S, Vector2i.LEFT: KEY_A, Vector2i.RIGHT: KEY_D}
+	var potions_used := 0
 	for i in steps:
 		if GameState.game_over:
 			break
+		if _smoke_wants_potion():
+			var drinker := _acting_id()
+			var before := GameState.potion_count(GameState.players[drinker])
+			_smoke_press(KEY_Q)   # drink, through the real use_item binding
+			await get_tree().process_frame
+			if GameState.players.has(drinker) and GameState.potion_count(GameState.players[drinker]) < before:
+				potions_used += 1
+			continue
 		var d := _smoke_next_step()
 		_smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
 		await get_tree().process_frame
 		await get_tree().process_frame
+	print("SMOKE potions_used=%d" % potions_used)
 	await get_tree().create_timer(0.5).timeout
 	get_viewport().get_texture().get_image().save_png(shot)
 	if record != "":
@@ -714,6 +738,18 @@ func _smoke_press(key: Key) -> void:
 		ev.physical_keycode = key
 		ev.pressed = pressed
 		Input.parse_input_event(ev)
+
+
+## The acting hero carries a potion, may use it now, and is below half HP or next to
+## a dying ally (Q gives it to them then).
+func _smoke_wants_potion() -> bool:
+	var id := _acting_id()
+	if not GameState.players.has(id):
+		return false
+	var h: Dictionary = GameState.players[id]
+	var may_act: bool = GameState.mode != "combat" or (GameState.current_actor() == id and h["has_action"])
+	var needed: bool = int(h["hp"]) * 2 < int(h["max_hp"]) or not GameState.dying_ally_next_to(h["pos"]).is_empty()
+	return int(h["hp"]) > 0 and needed and GameState.potion_count(h) > 0 and may_act
 
 
 ## First step of a shortest path to a goal (a foe to hit in combat, else an unexplored
