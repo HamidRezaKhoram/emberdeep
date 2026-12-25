@@ -3,6 +3,7 @@
 | Command | What it checks | Time |
 |---|---|---|
 | `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, short rests, the playtest bot, worlds, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause/credits and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0), light, dice and narration, combat choices (range, Disadvantage, line of sight, Sacred Flame's save, opportunity attacks and Reactions, Disengage, Second Wind, potions as a bonus action, creatures shooting, replays and save migration), the Credits screen's attributions (and that docs/LEGAL.md, CREDITS.md and the README say the same), the long-session memory caps, character creation by hand (point-buy cost and limits, the array as a permutation, background increase rules, skill counts and lists, Versatile and Repeatable feats, Expertise, kits, 400 fuzzed hostile choices that always clamp to a valid hero, old choices unchanged, replays, saves, restarts and hellos with hand-picked heroes, the hero creator at every window size and UI scale and by keys alone), mouse play and the character sheet (the path preview never reveals unexplored squares or hidden creatures and respects the moves left; click-to-move sends exactly its steps and stops on each kind of change, as host and as client; real mouse events on every HUD block move nobody; the sheet's numbers match the rules for every class; Use sends the potion intent; the sheet fits every size and scale), XP and levels 1-5 and each level feature, controls and colour (the palette's hero colours and states at least 10 apart in CIEDE2000 under simulated protanopia, deuteranopia and tritanopia; button pictures for every binding and pad family; the rebinding model's bind, conflict, swap, clear, reset and settings.cfg round trip; the rebinding screen at every window size and UI scale and driven by pad events alone), and the dev mode (`test_dev.gd`: every dev op changes the state as it says, is recorded and replays to the same state hash; a peer other than 1 or debug off is refused with the state unchanged; jumps keep saves loadable; the gallery has a sample for every event type in EVENTS.md and the sound list every name `AudioDirector` asks for, every sfx file and CONTENT_PLAN's audio contract; the panel fits at four window sizes × UI scales 0.75–2.0 and works by pad and keys alone; the sandbox, autoplay and the background balance bot in the real main scene): ~3600 checks in one headless scene (`game/tests/test_main.gd`, which also runs `test_worlds.gd`, `test_ready.gd`, `test_mouse.gd`, `test_combat.gd` (an open "arena" hall far from the map to set up each rule), `test_levels.gd` (XP, levels 1-5 and each level feature, in the same arena), `test_chargen.gd`, `test_controls.gd`, `test_dev.gd`, `test_sound.gd` (sound names, the sound manifest, levels, credits, menu sounds, buses), `test_readability.gd` (the readable fight: `Rules.hit_chance()` against 200,000 seeded rolls per case within 0.5 %, the odds on screen, the dice roller's sums, Bloodied, the turn bar with 12 at four sizes x five UI scales, no HUD text under 12 px at 1280x800 or 9 px at scale 0.75, fast and instant enemy turns, the risky-move question, the real game by keys) and `test_gm.gd`: the GM's world memory, threat clock, retries and fallback against a fake HTTP server on 127.0.0.1, the first free port from 25231, and the GM eval on the offline storyteller) | ~15 s |
+| `tests/replay_fixtures.gd` (in `run-tests.sh`) | the rules regression: 22 recorded bot games (parties of 2-6, every class, levels 1-5, doors, traps, rests, every class feature) replay to the same state hash, the same events (without `seq`) and the same log text; [below](#rules-regression-fixtures) | ~1 s |
 | `scripts/gm-eval.sh` | the AI game master: 17 recorded fixtures through a provider (offline by default; `--provider=local` or `claude` with your server or key, skipped without), score table of hard and soft checks ([below](#game-master-eval)) | ~1 s offline |
 | `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
 | `scripts/smoke.sh` | a bot plays through real key events in a window; screenshot (`--mouse` as a third argument: it clicks instead) | ~30 s |
@@ -21,6 +22,26 @@
 All of them run in CI (`.github/workflows/ci.yml`); net-soak runs in its own job, and so does the
 long soak, on manual runs only (Actions > CI > Run workflow, `soak_minutes`, default 10). The test
 job runs a one-minute soak.
+
+## Rules regression fixtures
+
+`game/tests/replay_fixtures/` holds 22 replays of seeded bot games (`ReplayFixtures.GAMES` in
+`game/tests/replay_fixtures.gd`: parties of 2 to 6, every class, levels 1-5 set with dev-mode
+`set_level` inputs, the naive and the sensible bot, rests on and off). Each file is an ordinary
+replay plus the SHA-256 of every event the game emitted (each without its `seq`) and of every
+log line, and their counts. `run-tests.sh` replays them all: the final state hash, the event
+stream and the log text must match exactly. They were recorded on 0.7.0 before the rules moved
+into `scripts/core/resolve.gd` (0.8.0 T0), so they prove that refactors of the rules change
+nothing a player or a peer sees.
+
+A change that is *meant* to change games (a new rule, a balance or data change) fails them on
+purpose. Record them again and say so in the commit:
+
+    .tools/godot --headless --path game res://tests/record_fixtures.tscn            # record + verify
+    .tools/godot --headless --path game res://tests/record_fixtures.tscn -- --verify   # verify only
+
+A failure with "data changed since it was recorded" means a JSON file in `game/data/` changed;
+any other failure means the rules play differently.
 
 ## Game master eval
 

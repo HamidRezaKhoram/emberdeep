@@ -7,6 +7,7 @@
   "monster_at_ms": 0.01,
   "awareness_ms": 1.0,
   "fight_round_ms": 10.0,
+  "creature_turn_ms": 1.0,
   "hero_step_ms": 2.0,
   "search_ms": 2.0,
   "descend_ms": 20.0,

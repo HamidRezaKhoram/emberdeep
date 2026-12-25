@@ -40,6 +40,8 @@ var room_goal := 12            # stop once this many rooms past the entrance are
 var descend_after := 6         # rooms opened on a level before the party takes known stairs
 var search_rooms := true       # the best Perception searches each new room once
 var max_steps := 20000
+var start_level := 1           # > 1: every hero starts at this level (recorded dev-mode set_level inputs;
+                               # needs GameState.debug_enabled, as the replay fixtures use it)
 
 # one game's tallies, filled from GameState.game_event
 var _stats: Dictionary = {}
@@ -76,6 +78,9 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 	_stairs_off = false
 	GameState.game_event.connect(_on_event)
 	GameState.new_game(seed_value, names, 1, choices)
+	if start_level > 1 and GameState.debug_enabled:
+		for id in GameState.player_order.duplicate():
+			GameState.handle_intent(1, {"type": "debug", "op": "set_level", "actor": id, "level": start_level})
 	var idle := 0
 	for step in max_steps:
 		_stats["steps"] = step

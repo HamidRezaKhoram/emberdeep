@@ -99,6 +99,32 @@ func _ready() -> void:
 		rounds += 1
 	report("fight_round_ms", _ms(t) / maxi(rounds, 1), "%d monsters, %d rounds" % [GameState.initiative.size() - 1, rounds])
 
+	# creature turns in a close fight: 8 creatures around a sturdy hero shoot and strike
+	# (attack rolls, damage, Uncanny Dodge checks, the turn order): the rules' hot path
+	GameState.new_game(78, ["Di"], 1, [{"class": "rogue"}])
+	hid = GameState.player_order[0]
+	GameState.players[hid]["hp"] = 1000000
+	GameState.players[hid]["max_hp"] = 1000000
+	var arena_room: Dictionary = GameState.dungeon.rooms[0]
+	for k in 8:
+		GameState._spawn_monster("goblin" if k % 2 == 0 else "skeleton", arena_room, rng, true)
+	GameState._update_awareness()
+	var turns := 0
+	var blows := [0]
+	var count_blows := func(ev: Dictionary) -> void:
+		if str(ev["type"]) in ["attack", "ranged_attack"]:
+			blows[0] += 1
+	GameState.game_event.connect(count_blows)
+	t = Time.get_ticks_usec()
+	for k in 40:
+		if GameState.mode != "combat":
+			break
+		turns += GameState.initiative.size() - 1
+		GameState.handle_intent(1, {"type": "end_turn", "actor": hid})
+	var elapsed := _ms(t)
+	GameState.game_event.disconnect(count_blows)
+	report("creature_turn_ms", elapsed / maxi(turns, 1), "%d creature turns, %d creatures, %d attacks" % [turns, GameState.initiative.size() - 1, blows[0]])
+
 	# saves and network snapshots at the big size
 	GameState.new_game(4242, ["Ann", "Bob"], 1)
 	d = GameState.dungeon
