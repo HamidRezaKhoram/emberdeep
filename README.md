@@ -6,7 +6,7 @@ Rules follow the fifth-edition **SRD 5.2.1**. Play solo, hot-seat on one screen,
 friends over **LAN** (Steam lobbies planned). Built with **Godot 4.6**, with native executables for Linux, Windows and macOS.
 
 > Status: **0.8.0, playable with friends on a LAN** ([how](docs/PLAY_WITH_FRIENDS.md)). Still
-> bare: placeholder art, one pregenerated Fighter, 23 SRD monsters. See [docs/ROADMAP.md](docs/ROADMAP.md)
+> bare: placeholder art, four SRD classes and species to pick at the start, levels 1-5, SRD monsters. See [docs/ROADMAP.md](docs/ROADMAP.md)
 > and [CHANGELOG.md](CHANGELOG.md).
 >
 > **How the game plays right now** (the run, worlds, dungeon, heroes, combat, monsters, items,
