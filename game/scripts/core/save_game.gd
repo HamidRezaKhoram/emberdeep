@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 9
+const FORMAT := 10
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -125,7 +125,12 @@ static func load_slot(slot: String) -> Dictionary:
 ##   steady_aim; old heroes are level 1 with 0 XP and keep their numbers); 9 adds doors and
 ##   dungeon levels (generator v2: `level`, `legacy_openings`, `doors`, `searched`, `hinted`,
 ##   `gm_doors`): an older save is on the first level and its doors so far stay plain (v1
-##   rooms), so its map rebuilds tile for tile; doors opened after it are v2 doors
+##   rooms), so its map rebuilds tile for tile; doors opened after it are v2 doors; 10
+##   (0.8.0 T3) adds creature traits and class features: `traits_seen` (what the party has
+##   seen creatures do: none in an older save) and the traits' and features' keys on heroes
+##   and creatures (`vex`, `help_check`, `helped`, `sapped`, `slowed`, `surprised`,
+##   `turned_by`, `grappling`, `stench_safe`; all optional, absent until used), and the
+##   heroes' `choice` may carry `style` and `order` (absent: the class's default)
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -208,6 +213,14 @@ static func _migrate(data: Dictionary) -> Dictionary:
 					if int(data.get("generator_version", -1)) == 1:
 						data["generator_version"] = 2
 				data["format"] = 9
+			9:
+				# Creature traits and class features (0.8.0 T3): nothing seen yet; every new key on a
+				# hero or creature is optional, and a Fighter or Cleric without a chosen Fighting Style
+				# or Divine Order plays its class's default (Defense: the AC it was built with).
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY and not state.has("traits_seen"):
+					state["traits_seen"] = {}
+				data["format"] = 10
 			_:
 				break
 	return data

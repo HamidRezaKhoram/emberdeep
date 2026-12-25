@@ -748,8 +748,8 @@ static func _test_v1_save_migration(t: Node) -> void:
 	var pristine: Dictionary = state.duplicate(true)   # check() migrates in place
 	var old := {"format": 7, "generator_version": 1, "data_fingerprint": GameData.fingerprint, "state": state}
 	var checked := SaveGame.check(old)
-	t.check(checked["error"] == "" and int(checked["data"]["format"]) == 9 and int(checked["data"]["generator_version"]) == 2,
-		"a format-7, generator-v1 save migrates to format 9 and generator v2 (%s)" % checked["error"])
+	t.check(checked["error"] == "" and int(checked["data"]["format"]) == SaveGame.FORMAT and int(checked["data"]["generator_version"]) == 2,
+		"a format-7, generator-v1 save migrates to the current format and generator v2 (%s)" % checked["error"])
 	var migrated_heroes: Dictionary = checked["data"]["state"]["players"] if checked["error"] == "" else {}
 	t.check(not migrated_heroes.is_empty() and migrated_heroes.values().all(func(hh): return hh.has("xp") and hh.has("action_surge") and hh.has("attacks_left")),
 		"the 7 -> 8 step on the way gives its heroes levels (xp, feature uses, turn keys)")
@@ -777,8 +777,8 @@ static func _test_v1_save_migration(t: Node) -> void:
 		Character.upgrade_hero_levels(lv_state["players"][id])
 	var lv := SaveGame.check({"format": 8, "generator_version": 1, "data_fingerprint": GameData.fingerprint, "state": lv_state})
 	var lv_err: String = GameState.load_save(lv["data"]["state"]) if lv["error"] == "" else str(lv["error"])
-	t.check(lv["error"] == "" and int(lv["data"]["format"]) == 9 and int(lv["data"]["generator_version"]) == 2 and lv_err == ""
-			and GameState.dungeon.legacy_openings == 6, "a format-8, generator-v1 save (levels, no doors) migrates to format 9 and loads (%s)" % lv_err)
+	t.check(lv["error"] == "" and int(lv["data"]["format"]) == SaveGame.FORMAT and int(lv["data"]["generator_version"]) == 2 and lv_err == ""
+			and GameState.dungeon.legacy_openings == 6, "a format-8, generator-v1 save (levels, no doors) migrates to the current format and loads (%s)" % lv_err)
 	var refused := SaveGame.check({"format": 9, "generator_version": 1, "data_fingerprint": GameData.fingerprint, "state": pristine.duplicate(true)})
 	t.check(refused["error"] != "", "a format-9 save claiming generator v1 is refused")
 
