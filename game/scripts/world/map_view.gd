@@ -4,8 +4,13 @@ extends Node2D
 ## file at a time. Layers, bottom to top:
 ## - tiles: a TileMapLayer. Only the tiles a door opening changed (and their neighbours,
 ##   for wall autotiling) are repainted, so the cost doesn't grow with the map.
-## - tokens: heroes, monsters, items and effects, redrawn every frame only while the
-##   Presenter is animating, and only those inside the camera's view.
+## - tokens: heroes, monsters and items, redrawn every frame only while the Presenter is
+##   animating, and only those inside the camera's view.
+## - light: LightOverlay shades what the party sees now (lit, warm near a hero), what it
+##   remembers (dim, cold) and what it hasn't explored (dark); torches glow on the heroes.
+##   Creatures that are awake and out of sight are not drawn (sleeping ones stay where
+##   they were seen, dimmed).
+## - effects: floating numbers and rings, above the shading so they always read.
 ## Positions come from the Presenter (animated), not straight from GameState.
 
 const TILE := 32
@@ -47,8 +52,17 @@ var hud_width := 420:
 		if camera:
 			camera.offset = Vector2(v / 2.0, 0)
 
+## Calmer feedback: no screen shake, no token nudges, steady torches (settings: ui.reduce_motion).
+var reduce_motion := false:
+	set(v):
+		reduce_motion = v
+		presenter.reduce_motion = v
+		light.reduce_motion = v
+
 var tile_layer := TileMapLayer.new()
+var light := LightOverlay.new()
 var _tokens := _TokenLayer.new()
+var _effects := _EffectsLayer.new()
 var _sources: Dictionary = {}    # Texture2D instance id -> TileSet source id
 var _fallbacks: Dictionary = {}  # Tile -> generated flat-color texture
 var _drawn_dungeon: DungeonGenerator
@@ -58,8 +72,12 @@ var _clock := 0.0
 func _ready() -> void:
 	_reset_tileset()
 	_tokens.view = self
+	_effects.view = self
+	_effects.light_mask = 0   # numbers and rings are not lit by the torches
 	add_child(tile_layer)
 	add_child(_tokens)
+	add_child(light)
+	add_child(_effects)
 	camera = Camera2D.new()
 	camera.offset = Vector2(hud_width / 2.0, 0)
 	add_child(camera)
@@ -70,8 +88,10 @@ func _ready() -> void:
 ## Call when GameState changed: redraws what depends on it.
 func refresh() -> void:
 	presenter.mark_stale()
+	light.mark_dirty()
 	_update_tiles()
 	_tokens.queue_redraw()
+	_effects.queue_redraw()
 
 
 ## Forgets every loaded file and redraws (debug F8: see new or edited art at once).
@@ -88,6 +108,8 @@ func _process(delta: float) -> void:
 	presenter.advance(delta, _truth)
 	if was_animating or presenter.animating():
 		_tokens.queue_redraw()
+		_effects.queue_redraw()
+	update_light(delta)
 	if GameState.players.has(focus_id):
 		var at = presenter.position_of(focus_id, GameState.players[focus_id]["pos"])
 		if at != null:
@@ -99,6 +121,27 @@ func _process(delta: float) -> void:
 		camera.offset = base + Vector2(sin(_clock * 93.0), cos(_clock * 71.0)) * presenter.shake * 24.0
 	else:
 		camera.offset = base
+
+
+## Shades the map for what the heroes see now (cheap unless a hero changed tile, the map
+## changed or the camera crossed a tile).
+func update_light(delta: float = 0.0) -> void:
+	if GameState.dungeon == null:
+		return
+	var lights := {}
+	for id in GameState.player_order:
+		var h: Dictionary = GameState.players[id]
+		if h.get("dead", false):
+			continue
+		var at = presenter.position_of(id, h["pos"])
+		if at != null:
+			lights[id] = at
+	light.update(GameState.dungeon, lights, visible_tiles(), GameData.balance.sight_tiles, delta)
+
+
+## A creature on p is drawn: it stands where the party sees, or it sleeps where it was seen.
+func shows_creature(p: Vector2i, awake: bool) -> bool:
+	return light.seen.has(p) or (not awake and GameState.dungeon != null and GameState.dungeon.revealed.has(p))
 
 
 func _truth() -> Dictionary:
@@ -292,27 +335,24 @@ class _TokenLayer:
 			if not area.has_point(m["pos"]):
 				continue
 			var at = pr.position_of(id, m["pos"])
-			if at != null:
+			if at != null and view.shows_creature(Vector2i(Vector2(at).round()), m.get("awake", true)):
 				_draw_monster(at, id, str(m["key"]), str(m["name"]), m.get("awake", true), pr.flashes.has(id), id == active, 1.0, font)
 		for id in pr.ghosts:
 			var g: Dictionary = pr.ghosts[id]
-			_draw_monster(pr.visual.get(id, Vector2(g["pos"])), id, str(g.get("key", "")), str(g["name"]), true, false, false, float(g["alpha"]), font)
+			var gat: Vector2 = pr.visual.get(id, Vector2(g["pos"]))
+			if view.shows_creature(Vector2i(gat.round()), true):
+				_draw_monster(gat, id, str(g.get("key", "")), str(g["name"]), true, false, false, float(g["alpha"]), font)
 		for id in GameState.player_order:
 			var h: Dictionary = GameState.players[id]
 			var at = pr.position_of(id, h["pos"])
 			if at == null:
 				continue
-			_draw_hero(at, id, h, pr.flashes.has(id), id == active, font)
-		for f in pr.floaters:
-			var rise := (Presenter.FLOATER_SECONDS - float(f["t"])) * 18.0 + int(f.get("stack", 0)) * 14.0
-			var col: Color = f["color"]
-			col.a = clampf(float(f["t"]) / 0.3, 0.0, 1.0)
-			draw_string(font, Vector2(f["pos"]) * TILE + Vector2(-TILE, -4 - rise), str(f["text"]), HORIZONTAL_ALIGNMENT_CENTER, TILE * 3, 15, col)
+			_draw_hero(at, id, h, pr.flashes.has(id), pr.flash_colors.get(id, Color()), id == active, font)
 
 	func _draw_sprite(tex: Texture2D, at: Vector2, modulate_color: Color) -> void:
 		draw_texture_rect(tex, Rect2(at * TILE, Vector2(TILE, TILE)), false, modulate_color)
 
-	func _draw_hero(at: Vector2, id: String, h: Dictionary, flash: bool, active: bool, font: Font) -> void:
+	func _draw_hero(at: Vector2, id: String, h: Dictionary, flash: bool, flash_color: Color, active: bool, font: Font) -> void:
 		var c: Color = HERO_COLORS[int(h["color"]) % HERO_COLORS.size()]
 		var dead: bool = h.get("dead", false)
 		var down := int(h["hp"]) <= 0
@@ -325,7 +365,7 @@ class _TokenLayer:
 			elif down:
 				mod = mod.darkened(0.6)
 			if flash:
-				mod = FLASH_HERO
+				mod = FLASH_HERO if flash_color.a == 0.0 else flash_color * 1.6
 			_draw_sprite(sprite[0], at, mod)
 		else:
 			if dead:
@@ -333,7 +373,7 @@ class _TokenLayer:
 			elif down:
 				c = c.darkened(0.6)
 			if flash:
-				c = Color("ff5040")
+				c = Color("ff5040") if flash_color.a == 0.0 else flash_color
 			draw_circle(center, TILE * 0.4, c)
 			draw_string(font, at * TILE + Vector2(0, TILE - 9), str(h["name"]).left(1), HORIZONTAL_ALIGNMENT_CENTER, TILE, 16, Color.BLACK)
 		if active:
@@ -359,3 +399,29 @@ class _TokenLayer:
 			draw_string(font, at * TILE + Vector2(0, TILE - 9), name.left(1), HORIZONTAL_ALIGNMENT_CENTER, TILE, 16, Color(1, 1, 1, alpha))
 		if active:
 			draw_rect(Rect2(at * TILE, Vector2(TILE, TILE)).grow(-1), Color.YELLOW, false, 2.0)
+
+
+## Floating numbers and rings, drawn above the light overlay so they always read.
+class _EffectsLayer:
+	extends Node2D
+	var view
+
+	func _draw() -> void:
+		var pr: Presenter = view.presenter
+		var font := ThemeDB.fallback_font
+		var half := Vector2(TILE, TILE) / 2
+		for r in pr.rings:
+			var k := 1.0 - float(r["t"]) / float(r["dur"])
+			var radius := lerpf(float(r["from"]), float(r["to"]), 1.0 - (1.0 - k) * (1.0 - k)) * TILE
+			var col: Color = r["color"]
+			col.a = 1.0 - k
+			draw_arc(Vector2(r["pos"]) * TILE + half, radius, 0, TAU, 32, col, float(r["width"]), true)
+		for f in pr.floaters:
+			var rise := (float(f["dur"]) - float(f["t"])) * 18.0 + int(f.get("stack", 0)) * 14.0
+			var col: Color = f["color"]
+			col.a = clampf(float(f["t"]) / 0.3, 0.0, 1.0)
+			var size := int(f.get("size", 15))
+			var pos := Vector2(f["pos"]) * TILE + Vector2(-TILE * 2, -4 - rise)
+			# a dark outline so numbers read on lit and dark tiles alike
+			draw_string_outline(font, pos, str(f["text"]), HORIZONTAL_ALIGNMENT_CENTER, TILE * 5, size, 4, Color(0.05, 0.03, 0.04, col.a * 0.85))
+			draw_string(font, pos, str(f["text"]), HORIZONTAL_ALIGNMENT_CENTER, TILE * 5, size, col)

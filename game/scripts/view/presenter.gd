@@ -15,6 +15,9 @@ extends RefCounted
 
 ## An event finished playing (sound, rumble and UI hang off this, in sync with the picture).
 signal played(ev: Dictionary)
+## An event starts playing (the dice roller starts tumbling here, so it lands as the
+## result shows).
+signal began(ev: Dictionary)
 
 ## Seconds each event type holds the queue. Types not listed play instantly.
 const DURATIONS := {
@@ -27,23 +30,41 @@ const DURATIONS := {
 	"lost_track": 0.1,
 	"death_save": 0.25,
 	"healed": 0.2,
+	"door_open": 0.15,
+	"turn_start": 0.08,
 }
 const CATCH_UP_AFTER := 6
 const FLOATER_SECONDS := 0.9
+const TITLE_SECONDS := 1.8    # a room's name over its door
+const RING_SECONDS := 0.45
+## Feedback colors (warm lamplight palette, docs/DESIGN_NOTES.md).
+const HIT_COLOR := Color("ff6b5a")
+const CRIT_COLOR := Color("ffd166")
+const MISS_COLOR := Color("b8b8c8")
+const HEAL_COLOR := Color("7be08a")
+const DOOR_COLOR := Color("f0c27a")
+const TURN_COLOR := Color("ffe9a8")
 
 var queue: Array = []
 ## actor id -> Vector2 in tile units (fractional while moving)
 var visual: Dictionary = {}
 ## actor id -> seconds of hit flash left
 var flashes: Dictionary = {}
-## [{pos: Vector2 (tiles), text, color: Color, t: seconds left}]
+## [{pos: Vector2 (tiles), text, color: Color, t: seconds left, dur, size?: font px}]
 var floaters: Array = []
 ## dead monster id -> {pos: Vector2i, name, key, alpha}: drawn until its death has played
 var ghosts: Dictionary = {}
 ## actor id -> Vector2 extra offset in tiles (attack lunge)
 var offsets: Dictionary = {}
+## [{pos: Vector2 (tiles), color, t: seconds left, dur, from, to: radius in tiles, width}]
+## expanding rings: impacts, crits, heals, doors, turn starts
+var rings: Array = []
+## actor id -> Color of its current flash (absent: the default hit flash)
+var flash_colors: Dictionary = {}
 ## camera shake left, seconds
 var shake := 0.0
+## No screen shake or token nudges and no expanding rings (settings: ui.reduce_motion).
+var reduce_motion := false
 ## 1 = normal; debug slow motion sets 0.25 to inspect animations
 var time_scale := 1.0
 
@@ -77,6 +98,8 @@ func clear() -> void:
 	floaters.clear()
 	ghosts.clear()
 	offsets.clear()
+	rings.clear()
+	flash_colors.clear()
 	_current = {}
 	shake = 0.0
 
@@ -87,7 +110,18 @@ func busy() -> bool:
 
 ## Something is still moving on screen (redraw every frame while true).
 func animating() -> bool:
-	return busy() or not floaters.is_empty() or not flashes.is_empty() or shake > 0.0
+	return busy() or not floaters.is_empty() or not flashes.is_empty() or not rings.is_empty() or shake > 0.0
+
+
+## How much faster than normal playback runs right now (1 = normal; more while a backlog
+## catches up). Widgets that animate beside the queue (dice) shorten by this.
+func speed() -> float:
+	return 1.0 + maxf(0.0, float(queue.size() - CATCH_UP_AFTER)) * 0.5
+
+
+## A backlog is being caught up: side animations should land at once.
+func catching_up() -> bool:
+	return queue.size() > CATCH_UP_AFTER
 
 
 ## Advances playback. `truth` returns {actor id: Vector2i}, where every token really
@@ -95,14 +129,14 @@ func animating() -> bool:
 func advance(delta: float, truth: Callable) -> void:
 	delta *= time_scale
 	_tick_effects(delta)
-	var speed := 1.0 + maxf(0.0, float(queue.size() - CATCH_UP_AFTER)) * 0.5
-	var budget := delta * speed
+	var budget := delta * speed()
 	while true:
 		if _current.is_empty():
 			if queue.is_empty():
 				_reconcile(truth)
 				return
 			_begin(queue.pop_front())
+			began.emit(_current)
 		var step := minf(budget, _dur - _t)
 		_t += step
 		budget -= step
@@ -150,6 +184,10 @@ func _animate(ev: Dictionary, k: float) -> void:
 			if visual.has(ev["attacker"]) and visual.has(ev["target"]):
 				var dir: Vector2 = (visual[ev["target"]] - visual[ev["attacker"]]).normalized()
 				offsets[ev["attacker"]] = dir * 0.3 * sin(k * PI)   # lunge and return
+				if not reduce_motion and k > 0.45:
+					# the target reacts as the blow lands: knocked back on a hit, sidesteps a miss
+					var r := sin((k - 0.45) / 0.55 * PI)
+					offsets[ev["target"]] = (dir * 0.14 if ev["hit"] else Vector2(-dir.y, dir.x) * 0.2) * r
 		"monster_die":
 			if ghosts.has(ev["actor"]):
 				ghosts[ev["actor"]]["alpha"] = 1.0 - k
@@ -161,15 +199,23 @@ func _finish(ev: Dictionary) -> void:
 			visual[ev["actor"]] = Vector2(ev["to"])
 		"attack":
 			offsets.erase(ev["attacker"])
-			var at: Vector2 = visual.get(ev["target"], Vector2.ZERO)
+			offsets.erase(ev["target"])
+			if not visual.has(ev["target"]):
+				return
+			var at: Vector2 = visual[ev["target"]]
 			if ev["hit"]:
 				flashes[ev["target"]] = 0.25
+				flash_colors.erase(ev["target"])
 				var text := ("CRIT %d" if ev["crit"] else "%d") % int(ev["damage"])
-				_float({"pos": at, "text": text, "color": Color("ff6b5a") if ev["crit"] else Color("ffd0c8"), "t": FLOATER_SECONDS})
+				_float({"pos": at, "text": text, "color": HIT_COLOR if ev["crit"] else Color("ffd0c8"), "t": FLOATER_SECONDS, "size": 20 if ev["crit"] else 15})
 				if ev["crit"]:
-					shake = 0.18
+					_ring(at, CRIT_COLOR, 0.3, 1.4, 3.0)
+					if not reduce_motion:
+						shake = 0.18
+				else:
+					_ring(at, HIT_COLOR, 0.2, 0.75, 2.0)
 			else:
-				_float({"pos": at, "text": "miss", "color": Color("b8b8c8"), "t": FLOATER_SECONDS})
+				_float({"pos": at, "text": "miss", "color": MISS_COLOR, "t": FLOATER_SECONDS})
 		"monster_die":
 			ghosts.erase(ev["actor"])
 			visual.erase(ev["actor"])
@@ -183,18 +229,41 @@ func _finish(ev: Dictionary) -> void:
 			flashes[ev["actor"]] = 0.35
 		"healed":
 			if visual.has(ev["actor"]):
-				_float({"pos": visual[ev["actor"]], "text": "+%d" % int(ev["amount"]), "color": Color("7be08a"), "t": FLOATER_SECONDS})
+				flashes[ev["actor"]] = 0.35
+				flash_colors[ev["actor"]] = HEAL_COLOR
+				_ring(visual[ev["actor"]], HEAL_COLOR, 0.5, 0.9, 2.0)
+				_float({"pos": visual[ev["actor"]], "text": "+%d" % int(ev["amount"]), "color": HEAL_COLOR, "t": FLOATER_SECONDS})
+		"door_open":
+			var door := Vector2(ev["pos"])
+			_ring(door, DOOR_COLOR, 0.2, 1.8, 2.0)
+			var room_name := str(ev.get("kind", "")).capitalize()
+			if room_name != "":
+				_float({"pos": door, "text": room_name, "color": DOOR_COLOR, "t": TITLE_SECONDS, "size": 17})
+		"door_blocked":
+			_ring(Vector2(ev["pos"]), MISS_COLOR, 0.2, 1.0, 2.0)
+			_float({"pos": Vector2(ev["pos"]), "text": "blocked", "color": MISS_COLOR, "t": FLOATER_SECONDS})
+		"turn_start":
+			if visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], TURN_COLOR, 0.9, 0.5, 2.0)
 		"death_save":
 			if visual.has(ev["actor"]):
 				_float({"pos": visual[ev["actor"]], "text": "save %d" % int(ev["natural"]), "color": Color("9be07a") if ev["success"] else Color("ff9f8a"), "t": FLOATER_SECONDS})
 
 
+## Adds a ring around a tile, growing from `from` to `to` tiles across (or, with reduce
+## motion, fading in place at its final size).
+func _ring(at: Vector2, color: Color, from: float, to: float, width: float) -> void:
+	var r0 := to if reduce_motion else from
+	rings.append({"pos": at, "color": color, "t": RING_SECONDS, "dur": RING_SECONDS, "from": r0, "to": to, "width": width})
+
+
 ## Adds a floating label; labels on the same tile stack upward instead of overlapping.
 func _float(f: Dictionary) -> void:
+	f["dur"] = f["t"]
 	var stack := 0
 	for other in floaters:
 		if Vector2(other["pos"]).distance_to(Vector2(f["pos"])) < 0.5:
-			stack += 1
+			stack += 1 + int(int(other.get("size", 15)) > 15)   # a big label takes two slots
 	f["stack"] = stack
 	floaters.append(f)
 
@@ -204,6 +273,10 @@ func _tick_effects(delta: float) -> void:
 		flashes[id] -= delta
 		if flashes[id] <= 0.0:
 			flashes.erase(id)
+			flash_colors.erase(id)
+	for r in rings:
+		r["t"] -= delta
+	rings = rings.filter(func(r): return r["t"] > 0.0)
 	for f in floaters:
 		f["t"] -= delta
 	floaters = floaters.filter(func(f): return f["t"] > 0.0)

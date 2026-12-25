@@ -32,7 +32,7 @@ var party_scroll: ScrollContainer
 var party_box: VBoxContainer
 var host_label: Label
 var status_label: Label      # the HUD as plain text (hidden): bots and tests read it
-var log_label: RichTextLabel
+var log_label: NarrationLog
 var input_line: LineEdit
 var help_label: Label
 var banner_holder: MarginContainer
@@ -80,7 +80,7 @@ func _build_side() -> void:
 	status_label.visible = false
 	box.add_child(status_label)
 	box.add_child(HSeparator.new())
-	log_label = RichTextLabel.new()
+	log_label = NarrationLog.new()
 	log_label.bbcode_enabled = true
 	log_label.scroll_following = true
 	log_label.focus_mode = Control.FOCUS_NONE

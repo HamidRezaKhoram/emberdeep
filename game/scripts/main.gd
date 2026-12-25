@@ -55,7 +55,7 @@ var continue_button: Button
 # HUD widgets (inside the Hud)
 var hud: Hud
 var status_label: Label    # the HUD's text form (hidden); NETHUD prints its first line
-var log_label: RichTextLabel
+var log_label: NarrationLog
 var input_line: LineEdit
 var help_label: Label
 
@@ -73,12 +73,15 @@ func _ready() -> void:
 	add_child(audio)
 	audio.apply_volumes(cfg)
 	map_view.presenter.played.connect(audio.on_played)
+	map_view.presenter.began.connect(audio.on_began)
+	map_view.reduce_motion = Settings.reduce_motion(cfg)
 	GameState.log_added.connect(audio.on_log)
 	var ui := CanvasLayer.new()
 	add_child(ui)
 	_build_menu(ui)
 	_build_hud(ui)
 	_build_overlays(ui)
+	DiceRoller.create(ui, map_view.presenter, cfg)
 	_apply_ui_scale()
 	GameState.log_added.connect(_on_log)
 	GameState.changed.connect(_on_state_changed)
@@ -423,6 +426,7 @@ func _build_hud(ui: CanvasLayer) -> void:
 	ui.add_child(hud)
 	status_label = hud.status_label
 	log_label = hud.log_label
+	log_label.reduce_motion = Settings.reduce_motion(cfg)
 	input_line = hud.input_line
 	input_line.text_submitted.connect(_on_say)
 	# Godot 4.4+: Esc stops editing but keeps the focus, which would swallow every game
@@ -700,13 +704,7 @@ func _hosting_line() -> String:
 
 
 func _on_log(entry: Dictionary) -> void:
-	var text := str(entry["text"]).replace("[", "[lb]")
-	match str(entry["kind"]):
-		"gm": log_label.append_text("[color=#f0d9a0][i]%s[/i][/color]\n\n" % text)
-		"player": log_label.append_text("[color=#8fd3ff]%s[/color]\n" % text)
-		"roll": log_label.append_text("[color=#9be07a]%s[/color]\n" % text)
-		"combat": log_label.append_text("[color=#ff9f8a]%s[/color]\n" % text)
-		_: log_label.append_text("[color=#a9a3b3]%s[/color]\n" % text)
+	log_label.add_entry(entry)
 
 
 ## `-- --play [--seed=N] [--heroes=N]`: skip the menu, straight into a local game.
