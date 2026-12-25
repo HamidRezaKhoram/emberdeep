@@ -39,6 +39,23 @@ A saga told in a firelit hall: grim, plain-spoken, proud, with dry humour. Fate 
 | `skeleton` | drowned thane | Warriors of the drowned kings, still in their mail, still keeping their lord's door. | to hold the door as they swore |
 | `zombie` | howe-dweller | The barrow's dead, swollen with greed, strong as bulls and heavy as stone. | to keep their gold and crush anyone who touches it |
 | `wolf` | mere-wolf | Lean grey wolves from the wolf-haunted slopes above the mere. | to circle, harry, and pull down the straggler |
+| `kobold_warrior` | tide-imp | Small scaled things from the mere's edge that come up the stair in packs, quarrelling over copper. | to steal from the hoard and blame each other |
+| `stirge` | mere-gnat | Thumb-sized gnats from the reeds, drawn to warm blood and firelight. | to drink, and fly back to the reeds |
+| `cultist` | mere-sworn | Men of the coast who swore to the thing in the mere for gold, and wear its weed in their hair. | to feed the mere, and be paid for it |
+| `bandit` | outlaw | Outlaws of the coast, hiding in the howes with stolen cattle and no hope of a pardon. | loot, and a way home with their honour |
+| `giant_centipede` | sea-crawler | Long many-legged crawlers from the wet rocks under the hall, red as rust. | to sting and drag its prey into a crevice |
+| `giant_bat` | barrow-bat | Bats as big as ravens that roost in the howes and hate the firelight. | to put out the torches |
+| `grimlock` | dark-dweller | Pale, eyeless kin of the mere-walkers who live in the drowned halls and hunt by smell. | to find the warm ones and take one home |
+| `hobgoblin_warrior` | sea-raider | Raiders off the long ships who serve the mere for plunder, disciplined and shield to shield. | to make a shield-wall and take the hall |
+| `shadow` | night-dread | A grey fear that walks out of the dark and leans on a sleeper until they wake old. | to make the brave afraid of the dark |
+| `gray_ooze` | mere-slime | Grey ooze from the bottom of the mere that eats iron and leaves swords as stumps. | to eat the blade |
+| `darkmantle` | cave-cloak | A thing like a wet black cloak that hangs in the sea-caves and drops on travellers. | to smother the light and whoever holds it |
+| `ghoul` | corpse-eater | Dead men who fed on their shipmates in a bad winter and never stopped. | to eat, and to share the meal |
+| `giant_spider` | net-weaver | A spider as big as a boat that hangs nets of grey silk across the sea-caves. | to catch whatever the tide brings |
+| `animated_armor` | oath-mail | A mail shirt a jarl gave to a man who broke his oath; it still wants to fight for its lord. | to keep the oath its wearer broke |
+| `bugbear_warrior` | bench-snatcher | A hairy, silent thing that takes sleepers from the benches and carries them down to the mere. | to snatch one and run |
+| `ghast` | howe-king | A dead chieftain who sits in his barrow among horse bones and leads the hungry dead. | to keep his gold and add the living to his court |
+| `gelatinous_cube` | drowned jelly | A clear cold mass from the mere's floor, full of rings, bones and old coins. | to roll on and keep what it swallows |
 | `ogre` | mere-walker | One of the kin of the thing that raids the hall: huge, wet, and filled with hate for song and laughter. | to silence the hall above, and anyone who brings its warmth below |
 
 Later, if these stat blocks are added: Wight as a barrow-king who commands the drowned thanes; Reef Shark as something in the flooded passages; Troll as the mere-walkers' mother (check each against the SRD 5.2.1 first).

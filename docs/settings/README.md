@@ -40,7 +40,7 @@ File: `game/data/settings/<id>.json`. `<id>` is lowercase with underscores and m
 | `gm_tone` | string | tone guidance for the GM, to append to `gm_system.md` (see below) |
 | `sources` | object[] | `{title, author, url, license, used}`: what was taken from each source |
 | `room_kinds` | object[] | one entry per engine room kind: `{kind, name, lines}` |
-| `monster_flavor` | object | keyed by monster `key` from `game/data/srd/monsters.json`: `{name, description, instinct, voice}`. Monsters it leaves out keep their SRD name and the default want in `data/rules/instincts.json` |
+| `monster_flavor` | object | keyed by monster `key` from `game/data/srd/monsters.json`: `{name, description, instinct, voice}`. Monsters it leaves out keep their SRD name and the default want in `data/rules/instincts.json`; the shipped settings name all of them (a test checks) |
 | `monster_wishlist` | object[] | `{srd_name, as, note}`: SRD 5.2.1 creatures this setting would use if their stat blocks are added |
 | `items` | string[] | flavor item names, lowercase with an article ("a dented gold cup") |
 | `potion_name` | string | how this world names the Potion of Healing (display only) |

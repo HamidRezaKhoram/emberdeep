@@ -142,19 +142,116 @@
       "instinct": "to hunt whatever its master points at, and play with it first",
       "voice": "a wet, delighted bark"
     },
+    "kobold_warrior": {
+      "name": "goblin scamp",
+      "description": "Young goblins in their first boots, sent ahead in gangs to steal pasties and lamps.",
+      "instinct": "to steal something and boast about it",
+      "voice": "giggling insults"
+    },
+    "stirge": {
+      "name": "lamp-gnat",
+      "description": "Fat gnats that crowd around lamps and drink from the hand that holds one.",
+      "instinct": "a drink of blood near a light",
+      "voice": "a buzz that rises and falls"
+    },
+    "cultist": {
+      "name": "goblin courtier",
+      "description": "Miners who took goblin gold and now serve the goblin court in borrowed finery.",
+      "instinct": "to please the goblin king and get more gold",
+      "voice": "nervous flattery"
+    },
+    "bandit": {
+      "name": "claim-jumper",
+      "description": "Rough miners who dig where they shouldn't and rob whoever comes looking.",
+      "instinct": "to keep their stolen seam",
+      "voice": "gruff, and quick to bargain"
+    },
+    "giant_centipede": {
+      "name": "tunnel-crawler",
+      "description": "One of the goblins' pets: long, red and fond of boots.",
+      "instinct": "to chew boots, with the feet still in them",
+      "voice": "a clatter of legs"
+    },
+    "giant_bat": {
+      "name": "gallery bat",
+      "description": "Great bats that roost in the old galleries and go for lamps.",
+      "instinct": "to swoop on the light",
+      "voice": "squeaks and a flurry"
+    },
+    "grimlock": {
+      "name": "deep goblin",
+      "description": "Goblins from the deepest workings, so long in the dark they have no eyes, only ears.",
+      "instinct": "to listen, and pounce on the loudest",
+      "voice": "snuffling and sharp clicks"
+    },
+    "hobgoblin_warrior": {
+      "name": "goblin guardsman",
+      "description": "Tall goblins of the king's guard in rusty helmets, very serious about their drill.",
+      "instinct": "to march, to guard, and never be laughed at",
+      "voice": "barked orders, then a sulk"
+    },
+    "shadow": {
+      "name": "miner's shadow",
+      "description": "The shadow of a miner lost in a fall, still looking for its owner.",
+      "instinct": "to steal a living shadow",
+      "voice": "the scrape of a pick far off"
+    },
+    "gray_ooze": {
+      "name": "seep",
+      "description": "Grey ooze that seeps from the rock and eats picks, nails and lamp-brass.",
+      "instinct": "to eat metal",
+      "voice": "a drip that isn't water"
+    },
+    "darkmantle": {
+      "name": "roof-cloak",
+      "description": "Clinging things that hang from the gallery roofs like coats on pegs, and drop on lamps.",
+      "instinct": "to smother the light",
+      "voice": "a flap"
+    },
+    "ghoul": {
+      "name": "fall-eater",
+      "description": "Dead from an old collapse who fed on each other in the dark.",
+      "instinct": "to eat, and drag the living into the fall",
+      "voice": "fingers scraping on stone"
+    },
+    "giant_spider": {
+      "name": "queen's spider",
+      "description": "The goblin queen's pet spider, fat on stolen pasties and the occasional guard.",
+      "instinct": "to wrap things up for the queen",
+      "voice": "the tap of eight soft feet"
+    },
+    "animated_armor": {
+      "name": "brass miner",
+      "description": "A brass digging-engine made in the shape of a man, still swinging its pick at whatever is in its way.",
+      "instinct": "to dig straight ahead, whatever is there",
+      "voice": "clanks and creaks"
+    },
     "bugbear_warrior": {
       "name": "burrow-brute",
       "description": "A great goblin of the royal guard, half again the height of a miner and very proud of it.",
       "instinct": "to protect the goblin court and crush anything that sings",
       "voice": "slow, pompous, covers its ears at a rhyme"
+    },
+    "ghast": {
+      "name": "hungry foreman",
+      "description": "A dead foreman who still drives his crew of fall-eaters to the coal face, and to dinner.",
+      "instinct": "to keep the crew working and fed",
+      "voice": "a whistle and a hoarse shout"
+    },
+    "gelatinous_cube": {
+      "name": "sump-jelly",
+      "description": "A clear trembling block from the flooded sump, with lost lamps and boots inside it.",
+      "instinct": "to slide on and keep what it swallows",
+      "voice": "a wet wobble"
+    },
+    "ogre": {
+      "name": "rock-eater",
+      "description": "A great lump of a creature the goblins keep to dig their biggest tunnels.",
+      "instinct": "to eat, dig and sleep, in that order",
+      "voice": "rumbling yawns"
     }
   },
   "monster_wishlist": [
-    {
-      "srd_name": "Giant Centipede",
-      "as": "a goblin pet that lives in the crystals",
-      "note": "listed in SRD 5.2.1 Animals"
-    },
     {
       "srd_name": "Swarm of Bats",
       "as": "the deep drifts' bats, stirred by lamplight",

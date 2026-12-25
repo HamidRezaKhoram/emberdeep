@@ -149,6 +149,108 @@
       "instinct": "to run down whatever their master has not named a guest",
       "voice": "a belling cry that echoes after it stops"
     },
+    "kobold_warrior": {
+      "name": "brownie of the buttery",
+      "description": "Thumb-high house-spirits who kept the Court's pantries and now keep them against everyone.",
+      "instinct": "to guard the larder and be thanked properly, but never paid in clothes",
+      "voice": "tuts, scolds, counts the spoons"
+    },
+    "stirge": {
+      "name": "thimble-midge",
+      "description": "Midges the size of thimbles that drink a sip of you and leave a red ring like a fairy kiss.",
+      "instinct": "a sip of mortal blood, which tastes of the sun",
+      "voice": "a whine like a thin fiddle string"
+    },
+    "cultist": {
+      "name": "feast-sworn",
+      "description": "Lowmoss folk who ate the hill's food long ago and serve the Court now with glazed, happy eyes.",
+      "instinct": "to have you eat, and stay",
+      "voice": "warm, insistent hospitality"
+    },
+    "bandit": {
+      "name": "hill-thief",
+      "description": "Village folk who came in to steal silver cups and never found the way out again.",
+      "instinct": "to grab a cup and run for a door that isn't there",
+      "voice": "whispers, bargains, swears on their mothers"
+    },
+    "giant_centipede": {
+      "name": "root-crawler",
+      "description": "Long pale crawlers that live among the hill's roots and taste of soil.",
+      "instinct": "to coil around anything warm",
+      "voice": "a dry rustle like turned pages"
+    },
+    "giant_bat": {
+      "name": "candle-bat",
+      "description": "Great soft bats that once carried the Court's candles in their feet, and still dive at any flame.",
+      "instinct": "to snatch the light",
+      "voice": "a squeak too high to hear, felt in the teeth"
+    },
+    "grimlock": {
+      "name": "eyeless reveller",
+      "description": "Revellers who danced so long in the dark that their eyes closed over; they hunt by the sound of a heartbeat.",
+      "instinct": "to find the music and the warm thing making it",
+      "voice": "hums the same three notes"
+    },
+    "hobgoblin_warrior": {
+      "name": "Court sentinel",
+      "description": "Tall hill-folk in green lacquered mail who keep the Court's doors and its etiquette.",
+      "instinct": "to demand the password, and punish rudeness",
+      "voice": "cold and formal; every sentence a challenge"
+    },
+    "shadow": {
+      "name": "stolen shadow",
+      "description": "A guest's shadow the Court kept as a fee; it wants a body to belong to again.",
+      "instinct": "to fasten on someone and pull them thin",
+      "voice": "your own voice, a moment late"
+    },
+    "gray_ooze": {
+      "name": "spilt-mead slick",
+      "description": "A century of spilled mead gone grey and hungry, eating its way through the silver cups.",
+      "instinct": "to creep toward metal",
+      "voice": "a sticky sigh"
+    },
+    "darkmantle": {
+      "name": "candle-snuffer",
+      "description": "A hood-shaped thing clinging in the rafters that drops on lights and on the heads under them.",
+      "instinct": "to put out every flame",
+      "voice": "a soft wet flap"
+    },
+    "ghoul": {
+      "name": "grave-guest",
+      "description": "Mourners who ate the funeral meats of the hill's barrows and could not stop.",
+      "instinct": "to finish the funeral feast",
+      "voice": "polite and ravenous; licks its fingers"
+    },
+    "giant_spider": {
+      "name": "weaver of the bower",
+      "description": "A great spider that weaves the Court's tapestries, and wraps its guests into them.",
+      "instinct": "to add you to the pattern",
+      "voice": "the creak of taut silk"
+    },
+    "animated_armor": {
+      "name": "empty champion",
+      "description": "The Court's champion's armour, which kept fighting after its wearer walked out of it.",
+      "instinct": "to win a duel by the old rules",
+      "voice": "a herald's cry from inside the helm"
+    },
+    "bugbear_warrior": {
+      "name": "bugaboo",
+      "description": "A shaggy bogey that waits behind doors and in cupboards to snatch the unwary.",
+      "instinct": "to jump out, grab, and carry off",
+      "voice": "giggles in the dark"
+    },
+    "ghast": {
+      "name": "hungry host",
+      "description": "The Court's old cupbearer, dead and starving, who leads the grave-guests to table.",
+      "instinct": "to seat everyone, living or not, at the long feast",
+      "voice": "a gracious welcome, and a smell of graves"
+    },
+    "gelatinous_cube": {
+      "name": "aspic of the feast",
+      "description": "A great trembling jelly set in the feast-mould a century ago, with old spoons floating in it.",
+      "instinct": "to fill the passage and keep whatever it swallows",
+      "voice": "a wobble and a slurp"
+    },
     "ogre": {
       "name": "bogle",
       "description": "A big, lumpen bogey of the hill's back corridors, wrapped in moss and spite.",

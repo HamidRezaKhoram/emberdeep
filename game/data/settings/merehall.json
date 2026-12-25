@@ -149,6 +149,108 @@
       "instinct": "to circle, harry, and pull down the straggler",
       "voice": "low howls that answer each other"
     },
+    "kobold_warrior": {
+      "name": "tide-imp",
+      "description": "Small scaled things from the mere's edge that come up the stair in packs, quarrelling over copper.",
+      "instinct": "to steal from the hoard and blame each other",
+      "voice": "squabbling croaks"
+    },
+    "stirge": {
+      "name": "mere-gnat",
+      "description": "Thumb-sized gnats from the reeds, drawn to warm blood and firelight.",
+      "instinct": "to drink, and fly back to the reeds",
+      "voice": "a thin whine"
+    },
+    "cultist": {
+      "name": "mere-sworn",
+      "description": "Men of the coast who swore to the thing in the mere for gold, and wear its weed in their hair.",
+      "instinct": "to feed the mere, and be paid for it",
+      "voice": "mutters oaths in a drowned tongue"
+    },
+    "bandit": {
+      "name": "outlaw",
+      "description": "Outlaws of the coast, hiding in the howes with stolen cattle and no hope of a pardon.",
+      "instinct": "loot, and a way home with their honour",
+      "voice": "boasts, threats, then a bargain"
+    },
+    "giant_centipede": {
+      "name": "sea-crawler",
+      "description": "Long many-legged crawlers from the wet rocks under the hall, red as rust.",
+      "instinct": "to sting and drag its prey into a crevice",
+      "voice": "the click of legs on stone"
+    },
+    "giant_bat": {
+      "name": "barrow-bat",
+      "description": "Bats as big as ravens that roost in the howes and hate the firelight.",
+      "instinct": "to put out the torches",
+      "voice": "the leathery beat of wings"
+    },
+    "grimlock": {
+      "name": "dark-dweller",
+      "description": "Pale, eyeless kin of the mere-walkers who live in the drowned halls and hunt by smell.",
+      "instinct": "to find the warm ones and take one home",
+      "voice": "sniffing and grunting"
+    },
+    "hobgoblin_warrior": {
+      "name": "sea-raider",
+      "description": "Raiders off the long ships who serve the mere for plunder, disciplined and shield to shield.",
+      "instinct": "to make a shield-wall and take the hall",
+      "voice": "a battle-chant, low and steady"
+    },
+    "shadow": {
+      "name": "night-dread",
+      "description": "A grey fear that walks out of the dark and leans on a sleeper until they wake old.",
+      "instinct": "to make the brave afraid of the dark",
+      "voice": "nothing at all; the fire gutters"
+    },
+    "gray_ooze": {
+      "name": "mere-slime",
+      "description": "Grey ooze from the bottom of the mere that eats iron and leaves swords as stumps.",
+      "instinct": "to eat the blade",
+      "voice": "a slow sucking"
+    },
+    "darkmantle": {
+      "name": "cave-cloak",
+      "description": "A thing like a wet black cloak that hangs in the sea-caves and drops on travellers.",
+      "instinct": "to smother the light and whoever holds it",
+      "voice": "a wet slap"
+    },
+    "ghoul": {
+      "name": "corpse-eater",
+      "description": "Dead men who fed on their shipmates in a bad winter and never stopped.",
+      "instinct": "to eat, and to share the meal",
+      "voice": "laughs while chewing"
+    },
+    "giant_spider": {
+      "name": "net-weaver",
+      "description": "A spider as big as a boat that hangs nets of grey silk across the sea-caves.",
+      "instinct": "to catch whatever the tide brings",
+      "voice": "the twang of silk"
+    },
+    "animated_armor": {
+      "name": "oath-mail",
+      "description": "A mail shirt a jarl gave to a man who broke his oath; it still wants to fight for its lord.",
+      "instinct": "to keep the oath its wearer broke",
+      "voice": "rings faintly, like a bell"
+    },
+    "bugbear_warrior": {
+      "name": "bench-snatcher",
+      "description": "A hairy, silent thing that takes sleepers from the benches and carries them down to the mere.",
+      "instinct": "to snatch one and run",
+      "voice": "heavy breathing in the dark"
+    },
+    "ghast": {
+      "name": "howe-king",
+      "description": "A dead chieftain who sits in his barrow among horse bones and leads the hungry dead.",
+      "instinct": "to keep his gold and add the living to his court",
+      "voice": "a cold command, then laughter"
+    },
+    "gelatinous_cube": {
+      "name": "drowned jelly",
+      "description": "A clear cold mass from the mere's floor, full of rings, bones and old coins.",
+      "instinct": "to roll on and keep what it swallows",
+      "voice": "a soft wet hush"
+    },
     "ogre": {
       "name": "mere-walker",
       "description": "One of the kin of the thing that raids the hall: huge, wet, and filled with hate for song and laughter.",

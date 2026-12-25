@@ -30,6 +30,9 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   Snapshots carry the world (additive; protocol stays `emberdeep/3`).
 - Settings data: the brute creatures' flavor moved from the removed `orc` key to `ogre`
   (Spindlefell: `bugbear_warrior`); creature names lost their leading "the".
+- Every world now names all 23 creatures (a Stirge is a thimble-midge in the Hollow Hill and a
+  lamp-gnat in Spindlefell), each with a look, a want and a voice; Spindlefell's wishlist drops
+  the Giant Centipede, which is in the game now.
 
 ## [0.3.0] - 2026-12-25 - Heroes, creatures and a world to grow into
 

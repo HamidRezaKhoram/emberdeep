@@ -47,6 +47,15 @@ static func _bot_game(t: Node, seed_value: int, setting: String, steps: int = 30
 			GameState.handle_intent(1, {"type": "move", "dir": d, "actor": id})
 
 
+## A setting that flavors only the wolf (shipped settings flavor every creature).
+static func partial_setting() -> WorldSetting:
+	var w := WorldSetting.new()
+	w.id = "_partial"
+	w.name = "Partial"
+	w.monster_flavor = {"wolf": {"name": "hound", "description": "", "instinct": "", "voice": ""}}
+	return w
+
+
 static func _raw(id: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(GameData.SETTINGS_DIR + id + ".json"))
 
@@ -71,7 +80,13 @@ static func _test_setting_data(t: Node) -> void:
 	t.check(GameData.instincts.size() == GameData.monsters.size(), "every monster has a default want (%d of %d)" % [GameData.instincts.size(), GameData.monsters.size()])
 	t.check(GameData.instinct("wolf", null) == GameData.instincts["wolf"] and GameData.instinct("wolf", GameData.setting(WORLD)) == GameData.setting(WORLD).instinct("wolf"),
 		"a setting's want replaces the default one")
-	t.check(GameData.instinct("ogre", GameData.setting("spindlefell")) == GameData.instincts["ogre"], "a creature the setting doesn't flavor keeps its default want")
+	var partial := WorldSetting.new()
+	partial.monster_flavor = {"wolf": {"name": "hound", "description": "", "instinct": "", "voice": ""}}
+	t.check(GameData.instinct("ogre", partial) == GameData.instincts["ogre"] and GameData.instinct("wolf", partial) == GameData.instincts["wolf"],
+		"a creature the setting doesn't flavor (or gives no want) keeps its default want")
+	for id in GameData.settings:
+		var missing: Array = GameData.monsters.keys().filter(func(k): return not GameData.settings[id].monster_flavor.has(k))
+		t.check(missing.is_empty(), "%s: names every creature in monsters.json (missing %s)" % [id, str(missing)])
 	t.check(GameData.setting("") == null and GameData.setting("atlantis") == null, "no setting for '' (classic) or an unknown id")
 
 
@@ -190,7 +205,12 @@ static func _test_world_names(t: Node) -> void:
 			spawned_flavored = spawned_flavored or m["name"] == "hill-hound"
 		t.check(all_ok, "seed %d: creatures are named by the setting, numbers by the SRD" % s)
 	t.check(spawned_flavored, "a wolf in the Hollow Hill is a hill-hound")
-	t.check(GameState.monster_display_name("ghoul") == "Ghoul", "a creature the setting doesn't flavor keeps its SRD name")
+	t.check(GameState.monster_display_name("ghoul") == "grave-guest", "a ghoul in the Hollow Hill is a grave-guest")
+	GameData.settings["_partial"] = partial_setting()
+	GameState.setting_id = "_partial"
+	t.check(GameState.monster_display_name("ghoul") == "Ghoul" and GameState.monster_display_name("wolf") == "hound", "a creature the setting doesn't flavor keeps its SRD name")
+	GameData.settings.erase("_partial")
+	GameState.setting_id = WORLD
 	# Items: every item a world room rolls is the setting's, or a real potion.
 	var names := {}
 	for s in range(1, 30):
