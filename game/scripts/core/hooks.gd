@@ -62,10 +62,13 @@ static func _static_init() -> void:
 
 
 ## Adds (or replaces) provider `id` at `point`. Lower `order` runs first; ties by id.
-## needs (the "d20" point): a key the roller must have for the provider to run at all
-## ("inspiration_armed"); a roll whose roller has no such key, and nothing else asks, keeps the
-## fast path that builds no test (any_for()). "" runs for every roll.
-static func add(point: String, id: String, fn: Callable, order: int = 100, needs: String = "") -> void:
+## needs (the "d20" point): when the provider has anything to do, so a roll nothing changes
+## keeps Resolve's fast path that builds no test (wants_d20()): "" for every roll; a String,
+## a key the roller must have ("inspiration_armed"); or a Callable gate
+## `func(kind: String, roller: Dictionary, target: Dictionary, attack: String, more: Dictionary) -> bool`
+## (more: the test itself, or attack_test's extra) that must be true whenever the provider would
+## change the test. A gate is a speed-up only: it never changes a roll the provider would leave alone.
+static func add(point: String, id: String, fn: Callable, order: int = 100, needs: Variant = "") -> void:
 	assert(POINTS.has(point), "unknown hook point '%s'" % point)
 	remove(point, id)
 	var list: Array = _points.get(point, [])
@@ -88,12 +91,62 @@ static func run(point: String, gs: Node, ctx: Dictionary) -> Dictionary:
 	var list = _points.get(point)
 	if list == null:
 		return ctx
-	var roller = ctx.get("roller")
+	if point == "d20":
+		return run_these(d20_providers(str(ctx.get("test", "")), ctx.get("roller", _NO_ONE), ctx.get("target", _NO_ONE), str(ctx.get("attack", "")), ctx), gs, ctx)
 	for p in list:
-		if p[3] != "" and not (typeof(roller) == TYPE_DICTIONARY and roller.has(p[3])):
-			continue
 		(p[2] as Callable).call(gs, ctx)
 	return ctx
+
+
+## Runs the given providers (entries of d20_providers()) on ctx, in their order; returns ctx.
+static func run_these(providers: Array, gs: Node, ctx: Dictionary) -> Dictionary:
+	for p in providers:
+		(p[2] as Callable).call(gs, ctx)
+	return ctx
+
+
+## The "d20" providers that would change this roll (their `needs`, add(), asked once), in
+## order: Resolve runs exactly these (run_these()), and takes its fast path when there are
+## none. The empty answer is shared and read-only.
+static func d20_providers(kind: String, roller: Dictionary, target: Dictionary, attack: String, more: Dictionary) -> Array:
+	var list = _points.get("d20")
+	if list == null:
+		return _NOBODY
+	var out := _NOBODY
+	for p in list:
+		if _gated(p[3], kind, roller, target, attack, more):
+			if out.is_empty():
+				out = []
+			out.append(p)
+	return out
+
+
+const _NO_ONE := {}
+const _NOBODY: Array = []
+
+
+static func _gated(needs: Variant, kind: String, roller: Dictionary, target: Dictionary, attack: String, more: Dictionary) -> bool:
+	if needs is Callable:
+		return (needs as Callable).call(kind, roller, target, attack, more)
+	return needs == "" or roller.has(needs)
+
+
+## Whether any "d20" provider would change this roll (Resolve's fast path when none would):
+## each provider's `needs` (add()) asked with the roll's kind, roller, target and attack.
+static func wants_d20(kind: String, roller: Dictionary, target: Dictionary, attack: String, more: Dictionary) -> bool:
+	return wants("d20", kind, roller, target, attack, more)
+
+
+## wants_d20() for any point whose providers give `needs` gates: "attack_rolled" too (a
+## Reaction to a hit, like Shield: its gate is asked with the attack's roller and target).
+static func wants(point: String, kind: String, roller: Dictionary, target: Dictionary, attack: String, more: Dictionary) -> bool:
+	var list = _points.get(point)
+	if list == null:
+		return false
+	for p in list:
+		if _gated(p[3], kind, roller, target, attack, more):
+			return true
+	return false
 
 
 ## Whether `point` has any provider (Resolve skips building a ctx when it has none).
@@ -108,7 +161,7 @@ static func any_for(point: String, roller: Variant) -> bool:
 	if list == null:
 		return false
 	for p in list:
-		if p[3] == "" or (typeof(roller) == TYPE_DICTIONARY and roller.has(p[3])):
+		if p[3] is Callable or p[3] == "" or (typeof(roller) == TYPE_DICTIONARY and roller.has(p[3])):
 			return true
 	return false
 

@@ -17,6 +17,7 @@ static func run(t: Node) -> void:
 	_test_area_walls(t)
 	_test_spell_area(t)
 	_test_cover_table(t)
+	_test_cover_fast_path(t)
 	_test_cover_in_play(t)
 	_test_spell_ui_contract(t)
 	_test_preview_matches_rules(t)
@@ -197,6 +198,67 @@ static func _test_cover_table(t: Node) -> void:
 	t.check(Rules.cover(Vector2i.ZERO, Vector2i(3, 0), null)["degree"] == "none", "cover: no map, no cover")
 	t.check(Cover.words({"degree": "half", "bonus": 2, "by": "creature"}) == "Half Cover behind a creature (+2 AC)" and Cover.words({"degree": "none", "bonus": 0}) == "",
 		"cover: the words the odds show")
+
+
+## Rules.cover()'s fast path (the box's squares worked out once, lines tried against its
+## blockers only) gives what the plain walk of every line gives, on random maps and crowds,
+## with the creatures given as dictionaries (the game's way) or as a Callable.
+static func _test_cover_fast_path(t: Node) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 808
+	var bad: Array = []
+	var tried := 0
+	for n in 300:
+		var walls: Array = []
+		var crea := {}
+		for k in rng.randi_range(0, 14):
+			walls.append(Vector2i(rng.randi_range(-6, 6), rng.randi_range(-6, 6)))
+		for k in rng.randi_range(0, 8):
+			crea[Vector2i(rng.randi_range(-6, 6), rng.randi_range(-6, 6))] = true
+		var map := _floor(walls)
+		var from := Vector2i(rng.randi_range(-6, 6), rng.randi_range(-6, 6))
+		var to := Vector2i(rng.randi_range(-6, 6), rng.randi_range(-6, 6))
+		var want := _cover_walk(from, to, map, [crea])
+		var got := Rules.cover(from, to, map, [crea, {}])
+		var got2 := Rules.cover(from, to, map, func(p): return crea.has(p))
+		tried += 1
+		if got != want or got2 != want:
+			bad.append("%s->%s: %s / %s, want %s" % [from, to, got, got2, want])
+	t.check(bad.is_empty() and tried == 300, "cover: the fast path agrees with walking every line (300 random maps) %s" % str(bad.slice(0, 3)))
+
+
+## The corner test the slow way (Rules.cover() before its fast path): every line walked square by square.
+static func _cover_walk(from: Vector2i, to: Vector2i, map: DungeonGenerator, occupied: Variant) -> Dictionary:
+	var none := {"degree": "none", "bonus": 0, "by": ""}
+	if from == to:
+		return none
+	if not map.has_line_of_sight(from, to):
+		return {"degree": "total", "bonus": 0, "by": "wall"}
+	if Rules.squares_between(from, to) <= 1:
+		return none
+	var targets := [Vector2(to), Vector2(to) + Vector2(1, 0), Vector2(to) + Vector2(0, 1), Vector2(to) + Vector2(1, 1)]
+	var best := 99
+	var best_by := ""
+	var corners := [Vector2(from), Vector2(from) + Vector2(1, 0), Vector2(from) + Vector2(0, 1), Vector2(from) + Vector2(1, 1)]
+	var mid := Vector2(to) + Vector2(0.5, 0.5)
+	corners.sort_custom(func(a, b): return a.distance_squared_to(mid) < b.distance_squared_to(mid))
+	for corner in corners:
+		var walls := 0
+		var creatures := 0
+		for tp in targets:
+			var b := Rules._segment_blocked(corner, tp, from, to, map, occupied)
+			if b == 2:
+				walls += 1
+			elif b == 1:
+				creatures += 1
+		var level := 2 if walls >= 3 else (1 if walls >= 1 or creatures >= 1 else 0)
+		var by := "wall" if walls >= 1 else ("creature" if creatures >= 1 else "")
+		if level < best:
+			best = level
+			best_by = by
+	if best == 0:
+		return none
+	return {"degree": "half" if best == 1 else "three_quarters", "bonus": 2 if best == 1 else 5, "by": best_by}
 
 
 ## Cover in play: the "d20" provider gives the target its AC bonus against ranged and spell

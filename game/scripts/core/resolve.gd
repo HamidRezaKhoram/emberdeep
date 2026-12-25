@@ -44,12 +44,16 @@ const _PLAIN_ATTACK := {"test": "attack", "advantage": [], "disadvantage": [], "
 ## built-in sources already in advantage / disadvantage. Out, besides: mode (mode_of()),
 ## flat (the bonuses' fixed amounts), bonus_dice (their dice, rolled after the d20),
 ## ac_plus (the ac_bonus sum), auto_fail, auto_crit ("" or a reason).
-static func d20_test(gs: Node, test: Dictionary) -> Dictionary:
+## providers: the "d20" providers for this test when the caller already asked
+## (Hooks.d20_providers()); null to ask here.
+static func d20_test(gs: Node, test: Dictionary, providers: Variant = null) -> Dictionary:
 	if not test.has("advantage"):
 		test["advantage"] = []
 	if not test.has("disadvantage"):
 		test["disadvantage"] = []
-	if not Hooks.any_for("d20", test.get("roller")):
+	var ps: Array = providers if providers != null else \
+		Hooks.d20_providers(str(test["test"]), test.get("roller", _NO_ONE), test.get("target", _NO_ONE), str(test.get("attack", "")), test)
+	if ps.is_empty():
 		test["bonuses"] = _NONE
 		test["ac_bonus"] = _NONE
 		test["auto_fail"] = ""
@@ -63,7 +67,7 @@ static func d20_test(gs: Node, test: Dictionary) -> Dictionary:
 	test["ac_bonus"] = []
 	test["auto_fail"] = ""
 	test["auto_crit"] = ""
-	Hooks.run("d20", gs, test)
+	Hooks.run_these(ps, gs, test)
 	test["mode"] = mode_of(test["advantage"], test["disadvantage"])
 	var flat := 0
 	var bonus_dice: Array = []
@@ -106,13 +110,14 @@ static func attack_test(gs: Node, attacker: Dictionary, target: Dictionary, atta
 			dis.append_array(extra["disadvantage"])
 	if aim and not opportunity and attacker.get("steady_aim", false) and gs.mode == "combat":
 		adv.append("Steady Aim")
-	if adv.is_empty() and dis.is_empty() and not Hooks.any_for("d20", attacker):
+	var ps := Hooks.d20_providers("attack", attacker, target, attack, extra)
+	if adv.is_empty() and dis.is_empty() and ps.is_empty() and not Hooks.wants("attack_rolled", "attack", attacker, target, attack, extra):
 		return _PLAIN_ATTACK   # nothing changes the roll (most creature attacks): no new dictionary
 	var test := {"test": "attack", "roller": attacker, "target": target, "attack": attack, "opportunity": opportunity,
 		"from": from, "preview": preview, "advantage": adv, "disadvantage": dis}
 	if extra.get("ignores_cover", false):
 		test["ignores_cover"] = true   # Cover (scripts/core/cover.gd) gives no bonus
-	return d20_test(gs, test)
+	return d20_test(gs, test, ps)
 
 
 ## The sources of a saving throw by `creature` (pure). extra: source (the creature or trap

@@ -353,24 +353,25 @@ static func cover(from: Vector2i, to: Vector2i, map: DungeonGenerator, occupied:
 	var none := {"degree": "none", "bonus": 0, "by": ""}
 	if map == null or from == to:
 		return none
-	if not map.has_line_of_sight(from, to):
-		return {"degree": "total", "bonus": 0, "by": "wall"}
 	if squares_between(from, to) <= 1:
-		return none
-	# every corner-to-corner line stays inside the two squares' bounding box: nothing in it, no cover
+		return none   # neighbours always see each other (no square between)
+	# every corner-to-corner line, and the line of sight, stays inside the two squares' bounding
+	# box: nothing in it, no cover; no wall in it, nothing blocks the sight
 	var lo := Vector2i(mini(from.x, to.x), mini(from.y, to.y))
 	var hi := Vector2i(maxi(from.x, to.x), maxi(from.y, to.y))
-	if (hi.x - lo.x + 1) * (hi.y - lo.y + 1) <= 400:
-		var clear := true
-		for y in range(lo.y, hi.y + 1):
-			for x in range(lo.x, hi.x + 1):
-				if _blocker(Vector2i(x, y), from, to, map, occupied) != 0:
-					clear = false
-					break
-			if not clear:
-				break
-		if clear:
+	# the box's squares, each worked out once (what _blocker() gives) and read by the lines; a
+	# line whose squares hold none of the box's blockers is clear without walking it
+	var grid := PackedByteArray()
+	var blockers: Array[Vector2i] = []
+	var w := hi.x - lo.x + 1
+	if w * (hi.y - lo.y + 1) <= 400:
+		var walls := _box_grid(grid, blockers, lo, hi, from, to, map, occupied)
+		if walls and not map.has_line_of_sight(from, to):
+			return {"degree": "total", "bonus": 0, "by": "wall"}
+		if blockers.is_empty():
 			return none
+	elif not map.has_line_of_sight(from, to):
+		return {"degree": "total", "bonus": 0, "by": "wall"}
 	var targets := [Vector2(to), Vector2(to) + Vector2(1, 0), Vector2(to) + Vector2(0, 1), Vector2(to) + Vector2(1, 1)]
 	var best := 99
 	var best_by := ""
@@ -384,7 +385,8 @@ static func cover(from: Vector2i, to: Vector2i, map: DungeonGenerator, occupied:
 		var creatures := 0
 		var beaten := false
 		for t in targets:
-			var b := _segment_blocked(corner, t, from, to, map, occupied)
+			var b := _segment_in_box(corner, t, from, to, map, occupied, grid, lo, hi, w, blockers) if not grid.is_empty() \
+				else _segment_blocked(corner, t, from, to, map, occupied)
 			if b == 2:
 				walls += 1
 			elif b == 1:
@@ -428,6 +430,61 @@ static func _blocker(p: Vector2i, from: Vector2i, to: Vector2i, map: DungeonGene
 	return 0
 
 
+## Fills cover()'s grid (lo..hi, row by row) with what _blocker() gives each square, and lists
+## the squares that block; true when one is a wall (2). Reads the map's tiles and the
+## creatures' squares directly: the same as _blocker() (map.is_transparent(); a creature's
+## square; never from or to), square by square.
+static func _box_grid(grid: PackedByteArray, blockers: Array[Vector2i], lo: Vector2i, hi: Vector2i, from: Vector2i, to: Vector2i,
+		map: DungeonGenerator, occupied: Variant) -> bool:
+	var w := hi.x - lo.x + 1
+	grid.resize(w * (hi.y - lo.y + 1))
+	var walls := false
+	if not occupied is Array:
+		var i := 0
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				var v := _blocker(Vector2i(x, y), from, to, map, occupied)
+				grid[i] = v
+				if v != 0:
+					blockers.append(Vector2i(x, y))
+					walls = walls or v == 2
+				i += 1
+		return walls
+	grid.fill(0)
+	var tiles: Dictionary = map.tiles
+	var k := 0
+	for y in range(lo.y, hi.y + 1):
+		for x in range(lo.x, hi.x + 1):
+			var t := int(tiles.get(Vector2i(x, y), DungeonGenerator.Tile.VOID))
+			if t != DungeonGenerator.Tile.FLOOR and t != DungeonGenerator.Tile.DOOR_OPEN and t != DungeonGenerator.Tile.STAIRS_DOWN:
+				grid[k] = 2
+				walls = true
+			k += 1
+	for d in occupied:
+		for p in d:
+			if p is Vector2i and p.x >= lo.x and p.y >= lo.y and p.x <= hi.x and p.y <= hi.y:
+				var i: int = (p.y - lo.y) * w + p.x - lo.x
+				if grid[i] == 0:
+					grid[i] = 1
+	grid[(from.y - lo.y) * w + from.x - lo.x] = 0
+	grid[(to.y - lo.y) * w + to.x - lo.x] = 0
+	k = 0
+	for y in range(lo.y, hi.y + 1):
+		for x in range(lo.x, hi.x + 1):
+			if grid[k] != 0:
+				blockers.append(Vector2i(x, y))
+			k += 1
+	return walls
+
+
+## _blocker() for p, read from cover()'s grid when p is inside its box.
+static func _box_blocker(p: Vector2i, from: Vector2i, to: Vector2i, map: DungeonGenerator, occupied: Variant,
+		grid: PackedByteArray, lo: Vector2i, hi: Vector2i, w: int) -> int:
+	if p.x < lo.x or p.y < lo.y or p.x > hi.x or p.y > hi.y:
+		return _blocker(p, from, to, map, occupied)
+	return grid[(p.y - lo.y) * w + p.x - lo.x]
+
+
 ## The worst blocker a line from a to b (grid points) passes through: 0, 1 (a creature) or 2
 ## (a wall). Exact: walks the columns the line crosses and the rows it covers in each.
 static func _segment_blocked(a: Vector2, b: Vector2, from: Vector2i, to: Vector2i, map: DungeonGenerator, occupied: Variant) -> int:
@@ -464,4 +521,65 @@ static func _segment_blocked(a: Vector2, b: Vector2, from: Vector2i, to: Vector2
 			worst = maxi(worst, _blocker(Vector2i(cx, cy), from, to, map, occupied))
 			if worst == 2:
 				return 2
+	return worst
+
+
+## _segment_blocked() reading the squares of cover()'s box from `grid` (lo..hi, w wide: the
+## values _blocker() gives, 255 for one not worked out yet); a square outside the box (beside a
+## grid line on its edge) asks _blocker() itself.
+static func _segment_in_box(a: Vector2, b: Vector2, from: Vector2i, to: Vector2i, map: DungeonGenerator, occupied: Variant,
+		grid: PackedByteArray, lo: Vector2i, hi: Vector2i, w: int, blockers: Array[Vector2i]) -> int:
+	# _segment_blocked()'s walk, visiting only the squares that block (any other square adds 0):
+	# a blocker counts exactly when the walk would reach it
+	var worst := 0
+	if a.x == b.x or a.y == b.y:
+		# along a grid line: where both squares beside it block; the side inside the box (one
+		# always is) holds the blockers to try, the other side is asked square by square
+		var vertical := a.x == b.x
+		var k0 := int(minf(a.y, b.y)) if vertical else int(minf(a.x, b.x))
+		var k1 := int(maxf(a.y, b.y)) if vertical else int(maxf(a.x, b.x))
+		var line := int(a.x) if vertical else int(a.y)
+		var inside := line if line - 1 < (lo.x if vertical else lo.y) else line - 1
+		var other := line - 1 if inside == line else line
+		for q in blockers:
+			var across := q.x if vertical else q.y
+			var along := q.y if vertical else q.x
+			if across != inside or along < k0 or along >= k1:
+				continue
+			var mine := int(grid[(q.y - lo.y) * w + q.x - lo.x])
+			if mine <= worst:
+				continue
+			var o := Vector2i(other, along) if vertical else Vector2i(along, other)
+			worst = maxi(worst, mini(mine, _box_blocker(o, from, to, map, occupied, grid, lo, hi, w)))
+			if worst == 2:
+				return 2
+		return worst
+	var x0 := minf(a.x, b.x)
+	var x1 := maxf(a.x, b.x)
+	var slope := (b.y - a.y) / (b.x - a.x)
+	var cx_lo := floori(x0)
+	var cx_hi := ceili(x1)
+	for q in blockers:
+		var cx := q.x
+		if cx < cx_lo or cx >= cx_hi:
+			continue
+		var v := int(grid[(q.y - lo.y) * w + cx - lo.x])
+		if v <= worst:
+			continue
+		var sx0 := maxf(x0, float(cx))
+		var sx1 := minf(x1, float(cx + 1))
+		if sx1 - sx0 <= 1e-9:
+			continue
+		var ya := a.y + (sx0 - a.x) * slope
+		var yb := a.y + (sx1 - a.x) * slope
+		var ylo := minf(ya, yb)
+		var yhi := maxf(ya, yb)
+		var cy := q.y
+		if cy < floori(ylo + 1e-9) or cy >= ceili(yhi - 1e-9):
+			continue
+		if float(cy) + 1.0 <= ylo + 1e-9 or float(cy) >= yhi - 1e-9:
+			continue
+		worst = v
+		if worst == 2:
+			return 2
 	return worst

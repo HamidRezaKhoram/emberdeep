@@ -32,7 +32,7 @@ const TRAIT_NAMES := {"pack_tactics": "Pack Tactics", "nimble_escape": "Nimble E
 
 
 static func install() -> void:
-	Hooks.add("d20", "traits", _d20)
+	Hooks.add("d20", "traits", _d20, 100, _wants_d20)
 	Hooks.add("attack_hit", "traits", _attack_hit)
 	Hooks.add("attack_after", "traits", _attack_after)
 	Hooks.add("damaged", "traits", _damaged)
@@ -137,6 +137,21 @@ static func pack_ally(gs: Node, m: Dictionary, target: Dictionary) -> bool:
 
 
 # --- d20 Tests -------------------------------------------------------------------------------
+
+## The d20 provider's gate: a creature's attack with Pack Tactics or while Sapped; any hero's
+## attack roll or check (Help, Vex, Archery, a Divine Order); a Surprised creature's Initiative.
+static func _wants_d20(kind: String, roller: Dictionary, target: Dictionary, attack: String, _more: Dictionary) -> bool:
+	match kind:
+		"attack":
+			if roller.has("key"):
+				return roller.has("sapped") or (not target.is_empty() and has_trait(roller, "pack_tactics"))
+			return target.has("helped") or roller.has("vex") or attack == "ranged"
+		"check":
+			return not roller.has("key")
+		"initiative":
+			return roller.get("surprised", false)
+	return false
+
 
 static func _d20(gs: Node, t: Dictionary) -> void:
 	var roller: Dictionary = t["roller"]

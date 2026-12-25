@@ -79,8 +79,10 @@ Resolve.turn_start(gs, id, creature) -> String   # "" or why the turn is skipped
 Resolve.turn_end(gs, id, creature)
 Resolve.combat_end(gs)
 # the registry
-Hooks.add(point, id, fn: Callable(gs, ctx), order := 100, needs := "")   Hooks.remove(point, id)
+Hooks.add(point, id, fn: Callable(gs, ctx), order := 100, needs: String or Callable gate := "")   Hooks.remove(point, id)
 Hooks.run(point, gs, ctx) -> ctx    Hooks.any(point) -> bool    Hooks.any_for(point, roller) -> bool
+Hooks.d20_providers(kind, roller, target, attack, more) -> Array   Hooks.run_these(providers, gs, ctx)
+Hooks.wants(point, kind, roller, target, attack, more) -> bool     # gates asked; wants_d20() for "d20"
 Hooks.listing()    Hooks.reset()    Hooks.clear()   # clear: no providers at all (tests)
 Resolve.reroll_d20(gs, rolls, mode) -> [before, natural, rolls]   # a failed test's lowest d20 again
 ```
@@ -118,10 +120,21 @@ roll; with Advantage that is the die worth rerolling, with Disadvantage the one 
 totals again with the same bonuses and bonus dice, marks the result `inspired`, and runs
 `d20_rerolled` with `before`, `natural` and `success`. Initiative is never rerolled.
 
-**Gated providers:** `Hooks.add(point, id, fn, order, needs)` with `needs` a key the roller must
-have ("inspiration_armed") runs the provider only for such rollers, and `Hooks.any_for(point,
-roller)` lets `Resolve` keep its fast path (no test built) for every roll no provider would
-touch, so a rule that applies to few creatures costs the others nothing (bench `creature_turn_ms`).
+**Gated providers:** `Hooks.add(point, id, fn, order, needs)` says when a "d20" (or
+"attack_rolled") provider has anything to do: `""` always, a key the roller must have
+("inspiration_armed"), or a gate `func(kind, roller, target, attack, more) -> bool` (`more`: the
+test itself, or `attack_test`'s `extra`) that is true whenever the provider would change the
+roll. `Resolve` asks the gates once per roll (`Hooks.d20_providers`), runs exactly those
+providers (`Hooks.run_these`), and keeps its fast path (no test built, `_PLAIN_ATTACK`) when no
+"d20" provider and no "attack_rolled" provider wants the roll, so a rule that applies to few
+creatures costs the others little (bench `creature_turn_ms`). A gate is a speed-up only: it may
+answer true for a roll the provider leaves alone, never false for one it would change. The
+0.8.0 gates: Conditions (the roller or target has conditions, or a save against a condition),
+Spellcasting (a spell effect on the roller or an attack's target; a save against a spell;
+Shield's "attack_rolled": a target with slots), Traits (a creature's Pack Tactics or Sapped; a
+hero's attack with Help, Vex or a ranged weapon; a hero's check; a Surprised Initiative), Cover
+(a ranged or spell attack at a placed target, a Dexterity save from a point; never with
+`ignores_cover`), Inspiration (`inspiration_armed`).
 
 Rules for providers: never roll dice (ask for them in the context: Resolve rolls them after the
 d20 or the damage, in list order), except through `Resolve` itself at the provider's own fixed

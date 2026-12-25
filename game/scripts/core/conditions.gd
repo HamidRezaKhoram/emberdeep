@@ -144,13 +144,19 @@ static func active(creature: Dictionary) -> Array:
 ## start (durations, Incapacitated skips the turn, Speed 0, standing up), turn end
 ## (durations, saves to end), and the end of a fight.
 static func install() -> void:
-	Hooks.add("d20", "conditions", _on_d20, 50)
+	Hooks.add("d20", "conditions", _on_d20, 50, _wants_d20)
 	Hooks.add("turn_start", "conditions", _on_turn_start, 50)
 	Hooks.add("turn_end", "conditions", _on_turn_end, 50)
 	Hooks.add("combat_end", "conditions", _on_combat_end, 50)
 
 
 # --- more for other modules ----------------------------------------------------------------
+
+## The d20 provider's gate (Hooks.add needs): a roll it could change has a roller or target
+## with conditions, or is a save against a condition (Dwarven Resilience, Brave).
+static func _wants_d20(kind: String, roller: Dictionary, target: Dictionary, _attack: String, more: Dictionary) -> bool:
+	return roller.has("conditions") or target.has("conditions") or (kind == "save" and str(more.get("against", "")) != "")
+
 
 ## A stored entry, the shape creature["conditions"] holds: the source cut down to {id, name},
 ## the duration checked (an unknown `until` is permanent; rounds 1-100; a save needs an
@@ -689,11 +695,14 @@ static func _creatures(gs: Node, all: bool = false) -> Array:
 ## Whether any hero or awake creature has a condition (the common case is none: the turn
 ## hooks then cost almost nothing).
 static func _any(gs: Node) -> bool:
-	for id in gs.player_order:
-		if gs.players[id].has("conditions"):
+	var players: Dictionary = gs.players
+	for id in players:
+		if (players[id] as Dictionary).has("conditions"):
 			return true
+	var monsters: Dictionary = gs.monsters
 	for id in gs._awake_ids:
-		if gs.monsters.has(id) and gs.monsters[id].has("conditions"):
+		var m = monsters.get(id)
+		if m != null and (m as Dictionary).has("conditions"):
 			return true
 	return false
 

@@ -16,7 +16,7 @@ one goes over its budget in `game/tests/budgets.json`. CI runs it on every push.
 | awareness check (who wakes up) | 1 ms | 0.08 ms |
 | a hero's step while exploring | 2 ms | 0.10 ms |
 | a full round of a 20-monster fight | 10 ms | 1.9 ms |
-| a creature's turn in a close fight (8 creatures shoot and strike a sturdy hero; the rules' hot path) | 1 ms | 0.026 ms on 0.7.0; 0.035 ms with the rules' hooks (0.8.0 T0, no provider yet) (Linux CI box, 2026-12-25); same box, same run: 0.037 ms without a provider, 0.045 ms with a do-nothing `d20` provider (any provider), 0.062 ms with Cover (0.8.0 T4: every shot reads cover, in a crowded room) |
+| a creature's turn in a close fight (8 creatures shoot and strike a sturdy hero; the rules' hot path) | 1 ms | 0.026 ms on 0.7.0; 0.035 ms with the rules' hooks (0.8.0 T0, no provider yet) (Linux CI box, 2026-12-25); same box, same run: 0.037 ms without a provider, 0.045 ms with a do-nothing `d20` provider (any provider), 0.062 ms with Cover (0.8.0 T4: every shot reads cover, in a crowded room); 0.8.0 integrated (all five tracks: conditions, spells, traits, Cover, Inspiration; goblins now Nimble Escape and shoot): 0.113 ms merged, 0.110 ms after the provider gates and the faster corner test, 0.050 ms with every provider removed (same box, same run; see below) |
 | a search (the room's doors, among every unexplored door) | 2 ms | 0.02 ms (Linux CI box, 2026-12-25) |
 | taking the stairs (a new level, the party moved) | 20 ms | 1.1 ms (Linux CI box, 2026-12-25) |
 | save write / load, 300 rooms | 400 / 800 ms | 11 / 28 ms |
@@ -49,6 +49,25 @@ The mouse's path preview floods from the hero once per state change (capped at
 `MouseController.PATH_BUDGET` squares, about a widest-zoom screen and more), only when the pointer
 is over the map and no walk is under way; every newly hovered square is then a walk back along the
 flood. A mouse move inside the same square costs nothing (the plan is cached).
+
+### The rules' hot path after 0.8.0
+
+The integrated 0.8.0 build missed the 0.8.0 target of 0.040 ms a creature turn (0.7.0: 0.036 ms
+on the same box). What a turn costs now, measured on the bench's arena (8 goblins and skeletons
+shooting a sturdy Rogue; Linux CI box, 2026-12-25):
+
+- 0.050 ms with every provider removed: the creatures do more than in 0.7.0 (a goblin's Nimble
+  Escape looks for a square to shoot from, damage types, the storyteller's lines).
+- a ranged attack's test ~29 us (was 46 us): Cover's corner test (~11 us in a crowd, was 22 us)
+  and building the test; a melee attack's ~6 us (was 10 us) since the gates keep its fast path.
+- the turn hooks ~14 us a turn (Conditions' look for anyone with a condition, Traits, spells).
+
+What was done: providers' gates asked once per roll (`Hooks.d20_providers`), the fast path kept
+for any roll no provider wants, and `Rules.cover` working out its box once (no line of sight walk
+when the box holds no wall, lines tried against the box's blockers only; a test checks it against
+the plain walk on 300 random maps). Replays stayed identical. Next, if it matters: a count of
+creatures with conditions (Conditions' turn hooks without the scan), cheaper gates than a
+Callable per provider, and sharing the line of sight a creature already traced to shoot.
 
 ## Watching it in play
 

@@ -15,7 +15,16 @@ const WORDS := {"half": "Half Cover", "three_quarters": "Three-Quarters Cover"}
 
 
 static func install() -> void:
-	Hooks.add("d20", "cover", _on_d20, 40)
+	Hooks.add("d20", "cover", _on_d20, 40, _wants_d20)
+
+
+## The d20 provider's gate: a ranged weapon or spell attack, or a Dexterity save from a point.
+static func _wants_d20(kind: String, _roller: Dictionary, target: Dictionary, attack: String, more: Dictionary) -> bool:
+	if more.get("ignores_cover", false):
+		return false
+	if kind == "attack":
+		return (attack == "ranged" or attack == "spell") and target.has("pos")
+	return kind == "save" and str(more.get("ability", "")) == "dex" and more.has("origin")
 
 
 ## The cover `target_pos` has against an attack or effect from `from` (Rules.cover() with the

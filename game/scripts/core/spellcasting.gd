@@ -1353,8 +1353,8 @@ static func bonus_spell_useful(gs: Node, hero: Dictionary) -> bool:
 # --- hooks ------------------------------------------------------------------------------------------
 
 static func install() -> void:
-	Hooks.add("d20", "spells", _on_d20, 60)
-	Hooks.add("attack_rolled", "spells", _on_attack_rolled, 60)
+	Hooks.add("d20", "spells", _on_d20, 60, _wants_d20)
+	Hooks.add("attack_rolled", "spells", _on_attack_rolled, 60, _wants_attack_rolled)
 	Hooks.add("attack_after", "spells", _on_attack_after, 60)
 	Hooks.add("damaged", "spells", _on_damaged, 60)
 	Hooks.add("turn_start", "spells", _on_turn_start, 40)
@@ -1374,6 +1374,17 @@ static func _on_condition(gs: Node, c: Dictionary, id: String, on: bool) -> void
 ## Bless (+1d4 to attack rolls and saves, death saves too: they are saving throws), Guidance
 ## (+1d4 to checks with its skill), Shield of Faith and Shield (+AC), Guiding Bolt (Advantage on
 ## the next attack roll against its target), Shatter (Disadvantage for Constructs).
+## The d20 provider's gate: a spell effect on the roller (Bless, Guidance) or on an attack's
+## target (Shield of Faith, Guiding Bolt's mark), or a save against a spell (Ray of Sickness).
+static func _wants_d20(kind: String, roller: Dictionary, target: Dictionary, _attack: String, more: Dictionary) -> bool:
+	return roller.has("spell_effects") or (kind == "attack" and target.has("spell_effects")) or (kind == "save" and str(more.get("with", "")) != "")
+
+
+## The "attack_rolled" provider's gate: only a target with spell slots can cast Shield.
+static func _wants_attack_rolled(_kind: String, _roller: Dictionary, target: Dictionary, _attack: String, _more: Dictionary) -> bool:
+	return target.has("slots")
+
+
 static func _on_d20(_gs: Node, t: Dictionary) -> void:
 	var kind := str(t["test"])
 	var roller: Dictionary = t.get("roller", {})

@@ -15,6 +15,7 @@ static func run(t: Node) -> void:
 	_test_creature_steps_compose(t)
 	_test_gm_state_of_a_caster(t)
 	_test_ghoul_paralysis_and_the_spell_bar(t)
+	_test_provider_gates(t)
 	Hooks.reset()
 
 
@@ -140,3 +141,28 @@ static func _test_ghoul_paralysis_and_the_spell_bar(t: Node) -> void:
 	t.check(not can["ok"], "integration: a Paralyzed Wizard can't cast Magic Missile from the bar (%s)" % str(can))
 	t.check(StatusIcons.ids_of(w) == ["paralyzed"] and StatusIcons.names(w).begins_with("Paralyzed"), "integration: its status icon is T1's Paralyzed")
 	Conditions.remove(GameState, w, "paralyzed")
+
+
+## The "d20" providers' gates (Hooks.add needs): a roll no provider would change keeps
+## Resolve's fast path, and a roll asks exactly the providers that apply.
+static func _test_provider_gates(t: Node) -> void:
+	CombatTests._arena(["fighter", "wizard"])
+	var f := _h(0)
+	var w := _h(1)
+	var gob := CombatTests._creature("goblin", Vector2i(6, 12))
+	var g: Dictionary = GameState.monsters[gob]
+	g["pos"] = f["pos"] + Vector2i(1, 0)
+	GameState._rebuild_indexes()
+	# the shared plain test (Resolve._PLAIN_ATTACK) carries no roller
+	var ids := func(ps: Array) -> Array: return ps.map(func(p): return str(p[1]))
+	t.check(not Resolve.attack_test(GameState, g, f, "melee").has("roller"), "gates: a goblin's blade at a plain Fighter builds no test")
+	t.check(ids.call(Hooks.d20_providers("attack", g, f, "ranged", {})) == ["cover"], "gates: its arrow asks Cover alone")
+	t.check(Resolve.attack_test(GameState, g, w, "melee").has("roller"), "gates: a Wizard who can cast Shield keeps the full test (attack_rolled)")
+	Conditions.apply(GameState, f, "prone", {"id": gob, "name": g["name"]})
+	t.check(ids.call(Hooks.d20_providers("attack", g, f, "melee", {})) == ["conditions"] and int(Resolve.attack_test(GameState, g, f, "melee")["mode"]) == 1,
+		"gates: a Prone Fighter asks Conditions, and the goblin has Advantage")
+	f["inspiration_armed"] = true
+	t.check("inspiration" in ids.call(Hooks.d20_providers("save", f, {}, "", {"ability": "dex"})), "gates: an armed hero's save asks Inspiration")
+	f.erase("inspiration_armed")
+	t.check(ids.call(Hooks.d20_providers("save", f, {}, "", {"ability": "dex", "origin": Vector2i.ZERO})) == ["cover", "conditions"],
+		"gates: a Dexterity save from a point asks Cover (and Conditions for the Prone hero), in provider order")
