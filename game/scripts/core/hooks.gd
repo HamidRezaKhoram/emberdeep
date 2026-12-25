@@ -23,7 +23,11 @@ const POINTS := {
 	"d20": "pure. Every d20 Test before it is rolled, and its odds on screen. in: test (attack, save, check, initiative, "
 		+ "death_save), roller, target ({} if none), attack (melee, ranged, spell), opportunity, from, ability, skill, dc, preview. "
 		+ "out: append to advantage / disadvantage (reasons, shown to players), bonuses ({amount, dice, why}), ac_bonus "
-		+ "({amount, why}, attacks), set auto_fail (saves and checks) or auto_crit (attacks) to a reason.",
+		+ "({amount, why}, attacks), set auto_fail (saves and checks) or auto_crit (attacks) to a reason, set reroll to a reason "
+		+ "(if the roll fails, Resolve rolls its lowest d20 again once and uses it, then runs d20_rerolled; never in a preview).",
+	"d20_rerolled": "A d20 Test (attack, save, check, death save) failed and its lowest d20 was rolled again because a d20 "
+		+ "provider set reroll; the new roll stands. in: test (the finished test), why (the reroll's reason), before (the "
+		+ "natural that failed), natural (the new one), success (hit or success now). May change state (spend Heroic Inspiration).",
 	"damage_in": "pure. Damage about to be dealt, after resistance, vulnerability and immunity from the target's data. "
 		+ "in: target, type, raw, amount, adjust, source. out: amount (never below 0), adjust (a word for the floater).",
 	"damaged": "After a creature lost HP (before a hero drops or a creature falls). in: target, amount, type, source, crit, "
@@ -43,7 +47,7 @@ const POINTS := {
 		+ "(append words for the GM's line). May change state (Arcane Recovery).",
 }
 
-static var _points := {}          # point -> Array of [order, id, Callable], sorted
+static var _points := {}          # point -> Array of [order, id, Callable, needs], sorted
 
 
 static func _static_init() -> void:
@@ -51,11 +55,14 @@ static func _static_init() -> void:
 
 
 ## Adds (or replaces) provider `id` at `point`. Lower `order` runs first; ties by id.
-static func add(point: String, id: String, fn: Callable, order: int = 100) -> void:
+## needs (the "d20" point): a key the roller must have for the provider to run at all
+## ("inspiration_armed"); a roll whose roller has no such key, and nothing else asks, keeps the
+## fast path that builds no test (any_for()). "" runs for every roll.
+static func add(point: String, id: String, fn: Callable, order: int = 100, needs: String = "") -> void:
 	assert(POINTS.has(point), "unknown hook point '%s'" % point)
 	remove(point, id)
 	var list: Array = _points.get(point, [])
-	list.append([order, id, fn])
+	list.append([order, id, fn, needs])
 	list.sort_custom(func(a, b): return a[0] < b[0] if a[0] != b[0] else str(a[1]) < str(b[1]))
 	_points[point] = list
 
@@ -74,7 +81,10 @@ static func run(point: String, gs: Node, ctx: Dictionary) -> Dictionary:
 	var list = _points.get(point)
 	if list == null:
 		return ctx
+	var roller = ctx.get("roller")
 	for p in list:
+		if p[3] != "" and not (typeof(roller) == TYPE_DICTIONARY and roller.has(p[3])):
+			continue
 		(p[2] as Callable).call(gs, ctx)
 	return ctx
 
@@ -82,6 +92,18 @@ static func run(point: String, gs: Node, ctx: Dictionary) -> Dictionary:
 ## Whether `point` has any provider (Resolve skips building a ctx when it has none).
 static func any(point: String) -> bool:
 	return _points.has(point)
+
+
+## Whether any provider of `point` would run for a roll by `roller` (one with no `needs`, or
+## whose `needs` key the roller has). Resolve's fast path for rolls nothing changes.
+static func any_for(point: String, roller: Variant) -> bool:
+	var list = _points.get(point)
+	if list == null:
+		return false
+	for p in list:
+		if p[3] == "" or (typeof(roller) == TYPE_DICTIONARY and roller.has(p[3])):
+			return true
+	return false
 
 
 ## The providers' ids at each point, in order (for tests and the dev panel).
@@ -108,4 +130,7 @@ static func install() -> void:
 	# T2 spells, concentration, long rests, Heroic Inspiration: Spellcasting.install()
 	#
 	# T3 creature traits, Weapon Mastery, Fighting Styles, Help: Traits.install()
+	#
+	# T5 Heroic Inspiration, the armed reroll of a failed d20 (the GM's inspire):
+	Inspiration.install()
 	#

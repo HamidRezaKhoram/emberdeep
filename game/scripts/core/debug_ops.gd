@@ -36,6 +36,7 @@ const OPS := {
 	"down": "a hero drops to 0 HP, dying",
 	"kill": "a hero dies",
 	"revive": "a hero back on their feet at full HP (also after a wipe)",
+	"inspire": "Heroic Inspiration for a hero, armed (on, the default), or taken away (off)",
 	"god": "god mode on or off: heroes take no damage",
 	"free": "free actions and moves on or off: a hero's turn keeps its moves, action and bonus action",
 	# Map
@@ -131,6 +132,14 @@ static func run(hero: Dictionary, intent: Dictionary) -> void:
 			_kill(target)
 		"revive":
 			_revive(target)
+		"inspire":
+			var on_i = intent.get("on", true)
+			if on_i is bool and not on_i:
+				target.erase("inspiration")
+				target.erase("inspiration_armed")
+				gs.add_log("system", "[debug] %s has no Heroic Inspiration" % target["name"])
+			elif not Inspiration.grant(gs, target, "dev", "dev mode"):
+				gs.add_log("system", "[debug] %s already has Heroic Inspiration" % target["name"])
 		"god", "free":
 			var on = intent.get("on", not gs.dev.get(op, false))
 			if on is bool and on:

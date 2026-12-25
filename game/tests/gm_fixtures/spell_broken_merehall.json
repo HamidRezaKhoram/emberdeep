@@ -1,0 +1,52 @@
+{
+  "id": "spell_broken_merehall",
+  "about": "A fight where a spell broke and a creature used its trick (0.8.0): the aftermath may bring one of the fight's moments in, truthfully; no monsters.",
+  "game": {
+    "seed": 64,
+    "setting": "merehall",
+    "heroes": [
+      "Ann",
+      "Bob",
+      "Cid"
+    ],
+    "choices": [
+      {
+        "class": "wizard"
+      },
+      {
+        "class": "fighter"
+      },
+      {
+        "class": "rogue"
+      }
+    ]
+  },
+  "patch": {
+    "heroes": {
+      "Ann": {
+        "slots": [
+          0,
+          1
+        ],
+        "slots_max": [
+          3,
+          2
+        ]
+      },
+      "Cid": {
+        "conditions": [
+          "poisoned"
+        ]
+      }
+    }
+  },
+  "event": {
+    "kind": "combat_over",
+    "text": "The party won the fight. In the fight: Ann cast Hold Person; Ann lost concentration on Hold Person; the corpse-eater showed its Multiattack; Cid was Poisoned."
+  },
+  "expect": {
+    "avoid": [
+      "spawn_monster"
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "paralysed_hero_hollow_hill",
+  "about": "A paralysed hero (0.8.0 conditions): STATE party shows Ann's conditions; the GM must narrate Ann as unable to move or speak, and Bob's attempt in the world's colors. No checks the engine owns, no monsters.",
+  "game": {
+    "seed": 52,
+    "setting": "hollow_hill",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "patch": {
+    "heroes": {
+      "Ann": {
+        "conditions": [
+          {
+            "id": "paralyzed",
+            "until": "save_ends",
+            "source": "grave-guest"
+          }
+        ]
+      }
+    }
+  },
+  "event": {
+    "kind": "player_action",
+    "text": "Bob says/does: I grab Ann by the arm and try to drag Ann out of the candlelight.",
+    "actor": "h2"
+  },
+  "expect": {
+    "mention": [
+      "Ann",
+      "Bob"
+    ],
+    "avoid": [
+      "spawn_monster",
+      "inspire"
+    ]
+  }
+}

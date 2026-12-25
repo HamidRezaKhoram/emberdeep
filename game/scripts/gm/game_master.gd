@@ -73,7 +73,7 @@ static func build_schema() -> Dictionary:
 					"additionalProperties": false,
 					"required": ["type", "ability", "skill", "dc", "mode", "monster", "count", "item", "secret", "kind", "name", "note", "door", "feature", "trap", "reason"],
 					"properties": {
-						"type": {"type": "string", "enum": ["ability_check", "spawn_monster", "place_item", "reveal_secret", "remember", "secure_door", "hint_secret", "none"]},
+						"type": {"type": "string", "enum": ["ability_check", "spawn_monster", "place_item", "reveal_secret", "remember", "secure_door", "hint_secret", "inspire", "none"]},
 						"ability": {"type": "string", "enum": ability_keys},
 						"skill": {"type": "string", "enum": skill_keys},
 						"dc": {"type": "integer"},
@@ -88,7 +88,7 @@ static func build_schema() -> Dictionary:
 						"door": {"type": "integer", "description": "secure_door: the number of one of STATE location.doors; 0 otherwise"},
 						"feature": {"type": "string", "enum": ["", "lock", "trap"], "description": "secure_door: lock it, or set a trap on it; \"\" otherwise"},
 						"trap": {"type": "string", "enum": trap_keys, "description": "secure_door with feature trap: which trap, or \"\" to let the engine pick"},
-						"reason": {"type": "string"},
+						"reason": {"type": "string", "description": "ability_check: why, in a few words; inspire: what the acting hero did that earns it"},
 					},
 				},
 			},
@@ -119,9 +119,35 @@ func _pump() -> void:
 ## far) and the event. STATE is one line of JSON.
 func build_message(event: Dictionary) -> String:
 	var summary := GameState.summary_for_gm(str(event.get("actor", "")))
+	add_rules_state(summary, event)
 	if not story.is_empty():
 		summary["story_so_far"] = story.duplicate()
 	return "STATE: %s\n\nEVENT (%s): %s" % [JSON.stringify(summary), event.get("kind", ""), event.get("text", "")]
+
+
+## The 0.8.0 rules in STATE (gm_system.md, "Spells, conditions and Heroic Inspiration"): each
+## hero's conditions, concentration, spell slots and Heroic Inspiration (Storyteller.hero_state,
+## only the keys that apply), the conditions of the creatures where the acting hero stands, and
+## whether `inspire` is allowed this turn (only for the events it may answer). Nothing is added
+## when nothing applies, so STATE reads as before 0.8.0 in a game without them.
+static func add_rules_state(summary: Dictionary, event: Dictionary) -> void:
+	for entry in summary.get("party", []):
+		if GameState.players.has(str(entry.get("id", ""))):
+			entry.merge(Storyteller.hero_state(GameState.players[str(entry["id"])]), true)
+	var actor := str(event.get("actor", ""))
+	if GameState.players.has(actor) and typeof(summary.get("location")) == TYPE_DICTIONARY:
+		var rid := GameState.dungeon.room_at(GameState.players[actor]["pos"])
+		var held: Array = []
+		for id in GameState.monsters:
+			var m: Dictionary = GameState.monsters[id]
+			if int(m.get("room", -2)) == rid and rid >= 0:
+				var conds := Storyteller.conditions_of(m)
+				if not conds.is_empty():
+					held.append("%s: %s" % [m["name"], ", ".join(conds)])
+		if not held.is_empty():
+			summary["location"]["creature_conditions"] = held
+	if str(event.get("kind", "")) in Storyteller.gm_events:
+		summary["inspire"] = Inspiration.gm_state(GameState, event)
 
 
 ## The system prompt for a delve: the rules and style, then the setting's own section.

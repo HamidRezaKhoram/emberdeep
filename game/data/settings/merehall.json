@@ -363,5 +363,80 @@
       "The stair goes down under the mere, and the water's cold comes up it.",
       "Down, always down, as the old tale goes: deeper is the mother of the deep."
     ]
+  },
+  "event_lines": {
+    "condition_on": [
+      "{name} is {condition}. The barrows have seen this before; they remember how it ends.",
+      "Fate tightens its grip on {name}, as it does on all of us."
+    ],
+    "condition_on.prone": [
+      "{name} is thrown down on the wet stone, as heroes are in every saga, before they rise.",
+      "Down goes {name}, and the green fire laughs."
+    ],
+    "condition_on.poisoned": [
+      "Something foul is in {name}'s blood now, black as the mere.",
+      "{name} goes grey at the lips. The dead keep old poisons."
+    ],
+    "condition_on.frightened": [
+      "Dread takes {name}, the old dread that sits on the benches at night.",
+      "{name}'s heart fails for a moment. There is no shame in it; there is only what comes after."
+    ],
+    "condition_on.paralyzed": [
+      "{name} stands frozen like a carving on a high seat, and only the eyes still fight.",
+      "Cold takes {name} to the bone and holds there, the cold of the drowned kings."
+    ],
+    "condition_on.restrained": [
+      "{name} is bound fast, as the drowned are bound to their gold.",
+      "Old nets, older than the hall, hold {name}."
+    ],
+    "condition_on.grappled": [
+      "A hand like a mooring-chain closes on {name}.",
+      "{name} is seized. The dead do not let go of what they take."
+    ],
+    "condition_on.unconscious": [
+      "{name} falls into the dark like a stone into the mere."
+    ],
+    "condition_on.invisible": [
+      "{name} is gone from sight, like a ship into sea-fog."
+    ],
+    "condition_off": [
+      "{name} throws it off. That will be a verse in the hall.",
+      "The grip on {name} breaks. Not today, fate."
+    ],
+    "cast": [
+      "{name} speaks {spell}, and the green fire bends away from the words.",
+      "{spell}, old as the barrows: {name}'s breath smokes with it."
+    ],
+    "cast.evocation": [
+      "{spell} cracks across the barrow like a winter storm across the mere.",
+      "Fire where fire should not be, and this time it is ours."
+    ],
+    "cast.abjuration": [
+      "{spell} stands over the party like a shield-wall of one."
+    ],
+    "cast.enchantment": [
+      "{name} lays {spell} on the foe like a jarl's command."
+    ],
+    "cast.necromancy": [
+      "{spell}, and the drowned kings turn their heads to listen."
+    ],
+    "cast.conjuration": [
+      "{spell}: the air tears like old sailcloth, and something steps through."
+    ],
+    "concentration_broken": [
+      "The blow knocks {spell} out of {name} like the wind out of a sail.",
+      "{name}'s hold on {spell} breaks, as oaths break when the blood runs."
+    ],
+    "trait": [
+      "{name} shows its {trait}. The old tales warned of that.",
+      "{trait}: Old Hrapp sang of this one, and you did not listen."
+    ],
+    "inspired": [
+      "{name} wakes with the harp's last verse in mind, and stands taller for it."
+    ],
+    "inspiration_used": [
+      "{name} will not have this end the saga, and the dice roll again.",
+      "Fame or nothing, says {name}, and tries once more."
+    ]
   }
 }

@@ -363,5 +363,80 @@
       "Turf steps go down, and from below comes the smell of a feast not yet begun.",
       "A stair winds down into the hill's deeper hours, where a night may be a year."
     ]
+  },
+  "event_lines": {
+    "condition_on": [
+      "{name} is {condition}. Somewhere in the hill, someone takes note, politely.",
+      "The hill lays a courteous hand on {name}, and does not lift it yet."
+    ],
+    "condition_on.prone": [
+      "{name} falls among the rushes, and the candle-flames bow as if it were a curtsey.",
+      "Down goes {name}. The moss is soft, and smells of honey."
+    ],
+    "condition_on.poisoned": [
+      "{name} tastes something too sweet, too late. Never eat what you are not offered twice.",
+      "A cold green ache settles in {name}, like mead that was not meant for mortals."
+    ],
+    "condition_on.frightened": [
+      "{name} sees, for a heartbeat, the feast as it truly is. The heart goes small.",
+      "Fear comes to {name} wearing a kind face."
+    ],
+    "condition_on.paralyzed": [
+      "{name} stands still as a guest who has forgotten the way home, eyes bright and moving.",
+      "{name} is held between one breath and the next, the way the hill holds its guests."
+    ],
+    "condition_on.restrained": [
+      "Bower-threads fine as hair bind {name}. They are very old, and very strong.",
+      "{name} is held fast, as a fly in honey is held."
+    ],
+    "condition_on.grappled": [
+      "A grip closes on {name}, cold and courteous and not letting go.",
+      "{name} is taken by the arm, the way a host takes a guest who would rather leave."
+    ],
+    "condition_on.unconscious": [
+      "{name} sinks into a sleep the hill would like to keep a hundred years."
+    ],
+    "condition_on.invisible": [
+      "{name} steps out of sight, as the Fair Court used to, between one candle and the next."
+    ],
+    "condition_off": [
+      "The hill lets go of {name}, for now, with a little bow.",
+      "{name} breathes again, and the candles seem to approve."
+    ],
+    "cast": [
+      "{name} casts {spell}, and every candle in the hall leans to listen.",
+      "{spell}: the moss under {name}'s feet glows for a moment, then remembers itself."
+    ],
+    "cast.evocation": [
+      "{spell} rings out like a bell at a wedding nobody survived.",
+      "Light from {name}'s hands, bright as the feast's first night. The hill blinks."
+    ],
+    "cast.abjuration": [
+      "{spell} closes around the party like a grandmother's charm stitched into a hem."
+    ],
+    "cast.enchantment": [
+      "{name} speaks {spell} with perfect manners. The hill is impressed."
+    ],
+    "cast.necromancy": [
+      "{spell}, and the cauldron in the deep stirs in its sleep."
+    ],
+    "cast.conjuration": [
+      "{spell}: something is fetched from where it was, and the hill pretends not to notice."
+    ],
+    "concentration_broken": [
+      "{spell} slips from {name} like a guest leaving without saying goodbye.",
+      "The blow breaks {name}'s hold on {spell}, and its light goes out like a blown candle."
+    ],
+    "trait": [
+      "{name} shows its {trait}, as the old courtesies allow.",
+      "{trait}: the hill's folk have their ways, and that was one."
+    ],
+    "inspired": [
+      "{name} wakes with the taste of home bread, and something in the hill bows to that."
+    ],
+    "inspiration_used": [
+      "{name} asks the dice again, very politely, and the hill allows it.",
+      "Once more, says {name}, and a candle somewhere flares in approval."
+    ]
   }
 }

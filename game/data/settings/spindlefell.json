@@ -351,5 +351,80 @@
       "A stair goes down into the older workings. The air down there tastes of pennies.",
       "Steps cut by goblins, too short for your feet, lead deeper into the mountain."
     ]
+  },
+  "event_lines": {
+    "condition_on": [
+      "{name} is {condition}. Somewhere a goblin snickers.",
+      "The mountain takes a little hold of {name}. It does that."
+    ],
+    "condition_on.prone": [
+      "{name} goes down on the wet boards with a smack and a word the miners would approve of.",
+      "Down goes {name}, lamp and all. The tunnel floor was always going to win that one."
+    ],
+    "condition_on.poisoned": [
+      "{name} goes green as a pasty left out overnight.",
+      "Something sour gets into {name}'s blood. Granny Spindle would have a tonic for that."
+    ],
+    "condition_on.frightened": [
+      "{name}'s lamp shakes. The dark down here knows exactly what you're afraid of.",
+      "Fear takes {name} by the collar, the way a goblin takes a purse."
+    ],
+    "condition_on.paralyzed": [
+      "{name} stops dead, stiff as a pit-prop, eyes still moving.",
+      "{name} goes rigid. Only the eyes can still say help."
+    ],
+    "condition_on.restrained": [
+      "{name} is caught fast, like a boot in the sump-mud.",
+      "Sticky strands hold {name} where they stand. Somebody planned this."
+    ],
+    "condition_on.grappled": [
+      "A grip like a mine-cart brake closes on {name}.",
+      "{name} is grabbed and held. Goblin hands are small, but there are a lot of them."
+    ],
+    "condition_on.unconscious": [
+      "{name} folds up quietly, like a miner after a double shift."
+    ],
+    "condition_on.invisible": [
+      "{name} winks out of sight. Even the lamp-gnats lose track."
+    ],
+    "condition_off": [
+      "{name} shakes it off and grumbles about it, which is a good sign.",
+      "Whatever had hold of {name} lets go."
+    ],
+    "cast": [
+      "The lamps lean toward {name} as {spell} goes out. The goblins hate it when you do that.",
+      "{name} casts {spell}, and for a moment the tunnel smells of struck tin."
+    ],
+    "cast.evocation": [
+      "{spell} goes off with a bang the miners will hear three galleries up.",
+      "Light and noise, all at once. The goblins cover their ears and swear."
+    ],
+    "cast.abjuration": [
+      "{spell} settles on the party like a warm scarf on a cold shift."
+    ],
+    "cast.enchantment": [
+      "{name} speaks {spell} like a lullaby with teeth."
+    ],
+    "cast.necromancy": [
+      "{spell}: the lamps gutter, and the water stops dripping for a heartbeat."
+    ],
+    "cast.conjuration": [
+      "{spell}, and something that wasn't there is there. The mountain blinks."
+    ],
+    "concentration_broken": [
+      "The blow knocks {spell} clean out of {name}'s head, like a song you can't remember the end of.",
+      "{name} loses the thread of {spell}. Luckily, the other thread still leads home."
+    ],
+    "trait": [
+      "{name} has a trick: {trait}. Goblins love a trick.",
+      "{trait}. {name} has done this before."
+    ],
+    "inspired": [
+      "{name} wakes humming the miners' song and knows today will go well."
+    ],
+    "inspiration_used": [
+      "Not today, says {name}, and tries again with a grin.",
+      "{name} remembers a rhyme, a lucky one, and the dice tumble again."
+    ]
   }
 }

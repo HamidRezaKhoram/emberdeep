@@ -356,5 +356,80 @@
       "A stair winds down, and the grinding of the mill grows louder below.",
       "Down toward the next lock, as the old song goes, down and down again."
     ]
+  },
+  "event_lines": {
+    "condition_on": [
+      "{name} is {condition}, as the old song says it must be, once.",
+      "The cold takes hold of {name}, the cold that knows every name."
+    ],
+    "condition_on.prone": [
+      "{name} falls on the frost-stone, falls and rises, as the song goes.",
+      "Down goes {name} on the salt-slick floor. The mill grinds on."
+    ],
+    "condition_on.poisoned": [
+      "Something bitter is in {name} now, bitter as the black river.",
+      "{name} tastes copper and rot, and grows pale as birch bark."
+    ],
+    "condition_on.frightened": [
+      "Fear comes for {name}, the long-night fear, older than the mill.",
+      "{name}'s heart goes small and cold, as hearts do in the ninth month of winter."
+    ],
+    "condition_on.paralyzed": [
+      "{name} stands frozen as the lake in deep winter, only the eyes still wandering.",
+      "Frost binds {name}, binds the limbs and leaves the eyes, as the Northwife's frost does."
+    ],
+    "condition_on.restrained": [
+      "Flax-thread binds {name}, spun fine and spun cruel.",
+      "{name} is held fast, as the mill is held by its roots."
+    ],
+    "condition_on.grappled": [
+      "A cold grip takes {name}, takes and does not let go.",
+      "{name} is seized, seized like salt in a fist."
+    ],
+    "condition_on.unconscious": [
+      "{name} sinks down as into a sauna's sleep, but there is no warmth in this one."
+    ],
+    "condition_on.invisible": [
+      "{name} fades like breath on a frosty morning."
+    ],
+    "condition_off": [
+      "{name} breaks free, breaks free and breathes, as the song says.",
+      "The grip on {name} thaws and lets go."
+    ],
+    "cast": [
+      "{name} speaks {spell} as the old singers did: the word and the thing together.",
+      "{spell}, sung and not said: the frost on the walls shivers to hear it."
+    ],
+    "cast.evocation": [
+      "{spell} roars out like a sauna-stove's first fire on a winter night.",
+      "Light and thunder, thunder and light: {name}'s {spell} fills the root-hall."
+    ],
+    "cast.abjuration": [
+      "{spell} wraps the party like a grandmother's charm, knotted three times."
+    ],
+    "cast.enchantment": [
+      "{name} sings {spell}, low and sure, and the listener must listen."
+    ],
+    "cast.necromancy": [
+      "{spell}, and far below the black river slows to hear its name."
+    ],
+    "cast.conjuration": [
+      "{spell}: called from where it was, it comes, as things come when you know their origin."
+    ],
+    "concentration_broken": [
+      "The blow breaks {name}'s song, and {spell} with it, mid-verse.",
+      "{spell} falls from {name} like a dropped stitch. The mill does not care."
+    ],
+    "trait": [
+      "{name} shows its {trait}, as its origin-tale says it would.",
+      "{trait}: know where a thing comes from and you know this about it."
+    ],
+    "inspired": [
+      "{name} wakes with rye bread and birch smoke in mind, and the day feels sung."
+    ],
+    "inspiration_used": [
+      "Again, says {name}, again and once more, and the dice roll as a song turns round.",
+      "{name} will not let that be the last verse, and tries again."
+    ]
   }
 }

@@ -519,6 +519,68 @@ def sfx():
     }
 
 
+def spell_sfx():
+    """0.8.0 (T5): conditions on and off, a cast per school of magic, concentration broken,
+    creature traits, Heroic Inspiration, and the curated spells' launch and impact."""
+    def notes(freqs, secs=0.11, shape="sine", vol=0.3):
+        return seq(*[tone(f, secs, vol, shape=shape) for f in freqs])
+
+    def shimmer(seed, base, secs=0.5, vol=0.12, n=5):
+        rng = random.Random(seed)
+        return mix(*[seq([0.0] * int(i * 0.05 * RATE), tone(base * rng.choice([1, 1.5, 2, 2.5, 3]), secs, vol, 1.02))
+                     for i in range(n)])
+
+    def wobble(freq, secs, vol=0.2, depth=0.03, rate=7.0):
+        n, out, phase = int(secs * RATE), [], 0.0
+        for i in range(n):
+            t = i / n
+            phase += freq * (1 + depth * math.sin(2 * math.pi * rate * i / RATE)) / RATE
+            out.append(math.sin(2 * math.pi * phase) * vol * min(1, i / 200) * (1 - t) ** 1.2)
+        return out
+
+    out = {
+        # conditions: a dull knock and a minor dyad on; a lifting pair off
+        "condition_on": mix(noise("cond", 0.25, 0.35, 0.85), tone(185, 0.35, 0.22), tone(220, 0.35, 0.16)),
+        "condition_off": notes([392, 523], 0.12, vol=0.2),
+        "condition_on_prone": mix(noise("thud", 0.3, 0.9, 0.92), tone(70, 0.3, 0.45, 0.6)),
+        "condition_on_poisoned": mix(noise("bub", 0.4, 0.2, 0.3), tone(160, 0.4, 0.18, 0.7, "square")),
+        "condition_on_frightened": wobble(330, 0.6, 0.2, 0.06, 11.0),
+        "condition_on_paralyzed": mix(tone(1568, 0.7, 0.1, 1.0), tone(1661, 0.7, 0.08, 1.0), noise("frost", 0.5, 0.12, 0.2)),
+        "condition_on_restrained": mix(noise("rope", 0.45, 0.35, 0.95), tone(98, 0.45, 0.2, 1.1, "square")),
+        "condition_on_grappled": mix(noise("grip", 0.3, 0.5, 0.9), tone(123, 0.3, 0.25, 0.8, "square")),
+        # a cast, then one per school (cast_<school>), most specific first in sound_for()
+        "cast": mix(noise("cast", 0.35, 0.2, 0.75), tone(440, 0.35, 0.15, 1.5)),
+        "cast_abjuration": mix(notes([659, 988], 0.14, vol=0.16), shimmer("abj", 988, 0.4)),
+        "cast_conjuration": seq(noise("conj", 0.18, 0.25, 0.6), tone(784, 0.12, 0.22, 0.8)),
+        "cast_divination": shimmer("div", 1319, 0.45, 0.1, 6),
+        "cast_enchantment": wobble(523, 0.55, 0.18, 0.025, 6.0),
+        "cast_evocation": mix(noise("evo", 0.4, 0.55, 0.55), tone(220, 0.4, 0.25, 0.5)),
+        "cast_illusion": mix(tone(587, 0.5, 0.12, 1.06), tone(599, 0.5, 0.12, 0.95), shimmer("ill", 880, 0.4, 0.06)),
+        "cast_necromancy": mix(tone(147, 0.6, 0.25, 0.7, "square"), noise("breath", 0.6, 0.15, 0.97)),
+        "cast_transmutation": tone(330, 0.5, 0.22, 2.0),
+        # concentration broken: a thin glass snap and a falling tone
+        "concentration_broken": seq(noise("snapc", 0.04, 0.6, 0.05), tone(1760, 0.3, 0.14, 0.4)),
+        # a creature's trick: a low snarl rising
+        "trait": mix(tone(110, 0.3, 0.25, 1.4, "square"), noise("snarl", 0.3, 0.25, 0.8)),
+        # Heroic Inspiration: gained (a warm rising arpeggio), used (a quick flourish), readied (a soft click)
+        "inspired": mix(notes([523, 659, 784, 1047], 0.1, vol=0.22), shimmer("insp", 1047, 0.5, 0.06)),
+        "inspiration_used": notes([784, 1047, 1319], 0.06, vol=0.22),
+        "inspiration_armed": mix(noise("arm", 0.02, 0.4, 0.4), tone(1175, 0.08, 0.16)),
+    }
+    # The curated spells (0.8.0 T2): how each leaves the caster and how it lands. launch_<spell>,
+    # then <spell>_hit for an attack, <spell>_fail for a save the target failed (sound_for()).
+    attacks = {"ray_of_frost": 1319, "shocking_grasp": 880, "magic_missile": 1047, "scorching_ray": 659,
+               "guiding_bolt": 988, "inflict_wounds": 147, "ray_of_sickness": 196}
+    saves = {"burning_hands": 330, "thunderwave": 98, "shatter": 1568, "fireball": 165, "lightning_bolt": 1175}
+    for sp, f in attacks.items():
+        out["launch_" + sp] = mix(noise("l" + sp, 0.25, 0.25, 0.6), tone(f, 0.25, 0.14, 1.3))
+        out[sp + "_hit"] = mix(noise("h" + sp, 0.2, 0.5, 0.5), tone(f * 0.75, 0.2, 0.2, 0.6))
+    for sp, f in saves.items():
+        out["launch_" + sp] = mix(noise("l" + sp, 0.3, 0.3, 0.7), tone(f, 0.3, 0.14, 1.6))
+        out[sp + "_fail"] = mix(noise("f" + sp, 0.45, 0.7, 0.75), tone(f * 0.5, 0.45, 0.25, 0.5))
+    return out
+
+
 def clatter(seed="dice"):
     """Bone dice tumbling: a handful of short knocks, closer together as they settle."""
     rng, out, at = random.Random(seed), [0.0] * int(0.5 * RATE), 0.0
@@ -576,7 +638,7 @@ def ambience(kind, index):
 def audio():
     kinds = ["entrance_hall", "chamber", "hall", "shrine", "crypt", "storeroom", "cavern",
              "library", "barracks", "well_room", "kennel"]
-    files = {"sfx/" + k: audio_levels.level(v, RATE, k) for k, v in sfx().items()}
+    files = {"sfx/" + k: audio_levels.level(v, RATE, k) for k, v in {**sfx(), **spell_sfx()}.items()}
     files["music/explore"] = explore()
     files["music/combat"] = combat()
     files["music/defeat"] = seq(*[tone(semitone(n), 0.9, 0.25) for n in (0, -2, -4, -5)],

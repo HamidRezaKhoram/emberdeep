@@ -714,7 +714,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# triggers (fire, class feature) and right-stick pushes (sheet up, search down) act
 		# once per pull, not on every motion event
 		var pulled := ""
-		for action in ["fire", "class_action", "sheet", "search"]:
+		for action in ["fire", "class_action", "sheet", "search", "inspiration"]:
 			if _just(event, action):
 				pulled = action
 		if pulled != "" and pulled != "fire":
@@ -727,6 +727,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_sheet(_acting_id())
 		elif pulled == "search":
 			_search_or_descend()
+		elif pulled == "inspiration":
+			_toggle_inspiration()
 		if pulled != "":
 			get_viewport().set_input_as_handled()
 			return
@@ -764,6 +766,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_potion()
 	elif event.is_action_pressed("rest"):
 		Net.send_intent({"type": "rest", "actor": _acting_id()})
+	elif event.is_action_pressed("inspiration"):
+		_toggle_inspiration()
 	elif event.is_action_pressed("search"):
 		_search_or_descend()
 	elif event.is_action_pressed("talk"):
@@ -1208,7 +1212,17 @@ static func _feature_uses(h: Dictionary) -> Array:
 		out.append("Action Surge %d/%d" % [int(h.get("action_surge", 0)), Character.action_surge_max(h)])
 	if Character.channel_divinity_max(h) > 0:
 		out.append("Channel Divinity %d/%d" % [int(h.get("channel_divinity", 0)), Character.channel_divinity_max(h)])
+	if Inspiration.has(h):   # Heroic Inspiration (0.8.0 T5): armed or kept for later (H)
+		out.append("Inspiration (armed)" if Inspiration.armed(h) else "Inspiration (kept)")
 	return out
+
+
+## H: ready Heroic Inspiration for the next failed d20 roll, or keep it for later (a free toggle,
+## any time: online play never waits on a prompt after a roll).
+func _toggle_inspiration() -> void:
+	var id := _acting_id()
+	if GameState.players.has(id):
+		Net.send_intent({"type": "arm_inspiration", "actor": id, "on": not Inspiration.armed(GameState.players[id])})
 
 
 ## The class keys' intent for the acting hero (GameState.class_action_intent(): slot 1 is
