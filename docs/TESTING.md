@@ -148,6 +148,16 @@ grew without end (+1.3 MB and ~150 objects a checkpoint), which an hour of real 
 felt. Both are capped now (`NarrationLog.MAX_PARAGRAPHS`, `balance.max_log` on clients too) and
 `tests/test_ready.gd` checks the caps.
 
+The hour after the fix (2026-12-25, a 4-core Linux container, other jobs running beside it):
+3602 s, 399 checkpoints, 97 delves (75 wipes), 97 replays reproduced, 143 joins (124 mid-fight),
+58 clean leaves, 81 crashes, 20 wrong versions refused, every checkpoint in agreement, no script
+error or crash in 164 logs. Host static memory 47.6 MB at the start, ~60 MB from the second
+minute on (58-64 MB with the size of each delve), 60.6 MB in the second fifth and 60.7 MB in the
+last (slope after warm-up +0.000 MB per checkpoint); RSS 144-162 MB; objects ~3700, nodes 438,
+orphan nodes 0. Processes that quit on their own print Godot's "ObjectDB instances leaked at
+exit" warning (the bot's pending timers at `quit()`); the 0.4.0 build prints it too, and it is
+not a leak while running.
+
 ### Running on a bad network yourself
 
 - **Linux:** `scripts/net-soak.sh` (needs root or passwordless `sudo`; `iproute2` for
