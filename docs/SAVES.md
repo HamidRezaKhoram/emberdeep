@@ -87,6 +87,16 @@ say. Creatures need nothing: they read their saves and defenses from their kind
 `_migrate()`), so another track's bump chains after it; `Character.upgrade_hero()` calls the same
 function for replays that start from an old state. An old game plays on under the new rules
 (proficient saves, typed damage, conditions), and an old replay reports `data_changed`.
+
+Format 11 (0.8.0 T3, traits and features) adds `traits_seen` (creature key -> the trait
+ids the party has seen it use this delve: what the examine panel and the GM may name); an older
+save starts with none seen, which is what it had. Its migration is its own step (`10:` in
+`_migrate()`). The other T3 state is optional fields that an older save simply lacks: a hero's
+`style` / `order` choices (a missing one is the class default: Defense, Thaumaturge), the turn's
+`help_*`, `vex`, `sapped`, `slowed`, `cleave_used` marks, a creature's `grappling`, `turned_by`,
+`surprised`, and a hero's `stench_safe`. A save made before conditions stores none, so nothing
+is Prone or Grappled on load.
+
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety

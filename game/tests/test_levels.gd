@@ -699,7 +699,7 @@ static func _test_class_keys(t: Node) -> void:
 	_arena_at(["fighter", "rogue", "cleric", "wizard"], 3)
 	var types := func(slot: int) -> Array: return GameState.player_order.map(func(id): return GameState.class_action_intent(GameState.players[id], slot)["type"])
 	t.check(types.call(1) == ["second_wind", "steady_aim", "divine_spark", "second_wind"], "C: Second Wind, Steady Aim, Divine Spark (a Wizard is told it has none) (%s)" % str(types.call(1)))
-	t.check(types.call(2) == ["action_surge", "dash", "dash", "dash"], "V: Action Surge for the Fighter, Dash for the rest (%s)" % str(types.call(2)))
+	t.check(types.call(2) == ["action_surge", "dash", "turn_undead", "dash"], "V: Action Surge for the Fighter, Turn Undead for the Cleric (0.8.0), Dash for the rest (%s)" % str(types.call(2)))
 	_hero(3)["hp"] = 2
 	t.check(GameState.class_action_intent(_hero(2), 1).get("target", "") == _hero(3)["id"], "the Cleric's key aims Divine Spark at the most hurt ally in reach")
 	var b: Dictionary = InputBindings.bindings

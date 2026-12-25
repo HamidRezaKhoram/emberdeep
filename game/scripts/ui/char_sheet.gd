@@ -330,6 +330,7 @@ func model(h: Dictionary) -> Dictionary:
 		features.append("Second Wind: %d of %d left; a bonus action, regain %s + %d HP (%s)" % [int(h.get("second_wind", 0)), Character.second_wind_max(h),
 			Character.second_wind_dice(h), level, key1])
 	features.append_array(level_features(h, key1, key2))
+	features.append_array(Traits.sheet_lines(h))   # 0.8.0 T3: Fighting Style, Weapon Mastery, Divine Order, Channel Divinity
 	if GameState.has_thieves_tools(h):
 		var tc := GameState.tool_check(h)
 		features.append("%s: pick locks and make traps safe, %+d%s (walk into the door)" % [GameData.thieves_tools.name, int(tc["modifier"]),

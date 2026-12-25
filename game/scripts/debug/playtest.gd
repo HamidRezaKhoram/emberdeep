@@ -68,7 +68,9 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 		"shots": 0, "cantrips": 0, "second_winds": 0, "disengages": 0, "oa_by_heroes": 0, "oa_by_creatures": 0, "creature_shots": 0,
 		"level_ups": 0, "levels_at_room": [], "xp": 0, "action_surges": 0, "divine_sparks": 0, "steady_aims": 0, "uncanny_dodges": 0, "final_level": 1,
 		"dungeon_levels": 1, "searches": 0, "secrets": 0, "traps_found": 0, "traps_hit": 0, "trap_damage": 0, "disarmed": 0,
-		"locks_picked": 0, "doors_forced": 0, "lock_fails": 0, "noise_fights": 0}
+		"locks_picked": 0, "doors_forced": 0, "lock_fails": 0, "noise_fights": 0,
+		"traits": 0, "trait_kinds": {}, "masteries": 0, "mastery_kinds": {}, "helps": 0, "shoves": 0, "turn_undeads": 0, "preserve_lives": 0,
+		"escapes": 0, "surprised": 0, "hero_conditions": 0}
 	_fight = {}
 	_last_hit_by = {}
 	_no_gather = {}
@@ -158,6 +160,9 @@ func _combat_intent(h: Dictionary) -> Dictionary:
 			return {"type": "use_item", "actor": id}
 		if int(h.get("second_wind", 0)) > 0 and hp < max_hp * second_wind_below:
 			return {"type": "second_wind", "actor": id}
+	var trick := _trick_intent(h)   # 0.8.0 T3: Preserve Life, Turn Undead, escaping a grapple, Shove, Help
+	if not trick.is_empty():
+		return trick
 	# Divine Spark (Cleric level 2, the action): a dying ally in reach, or one below a third
 	if h["has_action"] and int(h.get("channel_divinity", 0)) > 0:
 		var t := GameState.divine_spark_target(h)
@@ -185,6 +190,47 @@ func _combat_intent(h: Dictionary) -> Dictionary:
 	if d == Vector2i.ZERO:
 		d = _step(h["pos"], _around_monsters(true), false)
 	return end if d == Vector2i.ZERO else {"type": "move", "dir": d, "actor": id}
+
+
+# --- tricks (0.8.0 T3) -------------------------------------------------------------------
+
+## The sensible bot's use of the creature-and-class-feature actions, or {}: a Life Cleric's
+## Preserve Life when someone is dying or two are Bloodied; a Cleric's Turn Undead on two or
+## more Undead (or one tough one); a caster held by a grapple struggles free; Shove (Prone)
+## when its likely failure lets the shover's next attack or allies next to the foe strike with
+## Advantage; Help when the hero has no worthwhile attack but an ally stands by the foe.
+func _trick_intent(h: Dictionary) -> Dictionary:
+	var id := str(h["id"])
+	if not h["has_action"]:
+		return {}
+	if int(h.get("channel_divinity", 0)) > 0 and Character.has_feature(h, "preserve_life"):
+		var pt := Traits.preserve_targets(GameState, h)
+		if pt.size() >= 2 or pt.any(func(hid): return GameState.is_dying(GameState.players[hid])):
+			return {"type": "preserve_life", "actor": id}
+	if int(h.get("channel_divinity", 0)) > 0 and Character.has_feature(h, "turn_undead"):
+		var tt: Array = Traits.turn_targets(GameState, h).filter(func(mid): return GameState.monsters[mid]["awake"])
+		if tt.size() >= 2 or (tt.size() == 1 and int(GameState.monsters[tt[0]]["hp"]) >= 15):
+			return {"type": "turn_undead", "actor": id}
+	if Conditions.has(h, "grappled") and str(GameData.classes[str(h["class_id"])].spellcasting) != "":
+		return {"type": "escape", "actor": id}
+	var st := Traits.shove_target(GameState, h)
+	if st != "":
+		var m: Dictionary = GameState.monsters[st]
+		var others := 0
+		for hid in GameState.living_players():
+			if hid != id and GameState._manhattan(GameState.players[hid]["pos"], m["pos"]) == 1:
+				others += 1
+		var p_fail := clampf(float(Traits.shove_dc(h) - 1 - maxi(Resolve.save_modifier(GameState, m, "str"), Resolve.save_modifier(GameState, m, "dex"))) / 20.0, 0.0, 1.0)
+		var follow := Character.attacks_per_action(h) >= 2 or others >= 2
+		if follow and p_fail >= 0.55 and not Conditions.has(m, "prone") and int(m["hp"]) > _avg(str(h["damage"])) * 2 \
+				and Traits.size_rank(Traits.size_of(GameState, m)) <= Traits.size_rank(Character.size_of(h)) + 1:
+			return {"type": "shove", "actor": id, "target": st, "how": "prone"}
+	var helped := Traits.help_target(GameState, h)
+	if helped != "" and _best_attack(h).is_empty() and not GameState.monsters[helped].has("helped"):
+		for hid in GameState.living_players():
+			if hid != id and Rules.squares_between(GameState.players[hid]["pos"], GameState.monsters[helped]["pos"]) <= 1:
+				return {"type": "help", "actor": id, "target": helped}
+	return {}
 
 
 # --- choosing an attack ------------------------------------------------------------------
@@ -681,9 +727,23 @@ func _on_event(ev: Dictionary) -> void:
 			_stats["level_ups"] = int(_stats["level_ups"]) + 1
 		"xp":
 			_stats["xp"] = int(_stats["xp"]) + int(ev["xp"])
-		"action_surge", "divine_spark", "steady_aim", "uncanny_dodge":
+		"action_surge", "divine_spark", "steady_aim", "uncanny_dodge", "help", "shove", "turn_undead", "escape":
 			var key := str(ev["type"]) + "s"
 			_stats[key] = int(_stats[key]) + 1
+		"preserve_life":
+			_stats["preserve_lives"] = int(_stats["preserve_lives"]) + 1
+		"trait":
+			_stats["traits"] = int(_stats["traits"]) + 1
+			var tk := "%s %s" % [ev["key"], ev["trait"]]
+			_stats["trait_kinds"][tk] = int(_stats["trait_kinds"].get(tk, 0)) + 1
+		"mastery":
+			_stats["masteries"] = int(_stats["masteries"]) + 1
+			_stats["mastery_kinds"][str(ev["mastery"])] = int(_stats["mastery_kinds"].get(str(ev["mastery"]), 0)) + 1
+		"surprised":
+			_stats["surprised"] = int(_stats["surprised"]) + 1
+		"condition":
+			if ev.get("on", false) and GameState.players.has(str(ev["actor"])):
+				_stats["hero_conditions"] = int(_stats["hero_conditions"]) + 1
 		"descend":
 			_stats["dungeon_levels"] = int(_stats["dungeon_levels"]) + 1
 			_stairs_off = false
@@ -750,11 +810,14 @@ func _tally_choice(ev: Dictionary) -> void:
 			else:
 				_stats["creature_shots"] = int(_stats["creature_shots"]) + 1
 		"save":
-			_stats["cantrips"] = int(_stats["cantrips"]) + 1
+			# a hero's saving-throw cantrip (or Divine Spark), not a creature's save against a trait or a shove
+			if GameData.spells.has(str(ev.get("with", ""))) or str(ev.get("with", "")) == "divine_spark":
+				_stats["cantrips"] = int(_stats["cantrips"]) + 1
 		"second_wind":
 			_stats["second_winds"] = int(_stats["second_winds"]) + 1
 		"disengage":
-			_stats["disengages"] = int(_stats["disengages"]) + 1
+			if GameState.players.has(str(ev["actor"])):   # a Goblin's Nimble Escape is counted with the traits
+				_stats["disengages"] = int(_stats["disengages"]) + 1
 		"opportunity_attack":
 			var k := "oa_by_heroes" if GameState.players.has(str(ev["attacker"])) else "oa_by_creatures"
 			_stats[k] = int(_stats[k]) + 1
@@ -840,6 +903,17 @@ static func table(games: Array, survive_rooms: int = 8) -> String:
 		choice.call("oa_by_heroes"), choice.call("oa_by_creatures"), choice.call("creature_shots")])
 	lines.append("Levels per game: level-ups %.1f, party XP %.0f; class features: Action Surges %.2f, Divine Sparks %.2f, Steady Aims %.2f, Uncanny Dodges %.2f" % [
 		choice.call("level_ups"), choice.call("xp"), choice.call("action_surges"), choice.call("divine_sparks"), choice.call("steady_aims"), choice.call("uncanny_dodges")])
+	var kinds := {}
+	var mkinds := {}
+	for g in games:
+		for k in g.get("trait_kinds", {}):
+			kinds[k] = int(kinds.get(k, 0)) + int(g["trait_kinds"][k])
+		for k in g.get("mastery_kinds", {}):
+			mkinds[k] = int(mkinds.get(k, 0)) + int(g["mastery_kinds"][k])
+	lines.append("Tricks per game (0.8.0 T3): creature traits at work %.1f, Weapon Masteries %.1f, Helps %.2f, Shoves %.2f, Turn Undead %.2f, Preserve Life %.2f, escapes %.2f, creatures surprised %.2f, conditions on heroes %.2f" % [
+		choice.call("traits"), choice.call("masteries"), choice.call("helps"), choice.call("shoves"), choice.call("turn_undeads"), choice.call("preserve_lives"),
+		choice.call("escapes"), choice.call("surprised"), choice.call("hero_conditions")])
+	lines.append("Traits seen: " + _top(kinds) + "; masteries: " + _top(mkinds))
 	lines.append(levels_table(games, survive_rooms))
 	lines.append(fights_by_level(games))
 	var deeper := games.filter(func(g): return int(g.get("dungeon_levels", 1)) > 1).size()

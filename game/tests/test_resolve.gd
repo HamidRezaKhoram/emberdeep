@@ -11,7 +11,7 @@ const FAR := CombatTests.FAR
 
 
 static func run(t: Node) -> void:
-	Hooks.reset()
+	Hooks.clear()
 	_test_registry(t)
 	_test_plain_rolls_unchanged(t)
 	_test_attack_sources(t)
@@ -25,8 +25,11 @@ static func run(t: Node) -> void:
 	_test_healing(t)
 	_test_turn_hooks(t)
 	_test_rest_and_combat_end(t)
+	Hooks.clear()
+	t.check(Hooks.listing().is_empty(), "hooks: clear leaves no provider")
 	Hooks.reset()
 	t.check(Hooks.listing() == _modules_only(), "hooks: reset leaves only the rules modules' own providers")
+	t.check(Hooks.listing().get("d20", []).has("traits"), "hooks: reset installs the rules modules' own providers again (0.8.0: Traits)")
 
 
 ## What Hooks.install() adds by itself (the rules modules: Conditions in 0.8.0 T1), for tests
@@ -61,6 +64,7 @@ static func _log_has(text: String, last_n: int = 6) -> bool:
 # --- the registry ---------------------------------------------------------------------------
 
 static func _test_registry(t: Node) -> void:
+	t.check(Hooks.listing().is_empty(), "hooks: cleared, no provider is left (the pipeline's own tests run bare)")
 	var base := _modules_only()
 	t.check(base.get("d20", []).has("conditions") and base.get("turn_start", []).has("conditions") and base.get("turn_end", []).has("conditions")
 		and base.get("combat_end", []).has("conditions"), "hooks: the conditions module is installed by Hooks.install() (%s)" % str(base))
@@ -81,7 +85,7 @@ static func _test_registry(t: Node) -> void:
 	t.check(mine == ["a", "b"] and Hooks.any("turn_end") == base.has("turn_end") and not Hooks.any("short_rest"), "hooks: remove, listing, any")
 	for point in ["d20", "damage_in", "damaged", "attack_hit", "attack_after", "healing", "turn_start", "turn_end", "combat_end", "short_rest"]:
 		t.check(Hooks.POINTS.has(point), "hooks: point %s is documented" % point)
-	Hooks.reset()
+	Hooks.clear()
 
 
 static func _test_plain_rolls_unchanged(t: Node) -> void:
@@ -137,7 +141,7 @@ static func _test_attack_sources(t: Node) -> void:
 	GameState.handle_intent(1, {"type": "move", "actor": f["id"], "dir": Vector2i.RIGHT})
 	t.check(not CombatTests._last("attack").has("mode"), "d20 hook: Advantage and Disadvantage cancel out: one d20")
 	# auto_crit: every hit is a Critical Hit (Paralyzed: hits within 5 ft)
-	Hooks.reset()
+	Hooks.clear()
 	Hooks.add("d20", "test_crit", func(_gs, c):
 		if c["test"] == "attack":
 			c["auto_crit"] = "a test paralysis")
@@ -146,7 +150,7 @@ static func _test_attack_sources(t: Node) -> void:
 		CombatTests._fight(f["id"])
 		GameState.handle_intent(1, {"type": "move", "actor": f["id"], "dir": Vector2i.RIGHT}), "attack", func(e): return e.get("hit", false))
 	t.check(hit.get("crit", false), "d20 hook: auto_crit makes a hit a Critical Hit")
-	Hooks.reset()
+	Hooks.clear()
 
 
 static func _test_attack_bonuses_and_ac(t: Node) -> void:
@@ -168,7 +172,7 @@ static func _test_attack_bonuses_and_ac(t: Node) -> void:
 	var o := Odds.melee(f, mid)
 	t.check(int(o["bonus"]) == int(f["attack_bonus"]) + 5 and int(o["ac"]) == int(GameState.monsters[mid]["ac"]) + 3,
 		"odds: the hover's bonus and AC come from the same pipeline")
-	Hooks.reset()
+	Hooks.clear()
 
 
 static func _test_odds_and_ranged_check_follow(t: Node) -> void:
@@ -187,7 +191,7 @@ static func _test_odds_and_ranged_check_follow(t: Node) -> void:
 	t.check(int(chk["mode"]) == -1 and chk["reasons"] == ["a test haze"] and previews == [true], "ranged_check: the d20 hook's Disadvantage, asked as a preview")
 	var o := Odds.ranged(r, mid)
 	t.check(int(o["mode"]) == -1 and "a test haze" in o["disadvantage"] and "Disadvantage: a test haze" in Odds.line(o), "odds: the hover shows the hook's Disadvantage")
-	Hooks.reset()
+	Hooks.clear()
 
 
 static func _test_saves(t: Node) -> void:
@@ -226,14 +230,14 @@ static func _test_saves(t: Node) -> void:
 	var ev := CombatTests._last("save")
 	t.check(not ev["success"] and ev.get("auto_fail", "") == "a test stillness" and _log_has("(automatic failure: a test stillness)"),
 		"saves: Sacred Flame against an automatic failure, in the event and the log")
-	Hooks.reset()
+	Hooks.clear()
 	# Advantage on a save rolls two d20s
 	Hooks.add("d20", "test_save_adv", func(_gs, ctx):
 		if ctx["test"] == "save":
 			ctx["advantage"].append("a test ward"))
 	var ra := Resolve.saving_throw(GameState, f, "con", 10)
 	t.check(int(ra["mode"]) == 1 and (ra["rolls"] as Array).size() == 2 and Resolve.save_words(ra) == " with Advantage (a test ward)", "saves: Advantage from a provider")
-	Hooks.reset()
+	Hooks.clear()
 
 
 static func _test_checks_and_initiative(t: Node) -> void:
@@ -251,7 +255,7 @@ static func _test_checks_and_initiative(t: Node) -> void:
 	t.check(int(res2["mode"]) == -1 and (res2["rolls"] as Array).size() == 2, "checks: a provider's Disadvantage alone: two d20s")
 	var init := Resolve.initiative(GameState, str(r["id"]))
 	t.check(init.size() == 2 and int(init[1]) == int(r["abilities"]["dex"]) and "initiative" in seen, "initiative: through the d20 hook (Surprise can give Disadvantage)")
-	Hooks.reset()
+	Hooks.clear()
 	# a death save with a bonus: the hook sees test death_save
 	var f := _hero(1)
 	f["hp"] = 0
@@ -271,7 +275,7 @@ static func _test_checks_and_initiative(t: Node) -> void:
 		if int(ev["natural"]) != 1 and int(ev["natural"]) != 20 and not ev["success"]:
 			ok = false
 	t.check(ok, "death saves: a provider's +30 makes every roll but a natural 1 a success")
-	Hooks.reset()
+	Hooks.clear()
 
 
 # --- damage -----------------------------------------------------------------------------------
@@ -331,7 +335,7 @@ static func _test_damage_hooks(t: Node) -> void:
 			c["adjust"] = "warded")
 	var d := Resolve.adjust_damage(GameState, f, 7, "slashing", m)
 	t.check(int(d["amount"]) == 0 and d["adjust"] == "warded", "damage_in hook: a provider lowers damage (never below 0)")
-	Hooks.reset()
+	Hooks.clear()
 	# damaged: runs after the HP loss and before a hero drops; it can keep them up
 	var seen: Array = []
 	Hooks.add("damaged", "test_endure", func(_gs, c):
@@ -343,7 +347,7 @@ static func _test_damage_hooks(t: Node) -> void:
 	Resolve.take_damage(GameState, f, 9, "slashing", m)
 	t.check(int(f["hp"]) == 1 and CombatTests._count("hero_down", seq0) == 0 and seen == [[f["id"], 9, "slashing", true, true, 0]],
 		"damaged hook: sees the hero at 0 HP before the drop and can keep them up")
-	Hooks.reset()
+	Hooks.clear()
 	Resolve.take_damage(GameState, f, 9, "slashing", m)
 	t.check(int(f["hp"]) == 0 and CombatTests._count("hero_down", seq0) == 1, "take_damage: without a provider the hero drops")
 	# a creature at 0 HP: the hook runs before it falls (Undead Fortitude)
@@ -358,7 +362,7 @@ static func _test_damage_hooks(t: Node) -> void:
 		CombatTests._fight(f["id"])
 		GameState.handle_intent(1, {"type": "move", "actor": f["id"], "dir": Vector2i.RIGHT}), "attack", func(e): return e.get("hit", false))
 	t.check(not ev.is_empty() and GameState.monsters.has(mid) and int(GameState.monsters[mid]["hp"]) == 1, "damaged hook: a creature can refuse to fall")
-	Hooks.reset()
+	Hooks.clear()
 
 
 static func _test_attack_hit_and_after(t: Node) -> void:
@@ -384,7 +388,7 @@ static func _test_attack_hit_and_after(t: Node) -> void:
 		"attack_hit hook: extra damage (1d4 + 2) is rolled, its dice doubled on a crit, and named in the log (%d)" % extra_dmg)
 	t.check(last.size() == 6 and last[0] == f["id"] and last[1] == mid and last[2] == "melee" and last[3] == true and int(last[4]) == int(ev["damage"])
 		and int(last[5]) == hp - int(ev["damage"]), "attack_after hook: runs once the damage is applied (%s)" % str(last))
-	Hooks.reset()
+	Hooks.clear()
 
 
 # --- healing ----------------------------------------------------------------------------------
@@ -405,7 +409,7 @@ static func _test_healing(t: Node) -> void:
 	f["death_failures"] = 2
 	Resolve.heal(GameState, f, 0, str(f["id"]), "Test", "test")
 	t.check(int(f["hp"]) == 2 and int(f["death_failures"]) == 0, "healing: a hero at 0 HP is back on their feet, death saves reset")
-	Hooks.reset()
+	Hooks.clear()
 	f["hp"] = int(f["max_hp"]) - 1
 	t.check(Resolve.heal(GameState, f, 10, str(f["id"]), "Test", "test", {"dice": 2}) == 1 and CombatTests._last("healed")["dice"] == 2,
 		"healing: up to the HP maximum; extra keys go into the event")
@@ -440,13 +444,13 @@ static func _test_turn_hooks(t: Node) -> void:
 		and GameState.monsters[mid]["pos"] == at and CombatTests._count("turn_start", seq0) == 1,
 		"turn hooks: skip passes a hero's and a creature's turn, which still end (%s)" % str(order))
 	# a hero's turn start comes after the reset of its resources: a provider can take its movement
-	Hooks.reset()
+	Hooks.clear()
 	Hooks.add("turn_start", "test_slow", func(_gs, c):
 		if c["hero"]:
 			c["creature"]["moves_left"] = 0)
 	GameState.handle_intent(1, {"type": "end_turn", "actor": a["id"]})
 	t.check(GameState.current_actor() == b["id"] and int(b["moves_left"]) == 0 and _log_has("(move 0,"), "turn hooks: Speed 0 at the start of a turn holds (and the log says so)")
-	Hooks.reset()
+	Hooks.clear()
 
 
 static func _test_rest_and_combat_end(t: Node) -> void:
@@ -458,7 +462,7 @@ static func _test_rest_and_combat_end(t: Node) -> void:
 	GameState._remove_monster(mid)
 	GameState._check_combat_over()
 	t.check(ends.size() == 1 and GameState.mode == "explore", "combat_end hook: once when the fight is over")
-	Hooks.reset()
+	Hooks.clear()
 	var rested: Array = []
 	Hooks.add("short_rest", "test_recover", func(_gs, c):
 		rested.append(c["hero"]["id"])
@@ -466,4 +470,4 @@ static func _test_rest_and_combat_end(t: Node) -> void:
 	_hero(1)["hp"] = 1
 	GameState.handle_intent(1, {"type": "rest", "actor": _hero(0)["id"]})
 	t.check(rested == [_hero(0)["id"], _hero(1)["id"]], "short_rest hook: each standing hero, in party order (%s)" % str(rested))
-	Hooks.reset()
+	Hooks.clear()

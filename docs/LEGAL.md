@@ -112,6 +112,22 @@ be reached from the machine that did the check); recheck against the PDF before 
 condition lasts outside a fight, standing up at the start of a turn, the sight-needing skills and
 the other choices marked "(ours)" in docs/DATA.md are our own, not SRD text.
 
+0.8.0 track T3 (traits and features) adds rules data derived from the SRD 5.2.1: the `traits`
+section of `game/data/srd/monsters.json` (each creature's type and size, the traits played, its
+melee attacks with their damage of other types, conditions and Multiattack: Monsters A-Z and
+Animals, each entry's `_srd` naming its stat block), and in `game/data/rules/heroes.json` the
+`extra_weapons` (Equipment, Weapons table: damage and properties), `weapon_mastery` (Equipment,
+Mastery Properties; the Fighter's and Rogue's Weapon Mastery tables), `fighting_styles` (Feats,
+Fighting Style feats: Archery, Defense, Great Weapon Fighting), `divine_orders` and the Cleric's
+Turn Undead, Sear Undead, Disciple of Life and Preserve Life (Classes, Cleric; Life Domain), and
+`sizes` (Character Origins: each species' size). The actions Help, Shove (Unarmed Strike),
+escaping a grapple and Surprise follow the Rules Glossary and Playing the Game. Checked in
+December 2026 against the SRD 5.2.1 text as converted by the OmnisGM rules project (rules.omnisgm.com
+and its published source files); recheck against the PDF before release. What Emberdeep chooses
+itself (when a creature uses which attack, that the masteries apply on their own, a Protector's
+Chain Mail, how Preserve Life divides its pool, all Undead in range being turned) is our own, not
+SRD text; DATA.md marks it "(ours)".
+
 ## Settings and design references
 
 `game/data/settings/*.json` and `docs/settings/` are original text written for Emberdeep. They

@@ -684,7 +684,8 @@ func _help_context() -> Dictionary:
 	var h: Dictionary = GameState.players.get(id, {})
 	var mine := GameState.player_order.filter(func(p): return int(GameState.players[p]["owner"]) == Net.local_peer_id())
 	return {"in_game": true, "combat": GameState.mode == "combat", "game_over": GameState.game_over,
-		"ranged": not h.is_empty() and not Character.ranged_option(h).is_empty(), "heroes": mine.size()}
+		"ranged": not h.is_empty() and not Character.ranged_option(h).is_empty(), "heroes": mine.size(),
+		"third": not h.is_empty() and Character.has_feature(h, "preserve_life")}
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -741,7 +742,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_note_action(action)
 			get_viewport().set_input_as_handled()
 			return
-	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "class_action_2", "disengage", "sheet", "search"]:
+	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "class_action_2", "class_action_3", "disengage", "help_action", "shove", "sheet", "search"]:
 		if event.is_action_pressed(action):
 			_note_action(action)
 	if event.is_action_pressed("fire"):
@@ -754,6 +755,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		Net.send_intent(_class_intent(2))
 	elif event.is_action_pressed("disengage"):
 		Net.send_intent({"type": "disengage", "actor": _acting_id()})
+	elif event.is_action_pressed("class_action_3"):
+		Net.send_intent(_class_intent(3))
+	elif event.is_action_pressed("help_action") and GameState.mode == "combat":   # its pad button is a rest's out of a fight
+		Net.send_intent({"type": "help", "actor": _acting_id()})   # the host picks the foe (Traits.help_target)
+	elif event.is_action_pressed("shove") and GameState.mode == "combat" and not GameState.game_over:   # its pad button starts a new delve after a wipe
+		Net.send_intent({"type": "shove", "actor": _acting_id()})  # the foe in reach, knocked Prone
 	elif event.is_action_pressed("pause"):
 		_open_pause()
 	elif event.is_action_pressed("end_turn"):
@@ -1286,6 +1293,7 @@ func _hint_context() -> Dictionary:
 	var can_shoot := false
 	var second_wind := false
 	var caster_in_melee := false
+	var tricks := {"grappled": false, "can_turn": false, "can_help": false}   # 0.8.0 T3
 	if GameState.players.has(id):
 		var h: Dictionary = GameState.players[id]
 		hurt = int(h["hp"]) > 0 and int(h["hp"]) * 2 < int(h["max_hp"]) and GameState.potion_count(h) > 0
@@ -1294,6 +1302,11 @@ func _hint_context() -> Dictionary:
 			can_shoot = not GameState.ranged_targets(h).is_empty()
 			caster_in_melee = GameState.foe_within_5ft(h["pos"]) != ""
 		second_wind = combat and int(h["hp"]) > 0 and int(h["hp"]) * 2 < int(h["max_hp"]) and int(h.get("second_wind", 0)) > 0 and h.get("has_bonus_action", true)
+		if combat and int(h["hp"]) > 0 and h["has_action"]:
+			tricks["grappled"] = Conditions.has(h, "grappled")
+			tricks["can_turn"] = int(h.get("channel_divinity", 0)) > 0 and Character.has_feature(h, "turn_undead") and not Traits.turn_targets(GameState, h).is_empty()
+			var ht := Traits.help_target(GameState, h)
+			tricks["can_help"] = ht != "" and GameState.living_players().any(func(o): return o != id and Rules.squares_between(GameState.players[o]["pos"], GameState.monsters[ht]["pos"]) <= 1)
 	var next_to_lock := false
 	var next_to_trap := false
 	var on_stairs := false
@@ -1309,7 +1322,7 @@ func _hint_context() -> Dictionary:
 	return {"combat": combat, "my_turn": combat and GameState.players.has(cur) and int(GameState.players[cur]["owner"]) == Net.local_peer_id(),
 		"own_heroes": mine.size(), "steps": _hint_steps, "hurt_with_potion": hurt, "game_over": GameState.game_over,
 		"can_shoot": can_shoot, "second_wind": second_wind, "caster_in_melee": caster_in_melee,
-		"next_to_lock": next_to_lock, "next_to_trap": next_to_trap, "on_stairs": on_stairs, "in_room": in_room}
+		"next_to_lock": next_to_lock, "next_to_trap": next_to_trap, "on_stairs": on_stairs, "in_room": in_room}.merged(tricks)
 
 
 func _update_hint() -> void:

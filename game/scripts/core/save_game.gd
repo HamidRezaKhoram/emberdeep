@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 10
+const FORMAT := 11
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -129,7 +129,12 @@ static func load_slot(slot: String) -> Dictionary:
 ##   saving throws, damage types and conditions (0.8.0 T1; per hero: save_proficiencies,
 ##   damage_type, resistances from Character.defenses(); creatures read theirs from
 ##   monsters.json; `conditions` on any creature, absent when none): a hero at 0 HP who
-##   isn't dead becomes Unconscious, as the rules now say
+##   isn't dead becomes Unconscious, as the rules now say; 11
+##   (0.8.0 T3) adds creature traits and class features: `traits_seen` (what the party has
+##   seen creatures do: none in an older save) and the traits' and features' keys on heroes
+##   and creatures (`vex`, `help_check`, `helped`, `sapped`, `slowed`, `surprised`,
+##   `turned_by`, `grappling`, `stench_safe`; all optional, absent until used), and the
+##   heroes' `choice` may carry `style` and `order` (absent: the class's default)
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -221,6 +226,14 @@ static func _migrate(data: Dictionary) -> Dictionary:
 						if typeof(state["players"][id]) == TYPE_DICTIONARY:
 							Character.upgrade_hero_defenses(state["players"][id])
 				data["format"] = 10
+			10:
+				# Creature traits and class features (0.8.0 T3): nothing seen yet; every new key on a
+				# hero or creature is optional, and a Fighter or Cleric without a chosen Fighting Style
+				# or Divine Order plays its class's default (Defense: the AC it was built with).
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY and not state.has("traits_seen"):
+					state["traits_seen"] = {}
+				data["format"] = 11
 			_:
 				break
 	return data

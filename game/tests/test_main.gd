@@ -69,6 +69,7 @@ func _ready() -> void:
 	ReplayFixtures.run(self)   # rules regression: recorded bot games replay to the same state, events and log: tests/replay_fixtures.gd
 	ResolveTests.run(self)   # the rules' resolution and its hook points (0.8.0 T0): tests/test_resolve.gd
 	ConditionTests.run(self)   # conditions, saving-throw proficiencies, damage types (0.8.0 T1): tests/test_conditions.gd
+	TraitTests.run(self)   # creature traits, Weapon Mastery, styles, orders, Turn Undead, Help, Shove (0.8.0 T3): tests/test_traits.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd
 	_test_hints()
@@ -1320,7 +1321,7 @@ func _test_encounter_budget() -> void:
 	# A creature whose CR the table lacks is reported (and still gets some XP).
 	var errs_before := GameData.errors.size()
 	GameData._load_monsters(GameData._Reader.new({"monsters": [{"key": "odd", "name": "Odd", "cr": 0.3, "ac": 10, "hp": "1d6", "speed": 6, "dex": 10, "attack_bonus": 0, "damage": "1d4"}],
-		"defenses": {"odd": {"saves": {"str": 0, "dex": 0, "con": 0, "int": 0, "wis": 0, "cha": 0}, "damage_type": "slashing"}}}, "m.json", GameData.errors))
+		"defenses": {"odd": {"saves": {"str": 0, "dex": 0, "con": 0, "int": 0, "wis": 0, "cha": 0}, "damage_type": "slashing"}}, "traits": {"odd": {"type": "beast", "size": "medium"}}}, "m.json", GameData.errors))
 	check(GameData.errors.size() == errs_before + 1 and "cr: 0.3 has no XP" in GameData.errors[-1] and GameData.monster("odd").xp > 0, "a CR missing from xp_by_cr is reported")
 	GameData.load_all()
 
@@ -1510,11 +1511,11 @@ func _test_input_bindings() -> void:
 		var has_pad := false
 		for b in InputBindings.bindings[action]:
 			has_pad = has_pad or not str(b).begins_with("key:")
-			if owner.has(b) and not (b == "key:Escape" and [owner[b], action].has("cancel") and [owner[b], action].has("pause")):
+			if owner.has(b) and not InputBindings.shareable(owner[b], action):
 				clashes.append("%s: %s and %s" % [b, owner[b], action])
 			owner[b] = action
-		if not has_pad:
-			no_pad.append(action)
+		if not has_pad and not (InputBindings.pad_via.has(action) and InputBindings.slots(InputBindings.pad_via[action], "pad").size() > 0):
+			no_pad.append(action)   # Preserve Life: a pad reaches it through the second class feature
 	check(clashes.is_empty(), "no two actions share a key or a pad input %s" % str(clashes))
 	check(no_pad.is_empty(), "every game action has a controller input %s" % str(no_pad))
 	check(Hints.keys_for("sheet") == "I (right stick up)" and Hints.keys_for("search") == "E (right stick down)" and Hints.keys_for("class_action_2") == "V (pad left stick)",
@@ -1993,7 +1994,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0"}
-	check(Net.PROTOCOL == "emberdeep/7", "protocol is emberdeep/7 (6: hand-picked heroes, hero levels, doors and dungeon levels; 7: conditions, save proficiencies, damage types)")
+	check(Net.PROTOCOL == "emberdeep/7", "protocol is emberdeep/7 (0.8.0: conditions, save proficiencies, damage types; creature traits and class features; spells)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2313,7 +2314,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 10, "save format 10 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, and conditions")
+	check(SaveGame.FORMAT == 11, "save format 11 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10) and the creature traits seen (11)")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

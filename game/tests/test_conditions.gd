@@ -123,7 +123,9 @@ static func _test_data(t: Node) -> void:
 	for w in GameData.weapons:
 		types[w] = GameData.weapons[w].damage_type
 	t.check(types == {"dagger": "piercing", "greatsword": "slashing", "longbow": "piercing", "mace": "bludgeoning", "scimitar": "slashing",
-		"shortsword": "piercing", "shortbow": "piercing"}, "weapon damage types follow the SRD 5.2.1 weapons table (%s)" % str(types))
+		"shortsword": "piercing", "shortbow": "piercing", "battleaxe": "slashing", "club": "bludgeoning", "flail": "bludgeoning", "greataxe": "slashing",
+		"handaxe": "slashing", "light_hammer": "bludgeoning", "longsword": "slashing", "maul": "bludgeoning", "quarterstaff": "bludgeoning",
+		"warhammer": "bludgeoning"}, "weapon damage types follow the SRD 5.2.1 weapons table (%s)" % str(types))
 	t.check(GameData.species["dwarf"].resistances == ["poison"] and GameData.species["dwarf"].save_advantage == ["poisoned"]
 		and GameData.species["halfling"].save_advantage == ["frightened"], "species: Dwarven Resilience (poison, Poisoned) and Brave (Frightened)")
 	t.check(GameData.DAMAGE_TYPES.size() == 13, "the thirteen damage types of the SRD 5.2.1 glossary")
@@ -926,7 +928,7 @@ static func _test_migration(t: Node) -> void:
 		for k in ["save_proficiencies", "damage_type", "resistances", "conditions"]:
 			old["state"]["players"][hid].erase(k)
 	var m := SaveGame.check(old)
-	t.check(m["error"] == "" and int(m["data"]["format"]) == SaveGame.FORMAT and SaveGame.FORMAT == 10, "migration: a format-9 save migrates to 10 (%s)" % m["error"])
+	t.check(m["error"] == "" and int(m["data"]["format"]) == SaveGame.FORMAT and SaveGame.FORMAT >= 10, "migration: a format-9 save migrates to the current format (%s)" % m["error"])
 	var ma: Dictionary = m["data"]["state"]["players"][a["id"]]
 	var mb: Dictionary = m["data"]["state"]["players"][b["id"]]
 	t.check(ma["save_proficiencies"] == ["int", "wis"] and ma["damage_type"] == "piercing" and ma["resistances"] == ["poison"] and not ma.has("conditions"),

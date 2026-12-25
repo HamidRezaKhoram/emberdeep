@@ -34,9 +34,9 @@ Keys starting with `_` (like `_note`) are comments and are ignored.
 | `ac`, `dex` | Armor Class and Dexterity score (Dexterity sets initiative) |
 | `hp` | the stat block's Hit Point dice (`2d8+4`), rolled per creature |
 | `speed` | in 5-ft squares (30 ft = 6); the fastest of its speeds, as the map has no flying or climbing yet |
-| `attack_bonus`, `damage` | the main melee attack, one per turn. Extra damage of the same die is folded in (Ghoul Bite 1d6+2 piercing plus 1d6 necrotic = `2d6+2`); other riders are left out |
+| `attack_bonus`, `damage` | the main melee attack (an opportunity attack uses it). Extra damage of the same type is folded in (a Cultist's sickle); damage of another type, riders and Multiattack are in the `traits` section ([Creature traits](#creature-traits)) |
 | `ranged` (optional) | the stat block's ranged or thrown attack: `{name, attack_bonus, damage, range: [normal, long]}` in feet ([Combat choices](#combat-choices)) |
-| `_srd` | `"p. NNN; ..."`: the SRD 5.2.1 page and what the engine leaves out (Multiattack, conditions, traits, other dice) |
+| `_srd` | `"p. NNN; ..."`: the SRD 5.2.1 page and what the engine leaves out (or "traits below") |
 
 Only creatures that are in the SRD 5.2.1 may be added, with their SRD numbers; a creature
 of our own goes in with a note that it is not SRD. The test suite checks that every entry has
@@ -257,6 +257,40 @@ the weapons and armor) is left out until the engine has the rules it needs
 ([ROADMAP.md](ROADMAP.md)). Each class's `note` is the menu's one-line reminder of what plays
 differently or is missing.
 
+### Creature traits
+
+0.8.0 track T3 (`scripts/core/traits.gd`, `Traits`). A separate section of `monsters.json`,
+`traits`, keyed by the creature's key (every creature needs an entry; each stat line above stays
+as it was), holds what the engine plays of each stat block, read from SRD 5.2.1 (Monsters A-Z and
+Animals, as converted at rules.omnisgm.com; each entry's `_srd` names it):
+
+| Key | Meaning |
+|---|---|
+| `type`, `size` | the creature type ("undead": Turn Undead) and size (`tiny` .. `gargantuan`: Shove, Push, the Wolf's and the Bugbear's riders) |
+| `traits` | `[{id, ...}]`, the traits played (below) |
+| `attacks` | its melee attacks: `{id, name, attack_bonus, damage, damage_type, plus?, rider?}`; the first must be the stat line's (the loader checks); `plus: [{dice` or `amount, type}]` is damage of another type, adjusted for its own type (a Ghoul's necrotic bite against necrotic resistance halves only that part: `Resolve.adjust_parts()`); `rider: {condition, save?: {ability, dc}, until?, owner? (self` or `target), escape_dc?, sizes?, not_types?, not_species?}` |
+| `multiattack` | the attack ids of its Multiattack action |
+
+| Creature | Trait (SRD 5.2.1) | In Emberdeep |
+|---|---|---|
+| Giant Rat, Wolf, Kobold Warrior, Hobgoblin Warrior | **Pack Tactics**: Advantage on an attack roll against a creature if an ally is within 5 ft of it and isn't Incapacitated | a `d20` provider; the reason "Pack Tactics" shows on the dice roller and in the odds |
+| Goblin Warrior | Scimitar and Shortbow: **+1d4** of the attack's type if the roll had Advantage; **Nimble Escape**: Disengage or Hide as a Bonus Action | `advantage_damage` (an `attack_hit` provider); a Goblin with a bow and a hero within 5 ft Disengages, steps back to the nearest square with a shot and no hero within 5 ft, and shoots (`Traits.creature_turn()`); Hide is not played |
+| Zombie | **Undead Fortitude**: reduced to 0 HP, a Con save DC 5 + the damage taken, unless the damage is Radiant or from a Critical Hit: 1 HP instead | a `damaged` provider; the save is a `save` event `with: "undead_fortitude"` |
+| Wolf | Bite: a Medium or smaller target is knocked **Prone** | a rider; the hero stands up at the start of its turn for half its Speed |
+| Giant Centipede | Bite: **Poisoned** until the start of the centipede's next turn (no save) | a rider, `until: turn_start, owner: self` |
+| Ghoul | **Multiattack**: two Bites (1d6+2 piercing plus 1d6 necrotic); **Claw**, an action of its own: 1d4+2, a target that isn't Undead or an elf makes a DC 10 Con save or is **Paralyzed** until the end of its next turn | the Ghoul Claws when the hero can be paralysed and another creature stands next to it to exploit it (attacks on the Paralyzed have Advantage and crit within 5 ft), else bites twice **(ours: the choice)** |
+| Ghast | Bite (1d8+3 plus 2d8 necrotic) or Claw (2d6+3, a non-Undead target: DC 10 Con or Paralyzed); **Stench**: a creature that starts its turn within 5 ft makes a DC 10 Con save or is Poisoned until the start of its next turn; on a success it is immune to that ghast's Stench for 24 hours | as the Ghoul (no Multiattack); Stench at the hero's turn start (`stench_safe` on the hero: for the rest of the delve) |
+| Animated Armor | **Multiattack**: two Slams | |
+| Bugbear Warrior | Grab: a Medium or smaller target is **Grappled** (escape DC 12) | one creature at a time; the grapple ends when the Bugbear falls, sleeps, is Incapacitated or more than 5 ft away (its 10-ft reach is 5 ft here, like every melee attack); walking while Grappled struggles free (below). Light Hammer and Abduct are not played |
+| Grimlock, Giant Spider | Bone Cudgel +1d4 psychic; Bite +2d6 poison | `plus` (these extras were left out before 0.8.0) |
+| Skeleton | Vulnerability to Bludgeoning | the damage-type data (`defenses`, track T1) |
+
+Each trait that takes effect emits `trait` (its name floats the first time this delve) and goes
+into `GameState.traits_seen` (creature key → trait ids: what the party has seen it do; the examine
+panel and the GM read it). Cut, with reasons (DESIGN_NOTES 8.4): the Stirge's attach, the Shadow's
+Strength drain, the Gelatinous Cube's Engulf, the Darkmantle's darkness, the Gray Ooze's
+corrosion, Sunlight Sensitivity, the Giant Spider's Web, the Hobgoblin's Longbow.
+
 ## Combat choices
 
 Roadmap G7. Each rule is SRD 5.2.1; the section is named in the data's `_srd` / `_note` and in
@@ -406,8 +440,8 @@ The class features of levels 2-5 (`levels.features`; which class gains which at 
 | Rogue 2 | **Cunning Action**: Dash, Disengage or Hide as a Bonus Action | Disengage (X) and Dash (V) use the bonus action while there is one (`with: "action"` asks for the action). Hide is not played (no stealth against creatures yet) |
 | Rogue 3 | **Steady Aim**: a Bonus Action for Advantage on your next attack roll this turn, only if you haven't moved; Speed 0 after. Sneak Attack dice 2d6 | intent `steady_aim` (C): `steady_aim` until the next attack roll (melee or shot); Advantage and Disadvantage cancel; Advantage alone allows Sneak Attack (the SRD's "if you have Advantage on the roll"). The Thief's Fast Hands and Second-Story Work are not played |
 | Rogue 5 | Sneak Attack 3d6; **Uncanny Dodge**: your Reaction halves an attack's damage from an attacker you can see (round down) | taken for the player whenever the Reaction is free, as heroes' opportunity attacks are **(ours)**. Cunning Strike is not played (it needs conditions) |
-| Cleric 2 | **Channel Divinity** (two uses, one back on a Short Rest): **Divine Spark**, a Magic action at a creature within 30 feet you can see: 1d8 + Wis HP back, or a Con save for that much Radiant damage, half on a success | intent `divine_spark` (C: the most hurt ally in reach, the dying first; any `target` by intent): in a fight it takes the action, outside it's free; a dying hero gets up. A creature's Con save is +0 (stat blocks keep only Dex, as for Sacred Flame). Turn Undead is not played (conditions) |
-| Cleric 3-5 | Life Domain, Sear Undead | not played: they need spell slots and Turn Undead (M4) |
+| Cleric 2 | **Channel Divinity** (two uses, one back on a Short Rest): **Divine Spark**, a Magic action at a creature within 30 feet you can see: 1d8 + Wis HP back, or a Con save for that much Radiant damage, half on a success; **Turn Undead** | intent `divine_spark` (C: the most hurt ally in reach, the dying first; any `target` by intent): in a fight it takes the action, outside it's free; a dying hero gets up. Turn Undead: [Class features of 0.8.0](#class-features-of-080) |
+| Cleric 3-5 | Life Domain (Disciple of Life, Life Domain Spells, Preserve Life), Sear Undead | [Class features of 0.8.0](#class-features-of-080); the domain spells wait for spells (track T2) |
 | Wizard 2 | **Scholar**: Expertise in one of Arcana, History, Investigation, Medicine, Nature or Religion you're proficient in | the first of them by the class's `skill_preference` (Arcana for the shipped Wizard) |
 | Wizard 3 | Evoker: **Potent Cantrip**: a cantrip that misses, or whose target saves, still deals half its damage | `ranged_attack` `potent: true`, half of a fresh damage roll (round down). Evocation Savant is not played (no spellbook) |
 | Wizard 5 | Memorize Spell | not played (no levelled spells, M4) |
@@ -431,6 +465,32 @@ The suggested heroes at level 5 (from the level-1 table under [Character creatio
 hero's class, species and background, never XP. Encounters already follow the party
 (`party_levels()` sums each hero's XP budget per character), so a levelled party meets bigger
 groups.
+
+## Class features of 0.8.0
+
+0.8.0 track T3 (`Traits`, `Character`); numbers in `heroes.json` (`weapon_mastery`,
+`fighting_styles`, `divine_orders`, `sizes`, `extra_weapons` and `levels.features`). What
+Emberdeep decides itself is marked **(ours)**.
+
+| Feature | SRD 5.2.1 | In Emberdeep |
+|---|---|---|
+| **Weapon Mastery** (Fighter 1: three kinds of weapons, four from level 4; Rogue 1: two) | *Equipment, Mastery Properties*: Cleave, Graze, Nick, Push, Sap, Slow, Topple, Vex | a hero masters its own weapons, melee first, then its kit's ranged weapon (`Character.mastery_of()`): the Fighter's greatsword Grazes (a miss deals the Strength modifier), kit B's scimitar has Nick and its longbow Slows; the Rogue's shortsword and shortbow Vex (a hit that deals damage gives Advantage on the next attack on that creature before the end of its next turn). Sap (Disadvantage on its next attack before your next turn), Push (10 ft straight away, Large or smaller), Topple (Con save DC 8 + the attack's ability modifier + PB or Prone) and Cleave (a second creature within 5 ft of the first and in reach: an attack roll, the weapon's dice without the modifier, once a turn) are played with the dev mode's weapon op (`extra_weapons`). Each emits `mastery`. **Nick is not played** (no two-weapon fighting yet). The masteries are taken for the player whenever they apply **(ours, as opportunity attacks are)**; weapons aren't swapped on a long rest |
+| **Fighting Style** (Fighter 1) | *Feats, Fighting Style feats*; Defense is recommended | the hero creator's Gear card (choice `style`): Defense (+1 AC in armor, the default: a suggested Fighter is as before), Archery (+2 to ranged weapon attack rolls, a `d20` bonus named in the sum), Great Weapon Fighting (each damage die of a Two-Handed or Versatile melee weapon, no shield, counts at least 3: `Rules.damage(..., min_die)`). Two-Weapon Fighting is cut (no two-weapon fighting) |
+| **Divine Order** (Cleric 1) | Protector (Martial weapons, Heavy armor training) or Thaumaturge (one more cantrip; Int (Arcana or Religion) checks add the Wis modifier, at least +1) | choice `order`; the default is Thaumaturge **(ours)**: its check bonus is a `d20` bonus; its cantrip is `extra_cantrips` for spells (track T2). A Protector wears Chain Mail (AC 16 + shield 18) in place of the kit's Chain Shirt **(ours: no gold to buy it yet)** |
+| **Turn Undead** (Cleric 2, Channel Divinity) | a Magic action: each Undead of your choice within 30 ft makes a Wis save against your spell save DC; on a failure Frightened and Incapacitated for 1 minute, moving as far from you as it can; it ends if it takes damage, or if you are Incapacitated or die | intent `turn_undead` (V for a Cleric from level 2): every Undead in sight within 30 ft **(ours: all of them)**; 10 rounds; on its turns a turned creature flees (opportunity attacks may strike it), then can't act; any damage ends it |
+| **Sear Undead** (Cleric 5) | roll Wis-modifier d8s (at least one); each Undead that fails takes that much Radiant; it doesn't end the effect | one roll for all who fail, dealt before the turning starts |
+| **Disciple of Life** (Life Domain 3) | a spell cast with a slot that heals: 2 + the slot's level more | a `healing` provider reading `slot_level` (spells pass it: track T2) |
+| **Preserve Life** (Life Domain 3, Channel Divinity) | a Magic action: 5 × Cleric level HP divided among Bloodied creatures within 30 ft (you too), none above half its HP maximum | intent `preserve_life` (T; on a pad V when no Undead are near): the heroes in range at half HP or less, the most hurt (the dying) first **(ours: the division)** |
+| Evoker (Wizard 3) | Evocation Savant (spellbook), Potent Cantrip | Potent Cantrip as before; Evocation Savant waits for the spellbook (track T2) |
+
+**Actions for everyone** (SRD 5.2.1 *Rules Glossary*):
+
+| Action | SRD 5.2.1 | In Emberdeep |
+|---|---|---|
+| **Help** | Assist an attack roll (a foe within 5 ft: the next attack roll by an ally against it has Advantage, until the start of your next turn) or an ability check (an ally's next check with one of your skill proficiencies has Advantage, until the start of your next turn) | intent `help` (Y, pad LB in a fight): the foe within 5 ft that the most allies stand by (`Traits.help_target()`), or `target` a creature or an ally; for a check, any skill the helper is proficient in **(ours: the skill is chosen when it is used)**. The action in a fight |
+| **Shove** | an Unarmed Strike option, instead of one attack of the Attack action: a creature in reach no more than one size larger makes a Str or Dex save (its choice) against 8 + Str modifier + PB, or is pushed 5 ft or knocked Prone | intent `shove` (G, pad Start in a fight; `how: "push"` or `"prone"`, the default): the creature takes its better save **(ours)**. Heroes don't Grapple (cut, DESIGN_NOTES 8.4) |
+| **Escaping a grapple** | the action: a Str (Athletics) or Dex (Acrobatics) check against the escape DC | walking while Grappled tries it (intent `escape`), with the better of the two; once free the hero's movement is back |
+| **Surprise** | a creature caught unawares by the start of combat has Disadvantage on its Initiative | a sleeping creature that first notices the party walking in, out of a fight, was caught asleep (the 0.8.0 plan); so is one struck before it noticed them, with every sleeper in its room. One woken by noise (a forced door, the stairs) heard them coming and is not (`surprised` event; `Traits.caught_asleep()`) |
 
 ## Doors and traps
 

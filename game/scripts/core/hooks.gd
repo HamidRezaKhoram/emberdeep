@@ -32,7 +32,9 @@ const POINTS := {
 		+ "with. out: append to extra ({dice, type, why}); rolled in order, doubled on a crit. May mark a once-a-turn use.",
 	"attack_after": "An attack was resolved and its damage applied (a felled creature is gone: check gs.monsters). in: "
 		+ "attacker, target, attack, hit, crit, damage, with. May change state (riders: Prone, Grappled, a save against poison).",
-	"healing": "pure. HP about to be regained. in: target, by, item_id, rolled, amount. out: amount.",
+	"healing": "pure. HP about to be regained. in: target, by, item_id, rolled, amount, slot_level (a spell's slot, 0 for none). out: amount.",
+	"check_after": "An ability check was rolled (Resolve.ability_check). in: roller, ability, skill, test (its sources), result. "
+		+ "May change state (Help on a check is used up).",
 	"turn_start": "A creature's turn begins: a hero after its turn's resources are reset (before turn_start is emitted), "
 		+ "a dying hero before its death save (acting false), a creature before it acts. in: actor, creature, hero, acting. "
 		+ "out: skip (a reason: the turn passes without acting). May change state (a condition ends, a save to end it).",
@@ -99,6 +101,11 @@ static func reset() -> void:
 	install()
 
 
+## Every provider gone, the modules' own too (tests of the bare pipeline; reset() after).
+static func clear() -> void:
+	_points.clear()
+
+
 ## The rules modules' providers. Each module adds its own in one install() call; keep one
 ## line per module, a comment line between them, so the 0.8.0 tracks merge without conflicts.
 static func install() -> void:
@@ -108,4 +115,5 @@ static func install() -> void:
 	# T2 spells, concentration, long rests, Heroic Inspiration: Spellcasting.install()
 	#
 	# T3 creature traits, Weapon Mastery, Fighting Styles, Help: Traits.install()
+	Traits.install()
 	#

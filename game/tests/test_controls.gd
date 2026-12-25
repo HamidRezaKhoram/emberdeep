@@ -311,14 +311,14 @@ static func _test_rebind_roundtrip(t: Node) -> void:
 	InputBindings.apply(null)
 	var cfg := ConfigFile.new()
 	InputBindings.assign(cfg, "end_turn", "key", 0, "key:Tab", "swap")
-	InputBindings.assign(cfg, "sheet", "pad", 0, "joy_button:start", "clear")
+	InputBindings.assign(cfg, "sheet", "pad", 0, "joy_button:back", "clear")   # (start is shared by restart and Shove, 0.8.0)
 	InputBindings.assign(cfg, "move_up", "key", 1, "key:Kp 8")
 	var want := InputBindings.bindings.duplicate(true)
 	var again := ConfigFile.new()
 	t.check(again.parse(cfg.encode_to_text()) == OK, "the [input] section reads back")
 	var errs := InputBindings.apply(again)
 	t.check(errs.is_empty() and InputBindings.bindings == want, "settings.cfg round trip: the same bindings after a restart (%s)" % str(errs))
-	t.check(InputBindings.slots("restart", "pad").is_empty() and InputBindings.slots("sheet", "pad") == ["joy_button:start"], "a cleared binding stays cleared after the restart")
+	t.check(InputBindings.slots("pause", "pad").is_empty() and InputBindings.slots("sheet", "pad") == ["joy_button:back"], "a cleared binding stays cleared after the restart")
 	InputBindings.apply(null)
 
 

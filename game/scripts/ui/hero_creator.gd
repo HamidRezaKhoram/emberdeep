@@ -49,6 +49,10 @@ var expertise_box: VBoxContainer
 var expertise_pickers: Array = []
 var equipment_option: OptionButton
 var equipment_note: Label
+## 0.8.0 T3: a Fighter's Fighting Style or a Cleric's Divine Order (hidden for other classes)
+var calling_label: Label
+var calling_option: OptionButton
+var calling_key := ""   # "style", "order" or ""
 var preview_label: Label
 var quick_button: Button
 var back_button: Button
@@ -168,6 +172,9 @@ func _build_gear(parent: Control) -> void:
 	equipment_option = _option(box)
 	equipment_option.item_selected.connect(func(_i): _changed())
 	equipment_note = note(box, "")
+	calling_label = label(box, "")
+	calling_option = _option(box)
+	calling_option.item_selected.connect(func(_i): _changed())
 
 
 func _build_preview(parent: Control) -> void:
@@ -215,6 +222,17 @@ func _rebuild_for(ch: Dictionary) -> void:
 		equipment_option.set_item_metadata(equipment_option.item_count - 1, id)
 	equipment_note.text = "Each class also offers a purse of gold instead; it is left out, because gold buys nothing yet." if cls.kits.size() == 1 \
 		else "Each option is one of the SRD's starting kits (the purse of gold is left out: gold buys nothing yet)."
+	calling_option.clear()
+	calling_key = "style" if GameData.tricks.class_styles.has(cls.id) else ("order" if GameData.tricks.class_orders.has(cls.id) else "")
+	if calling_key != "":
+		var table: Dictionary = GameData.tricks.class_styles if calling_key == "style" else GameData.tricks.class_orders
+		var specs: Dictionary = GameData.tricks.styles if calling_key == "style" else GameData.tricks.orders
+		calling_label.text = "Fighting Style (level 1)" if calling_key == "style" else "Divine Order (level 1)"
+		for id in table[cls.id]["choices"]:
+			calling_option.add_item("%s%s: %s" % [specs[id]["name"], " (suggested)" if id == table[cls.id]["default"] else "", specs[id]["rule"]])
+			calling_option.set_item_metadata(calling_option.item_count - 1, id)
+	calling_label.visible = calling_key != ""
+	calling_option.visible = calling_key != ""
 	for o in score_options.values():
 		o.clear()
 
@@ -379,6 +397,8 @@ func _changed() -> void:
 	raw["expertise"] = _picked(expertise_pickers)
 	if equipment_option.selected >= 0:
 		raw["equipment"] = equipment_option.get_item_metadata(equipment_option.selected)
+	if calling_key != "" and calling_option.selected >= 0:
+		raw[calling_key] = calling_option.get_item_metadata(calling_option.selected)
 	current = Character.choice(raw)
 	_rebuild_feat_skills(current)
 	_sync()
@@ -482,6 +502,11 @@ func _sync() -> void:
 	for i in equipment_option.item_count:
 		if str(equipment_option.get_item_metadata(i)) == str(ch.get("equipment", "a")):
 			equipment_option.select(i)
+	if calling_key != "":
+		var picked := Character.style_of(cls.id, ch) if calling_key == "style" else Character.order_of(cls.id, ch)
+		for i in calling_option.item_count:
+			if str(calling_option.get_item_metadata(i)) == picked:
+				calling_option.select(i)
 	preview_label.text = preview(ch)
 	# the header keeps the key numbers in view while the cards scroll
 	subheading.text = "%s, %s · HP %d · AC %d · %s %+d" % [Character.title(b), bg.name, b["hp"], b["ac"], str(b["weapon"]).capitalize(), b["attack_bonus"]]

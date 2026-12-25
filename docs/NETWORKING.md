@@ -84,7 +84,15 @@ no relay or NAT punching of our own.
     `condition_on`, `condition_off`, `condition_save` and `condition_immune`, and `damage_type`
     on blows, saves and traps; `death_save` may carry `damage` (no new intent: the dev mode's
     `condition` op is a `debug` intent, the host's only). Peers only draw what the host says, so
-    a client's icons and tooltips come from the snapshot. Protocol `emberdeep/6` added three things. Hand-picked heroes: the hello's
+    a client's icons and tooltips come from the snapshot.
+    The same protocol (0.8.0 T3, traits and features) also added the intents `help` (`target?`),
+    `shove` (`target?`, `how`: "push" or "prone"), `turn_undead`, `preserve_life` and `escape`,
+    each checked like any other (whose turn, whose hero, the hero able to act); a hand-picked
+    hero's `style` (Fighting Style) and `order` (Divine Order) in the hello, clamped like the rest;
+    the hero fields `vex`, `help_check` and `stench_safe`, the creature fields `helped`, `sapped`,
+    `slowed`, `surprised`, `turned_by` and `grappling`; the snapshot's `traits_seen`; and the
+    events `trait`, `mastery`, `help`, `shove`, `turn_undead`, `preserve_life`, `escape`,
+    `rider_save` and `surprised`. Protocol `emberdeep/6` added three things. Hand-picked heroes: the hello's
     `hero` carries the hand-picked parts and, on heroes built from one, `choice` (the clamped
     choice: its kit and Versatile feat are read from it in play). Hero levels: each hero's `xp`,
     `action_surge` and `channel_divinity` uses and its turn's `attacks_left` and `steady_aim`; the

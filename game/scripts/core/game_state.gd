@@ -65,6 +65,9 @@ var dungeon_level: int = 0
 var searched: Dictionary = {}
 var hinted: Dictionary = {}
 var _gm_doors: Dictionary = {}
+## Creature traits the party has seen at work this delve (Traits.show_trait): creature key ->
+## [trait ids]. The examine panel and the GM read it; saved, and in snapshots when not empty.
+var traits_seen: Dictionary = {}
 # Indexes, so lookups stay O(1) however many creatures the dungeon holds.
 # Derived from `monsters`: kept in step by _place_monster/_remove_monster/_wake/_sleep
 # and rebuilt by _rebuild_indexes() after a snapshot. Never sent over the network.
@@ -122,6 +125,7 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 	searched = {}
 	hinted = {}
 	_gm_doors = {}
+	traits_seen = {}
 	_monster_at_tile.clear()
 	_awake_ids.clear()
 	_init_order.clear()
@@ -273,6 +277,8 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 			_intent_steady_aim(hero)
 		"divine_spark":
 			_intent_divine_spark(hero, intent)
+		"help", "shove", "turn_undead", "preserve_life", "escape":
+			Traits.intent(self, hero, intent)   # creature traits and class features (0.8.0 T3): scripts/core/traits.gd
 		"rest":
 			_intent_rest(hero)
 		"search":
@@ -503,6 +509,8 @@ func to_snapshot(include_map: bool, events_after: int = -1) -> Dictionary:
 	if setting_id != "":   # left out for the classic dungeon: older peers and hashes stay as they were
 		s["setting"] = setting_id
 		s["secrets_known"] = secrets_known.duplicate()
+	if not traits_seen.is_empty():   # left out until a trait is seen: older hashes stay as they were
+		s["traits_seen"] = traits_seen
 	if include_map:
 		s["map"] = dungeon.to_dict(true)   # without what the party hasn't found
 	if events_after >= 0:
@@ -521,6 +529,7 @@ func apply_snapshot(s: Dictionary, fresh: bool = false) -> void:
 	dungeon_level = int(s.get("level", 0))
 	setting_id = str(s.get("setting", ""))   # the same names on every screen
 	secrets_known = s.get("secrets_known", [])
+	traits_seen = s.get("traits_seen", {})
 	players = s.get("players", {})
 	player_order = s.get("player_order", [])
 	monsters = s.get("monsters", {})
@@ -626,6 +635,7 @@ func to_save() -> Dictionary:
 		"memory": memory.duplicate(true), "threat": threat, "portent_pending": portent_pending,
 		"level": dungeon_level, "legacy_openings": dungeon.legacy_openings, "doors": dungeon.doors.duplicate(true),
 		"searched": searched.duplicate(true), "hinted": hinted.duplicate(), "gm_doors": _gm_doors.duplicate(),
+		"traits_seen": traits_seen.duplicate(true),
 	}
 	if not dev.is_empty():
 		out["dev"] = dev.duplicate()   # the dev mode's switches (debug builds), only when one is on
@@ -675,6 +685,7 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 	searched = _int_keys(d.get("searched"))
 	hinted = _int_keys(d.get("hinted"))
 	_gm_doors = _int_keys(d.get("gm_doors"))
+	traits_seen = d["traits_seen"].duplicate(true) if typeof(d.get("traits_seen")) == TYPE_DICTIONARY else {}   # saves before format 10 have none
 	map_version += 1
 	players = d["players"].duplicate(true)
 	for id in players:
@@ -876,6 +887,11 @@ func _intent_move(hero: Dictionary, d: Vector2i) -> void:
 	var ally := _dying_ally_at(target)
 	if not ally.is_empty():
 		_try_stabilize(hero, players[ally])
+		return
+	if Conditions.has(hero, "grappled") and dungeon.is_walkable(target) and player_at(target).is_empty():
+		Traits.escape(self, hero)   # Speed 0: walking away means struggling free (the action)
+		if mode == "combat":
+			_maybe_auto_end(hero)
 		return
 	if mode == "combat" and int(hero["moves_left"]) <= 0:
 		return
@@ -1510,6 +1526,8 @@ func _maybe_auto_end(hero: Dictionary) -> void:
 ## walk up to its speed along it, attack if adjacent. A creature that has had no
 ## route for LOSE_TRACK_TURNS turns in a row gives up and goes back to sleep.
 func _monster_turn(m: Dictionary) -> void:
+	if Traits.creature_turn(self, m):
+		return   # a trait played the turn (Nimble Escape)
 	var shot := _monster_ranged_target(m)
 	if shot != "":
 		m["lost_turns"] = 0
@@ -1527,7 +1545,7 @@ func _monster_turn(m: Dictionary) -> void:
 	m["lost_turns"] = 0
 	var target: Dictionary = players[chase["target"]]
 	var path: Array = chase["path"]
-	var steps := Conditions.steps_for_turn(m)   # its Speed; 0 when Grappled, less after standing up
+	var steps := Traits.creature_speed(self, m)   # Conditions.steps_for_turn (Speed 0, standing up) less Slow
 	var i := 0
 	while steps > 0 and _manhattan(m["pos"], target["pos"]) > 1 and i < path.size() - 1:
 		var next: Vector2i = path[i]
@@ -1539,7 +1557,7 @@ func _monster_turn(m: Dictionary) -> void:
 		i += 1
 		steps -= 1
 	if _manhattan(m["pos"], target["pos"]) == 1 and int(target["hp"]) > 0:
-		Resolve.monster_melee(self, m, target)
+		Traits.creature_melee(self, m, target)   # Multiattack, a rider attack, or its stat line's
 	elif _manhattan(m["pos"], target["pos"]) > 1:
 		var late := _monster_ranged_target(m)   # it couldn't close in: a shot from where it stands
 		if late != "":
@@ -1619,6 +1637,8 @@ func _update_awareness() -> void:
 					continue
 				var same_room := hroom >= 0 and int(monsters[mid]["room"]) == hroom
 				if same_room or (_manhattan(hp, p) <= sight and dungeon.has_line_of_sight(hp, p)):
+					if mode == "explore":
+						Traits.caught_asleep(self, monsters[mid])   # Surprise: woken by the party walking in
 					_wake(mid, "notices %s" % players[hid]["name"])
 	if mode == "explore" and _any_monster_awake() and not game_over:
 		_start_combat()
@@ -1963,14 +1983,22 @@ func _intent_divine_spark(hero: Dictionary, intent: Dictionary) -> void:
 ## What the class keys ask for (main.gd sends it as the intent): slot 1 (class_action, C):
 ## a Fighter's Second Wind, a Rogue's Steady Aim (level 3), a Cleric's Divine Spark (level 2,
 ## at divine_spark_target()); slot 2 (class_action_2, V): a Fighter's Action Surge (level 2),
-## anyone else's Dash (a Rogue's with Cunning Action, a bonus action; a level-1 Fighter's too).
+## a Cleric's Turn Undead (level 2), anyone else's Dash (a Rogue's with Cunning Action, a bonus
+## action; a level-1 Fighter's too); slot 3 (class_action_3, T): a Life Cleric's Preserve Life.
 ## On C, a class without its feature yet gets the intent anyway, and the rules say why it can't.
 func class_action_intent(hero: Dictionary, slot: int) -> Dictionary:
 	var id := str(hero["id"])
 	var cls := str(hero.get("class_id", ""))
+	if slot == 3:   # class_action_3 (T): Preserve Life (Life Domain Cleric 3)
+		return {"type": "preserve_life", "actor": id}
 	if slot == 2:
 		if Character.action_surge_max(hero) > 0:
 			return {"type": "action_surge", "actor": id}
+		if Character.has_feature(hero, "turn_undead"):
+			# Turn Undead (Cleric 2); a Life Cleric with no Undead near and someone badly hurt: Preserve Life (the pad's way to it)
+			if Character.has_feature(hero, "preserve_life") and Traits.turn_targets(self, hero).is_empty() and not Traits.preserve_targets(self, hero).is_empty():
+				return {"type": "preserve_life", "actor": id}
+			return {"type": "turn_undead", "actor": id}
 		return {"type": "dash", "actor": id}
 	if Character.second_wind_max(hero) > 0:
 		return {"type": "second_wind", "actor": id}

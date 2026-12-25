@@ -33,6 +33,26 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - **Bench `creature_turn_ms`**: 8 creatures shoot and strike a sturdy hero for 40 rounds (budget 1 ms).
 - **Hook tests** (`tests/test_resolve.gd`): every hook point fires where it says, and what a
   provider writes changes the roll, the damage, the healing or the turn, in the log and the events.
+- **Creatures with tricks** (0.8.0 T3, `scripts/core/traits.gd`; `traits` in `monsters.json`,
+  SRD 5.2.1 stat blocks): Pack Tactics (Giant Rat, Wolf, Kobold Warrior, Hobgoblin Warrior), the
+  Goblin's +1d4 with Advantage and Nimble Escape (it steps back and shoots), the Zombie's Undead
+  Fortitude, Multiattack (the Ghoul's two Bites, the Animated Armor's two Slams), the Ghoul's and
+  Ghast's paralysing Claw (used when an ally can exploit it), the Wolf's Prone bite, the Giant
+  Centipede's poison, the Bugbear's Grab (walk to struggle free), the Ghast's Stench, and damage
+  of a second type on a bite or cudgel (the Ghoul's necrotic, the Grimlock's psychic, the Giant
+  Spider's poison), each part adjusted for its own type. A trait's name floats the first time the
+  party sees it; `GameState.traits_seen` keeps what they have seen.
+- **Weapon Mastery** (Fighter, Rogue): Graze, Vex, Sap, Slow, Topple, Push and Cleave, each with
+  its picture and sound name; the dev mode's new `weapon` op wields any melee weapon to try them
+  (ten more SRD weapons in `heroes.json`). Nick waits for two-weapon fighting.
+- **Fighting Styles** (Defense, Archery, Great Weapon Fighting) and **Divine Orders** (Protector,
+  Thaumaturge), picked on the hero creator's Gear card; the defaults play as before.
+- **Turn Undead** (Cleric 2, V) with **Sear Undead** (Cleric 5), and the Life Domain at Cleric 3:
+  **Preserve Life** (T) and Disciple of Life (for spells with slots, track T2).
+- **Help** (Y, pad LB in a fight), **Shove** (G, pad Start in a fight) and **Surprise**: creatures
+  caught asleep (or struck before they noticed the party) roll Initiative with Disadvantage.
+- The playtest bot uses Help, Shove, Turn Undead, Preserve Life and grapple escapes; the table
+  counts traits, masteries and the new actions. `tests/test_traits.gd` (~170 checks).
 
 ### Changed
 - **Save format 10** (heroes' save proficiencies, damage types, resistances; conditions; a hero at
@@ -55,6 +75,13 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   `game_state.gd`: 3,176 lines to 2,945. A creature's attack costs about 5 µs more
   (`creature_turn_ms` 0.026 to 0.035 ms; `fight_round_ms` unchanged). docs/ARCHITECTURE.md,
   "Resolution and hooks", has the API and how to add a condition, a creature trait or a damage type.
+
+- **0.8.0 T3:** the Ghoul's Bite is 1d6+2 piercing plus 1d6 necrotic (was folded into 2d6+2) and
+  the Ghast's 1d8+3 plus 2d8 necrotic; a heavy armor's AC ignores a negative Dexterity (SRD 5.2.1;
+  it subtracted it before); a Grappled hero who walks tries to break free instead. Save format 10
+  (`traits_seen`; 9 migrates), protocol `emberdeep/7`. The 22 replay fixtures are recorded again
+  (creatures play differently on purpose). `creature_turn_ms` 0.035 to about 0.08 ms with the
+  traits and the conditions stub's providers (under its 1 ms budget, over the plan's 10 %).
 
 ## [0.7.0] - 2026-12-25 - The workbench: dev mode and a readable fight
 

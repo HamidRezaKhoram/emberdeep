@@ -325,6 +325,7 @@ static func _test_sneak_attack_with_a_bow(t: Node) -> void:
 	sneaky = 0
 	for i in 30:
 		_fight(rogue["id"])
+		rogue.erase("vex")   # the shortbow's Vex (Weapon Mastery, 0.8.0) would cancel the Disadvantage
 		GameState.handle_intent(1, {"type": "ranged", "actor": rogue["id"], "target": foe})
 		var ev := _last("ranged_attack")
 		if i == 0:
@@ -550,7 +551,7 @@ static func _test_creature_ranged_attacks(t: Node) -> void:
 	var f := _hero(0)
 	f["hp"] = 500
 	f["max_hp"] = 500
-	var archer := _creature("goblin", Vector2i(8, 12))   # 6 squares: within its 80 ft
+	var archer := _creature("skeleton", Vector2i(8, 12))   # 6 squares: within its 80 ft (a Goblin would slip away: Nimble Escape, tests/test_traits.gd)
 	_fight(archer)
 	GameState.initiative = [archer, f["id"]]
 	GameState._init_order = {archer: [30, 10], f["id"]: [5, 10]}
@@ -559,7 +560,7 @@ static func _test_creature_ranged_attacks(t: Node) -> void:
 	GameState._advance_turn()
 	var shot := _last("ranged_attack")
 	t.check(int(shot.get("seq", 0)) > seq and shot["attacker"] == archer and shot["target"] == f["id"] and shot["with"] == "shortbow"
-		and GameState.monsters[archer]["pos"] == FAR + Vector2i(8, 12), "a Goblin with a hero in sight shoots from where it stands (%s)" % str(shot))
+		and GameState.monsters[archer]["pos"] == FAR + Vector2i(8, 12), "a Skeleton with a hero in sight shoots from where it stands (%s)" % str(shot))
 	# with a hero within 5 feet it fights hand to hand
 	GameState.move_monster(archer, FAR + Vector2i(3, 12))
 	GameState.turn_index = GameState.initiative.find(f["id"])
