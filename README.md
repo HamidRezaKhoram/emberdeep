@@ -8,6 +8,9 @@ friends over **LAN** (Steam lobbies planned). Built with **Godot 4.6**, with nat
 > Status: **0.8.0, playable with friends on a LAN** ([how](docs/PLAY_WITH_FRIENDS.md)). Still
 > bare: placeholder art, one pregenerated Fighter, 23 SRD monsters. See [docs/ROADMAP.md](docs/ROADMAP.md)
 > and [CHANGELOG.md](CHANGELOG.md).
+>
+> **How the game plays right now** (the run, worlds, dungeon, heroes, combat, monsters, items,
+> the GM, multiplayer, controls, known gaps), with the real numbers: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ## Quick start (Linux, macOS)
 
@@ -127,6 +130,7 @@ one with a trap you found to make it safe; secret doors hide in the walls until 
 - The **map** grows deterministically from the seed and the doors you open.
 
 Docs:
+[How it works now](docs/HOW_IT_WORKS.md) ·
 [Research](docs/RESEARCH.md) ·
 [Design](docs/DESIGN.md) ·
 [Design notes](docs/DESIGN_NOTES.md) ·
