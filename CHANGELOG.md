@@ -5,6 +5,45 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-25 - The gauges
+
+A dev performance overlay (docs/ROADMAP.md 0.8.1). No rule changes: replays, saves and the
+protocol are unchanged (save FORMAT 12, PROTOCOL emberdeep/7).
+
+### Added
+- **F1 in three steps:** off, compact (FPS, frame ms and memory MB in a corner that never covers
+  the HUD) and full (debug builds). The compact readout is also Settings > Display > "Show FPS",
+  saved and available in release builds.
+- **The full overlay:** a 600-frame frame-time graph with 16.7 and 33.3 ms lines; FPS, average,
+  p95, p99 and the worst frame of the last ten seconds; static memory and its peak, resident
+  memory (RSS from `/proc/self/statm` on Linux), video, texture and buffer memory; objects,
+  resources, nodes, orphans, draw calls and primitives; per-friend bytes in and out, round-trip
+  time and packet loss, snapshot sizes and intents a second; the game master's request times,
+  failures and fallbacks; the game's own costs (events, the presenter queue, lighting, paths, the
+  state hash).
+- **`PerfCounters`** (`scripts/core/perf_counters.gd`, an autoload that only reads): the numbers
+  above, read from Godot's `Performance` monitors and ENet's peer statistics, and 11 custom
+  monitors under `Emberdeep/` that show in the Godot editor's debugger.
+- **`--perf-log=FILE`:** one CSV row a second with 47 columns; `scripts/soak.sh --perf-log=FILE`
+  prints the memory slope per hour.
+- The dev panel's Record tab gets **Copy numbers**; `--ui-shots` adds `perf-compact`, `perf-full`
+  and `perf-net` (hosting, with two bot friends).
+
+### Tests
+- `tests/test_perf_counters.gd` and `tests/test_perf.gd`: every number equals its monitor read in
+  the same frame, RSS within 5 % of `VmRSS`, monitors added once and removed on exit, reading the
+  numbers leaves the state hash unchanged, F1's steps, full refused in release, Show FPS, no
+  overlap with the HUD at 6 window sizes and UI scales 0.75 to 2.0. 4990 tests pass.
+- `scripts/net-test.sh`: the payload bytes the host counts out to each friend equal the bytes the
+  friend counts in, exactly, both ways.
+- Bench: the full overlay 0.019 ms a frame (budget 0.3), compact 0.004 ms (0.05), the counters
+  0.0006 ms a frame when nobody reads them.
+
+### Known
+- The soak's memory slope is not yet shown flat: a 30-minute soak with `--perf-log` measured
+  +2.4 MB/h static memory and no RSS growth; 10 minutes is too short to tell.
+
+
 ## [0.8.0] - 2026-12-25 - Spells and tricks
 
 0.8.0 "Spells and tricks" (docs/ROADMAP.md): the SRD 5.2.1 rules that make a fight a puzzle,

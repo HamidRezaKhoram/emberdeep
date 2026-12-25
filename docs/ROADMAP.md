@@ -37,7 +37,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
   throws, conditions with status icons, spell slots and a curated spell list for the Cleric and
   the Wizard with area previews, creatures with their own tricks, cover, Help, Weapon Mastery,
   long rests and Heroic Inspiration.
-- **0.8.1, The gauges:** a dev performance overlay: FPS and a frame-time graph, memory (RAM),
+- **0.8.1, The gauges** (released): a dev performance overlay: FPS and a frame-time graph, memory (RAM),
   draw calls and nodes, network bytes, ping and snapshot sizes, the game master's response time;
   a "Show FPS" setting and a CSV log.
 - **0.9.0, A clear table:** the UI redesign: the map fills the screen, party portraits
