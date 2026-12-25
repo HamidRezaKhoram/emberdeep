@@ -170,7 +170,6 @@ static func health_word(hp: int, max_hp: int) -> String:
 	return "Bloodied" if is_bloodied(hp, max_hp) else "wounded"
 
 
-
 # --- areas of effect and cover on the grid (roadmap 0.8.0 T4) ---------------------------------
 # SRD 5.2.1 Rules Glossary, Area of Effect: an area has a point of origin and extends in
 # straight lines from it; "If all straight lines extending from the point of origin to a
@@ -332,3 +331,137 @@ static func _area_line(origin: Vector2i, n: int, toward: Vector2i, map: DungeonG
 		out.append(p)
 		prev = p
 	return out
+
+
+## Cover (SRD 5.2.1 Rules Glossary, Cover; Playing the Game, Combat): Half Cover +2 to AC and
+## Dexterity saving throws, Three-Quarters Cover +5, Total Cover: can't be targeted directly;
+## only the best degree counts; walls and creatures (friend or foe) give it, a creature at most
+## Half Cover; and only from an effect on the far side. The SRD leaves how to read it off a
+## grid to the table; Emberdeep uses the usual corner test: from the corner of the attacker's
+## square that sees best, draw lines to the four corners of the target's square. A line is
+## blocked where it passes through the inside of a wall square (or a creature's square), or
+## runs along an edge with a blocked square on both sides; touching a corner blocks nothing.
+##   no line blocked                    none
+##   1-2 lines blocked by walls, or any by a creature   half (+2)
+##   3-4 lines blocked by walls         three-quarters (+5)
+##   no line of sight (the game's own)  total: can't be targeted
+## Returns {degree: "none"|"half"|"three_quarters"|"total", bonus: 0|2|5, by: ""|"wall"|"creature"}.
+## occupied: where creatures stand, as dictionaries keyed by square (any value; e.g. the
+## creature index and the heroes' squares), or a Callable (Vector2i) -> bool; the attacker's
+## and target's own squares never block. Pure; adjacent squares have none.
+static func cover(from: Vector2i, to: Vector2i, map: DungeonGenerator, occupied: Variant = null) -> Dictionary:
+	var none := {"degree": "none", "bonus": 0, "by": ""}
+	if map == null or from == to:
+		return none
+	if not map.has_line_of_sight(from, to):
+		return {"degree": "total", "bonus": 0, "by": "wall"}
+	if squares_between(from, to) <= 1:
+		return none
+	# every corner-to-corner line stays inside the two squares' bounding box: nothing in it, no cover
+	var lo := Vector2i(mini(from.x, to.x), mini(from.y, to.y))
+	var hi := Vector2i(maxi(from.x, to.x), maxi(from.y, to.y))
+	if (hi.x - lo.x + 1) * (hi.y - lo.y + 1) <= 400:
+		var clear := true
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				if _blocker(Vector2i(x, y), from, to, map, occupied) != 0:
+					clear = false
+					break
+			if not clear:
+				break
+		if clear:
+			return none
+	var targets := [Vector2(to), Vector2(to) + Vector2(1, 0), Vector2(to) + Vector2(0, 1), Vector2(to) + Vector2(1, 1)]
+	var best := 99
+	var best_by := ""
+	# the attacker's corners nearest the target first (most often the best), and a corner stops
+	# being counted once it can't beat the best so far
+	var corners := [Vector2(from), Vector2(from) + Vector2(1, 0), Vector2(from) + Vector2(0, 1), Vector2(from) + Vector2(1, 1)]
+	var mid := Vector2(to) + Vector2(0.5, 0.5)
+	corners.sort_custom(func(a, b): return a.distance_squared_to(mid) < b.distance_squared_to(mid))
+	for corner in corners:
+		var walls := 0
+		var creatures := 0
+		var beaten := false
+		for t in targets:
+			var b := _segment_blocked(corner, t, from, to, map, occupied)
+			if b == 2:
+				walls += 1
+			elif b == 1:
+				creatures += 1
+			if (walls >= 3 and best <= 2) or ((walls >= 1 or creatures >= 1) and best <= 1):
+				beaten = true
+				break
+		if beaten:
+			continue
+		var level := 0
+		var by := ""
+		if walls >= 3:
+			level = 2
+			by = "wall"
+		elif walls >= 1:
+			level = 1
+			by = "wall"
+		elif creatures >= 1:
+			level = 1
+			by = "creature"
+		if level < best:
+			best = level
+			best_by = by
+		if best == 0:
+			return none
+	return {"degree": "half" if best == 1 else "three_quarters", "bonus": 2 if best == 1 else 5, "by": best_by}
+
+
+## What a square does to a line: 0 nothing, 1 a creature stands there, 2 a wall (light can't pass).
+static func _blocker(p: Vector2i, from: Vector2i, to: Vector2i, map: DungeonGenerator, occupied: Variant) -> int:
+	if p == from or p == to:
+		return 0
+	if not map.is_transparent(p):
+		return 2
+	if occupied is Array:
+		for d in occupied:
+			if (d as Dictionary).has(p):
+				return 1
+	elif occupied is Callable and (occupied as Callable).call(p):
+		return 1
+	return 0
+
+
+## The worst blocker a line from a to b (grid points) passes through: 0, 1 (a creature) or 2
+## (a wall). Exact: walks the columns the line crosses and the rows it covers in each.
+static func _segment_blocked(a: Vector2, b: Vector2, from: Vector2i, to: Vector2i, map: DungeonGenerator, occupied: Variant) -> int:
+	var worst := 0
+	if a.x == b.x or a.y == b.y:
+		# along a grid line: blocked where both squares beside it block (the lesser of the two)
+		var vertical := a.x == b.x
+		var lo := int(minf(a.y, b.y)) if vertical else int(minf(a.x, b.x))
+		var hi := int(maxf(a.y, b.y)) if vertical else int(maxf(a.x, b.x))
+		var line := int(a.x) if vertical else int(a.y)
+		for k in range(lo, hi):
+			var s1 := Vector2i(line - 1, k) if vertical else Vector2i(k, line - 1)
+			var s2 := Vector2i(line, k) if vertical else Vector2i(k, line)
+			worst = maxi(worst, mini(_blocker(s1, from, to, map, occupied), _blocker(s2, from, to, map, occupied)))
+			if worst == 2:
+				return 2
+		return worst
+	var x0 := minf(a.x, b.x)
+	var x1 := maxf(a.x, b.x)
+	var slope := (b.y - a.y) / (b.x - a.x)
+	for cx in range(floori(x0), ceili(x1)):
+		var sx0 := maxf(x0, float(cx))
+		var sx1 := minf(x1, float(cx + 1))
+		if sx1 - sx0 <= 1e-9:
+			continue
+		var ya := a.y + (sx0 - a.x) * slope
+		var yb := a.y + (sx1 - a.x) * slope
+		var ylo := minf(ya, yb)
+		var yhi := maxf(ya, yb)
+		for cy in range(floori(ylo + 1e-9), ceili(yhi - 1e-9)):
+			# the open segment meets the open square: the rows strictly inside (ylo, yhi)
+			if float(cy) + 1.0 <= ylo + 1e-9 or float(cy) >= yhi - 1e-9:
+				continue
+			worst = maxi(worst, _blocker(Vector2i(cx, cy), from, to, map, occupied))
+			if worst == 2:
+				return 2
+	return worst

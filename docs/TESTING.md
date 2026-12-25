@@ -44,7 +44,22 @@ purpose. Record them again and say so in the commit:
     .tools/godot --headless --path game res://tests/record_fixtures.tscn -- --verify   # verify only
 
 A failure with "data changed since it was recorded" means a JSON file in `game/data/` changed;
-any other failure means the rules play differently.
+any other failure means the rules play differently. Recorded again on purpose for 0.8.0 T4
+(cover: +2 / +5 AC against shots past a creature or a wall's edge changes hits); the integrator
+records them once more after merging every 0.8.0 track.
+
+## Seeing spells and tricks (`tests/test_targeting.gd`)
+
+`Rules.area()` against golden square sets for every shape and orientation (all 8 directions are
+the same shape turned; a 15-ft Cone is 7 squares whichever way), walls and closed doors stopping
+areas as SRD 5.2.1 says; `Rules.cover()` in a table of map set-ups (open floor, a friend in the
+way, a wall's end, an arrow slit, a corridor); Cover in play (AC, Dexterity saves from a point,
+not melee, the odds agree); the spell UI contract (`SpellUi`, T2's data shape read in); the cast
+mode's previews hitting exactly the squares and creatures `Rules.spell_area()` gives on a real
+map; the cast mode by keys, pad and mouse in the real main scene (the intent caught, nothing else
+sent); the status icons on the turn bar and party rows; the examine panel's content and memory;
+and the spell bar, the wheel and the examine panel at 1280x720, 1280x800, 1920x1080, 1706x720 and
+1280x1024 at UI scales 0.75-2.0, covering nothing.
 
 ## Game master eval
 

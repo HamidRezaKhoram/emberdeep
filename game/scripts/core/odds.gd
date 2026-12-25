@@ -67,6 +67,7 @@ static func ranged(hero: Dictionary, mid: String) -> Dictionary:
 	var out := {"ok": true, "kind": str(opt["kind"]), "chance": c["hit"], "crit": c["crit"], "need": c["need"], "bonus": bonus, "ac": ac,
 		"mode": mode, "advantage": adv, "disadvantage": dis, "damage": str(opt["damage"]), "sneak": sneak, "with": str(opt["name"]),
 		"damage_type": str(opt["damage_type"]), "why": Resolve.why_with(bonus_why(hero, true), test)}
+	_add_cover(out, test)
 	_add_range(out)
 	return out
 
@@ -90,6 +91,7 @@ static func foe_hits(m: Dictionary, hero: Dictionary) -> Dictionary:
 	var ac := int(hero["ac"]) + int(test["ac_plus"])
 	var c := _with_auto_crit(Rules.hit_chance(bonus, ac, int(test["mode"])), test)
 	var out := {"chance": c["hit"], "crit": c["crit"], "bonus": bonus, "ac": ac, "damage": dmg, "sneak": "", "with": with}
+	_add_cover(out, test)
 	_add_range(out)
 	return out
 
@@ -115,6 +117,18 @@ static func _sneak_applies(hero: Dictionary, m: Dictionary, dice: String, mode: 
 		if id != str(hero["id"]) and int(h["hp"]) > 0 and maxi(absi(d.x), absi(d.y)) == 1:
 			return true
 	return false
+
+
+## The cover the target has (Cover, through the "d20" hook's ac_bonus or a save's bonuses):
+## out.cover is "half", "three_quarters" or "" and out.cover_words the line the odds show.
+static func _add_cover(out: Dictionary, test: Dictionary) -> void:
+	out["cover"] = ""
+	out["cover_words"] = ""
+	for list in [test.get("ac_bonus", []), test.get("bonuses", [])]:
+		for b in list:
+			if typeof(b) == TYPE_DICTIONARY and str(b.get("cover", "")) != "":
+				out["cover"] = str(b["cover"])
+				out["cover_words"] = str(b.get("why", ""))
 
 
 ## min and max of the damage (with Sneak Attack's dice when it applies), from the dice.
@@ -179,4 +193,6 @@ static func line(o: Dictionary) -> String:
 		text += "\nDisadvantage: " + ", ".join(o["disadvantage"])
 	if int(o.get("mode", 0)) == 0 and not (o.get("advantage", []) as Array).is_empty() and not (o.get("disadvantage", []) as Array).is_empty():
 		text += "\nAdvantage (%s) and Disadvantage (%s) cancel out" % [", ".join(o["advantage"]), ", ".join(o["disadvantage"])]
+	if str(o.get("cover_words", "")) != "":
+		text += "\n" + str(o["cover_words"])
 	return text

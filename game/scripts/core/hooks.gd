@@ -123,3 +123,6 @@ static func install() -> void:
 	# T3 creature traits, Weapon Mastery, Fighting Styles, Help: Traits.install()
 	Traits.install()
 	#
+	# T4 cover (+2 / +5 to AC against ranged and spell attacks, and to Dexterity saves from a point):
+	Cover.install()
+	#

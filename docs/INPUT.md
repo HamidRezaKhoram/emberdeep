@@ -24,6 +24,10 @@ Defaults live in `game/data/input/bindings.json`.
 | `disengage` (your action, or a Rogue's bonus action with Cunning Action from level 2: step away from foes without opportunity attacks this turn) | X | right stick click (`right_stick`) |
 | `sheet` (the character sheet and inventory; also a click on your own hero) | I | right stick up (`joy_axis:right_y-`) |
 | `search` (search the room you stand in for hidden doors and traps, each hero once, your action in a fight; on the stairs: take the party down, and press again within 4 s to lead everyone down when someone is elsewhere: only the host's counts) | E | right stick down (`joy_axis:right_y+`) |
+| `spell_1` ... `spell_9` (cast spell 1-9 of the spell bar: the cast mode, below; the same key again casts) | 1 ... 9 | none of its own: the spell wheel (`pad_via: spell_menu`) |
+| `spell_menu` (the spell wheel: your spells on a ring; pick one, then aim) | B | right stick left (`joy_axis:right_x-`) |
+| `spell_level_down` / `spell_level_up` (while casting: a lower or higher spell slot, to upcast) | - / = | LB / RB (shared with `rest` / `use_item`, which never listen while casting: `SHAREABLE`) |
+| `examine` (look closer at a creature or hero: the examine panel, below; also a right-click on it) | L | right stick right (`joy_axis:right_x+`) |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
 | `pause` (the in-game menu: Resume, Settings, Credits, Leave game) | Escape | Back / View |
@@ -60,6 +64,64 @@ with the Advantage, Disadvantage, Halfling Luck and critical range the dice real
 
 With no foe in reach the mode still opens and says so, so you can see the range. Triggers act
 once per pull (`main.gd` `_just()`), not on every motion event.
+
+A target behind **cover** (0.8.0; SRD 5.2.1 Cover: Half +2 AC, Three-Quarters +5; Total: no
+target at all) gets a small shield on its square with its +2 or +5, the banner and the tooltip
+say "Half Cover (+2 AC)" or "Half Cover behind a creature", and the hit chance counts it
+(`Cover`, a `d20` provider, so the odds and the roll agree). Friends and foes in the way give
+Half Cover; walls give Half or Three-Quarters ([DATA.md](DATA.md#combat-choices), the corner test).
+
+## Casting: the spell bar, the spell wheel and the cast mode
+
+A hero with spells has the **spell bar** along the bottom of the map area (0.8.0 T4; the spell
+UI contract in [ARCHITECTURE.md](ARCHITECTURE.md#spell-ui-contract)): one slot per spell, cantrips
+first, each with its key's picture (1-9), its level (C for a cantrip) and its name; a dimmed,
+slashed slot can't be cast now (its tooltip says why: no slot left, the action used, not your
+turn). Under the slots, the spell slots left as pips per level, and what the hero concentrates on.
+Hovering a slot shows its numbers (level, range, area, the save and DC or the attack bonus, the
+damage with its range, Concentration, what upcasting adds) and a tiny picture of its area.
+
+- **Keys:** 1-9 opens the cast mode on that spell. **Pad:** right stick left opens the **spell
+  wheel**: the left stick points at a spell (or the D-pad steps round), A (or the right trigger)
+  picks it, B closes the wheel; the middle shows the pointed spell's numbers and its area.
+  **Mouse:** a click on a slot.
+- **The cast mode** shows the spell's area on the map exactly as the rules will use it
+  (`Rules.area()`: the preview and the rules call the same function): filled squares inside one
+  outline, foes inside bracketed, friends inside (you too) hatched with a "!" over them. The banner
+  says the spell, the slot level, the save DC or attack bonus, the damage, how many foes are
+  inside, each foe's chance to fail its save (or be hit) and the expected damage, with any cover.
+  - the move keys (D-pad, left stick): a spell at a point moves its point a square (never out of
+    range); a Cone, Cube or Line from you turns 45 degrees towards the key; a spell at creatures
+    steps through the foes in range and sight (the heroes, for a spell meant for allies);
+  - Tab (pad X): the next foe (the point or the aim jumps to it);
+  - - and = (pad LB, RB): a lower or higher slot (upcast; the numbers update);
+  - F, Space or Enter (pad A, right trigger), or a click: cast. When friends are inside, the first
+    press asks ("It hits you, Mara too! F again: cast anyway") and the second casts. A spell for
+    several creatures (Magic Missile's darts) adds each pick (numbered on the map); its key again
+    casts with the picks so far;
+  - Esc (pad B), or a right-click: put it away. Other game keys wait until then; the first-run hint
+    steps aside while you aim.
+  The cast mode sends one intent: `{type: "cast", actor, spell, level, target? | targets? | point?}`.
+
+## Examine
+
+Right-click a creature or a hero, or press L (pad: right stick right) for the one you aim at, else
+the nearest in sight: the **examine panel** opens at the top left of the map area. It is free (no
+action) and sends nothing. A creature shows what the party knows: its name in the world's words,
+how hurt it looks, its AC, its conditions with a one-line rule each, the tricks the party has seen
+it use (its traits), the damage it was seen to shrug off or take double, how many tricks are still
+unknown, and your hero's odds against it. A hero shows a summary (class, level, HP, AC, conditions,
+Concentration, spell slots, spells, Hit Point Dice, potions). The move keys step to the next one;
+Esc, L again or a right-click elsewhere closes it.
+
+## Status icons
+
+A creature's or hero's conditions (and Concentration) show as small badges: along the top of its
+token on the map, under its chip on the turn bar, on its party row (and in words on the row's
+second line), and in the examine panel; the tooltips name each with a one-line rule and how long
+it lasts. Each badge is the condition's picture (`art/ui/status/<id>.png`) or, without one, a dark
+disc ringed in the condition's colour with its letter (Palette's second cue: the letter and the
+name in words).
 
 ## Mouse
 
@@ -337,6 +399,8 @@ Deck's criteria): `tests/test_readability.gd` walks every Control and checks.
 ## Adding an action
 
 1. Add it to `data/input/bindings.json` with a label and default bindings (keyboard and controller).
+   The pad is full: a pad input may be shared only with an action that never listens at the same
+   time (`InputBindings.SHAREABLE`), and an action a pad reaches another way says so (`pad_via`).
 2. Handle it in `main.gd` with `event.is_action_pressed("<action>")`, never with a keycode.
    If new players need to learn it, give it a first-run hint in `game/scripts/ui/hints.gd`.
 3. Add it to the list in `_test_input_bindings()`. It shows on the rebinding screen by itself;

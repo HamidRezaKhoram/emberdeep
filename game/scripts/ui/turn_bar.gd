@@ -5,8 +5,8 @@ extends PanelContainer
 ## and a little larger, the next hero to act says "next", a foe at half its Hit Points or
 ## fewer shows Bloodied (a crack across its token and the word in its tooltip), the down
 ## and the dead are crossed out, and in hot-seat "you" names the hero whose hands are on the
-## controls. Each chip keeps an empty slot under its token for status icons (conditions
-## come in 0.8). Hovering a chip lights that creature on the map; a click centres the
+## controls. Under each chip's token, its status icons (StatusIcons: conditions and
+## Concentration; the chip's tooltip names them with a one-line rule each). Hovering a chip lights that creature on the map; a click centres the
 ## view on it for a moment (`hovered`, `picked`: main.gd tells the map). View only.
 ##
 ## Fits any number of chips: each is as wide as the bar allows, up to CHIP_WIDTH (at UI
@@ -19,7 +19,7 @@ signal picked(id: String)
 const CHIP_WIDTH := 66.0     # at UI scale 1.0
 const NAME_MIN := 50.0       # narrower chips show no name
 const TOKEN := 30.0          # the token's size at UI scale 1.0
-const SLOT := 8.0            # the status-icon slot's height under the token (0.8: conditions)
+const SLOT := 12.0           # the status icons' size under the token (0.8.0: conditions)
 
 var ui_scale := 1.0
 ## The width the bar may take (the map area less its margins); set by the HUD on relayout.
@@ -94,6 +94,7 @@ static func entries_from_state(acting_id: String, seen: Callable, local_peer: in
 			continue
 		e["bloodied"] = Rules.is_bloodied(int(e["hp"]), int(e["max_hp"]))
 		e["conditions"] = StatusIcons.ids_of(GameState.players[id] if e["hero"] else GameState.monsters[id])   # 0.8.0 T1: status icons
+		e["statuses"] = StatusIcons.of(GameState.players[id] if e["hero"] else GameState.monsters[id])   # 0.8.0: conditions, Concentration
 		out.append(e)
 	return out
 
@@ -115,7 +116,10 @@ static func chip_words(e: Dictionary) -> String:
 		parts.append("acting now")
 	elif e["next"]:
 		parts.append("next")
-	return "  ·  ".join(parts)
+	var text := "  ·  ".join(parts)
+	for it in e.get("statuses", []):
+		text += "\n" + str(it["words"])
+	return text
 
 
 ## Shows the bar for `list` (entries_from_state()), or hides it when it is empty.
@@ -173,6 +177,9 @@ func _layout() -> void:
 		var t := maxf(6.0, minf(TOKEN * s, w - 4))
 		c["token"].custom_minimum_size = Vector2(t, t)
 		c["slot"].custom_minimum_size = Vector2(t, SLOT * s)
+		var icons: StatusIcons.Row = c["icons"]
+		icons.most = maxi(1, int((cw - 2.0) / (SLOT * s + 1.0)) - 1)
+		icons.show_items(e.get("statuses", []), SLOT * s)
 	reset_size()
 
 
@@ -195,10 +202,14 @@ func _make_chip() -> Dictionary:
 	token.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	token.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(token)
-	var slot := HBoxContainer.new()   # status icons go here (0.8); empty until then
+	var slot := HBoxContainer.new()   # status icons (0.8.0): StatusIcons.Row
 	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(slot)
+	var icons := StatusIcons.Row.new()
+	icons.mouse_filter = Control.MOUSE_FILTER_IGNORE   # the chip's tooltip names them
+	slot.add_child(icons)
 	var name_label := Label.new()
 	name_label.theme_type_variation = "Note"
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -212,7 +223,7 @@ func _make_chip() -> Dictionary:
 	tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(tag_label)
-	var c := {"root": root, "token": token, "name": name_label, "tag": tag_label, "slot": slot, "id": ""}
+	var c := {"root": root, "token": token, "name": name_label, "tag": tag_label, "slot": slot, "icons": icons, "id": ""}
 	root.mouse_entered.connect(func(): hovered.emit(str(c["id"])))
 	root.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
@@ -296,8 +307,6 @@ class _Token:
 			_draw_badge(entry)
 		if entry.get("bloodied", false) and not hero:
 			TurnBar.draw_crack(self, center, rad)
-		if not entry.get("conditions", []).is_empty() and not entry.get("dead", false):   # status icons along the top
-			StatusIcons.draw_row(self, {"conditions": entry["conditions"].map(func(i): return {"id": i})}, Vector2(0, 0), clampf(rad * 0.75, 10.0, 18.0), 3)
 		if entry["down"] or entry.get("dead", false):
 			var k := rad * 0.6
 			draw_line(center - Vector2(k, k), center + Vector2(k, k), Palette.DOWN, maxf(2.0, rad * 0.14), true)

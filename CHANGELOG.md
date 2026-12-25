@@ -81,6 +81,27 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   3 rounds (3), one-round fights 27 % (25 %), 7+ rounds 10 % (12 %), 3.0 levelled spells per
   caster a game; seeds 101-125: 98 % (94 %), 3, 27 % (27 %), 8 % (10 %), 3.2.
 
+- **Seeing spells and tricks** (0.8.0 T4): the **spell bar** (keys 1-9; levels, slot pips,
+  Concentration; a tooltip with the numbers and a tiny picture of the area), the pad's **spell
+  wheel** (right stick left), and the **cast mode**: the area drawn on the map from the same squares
+  the rules use (`Rules.area()`: Sphere, Emanation, Cube, Cone, Line on the grid, walls stop them),
+  foes inside bracketed, friends hatched with a "!" (a second press casts anyway), each foe's
+  chance to fail and the expected damage, upcasting with - / = (LB / RB), aim by keys, pad or
+  mouse; one `cast` intent (the spell UI contract, docs/ARCHITECTURE.md). **Status icons** for
+  conditions and Concentration on tokens, turn-bar chips, party rows and tooltips. The **examine
+  panel** (right-click, L, right stick right): a creature's conditions, the tricks and resistances
+  the party has seen, its odds; a hero's summary. Hints for casting and looking; the help line
+  names 1-9 and L. `--ui-shots` adds `spellbar`, `radial`, `aoe-cone`, `aoe-allies`, `aoe-line`,
+  `cast-creature`, `cover`, `conditions`, `examine`, `examine-hero` (`--ui-shots-only=spells`).
+  Bench `area_preview_ms` (0.38 ms, budget 1) and `cover_ms`. Tests: `tests/test_targeting.gd`.
+- **Cover** (SRD 5.2.1): Half Cover +2 and Three-Quarters Cover +5 to AC against ranged weapon and
+  spell attacks (heroes' and creatures'), from friends and foes in the way and walls, read off the
+  grid with the corner test (`Rules.cover()`, `scripts/core/cover.gd`); the same to Dexterity saves
+  against an effect from a point. A shield mark in the targeting mode; the odds say why. Bot
+  playtest, seeds 1-25: 89 / 93 / 95 % of parties of 2 / 3 / 4 survive 8 rooms (was 90 / 90 / 96),
+  39 wipes in 300 games (was 47), median fight 3.1 / 3.5 / 4.2 rounds (was 3.0 / 3.3 / 4.1);
+  holdout 101-125: 96 / 96 / 95 % (was 96 / 94 / 93). The rules regression fixtures were recorded again.
+
 ### Changed
 - **Save format 10** (heroes' save proficiencies, damage types, resistances; conditions; a hero at
   0 HP becomes Unconscious) with its own migration step, and **protocol `emberdeep/7`**. The 22

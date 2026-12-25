@@ -221,6 +221,31 @@ func _ready() -> void:
 		Odds.ranged(hero_b, foe)
 		Odds.foe_hits(GameState.monsters[foe], hero_b)
 	report("odds_hover_ms", _ms(t) / 200.0, "melee, ranged and the foe's odds for one hovered creature")
+	# 0.8.0 T4: an area preview (the squares, who is inside, each one's odds and expected
+	# damage) for a Fireball, a Lightning Bolt and Burning Hands aimed at the foe; and cover
+	SpellShots.use_fixtures()
+	var caster: Dictionary = hero_b.duplicate()
+	caster["class_id"] = "wizard"
+	var aim: Vector2i = GameState.monsters[foe]["pos"]
+	var cm := CastMode.new()
+	cm.shows = mv.shows_creature
+	var worst := 0.0
+	for idx in [7, 8, 2]:
+		var e: Dictionary = SpellUi.normalised(SpellShots.FIXTURES[idx], caster)
+		t = Time.get_ticks_usec()
+		for k in 50:
+			SpellUi.preview(caster, e, int(e["level"]), aim, "", mv.shows_creature)
+		worst = maxf(worst, _ms(t) / 50.0)
+	report("area_preview_ms", worst, "the slowest of a Fireball, a Lightning Bolt and Burning Hands: squares, who is inside, odds")
+	SpellShots.off()
+	var pairs: Array = []
+	for mid in GameState.monsters.keys().slice(0, 40):
+		pairs.append([hero_b["pos"], GameState.monsters[mid]["pos"]])
+	t = Time.get_ticks_usec()
+	for k in 5:
+		for pr in pairs:
+			Cover.between(GameState, pr[0], pr[1])
+	report("cover_ms", _ms(t) / (5.0 * pairs.size()), "one attacker and target, the corner test (Rules.cover)")
 	GameState.mode = was_mode
 	GameState.initiative = was_init
 	GameState.game_event.disconnect(mv.presenter.push)

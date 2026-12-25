@@ -167,6 +167,13 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `arcane_recovery` | `actor, levels, slots` | a Wizard's Arcane Recovery on a short rest gave back the slots in `levels` |
 | `long_rest` | `actor, interrupted, roll` | the party tried a long rest (`long_rest` intent, once per dungeon level): `roll` is the d100 against `long_rest.interrupt_chance`; interrupted, creatures come out of the dark and a fight begins (`spawned`, `woke`, `combat_start` follow), else every hero has full HP, Hit Point Dice and slots |
 
+**What the view learns from events (0.8.0 T4).** The examine panel keeps what the party has seen,
+per kind of creature, from the events alone (view only, like the turn bar's "seen"): an event with
+a `trait` field (a trait id, the creature in `actor` or `attacker`) marks that trait seen; an event
+with `adjust` (`resisted`, `vulnerable`, `immune`) and `damage_type` marks how the `target` takes
+that damage. The creature traits engine (T3) and damage types (T1) emit those fields; `reset`
+forgets it all. No new event types.
+
 ## Adding an event
 
 1. `_emit("<type>", {...})` in `GameState`, right where the state changes. Positions as `Vector2i`.

@@ -108,17 +108,26 @@ static func attack_test(gs: Node, attacker: Dictionary, target: Dictionary, atta
 		adv.append("Steady Aim")
 	if adv.is_empty() and dis.is_empty() and not Hooks.any("d20"):
 		return _PLAIN_ATTACK   # nothing changes the roll (most creature attacks): no new dictionary
-	return d20_test(gs, {"test": "attack", "roller": attacker, "target": target, "attack": attack, "opportunity": opportunity,
-		"from": from, "preview": preview, "advantage": adv, "disadvantage": dis})
+	var test := {"test": "attack", "roller": attacker, "target": target, "attack": attack, "opportunity": opportunity,
+		"from": from, "preview": preview, "advantage": adv, "disadvantage": dis}
+	if extra.get("ignores_cover", false):
+		test["ignores_cover"] = true   # Cover (scripts/core/cover.gd) gives no bonus
+	return d20_test(gs, test)
 
 
 ## The sources of a saving throw by `creature` (pure). extra: source (the creature or trap
 ## that forces it), with (the spell, trap or feature id), against (the condition the save
-## avoids or ends, "" for none: Dwarven Resilience and Brave read it), preview.
+## avoids or ends, "" for none: Dwarven Resilience and Brave read it), preview, origin
+## (Vector2i: the effect's point of origin, so Cover can give its bonus to Dexterity saves;
+## none without), ignores_cover (Sacred Flame).
 static func save_test(gs: Node, creature: Dictionary, ability: String, dc: int, extra: Dictionary = {}) -> Dictionary:
 	var test := {"test": "save", "roller": creature, "target": {}, "ability": ability, "dc": dc,
 		"source": extra.get("source", {}), "with": str(extra.get("with", "")), "against": str(extra.get("against", "")),
 		"preview": bool(extra.get("preview", false))}
+	if extra.has("origin"):
+		test["origin"] = extra["origin"]
+	if extra.get("ignores_cover", false):
+		test["ignores_cover"] = true
 	return d20_test(gs, test)
 
 

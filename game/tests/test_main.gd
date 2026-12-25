@@ -92,6 +92,7 @@ func _ready() -> void:
 	await ReadyTests.run(self)   # credits, long-session caps, soak: tests/test_ready.gd
 	await SoundTests.run(self)   # sound names, the manifest, levels, credits, menu sounds, buses: tests/test_sound.gd
 	await ReadabilityTests.run(self)   # hit chance, odds, turn bar, Bloodied, enemy speed, risky moves: tests/test_readability.gd
+	await TargetingTests.run(self)   # areas, cover, the spell bar and radial, cast mode, examine, status icons (0.8.0 T4): tests/test_targeting.gd
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -1501,8 +1502,7 @@ func _test_input_bindings() -> void:
 	q.physical_keycode = KEY_Q
 	q.pressed = true
 	check(q.is_action_pressed("use_item"), "pressing Q triggers use_item")
-	# every game action has its own key and its own controller input (cancel and pause
-	# share Escape on purpose: cancel only leaves the text box, which pause never sees)
+	# every game action has its own key and its own controller input (InputBindings.SHAREABLE: pairs that never listen at once, like Esc for cancel and pause, may share)
 	var owner := {}
 	var clashes: Array = []
 	var no_pad: Array = []

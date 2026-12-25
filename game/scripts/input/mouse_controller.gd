@@ -425,7 +425,7 @@ func describe(actor_id: String, tile: Vector2i) -> String:
 		var m: Dictionary = GameState.monsters[mid]
 		var state := "asleep" if not m.get("awake", true) else "awake"
 		lines.append("%s  ·  %s, %s" % [_cap(str(m["name"])), Rules.health_word(int(m["hp"]), int(m["max_hp"])), state])
-		lines.append_array(StatusIcons.lines(GameState, m))   # conditions, a one-line rule each (0.8.0 T1)
+		lines.append_array(StatusIcons.lines(m))   # its conditions, a one-line rule each (0.8.0)
 		var me: Dictionary = GameState.players.get(actor_id, {})
 		if GameState.mode == "combat" and m.get("awake", true) and not me.is_empty() and int(me["hp"]) > 0:
 			# the threat, before it lands (DESIGN_NOTES B3): its chance to hit the hero
@@ -436,7 +436,7 @@ func describe(actor_id: String, tile: Vector2i) -> String:
 		var h: Dictionary = GameState.players[hid]
 		var cond := GameState.hero_condition(h)
 		lines.append("%s, %s  ·  HP %d/%d%s" % [h["name"], Character.title(h), int(h["hp"]), int(h["max_hp"]), "" if cond == "ok" else "  ·  " + cond])
-		lines.append_array(StatusIcons.lines(GameState, h))
+		lines.append_array(StatusIcons.lines(h))
 	if mid == "" and hid == "" and GameState.dungeon != null and GameState.dungeon.revealed.has(tile):
 		for it in GameState.items:
 			if it["pos"] == tile:
@@ -447,6 +447,8 @@ func describe(actor_id: String, tile: Vector2i) -> String:
 	var act := action_text(p)
 	if act != "":
 		lines.append(act)
+	if mid != "" or hid != "":
+		lines.append("Right-click: look closer")
 	return "\n".join(lines)
 
 
