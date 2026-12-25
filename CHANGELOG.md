@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25 - Levels, doors, your own hero, mouse play
+
 ### Added
 - Character creation by hand (roadmap M1): the hero card's **Customize...** opens the hero
   creator. Ability scores by the standard array in your own order or by point buy (27 points,
