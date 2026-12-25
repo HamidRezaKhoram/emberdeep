@@ -98,6 +98,20 @@ doors, the Poisoned condition and the Falling Net are left out). Checked in Dece
 the SRD 5.2.1 text as converted at rules.omnisgm.com; recheck against the PDF before release.
 The door kinds' odds, noise, stairs and levels are our own, not SRD text.
 
+`game/data/rules/conditions.json` (0.8.0 T1) holds rules data derived from the SRD 5.2.1 Rules
+Glossary: the conditions Blinded, Frightened, Grappled, Incapacitated, Invisible, Paralyzed,
+Poisoned, Prone, Restrained and Unconscious, each as effect flags with a one-line summary in our
+own words and its glossary entry cited in `_srd`, plus Playing the Game's Dropping to 0 Hit Points
+(Unconscious until a hero regains HP; damage at 0 HP). The saving-throw proficiencies in
+`heroes.json` come from each class's Core Traits table; the weapons' damage types from Equipment,
+Weapons; Dwarven Resilience and Brave from Character Origins. The `defenses` section of
+`monsters.json` holds each creature's saving throws, damage types, resistances, vulnerabilities and
+immunities and condition immunities from its stat block (Monsters A-Z and Animals). All were read in
+December 2026 in the SRD 5.2.1 as converted at rules.omnisgm.com (D&D Beyond and the PDF could not
+be reached from the machine that did the check); recheck against the PDF before release. How long a
+condition lasts outside a fight, standing up at the start of a turn, the sight-needing skills and
+the other choices marked "(ours)" in docs/DATA.md are our own, not SRD text.
+
 ## Settings and design references
 
 `game/data/settings/*.json` and `docs/settings/` are original text written for Emberdeep. They
@@ -144,6 +158,16 @@ anyway in `CREDITS.md`; Kenney's logo is not used). The licence was read on kenn
 the build machine of 0.7.0 couldn't reach kenney.nl, so no Kenney file is in the repository yet,
 and whoever runs the script should glance at the licence on the page again (the script records
 it per file in `game/art/ui/glyphs/SOURCES.json`).
+
+The status icons for conditions (`game/art/ui/status/`, 0.8.0 T1) are original stand-ins drawn by
+`scripts/make-placeholders.py` and, in code, by `StatusIcons` (MIT like the code).
+`scripts/fetch-status-icons.py` can add icons from **game-icons.net**, **CC BY 3.0**: each icon's
+author must be credited ("Icons made by {author}. Available on https://game-icons.net"); the script
+records author, icon and licence per file in `game/art/ui/status/SOURCES.json` and prints the credit
+lines for `CREDITS.md` and `game/data/credits.json`. The licence comes from the 0.8 research
+([DESIGN_NOTES 8.5](DESIGN_NOTES.md#85-assets-open-licences-stand-ins-the-owner-swaps)); the build
+machine of 0.8.0 T1 couldn't reach game-icons.net, so no file of theirs is in the repository yet, and
+whoever runs the script should read the licence on the site again first.
 
 The colours come from the Okabe-Ito set (Masataka Okabe and Kei Ito, *Color Universal Design*,
 2002), a published list of colours, not a work that needs a licence. The colour-vision simulation

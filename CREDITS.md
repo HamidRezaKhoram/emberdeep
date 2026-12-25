@@ -35,6 +35,14 @@ and the Goblin* (George MacDonald), the *Kalevala* (trans. J. M. Crawford), *Beo
 F. B. Gummere) and *The Story of Grettir the Strong* (trans. E. Magnússon and W. Morris). Why these
 are public domain, and the open game-master guides the design notes credit: [docs/LEGAL.md](docs/LEGAL.md).
 
+## Status icons
+
+The condition icons in this build (`game/art/ui/status/`) are original stand-ins drawn by
+`scripts/make-placeholders.py` for Emberdeep. `scripts/fetch-status-icons.py` can replace them with
+icons from [game-icons.net](https://game-icons.net) (CC BY 3.0); when it does, each icon's author is
+credited here and in `game/data/credits.json` ("Icons made by {author}. Available on
+https://game-icons.net"), as the script prints and `game/art/ui/status/SOURCES.json` records.
+
 ## Button pictures
 
 The key and pad pictures in this build are drawn by the game itself (`game/scripts/ui/glyphs.gd`).

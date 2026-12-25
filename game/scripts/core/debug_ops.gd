@@ -38,6 +38,7 @@ const OPS := {
 	"revive": "a hero back on their feet at full HP (also after a wipe)",
 	"god": "god mode on or off: heroes take no damage",
 	"free": "free actions and moves on or off: a hero's turn keeps its moves, action and bonus action",
+	"condition": "a condition on or off (id, on): on a hero (target), or on the nearest awake creature (creature: true); until, rounds, save, dc for its duration",
 	# Map
 	"reveal": "open every door within N rooms of yours",
 	"teleport": "a hero (or the whole party) to a room",
@@ -140,6 +141,8 @@ static func run(hero: Dictionary, intent: Dictionary) -> void:
 			gs.add_log("system", "[debug] %s %s" % ["god mode" if op == "god" else "free actions and moves", "on" if gs.dev.has(op) else "off"])
 			if op == "free" and gs.dev.has("free"):
 				refill(target)
+		"condition":
+			_condition(hero, target, intent)
 		"reveal":
 			_reveal(hero, clampi(int(intent.get("rooms", 1)), 1, 10))
 		"teleport":
@@ -154,6 +157,40 @@ static func run(hero: Dictionary, intent: Dictionary) -> void:
 			_remember(hero, intent)
 		_:
 			gs.add_log("system", "[debug] unknown op '%s'" % op)
+
+
+## Op "condition": gives or takes condition `id` (data/rules/conditions.json) through
+## Conditions, from the source "dev mode", on the target hero or (creature: true) the awake
+## creature nearest the actor; on: true / false, default the opposite of now; a duration from
+## until (Conditions.UNTIL), rounds, save (an ability) and dc.
+static func _condition(hero: Dictionary, target: Dictionary, intent: Dictionary) -> void:
+	var gs := GameState
+	var id := str(intent.get("id", ""))
+	if GameData.condition(id) == null:
+		gs.add_log("system", "[debug] unknown condition '%s' (known: %s)" % [id, ", ".join(GameData.conditions.keys())])
+		return
+	var who: Dictionary = target
+	if intent.get("creature", false):
+		who = {}
+		var best := 1 << 30
+		for mid in gs._sorted_awake_ids():
+			var d := Rules.squares_between(gs.monsters[mid]["pos"], hero["pos"])
+			if d < best:
+				best = d
+				who = gs.monsters[mid]
+		if who.is_empty():
+			gs.add_log("system", "[debug] no awake creature to give %s" % id)
+			return
+	var on = intent.get("on", not Conditions.has(who, id))
+	if on is bool and not on:
+		Conditions.remove(gs, who, id)
+		gs.add_log("system", "[debug] %s: %s off" % [who.get("name", "?"), id])
+		return
+	var duration := {"until": str(intent.get("until", "permanent")), "rounds": int(intent.get("rounds", 1))}
+	if str(intent.get("save", "")) in Rules.ABILITIES:
+		duration["save"] = {"ability": str(intent["save"]), "dc": int(intent.get("dc", 10))}
+	var ok := Conditions.apply(gs, who, id, {"id": "debug", "name": "dev mode"}, duration)
+	gs.add_log("system", "[debug] %s: %s %s" % [who.get("name", "?"), id, "on" if ok else "refused (immune, or fallen)"])
 
 
 ## With free actions on (op "free"): a hero acting in a fight gets its moves, action,
@@ -549,6 +586,8 @@ static func _remake(hero: Dictionary, pick: Dictionary, level: int) -> void:
 	var keep := {}
 	for k in ["id", "name", "owner", "pos", "color", "inventory"]:
 		keep[k] = hero[k]
+	if hero.has("conditions"):
+		keep["conditions"] = hero["conditions"]   # what ails the hero stays (Unconscious while down)
 	var made := Character.build(pick)
 	made.merge(Character.level_state(made))
 	made.merge({
@@ -619,6 +658,7 @@ static func _set_hp(hero: Dictionary, hp: int) -> void:
 			hero["death_failures"] = 0
 			hero["stable"] = false
 			gs.add_log("combat", "%s drops, unconscious and dying!" % hero["name"])
+			Conditions.apply(gs, hero, "unconscious", Conditions.DYING)
 		gs._check_party_fallen()
 		if not gs.game_over and gs.mode == "combat" and gs.current_actor() == hero["id"]:
 			gs._advance_turn()

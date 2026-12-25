@@ -54,6 +54,7 @@ static func _sample_args() -> Dictionary:
 		"down": {"target": h1}, "kill": {"target": h1}, "revive": {"target": h1}, "god": {"on": true}, "free": {"on": true},
 		"reveal": {"rooms": 2}, "teleport": {"room": 0}, "gm_event": {"kind": "player_action"}, "threat_next": {},
 		"reveal_secret": {}, "remember": {"kind": "npc", "name": "Old Wenna", "note": "keeps the stair lamp"},
+		"condition": {"target": h1, "id": "poisoned", "on": true},
 	}
 
 
@@ -140,6 +141,13 @@ static func _test_every_op(t: Node) -> void:
 				break
 		t.check(moved > speed and gs.current_actor() == acting, "dev op free: a hero walks past its Speed and keeps its turn (%d of %d)" % [moved, speed])
 	_op("free", {"on": false})
+	_op("condition", {"target": r, "id": "poisoned", "on": true})
+	var poisoned := Conditions.has(gs.players[r], "poisoned")
+	_op("condition", {"creature": true, "id": "prone", "until": "rounds", "rounds": 2})
+	var foe_prone := gs._sorted_awake_ids().any(func(mid): return Conditions.has(gs.monsters[mid], "prone"))
+	_op("condition", {"target": r, "id": "poisoned", "on": false})
+	check.call("condition", poisoned and foe_prone and not Conditions.has(gs.players[r], "poisoned"),
+		"Poisoned on the Rogue and off again; the nearest awake creature knocked Prone")
 	_op("clear", {}, 1, actor_hero if gs.players.has(actor_hero) else a)
 	check.call("clear", gs.mode == "explore" and gs._awake_ids.is_empty(), "the awake ones gone, the fight over")
 	_op("heal")

@@ -103,7 +103,7 @@ static func reset() -> void:
 ## line per module, a comment line between them, so the 0.8.0 tracks merge without conflicts.
 static func install() -> void:
 	pass
-	# T1 conditions, saving-throw proficiencies, damage types: Conditions.install()
+	Conditions.install()   # T1 conditions, saving-throw proficiencies, damage types
 	#
 	# T2 spells, concentration, long rests, Heroic Inspiration: Spellcasting.install()
 	#

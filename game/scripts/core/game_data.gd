@@ -16,7 +16,8 @@ const MONSTERS_PATH := "res://data/srd/monsters.json"
 const INSTINCTS_PATH := "res://data/rules/instincts.json"
 const SPELLS_PATH := "res://data/srd/spells.json"
 const TRAPS_PATH := "res://data/srd/traps.json"
-const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH, TRAPS_PATH]
+const CONDITIONS_PATH := "res://data/rules/conditions.json"
+const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH, TRAPS_PATH, CONDITIONS_PATH]
 ## One file per setting ("world"): <id>.json (docs/settings/README.md). Every file here is read.
 const SETTINGS_DIR := "res://data/settings/"
 
@@ -41,6 +42,13 @@ static var settings: Dictionary = {}       # setting id -> WorldSetting, sorted 
 static var levels: LevelRules              # levels 1-5: XP thresholds, features, per-class tables (heroes.json levels)
 static var traps: Dictionary = {}          # trap id -> TrapSpec, in file order (data/srd/traps.json)
 static var thieves_tools: ToolSpec         # who picks locks and disarms traps with the kit
+static var conditions: Dictionary = {}     # condition id -> ConditionSpec, in file order (data/rules/conditions.json)
+static var sight_checks: Array[String] = []   # skills whose checks need sight (Blinded fails them)
+## SRD 5.2.1 Rules Glossary, Damage Types: every damage type a weapon, spell, trap or stat block may name.
+const DAMAGE_TYPES: Array[String] = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing",
+	"poison", "psychic", "radiant", "slashing", "thunder"]
+## Conditions a stat block may be immune to that Emberdeep doesn't play (cut in DESIGN_NOTES 8.4); kept in the data.
+const UNPLAYED_CONDITIONS: Array[String] = ["charmed", "deafened", "exhaustion", "petrified", "stunned"]
 ## Problems found by the last load, as "file: key: what is wrong". Empty when all is well.
 static var errors: Array[String] = []
 ## SHA-256 of every data file. Saves and replays record it, so a game is only
@@ -79,6 +87,7 @@ static func load_all() -> Array[String]:
 	balance = Balance.new(_Reader.new(raw[BALANCE_PATH], BALANCE_PATH, errors))
 	dungeon = DungeonRules.new(_Reader.new(raw[DUNGEON_PATH], DUNGEON_PATH, errors))
 	_load_skills(_Reader.new(raw[SKILLS_PATH], SKILLS_PATH, errors))
+	_load_conditions(_Reader.new(raw[CONDITIONS_PATH], CONDITIONS_PATH, errors))
 	_load_spells(_Reader.new(raw[SPELLS_PATH], SPELLS_PATH, errors))
 	_load_heroes(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors))
 	levels = LevelRules.new(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors).child("levels"))
@@ -153,6 +162,35 @@ static func _load_traps(r: _Reader) -> void:
 		traps[id] = t
 	if traps.is_empty():
 		r.fail("traps", "must not be empty")
+
+
+## The condition `id` (conditions.json), or null.
+static func condition(id: String) -> ConditionSpec:
+	ensure_loaded()
+	return conditions.get(id)
+
+
+static func _load_conditions(r: _Reader) -> void:
+	conditions.clear()
+	sight_checks = r.skill_list("sight_checks")
+	var section := r.child("conditions")
+	for id in section.keys():
+		var c := ConditionSpec.new(section.child(id))
+		c.id = id
+		conditions[id] = c
+	for id in conditions:   # includes and leaves name other conditions
+		var c: ConditionSpec = conditions[id]
+		var cr := section.child(id)
+		for list_name in ["includes", "leaves"]:
+			var ok: Array[String] = []
+			for other in c.get(list_name):
+				if conditions.has(other) and other != id:
+					ok.append(other)
+				else:
+					cr.fail(list_name, "'%s' is not another condition" % other)
+			c.set(list_name, ok)
+	if conditions.is_empty():
+		r.fail("conditions", "must not be empty")
 
 
 static func monster(key: String) -> MonsterSpec:
@@ -329,6 +367,15 @@ static func _load_monsters(r: _Reader) -> void:
 			errors.append("%s: monsters[%d]: cr: %s has no XP in %s encounters.xp_by_cr" % [r.path, i, str(spec.cr), BALANCE_PATH])
 			spec.xp = maxi(1, roundi(200.0 * spec.cr))   # the SRD's 200 XP per CR below CR 2, as a fallback
 		monsters[spec.key] = spec
+	var defenses := r.child("defenses")
+	for key in defenses.keys():
+		if not monsters.has(key):
+			defenses.fail(key, "is not one of the monsters")
+	for key in monsters:
+		if not defenses.data.has(key):
+			defenses.fail(key, "missing: every monster needs its saves and defenses")
+			continue
+		monsters[key].read_defenses(defenses.child(key))
 
 
 ## A Challenge Rating as the SRD writes it ("1/8", "1/2", "3") as a number, or -1.
@@ -998,6 +1045,7 @@ class HeroClass:
 	var spellcasting: String         # "int", "wis", ...: the ability its cantrip uses, or ""
 	var second_wind_uses: int        # Second Wind uses at level 1 (0: none)
 	var second_wind_heal: String     # dice; the hero's level is added
+	var save_proficiencies: Array[String] = []   # SRD 5.2.1 Core Traits: Saving Throw Proficiencies (abilities)
 	var suggested_species: String
 	var suggested_background: String
 	## Starting-equipment options (SRD Core Traits, Starting Equipment: "Choose A or B"):
@@ -1009,6 +1057,7 @@ class HeroClass:
 		name = r.str_("name", "Adventurer")
 		note = r.str_("note", "")
 		hit_die = r.int_("hit_die", 8, 4, 12)
+		save_proficiencies = r.abilities("save_proficiencies")
 		if not (hit_die in [6, 8, 10, 12]):
 			r.fail("hit_die", "%d is not a hit die (6, 8, 10 or 12)" % hit_die)
 			hit_die = 8
@@ -1096,9 +1145,13 @@ class SpeciesSpec:
 	var feat: String                 # feat id, or ""
 	var feat_choices: Array[String] = []   # Versatile: Origin feats a hand-picked hero may take instead of `feat`
 	var lucky: bool                  # Halfling Luck
+	var resistances: Array[String] = []      # damage types (Dwarven Resilience)
+	var save_advantage: Array[String] = []   # conditions: Advantage on saves to avoid or end them (Dwarven Resilience, Brave)
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "Folk")
+		resistances = r.damage_types("resistances")
+		save_advantage = r.condition_ids("save_advantage")
 		speed = r.int_("speed", 30, 5, 120)
 		if speed % 5 != 0:
 			r.fail("speed", "%d is not a multiple of 5 feet" % speed)
@@ -1157,10 +1210,12 @@ class WeaponSpec:
 	var finesse: bool
 	var normal_range: int    # feet; 0 for a melee weapon
 	var long_range: int
+	var damage_type: String  # SRD 5.2.1 Equipment, Weapons table
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "weapon")
 		damage = r.dice("damage", "1d4")
+		damage_type = r.damage_type("damage_type", "bludgeoning")
 		finesse = r.bool_("finesse", false)
 		if r.data.has("range"):
 			var rg := r.range_("range", Vector2i(80, 320), 5, 2000)
@@ -1213,6 +1268,15 @@ class MonsterSpec:
 	## The creature's ranged or thrown attack, or null: {name, attack_bonus, damage,
 	## normal, long} (feet). Optional in monsters.json ("ranged").
 	var ranged = null
+	## From monsters.json `defenses` (read_defenses): the stat block's saving throws
+	## {ability: bonus}, its melee attack's damage type, damage types it resists, is
+	## vulnerable or immune to, and conditions it is immune to.
+	var saves: Dictionary = {}
+	var damage_type := ""
+	var resistances: Array[String] = []
+	var vulnerabilities: Array[String] = []
+	var immunities: Array[String] = []
+	var condition_immunities: Array[String] = []
 
 	func _init(r: _Reader) -> void:
 		key = r.str_("key", "")
@@ -1229,6 +1293,36 @@ class MonsterSpec:
 			var rg := rr.range_("range", Vector2i(80, 320), 5, 2000)
 			ranged = {"name": rr.str_("name", "ranged attack"), "attack_bonus": rr.int_("attack_bonus", 0, -10, 30),
 				"damage": rr.dice("damage", "1d4"), "normal": rg.x, "long": rg.y}
+
+	func read_defenses(r: _Reader) -> void:
+		var sv := r.child("saves")
+		for a in Rules.ABILITIES:
+			saves[a] = sv.int_(a, 0, -10, 20)
+		damage_type = r.damage_type("damage_type", "bludgeoning")
+		if ranged != null:
+			ranged["damage_type"] = r.damage_type("ranged_damage_type", "piercing")
+		elif r.data.has("ranged_damage_type"):
+			r.fail("ranged_damage_type", "the creature has no ranged attack")
+		resistances = r.damage_types("resistances")
+		vulnerabilities = r.damage_types("vulnerabilities")
+		immunities = r.damage_types("immunities")
+		for v in r.ids("condition_immunities"):
+			if GameData.conditions.has(v) or v in GameData.UNPLAYED_CONDITIONS:
+				condition_immunities.append(v)
+			else:
+				r.fail("condition_immunities", "'%s' is not a condition" % v)
+
+	## The list or value `what` of these defenses ("resistances", "saves", ...), for
+	## creatures whose own dictionary doesn't carry it (Resolve.defense).
+	func defense(what: String) -> Variant:
+		match what:
+			"saves": return saves
+			"damage_type": return damage_type
+			"resistances": return resistances
+			"vulnerabilities": return vulnerabilities
+			"immunities": return immunities
+			"condition_immunities": return condition_immunities
+		return null
 
 
 ## Levels 1-5 (heroes.json `levels`, docs/DATA.md Levels): the XP to reach each level,
@@ -1378,6 +1472,62 @@ class ClassLevels:
 
 # --- validation -----------------------------------------------------------------
 
+## One condition (data/rules/conditions.json; docs/DATA.md, Conditions). Its effects are
+## flags Conditions reads; the engine holds no condition of its own.
+class ConditionSpec:
+	var id: String
+	var name: String
+	var icon: String          # art/ui/status/<icon>.png (StatusIcons draws a stand-in without it)
+	var color: Color          # the stand-in icon's and the floater's colour
+	var rule: String          # one line for tooltips
+	var includes: Array[String] = []   # conditions it gives as well (Paralyzed: Incapacitated)
+	var leaves: Array[String] = []     # conditions that remain when it ends (Unconscious: Prone)
+	var effects: Dictionary = {}       # flag -> value (KNOWN)
+
+	## Every flag and the kind of value it takes.
+	const KNOWN := {"attacks_by": "mode", "attacks_against": "mode", "against_within_5ft": "mode", "against_beyond_5ft": "mode",
+		"crit_within_5ft": "bool", "while_source_seen": "bool", "except_against_source": "bool", "auto_fail_saves": "abilities",
+		"save_disadvantage": "abilities", "checks": "mode", "auto_fail_sight_checks": "bool", "initiative": "mode", "speed_zero": "bool",
+		"no_actions": "bool", "no_bonus_actions": "bool", "no_reactions": "bool", "breaks_concentration": "bool", "cant_see": "bool",
+		"unseen": "bool", "cant_approach_source": "bool", "stand_up": "bool", "ends_if_source_incapacitated": "bool",
+		"ends_beyond_squares": "squares"}
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "Condition")
+		icon = r.str_("icon", "")
+		rule = r.str_("rule", "")
+		var hex := r.str_("color", "c0c0c0")
+		if not Color.html_is_valid(hex):
+			r.fail("color", "expected a colour like \"c98a5a\"")
+			hex = "c0c0c0"
+		color = Color.html(hex)
+		includes = r.ids("includes")
+		leaves = r.ids("leaves")
+		var er := r.child("effects")
+		for flag in er.keys():
+			if not KNOWN.has(flag):
+				er.fail(flag, "is not an effect the engine knows (%s)" % ", ".join(KNOWN.keys()))
+				continue
+			var v = er.data[flag]
+			match KNOWN[flag]:
+				"mode":
+					if not str(v) in ["advantage", "disadvantage"]:
+						er.fail(flag, "expected \"advantage\" or \"disadvantage\"")
+						continue
+					effects[flag] = str(v)
+				"bool":
+					effects[flag] = er.bool_(flag, false)
+				"abilities":
+					effects[flag] = er.abilities(flag)
+				"squares":
+					effects[flag] = er.int_(flag, 1, 1, 20)
+
+	## Whether the flag is set (true, or a non-empty value).
+	func has(flag: String) -> bool:
+		var v = effects.get(flag)
+		return v != null and v != false and not (v is Array and v.is_empty())
+
+
 ## Reads typed values out of one JSON object, recording a precise error and
 ## returning the default for anything missing, mistyped or out of range.
 class _Reader:
@@ -1507,6 +1657,56 @@ class _Reader:
 			fail(key, "%s is outside %d..%d" % [str(v), lo, hi])
 			return default
 		return v
+
+	## An optional list of short ids (absent: empty), without repeats.
+	func ids(key: String) -> Array[String]:
+		var out: Array[String] = []
+		if not data.has(key):
+			return out
+		for v in array(key):
+			if typeof(v) != TYPE_STRING or str(v) == "" or str(v) in out:
+				fail(key, "'%s' is not an id (or is repeated)" % str(v))
+			else:
+				out.append(str(v))
+		return out
+
+	## An optional list of damage types (GameData.DAMAGE_TYPES).
+	func damage_types(key: String) -> Array[String]:
+		var out: Array[String] = []
+		for v in ids(key):
+			if v in GameData.DAMAGE_TYPES:
+				out.append(v)
+			else:
+				fail(key, "'%s' is not a damage type (%s)" % [v, ", ".join(GameData.DAMAGE_TYPES)])
+		return out
+
+	## One damage type (GameData.DAMAGE_TYPES).
+	func damage_type(key: String, default: String) -> String:
+		var v := str_(key, default)
+		if not v in GameData.DAMAGE_TYPES:
+			fail(key, "'%s' is not a damage type" % v)
+			return default
+		return v
+
+	## An optional list of ability ids.
+	func abilities(key: String) -> Array[String]:
+		var out: Array[String] = []
+		for v in ids(key):
+			if v in Rules.ABILITIES:
+				out.append(v)
+			else:
+				fail(key, "'%s' is not an ability" % v)
+		return out
+
+	## An optional list of condition ids (conditions.json, loaded first).
+	func condition_ids(key: String) -> Array[String]:
+		var out: Array[String] = []
+		for v in ids(key):
+			if GameData.conditions.has(v):
+				out.append(v)
+			else:
+				fail(key, "'%s' is not a condition" % v)
+		return out
 
 	## [min, max], inclusive, min <= max.
 	func range_(key: String, default: Vector2i, lo: int, hi: int) -> Vector2i:

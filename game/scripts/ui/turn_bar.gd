@@ -93,6 +93,7 @@ static func entries_from_state(acting_id: String, seen: Callable, local_peer: in
 		else:
 			continue
 		e["bloodied"] = Rules.is_bloodied(int(e["hp"]), int(e["max_hp"]))
+		e["conditions"] = StatusIcons.ids_of(GameState.players[id] if e["hero"] else GameState.monsters[id])   # 0.8.0 T1: status icons
 		out.append(e)
 	return out
 
@@ -108,6 +109,8 @@ static func chip_words(e: Dictionary) -> String:
 		parts.append("dead")
 	elif e["hero"] and e["down"]:
 		parts.append("down")
+	for cid in e.get("conditions", []):
+		parts.append(GameData.conditions[cid].name)
 	if e["acting"]:
 		parts.append("acting now")
 	elif e["next"]:
@@ -293,6 +296,8 @@ class _Token:
 			_draw_badge(entry)
 		if entry.get("bloodied", false) and not hero:
 			TurnBar.draw_crack(self, center, rad)
+		if not entry.get("conditions", []).is_empty() and not entry.get("dead", false):   # status icons along the top
+			StatusIcons.draw_row(self, {"conditions": entry["conditions"].map(func(i): return {"id": i})}, Vector2(0, 0), clampf(rad * 0.75, 10.0, 18.0), 3)
 		if entry["down"] or entry.get("dead", false):
 			var k := rad * 0.6
 			draw_line(center - Vector2(k, k), center + Vector2(k, k), Palette.DOWN, maxf(2.0, rad * 0.14), true)

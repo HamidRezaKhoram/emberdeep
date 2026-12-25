@@ -14,7 +14,9 @@ extends RefCounted
 ##   pause, pause-leave (the confirm), title-after-leave, hosting (4 heroes; on --port or
 ##   24860), hosting-leave; controls: settings-colours, settings-controls, rebind (the rebinding screen),
 ##   rebind-capture, rebind-conflict, rebind-pad (Xbox pictures), glyphs-pad (the game as a
-##   PlayStation pad shows it), palette-cb (the game in the deuteranopia colour set)
+##   PlayStation pad shows it), palette-cb (the game in the deuteranopia colour set);
+##   0.8.0 T1: conditions (status icons on the turn bar, a hovered creature's conditions and
+##   their rules in the tooltip), sheet-conditions (the sheet's saves and conditions)
 
 
 static func run(main: Node, dir: String, scale: float) -> void:
@@ -125,6 +127,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	hover(main, far_floor(main._acting_id(), 9))
 	await shot.call("mouse-combat-path")
 	await FightShots.run(main, shot)   # turnbar, odds-melee, odds-ranged, dice-sum, bloodied, confirm (T3)
+	await condition_shots(main, shot)   # conditions, sheet-conditions (0.8.0 T1)
 	main._open_pause()
 	await shot.call("pause")
 	main.pause_menu._on_leave()
@@ -272,3 +275,30 @@ static func game_glyph_shots(main: Node, shot: Callable) -> void:
 	Palette.apply(main.cfg)
 	main.map_view.queue_redraw()
 	main._on_state_changed()
+
+
+## 0.8.0 T1: conditions on both sides through the dev mode's recorded `condition` op, then a
+## hovered creature with them and the acting hero's sheet.
+static func condition_shots(main: Node, shot: Callable) -> void:
+	if GameState.mode != "combat" or not GameState.debug_enabled:
+		return
+	var me: String = main._acting_id()
+	for id in ["poisoned", "prone"]:
+		GameState.handle_intent(1, {"type": "debug", "op": "condition", "actor": me, "target": me, "id": id, "on": true, "until": "rounds", "rounds": 3})
+	for id in ["paralyzed", "frightened"]:
+		GameState.handle_intent(1, {"type": "debug", "op": "condition", "actor": me, "creature": true, "id": id, "on": true})
+	var foe := ""
+	for mid in GameState.monsters:
+		if GameState.monsters[mid].has("conditions") and main.mouse.visible_monster_at(GameState.monsters[mid]["pos"]) != "":
+			foe = mid
+	if foe != "":
+		hover(main, GameState.monsters[foe]["pos"])
+	await shot.call("conditions")
+	main._open_sheet(me)
+	for i in 3:
+		await main.get_tree().process_frame
+		main.sheet.scroll.scroll_vertical = 0
+	await shot.call("sheet-conditions")
+	main.sheet.close()
+	for id in ["poisoned", "prone"]:
+		GameState.handle_intent(1, {"type": "debug", "op": "condition", "actor": me, "target": me, "id": id, "on": false})

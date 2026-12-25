@@ -52,6 +52,10 @@ const DURATIONS := {
 	"secret_found": 0.2,
 	"search": 0.15,
 	"descend": 0.4,
+	"condition_on": 0.15,
+	"condition_off": 0.08,
+	"condition_save": 0.25,
+	"condition_immune": 0.1,
 }
 const CATCH_UP_AFTER := 6
 const FLOATER_SECONDS := 0.9
@@ -71,6 +75,18 @@ const OPPORTUNITY_COLOR := Color("ff9f5a")
 const LEVEL_COLOR := Color("ffd98a")   # a level-up: warm gold, brighter than a crit
 const TRAP_COLOR := Color("e8554a")
 const SECRET_COLOR := Color("ffd98a")
+## Damage numbers by damage type (0.8.0 T1): the physical types keep the plain number's
+## colour; the rest take a colour of their own. The words "resisted", "vulnerable" and
+## "immune" float beside them, so colour is never the only cue.
+const DAMAGE_COLORS := {"fire": Color("ff8a3d"), "cold": Color("8fd3ff"), "lightning": Color("fff27a"), "thunder": Color("9ad8c8"),
+	"acid": Color("b6e35a"), "poison": Color("7ac74f"), "necrotic": Color("b48ae0"), "radiant": Color("fff0a0"),
+	"psychic": Color("f0a0d8"), "force": Color("d8a8ff")}
+const ADJUST_WORDS := {"resisted": "resisted", "vulnerable": "vulnerable!", "immune": "immune", "resisted, vulnerable": "resisted, vulnerable"}
+
+
+## The colour of a damage number: its type's (DAMAGE_COLORS), else the plain hit colour.
+static func damage_color(ev: Dictionary) -> Color:
+	return DAMAGE_COLORS.get(str(ev.get("damage_type", "")), Color("ffd0c8"))
 
 var queue: Array = []
 ## actor id -> Vector2 in tile units (fractional while moving)
@@ -337,7 +353,9 @@ func _finish(ev: Dictionary) -> void:
 					flashes[ev["actor"]] = 0.3
 					flash_colors[ev["actor"]] = RADIANT_COLOR
 					_ring(at, RADIANT_COLOR, 0.2, 1.0, 2.5)
-					_float({"pos": at, "text": "%d" % int(ev["damage"]), "color": Color("ffd0c8"), "t": FLOATER_SECONDS, "size": 15})
+					_float({"pos": at, "text": "%d" % int(ev["damage"]), "color": damage_color(ev), "t": FLOATER_SECONDS, "size": 15})
+			if visual.has(ev["actor"]) and ADJUST_WORDS.has(str(ev.get("adjust", ""))):
+				_float({"pos": visual[ev["actor"]], "text": ADJUST_WORDS[str(ev["adjust"])], "color": MISS_COLOR, "t": FLOATER_SECONDS})
 		"opportunity_attack":
 			offsets.erase(ev["attacker"])
 			if visual.has(ev["attacker"]):
@@ -456,6 +474,23 @@ func _finish(ev: Dictionary) -> void:
 			var at := Vector2(ev.get("pos", Vector2i.ZERO))
 			_ring(at, DOOR_COLOR, 0.2, 2.5, 3.0)
 			_float({"pos": at, "text": "Level %d" % int(ev.get("level", 1)), "color": DOOR_COLOR, "t": TITLE_SECONDS, "size": 20})
+		"condition_on":   # the condition's name in its colour, a ring (0.8.0 T1)
+			var spec: GameData.ConditionSpec = GameData.conditions.get(str(ev.get("condition", "")))
+			if spec != null and visual.has(ev["actor"]) and str(ev.get("source", "")) != Conditions.DYING["id"]:
+				_ring(visual[ev["actor"]], spec.color, 0.9, 0.4, 2.0)
+				_float({"pos": visual[ev["actor"]], "text": spec.name, "color": spec.color, "t": FLOATER_SECONDS})
+		"condition_off":
+			var spec: GameData.ConditionSpec = GameData.conditions.get(str(ev.get("condition", "")))
+			if spec != null and visual.has(ev["actor"]) and str(ev.get("source", "")) != Conditions.DYING["id"]:
+				_float({"pos": visual[ev["actor"]], "text": "gets up" if ev.get("stood", false) else "%s ends" % spec.name, "color": MISS_COLOR, "t": FLOATER_SECONDS})
+		"condition_save":
+			var spec: GameData.ConditionSpec = GameData.conditions.get(str(ev.get("condition", "")))
+			if spec != null and visual.has(ev["actor"]):
+				_float({"pos": visual[ev["actor"]], "text": ("shakes off %s" if ev["success"] else "still %s") % spec.name,
+					"color": Palette.GOOD if ev["success"] else spec.color, "t": FLOATER_SECONDS})
+		"condition_immune":
+			if visual.has(ev["actor"]):
+				_float({"pos": visual[ev["actor"]], "text": "immune", "color": MISS_COLOR, "t": FLOATER_SECONDS})
 		"descend_wait":
 			if visual.has(ev["actor"]):
 				_float({"pos": visual[ev["actor"]], "text": "gather first", "color": MISS_COLOR, "t": FLOATER_SECONDS})
@@ -470,7 +505,9 @@ func _impact(ev: Dictionary) -> void:
 		flashes[ev["target"]] = 0.25
 		flash_colors.erase(ev["target"])
 		var text := ("CRIT %d" if ev["crit"] else "%d") % int(ev["damage"])
-		_float({"pos": at, "text": text, "color": HIT_COLOR if ev["crit"] else Color("ffd0c8"), "t": FLOATER_SECONDS, "size": 20 if ev["crit"] else 15})
+		_float({"pos": at, "text": text, "color": HIT_COLOR if ev["crit"] else damage_color(ev), "t": FLOATER_SECONDS, "size": 20 if ev["crit"] else 15})
+		if ADJUST_WORDS.has(str(ev.get("adjust", ""))):   # a resisted, doubled or ignored blow says so
+			_float({"pos": at, "text": ADJUST_WORDS[str(ev["adjust"])], "color": MISS_COLOR if str(ev["adjust"]) != "vulnerable" else CRIT_COLOR, "t": FLOATER_SECONDS})
 		if ev["crit"]:
 			_ring(at, CRIT_COLOR, 0.3, 1.4, 3.0)
 			if not reduce_motion:

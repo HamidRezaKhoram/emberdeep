@@ -6,6 +6,25 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 ## [Unreleased]
 
 ### Added
+- **Saving throws, damage types and conditions** (0.8.0 T1, SRD 5.2.1). Heroes add their class's
+  saving-throw proficiencies (Fighter Str/Con, Rogue Dex/Int, Cleric Wis/Cha, Wizard Int/Wis) to
+  traps, spells and the saves that end conditions; creatures use their stat blocks' saves (the
+  Zombie's Wisdom save +0, the Cultist's +2). Every weapon, creature attack and trap has a damage
+  type, and every creature its resistances, vulnerabilities and immunities (`monsters.json`
+  `defenses`: a Skeleton takes double from the Cleric's mace, a Shadow double radiant and no
+  necrotic, a Zombie ignores poison; a Dwarf halves poison): numbers take their type's colour, and
+  "resisted", "vulnerable!" or "immune" floats beside them. The ten conditions (Blinded, Frightened,
+  Grappled, Incapacitated, Invisible, Paralyzed, Poisoned, Prone, Restrained, Unconscious) are data
+  (`data/rules/conditions.json`) played by one engine (`scripts/core/conditions.gd`): Advantage and
+  Disadvantage by and against, Speed 0, automatic failures, critical hits within 5 ft, skipped
+  turns, no Reactions, standing up for half your Speed, durations (until a turn's start or end,
+  rounds, save ends, while concentrating) and condition immunities. A hero at 0 HP is Unconscious
+  until healed and gets up on its turn; damage at 0 HP is a death save failure (two on a crit).
+  Status icons on the turn bar (original stand-ins; `scripts/fetch-status-icons.py` fetches
+  game-icons.net's CC BY 3.0 set), each condition's rule and duration in the map tooltip and the
+  character sheet (which now shows every save, proficient ones marked), condition floaters and
+  sounds by file name (`condition_<id>`, `condition_on`...), dev mode Heroes > Conditions (op
+  `condition`) and gallery samples. Tests: `tests/test_conditions.gd`.
 - **Rules regression fixtures** (0.8.0 T0): 22 bot games recorded on 0.7.0 (parties of 2-6, every
   class, levels 1-5, doors, traps, rests, every class feature) in `game/tests/replay_fixtures/`;
   `run-tests.sh` replays each to the same state hash, the same events and the same log text
@@ -16,6 +35,11 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   provider writes changes the roll, the damage, the healing or the turn, in the log and the events.
 
 ### Changed
+- **Save format 10** (heroes' save proficiencies, damage types, resistances; conditions; a hero at
+  0 HP becomes Unconscious) with its own migration step, and **protocol `emberdeep/7`**. The 22
+  rules regression fixtures were recorded again (games now play with the new rules).
+- Dropped heroes who are healed stay Prone until their turn (SRD 5.2.1); Incapacitated or Blinded
+  foes next to you don't hinder your shots; Dash adds nothing at Speed 0.
 - **Internal: the rules' resolution moved out of `game_state.gd`** (0.8.0 T0, no behaviour change:
   the fixtures, `playtest.sh` seeds 1-25 and 101-125, the sound census, the smoke runs and the
   0.7.0 net-scenario host replays all match exactly). `scripts/core/resolve.gd` (`Resolve`) does

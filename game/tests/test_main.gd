@@ -68,6 +68,7 @@ func _ready() -> void:
 	DoorTests.run(self)    # locked, trapped and secret doors, searching, stairs and levels: tests/test_doors.gd
 	ReplayFixtures.run(self)   # rules regression: recorded bot games replay to the same state, events and log: tests/replay_fixtures.gd
 	ResolveTests.run(self)   # the rules' resolution and its hook points (0.8.0 T0): tests/test_resolve.gd
+	ConditionTests.run(self)   # conditions, saving-throw proficiencies, damage types (0.8.0 T1): tests/test_conditions.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd
 	_test_hints()
@@ -1318,7 +1319,8 @@ func _test_encounter_budget() -> void:
 		"without the by-level tables and leaders, depth alone decides (as before levels)")
 	# A creature whose CR the table lacks is reported (and still gets some XP).
 	var errs_before := GameData.errors.size()
-	GameData._load_monsters(GameData._Reader.new({"monsters": [{"key": "odd", "name": "Odd", "cr": 0.3, "ac": 10, "hp": "1d6", "speed": 6, "dex": 10, "attack_bonus": 0, "damage": "1d4"}]}, "m.json", GameData.errors))
+	GameData._load_monsters(GameData._Reader.new({"monsters": [{"key": "odd", "name": "Odd", "cr": 0.3, "ac": 10, "hp": "1d6", "speed": 6, "dex": 10, "attack_bonus": 0, "damage": "1d4"}],
+		"defenses": {"odd": {"saves": {"str": 0, "dex": 0, "con": 0, "int": 0, "wis": 0, "cha": 0}, "damage_type": "slashing"}}}, "m.json", GameData.errors))
 	check(GameData.errors.size() == errs_before + 1 and "cr: 0.3 has no XP" in GameData.errors[-1] and GameData.monster("odd").xp > 0, "a CR missing from xp_by_cr is reported")
 	GameData.load_all()
 
@@ -1991,7 +1993,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0"}
-	check(Net.PROTOCOL == "emberdeep/6", "protocol is emberdeep/6 (hand-picked heroes in the hello; hero levels: xp and feature uses; doors and dungeon levels: search and descend, new door and stairs tiles)")
+	check(Net.PROTOCOL == "emberdeep/7", "protocol is emberdeep/7 (6: hand-picked heroes, hero levels, doors and dungeon levels; 7: conditions, save proficiencies, damage types)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2311,7 +2313,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 9, "save format 9 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels and the doors and dungeon levels")
+	check(SaveGame.FORMAT == 10, "save format 10 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, and conditions")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

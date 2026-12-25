@@ -44,6 +44,16 @@
   "art/tiles/wall.png": "ff70749abc62bf8aeae92ab715d30ced7515adea7f6699dabfb9777b51c22bf7",
   "art/tiles/wall_2.png": "1ddaac0bad63f0f8620da3573bb43dcf62832ac1c0e8d27e46f3c90dc4604d4e",
   "art/tiles/wall_autotile.png": "e0210e06b5ee3d7b360043048a7d3ac3056b6d59b31f6ff2d70e879eb8073954",
-  "art/tokens/hero.png": "ea2ab03b764293d606b82599ffec1efa89b499f39045dcc2bbea95466864cee1"
+  "art/tokens/hero.png": "ea2ab03b764293d606b82599ffec1efa89b499f39045dcc2bbea95466864cee1",
+  "art/ui/status/blinded.png": "5ff430a3ec3ac2b79eaa3a74743f85589328d4d6f8466016f391a2adcf6bea03",
+  "art/ui/status/frightened.png": "8b1ba9e843c347249953dd0f1cc1f2cab4f08ff823f70581a2006facd6ce54ce",
+  "art/ui/status/grappled.png": "11384c058a5674286612b9e89881605f7d6e5e3e43924b6122bdfa4f02df31bd",
+  "art/ui/status/incapacitated.png": "84c617cf134c4f23974158ac3417cfc86f5983dbc23e4ec626760b81cd7c4303",
+  "art/ui/status/invisible.png": "096e882c218ccd692aea33800b7c66339174f5e4749ddeabfe4f49121a0bf773",
+  "art/ui/status/paralyzed.png": "02642c159a2d057a75742ffb9b06a346136c688a93d7ca0fa15a1eaccf551d84",
+  "art/ui/status/poisoned.png": "0cd075318c3e8a4a33bb9d0db1e3e5bb74327e9534fd681438cfe15f6efd4a83",
+  "art/ui/status/prone.png": "9d5a47472af85b47a2ed63f67d625e72bc433edab656666f18f583238de515d0",
+  "art/ui/status/restrained.png": "cf8118c77c302e3ee62bd86e0d5259abc3e10779a64c4d0ff58bb36e96a7eb70",
+  "art/ui/status/unconscious.png": "acc3a1c2ad9bd75f7f5f6df31bda29b52bb8587ff3f6d7ab4236964801f9827d"
  }
 }

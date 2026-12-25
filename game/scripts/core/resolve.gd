@@ -113,10 +113,12 @@ static func attack_test(gs: Node, attacker: Dictionary, target: Dictionary, atta
 
 
 ## The sources of a saving throw by `creature` (pure). extra: source (the creature or trap
-## that forces it), with (the spell, trap or feature id), preview.
+## that forces it), with (the spell, trap or feature id), against (the condition the save
+## avoids or ends, "" for none: Dwarven Resilience and Brave read it), preview.
 static func save_test(gs: Node, creature: Dictionary, ability: String, dc: int, extra: Dictionary = {}) -> Dictionary:
 	var test := {"test": "save", "roller": creature, "target": {}, "ability": ability, "dc": dc,
-		"source": extra.get("source", {}), "with": str(extra.get("with", "")), "preview": bool(extra.get("preview", false))}
+		"source": extra.get("source", {}), "with": str(extra.get("with", "")), "against": str(extra.get("against", "")),
+		"preview": bool(extra.get("preview", false))}
 	return d20_test(gs, test)
 
 
@@ -194,12 +196,12 @@ static func ability_check(gs: Node, hero: Dictionary, ability: String, skill: St
 
 ## What a creature adds to a saving throw (pure). A hero: the ability modifier, plus the
 ## Proficiency Bonus when proficient (save_proficiency()). A creature: its stat block's save
-## (`saves`: {ability: bonus}) if listed, else the modifier of the score it has (only `dex`
-## is stored so far), else +0.
+## (`saves`: {ability: bonus}, its own or its kind's from monsters.json `defenses`) if listed,
+## else the modifier of the score it has (only `dex` is stored), else +0.
 static func save_modifier(gs: Node, creature: Dictionary, ability: String) -> int:
 	if is_hero(gs, creature):
 		return Rules.ability_modifier(int(creature["abilities"][ability])) + save_proficiency(gs, creature, ability)
-	var saves = creature.get("saves")
+	var saves = defense(creature, "saves")
 	if typeof(saves) == TYPE_DICTIONARY and saves.has(ability):
 		return int(saves[ability])
 	if creature.has(ability):
@@ -261,6 +263,26 @@ static func mode_words(test: Dictionary) -> String:
 
 # --- damage -----------------------------------------------------------------------------------
 
+## A creature's saves or defenses (pure): `what` is "saves", "damage_type", "resistances",
+## "vulnerabilities", "immunities" or "condition_immunities". Its own key if it has one (a
+## hero's, from Character.defenses(); a test's), else its kind's stat block (monsters.json
+## `defenses`, read through GameData so the dungeon's creatures don't each carry a copy),
+## else nothing ([] / "" / {}).
+static func defense(creature: Dictionary, what: String) -> Variant:
+	if creature.has(what):
+		return creature[what]
+	if creature.has("key"):
+		var spec: GameData.MonsterSpec = GameData.monsters.get(str(creature["key"]))
+		if spec != null:
+			return spec.defense(what)
+	match what:
+		"saves":
+			return _NO_ONE
+		"damage_type":
+			return ""
+	return _NONE
+
+
 ## Damage about to hit `target` (pure): {amount, raw, type, adjust}. SRD 5.2.1 (Rules
 ## Glossary, Damage, Resistance, Vulnerability, Immunity): Immunity to the type: none;
 ## Resistance halves it (round down), Vulnerability doubles it, Resistance first; several
@@ -271,15 +293,15 @@ static func mode_words(test: Dictionary) -> String:
 static func adjust_damage(gs: Node, target: Dictionary, amount: int, type: String, source: Dictionary = {}) -> Dictionary:
 	var out := {"amount": amount, "raw": amount, "type": type, "adjust": ""}
 	if type != "" and amount > 0:
-		if type in target.get("immunities", _NONE):
+		if type in defense(target, "immunities"):
 			out["amount"] = 0
 			out["adjust"] = "immune"
 		else:
-			if type in target.get("resistances", _NONE):
+			if type in defense(target, "resistances"):
 				@warning_ignore("integer_division")
 				out["amount"] = int(out["amount"]) / 2
 				out["adjust"] = "resisted"
-			if type in target.get("vulnerabilities", _NONE):
+			if type in defense(target, "vulnerabilities"):
 				out["amount"] = int(out["amount"]) * 2
 				out["adjust"] = "vulnerable" if out["adjust"] == "" else "resisted, vulnerable"
 	if Hooks.any("damage_in"):
@@ -311,6 +333,23 @@ static func take_damage(gs: Node, target: Dictionary, amount: int, type: String 
 		target["death_failures"] = 0
 		target["stable"] = false
 		gs.add_log("combat", "%s drops, unconscious and dying!" % target["name"])
+		Conditions.apply(gs, target, "unconscious", Conditions.DYING)   # SRD 5.2.1: Unconscious until it regains HP
+	elif hero and not was_up and amount > 0 and not target.get("dead", false):
+		damage_at_zero(gs, target, crit)
+
+
+## SRD 5.2.1 Playing the Game, Damage at 0 Hit Points: damage to a hero at 0 HP is a Death
+## Saving Throw failure (two from a Critical Hit), and a stable hero stops being stable.
+## (Death from damage equal to the Hit Point maximum is left out, as Instant Death is.)
+static func damage_at_zero(gs: Node, hero: Dictionary, crit: bool) -> void:
+	hero["stable"] = false
+	hero["death_failures"] = int(hero.get("death_failures", 0)) + (2 if crit else 1)
+	gs.add_log("combat", "%s is hurt while down: %s (failures %d)." % [hero["name"], "two death save failures (a critical hit)" if crit else "a death save failure", mini(int(hero["death_failures"]), 3)])
+	gs._emit("death_save", {"actor": hero["id"], "natural": 0, "success": false, "damage": true})
+	if int(hero["death_failures"]) >= 3:
+		hero["dead"] = true
+		gs.add_log("combat", "%s dies." % hero["name"])
+		gs._emit("hero_die", {"actor": hero["id"]})
 
 
 const NO_EXTRA := {"total": 0, "parts": []}   # read-only: no extra damage (no provider)
@@ -371,7 +410,7 @@ static func sneak_attack(gs: Node, hero: Dictionary, m: Dictionary, sneak_dice: 
 ## whenever the Reaction is free (as the heroes' opportunity attacks are). Returns the damage.
 static func uncanny_dodge(gs: Node, hero: Dictionary, m: Dictionary, dmg: int) -> int:
 	if dmg <= 0 or int(hero["hp"]) <= 0 or not hero.get("has_reaction", true) or not Character.has_feature(hero, "uncanny_dodge") \
-			or not gs.can_see(hero["pos"], m["pos"]):
+			or not gs.can_see(hero["pos"], m["pos"]) or not Conditions.can_react(hero) or not Conditions.sees(hero, m):
 		return dmg
 	hero["has_reaction"] = false
 	@warning_ignore("integer_division")
@@ -428,6 +467,8 @@ static func hero_melee(gs: Node, hero: Dictionary, m: Dictionary, opportunity: b
 		ev["rolls"] = r["rolls"]
 	if d["adjust"] != "":
 		ev["adjust"] = d["adjust"]
+	if str(hero.get("damage_type", "")) != "":
+		ev["damage_type"] = str(hero["damage_type"])   # the floater's colour (EVENTS.md)
 	gs._emit("attack", ev)
 	if r["hit"]:
 		take_damage(gs, m, dmg, str(hero.get("damage_type", "")), hero, r["crit"])
@@ -491,6 +532,8 @@ static func hero_ranged(gs: Node, hero: Dictionary, m: Dictionary, opt: Dictiona
 		"bonus": int(opt["bonus"]) + int(test["flat"]), "total": r["total"], "ac": ac, "why": why_with(Odds.bonus_why(hero, true), test)}
 	if d["adjust"] != "":
 		ev["adjust"] = d["adjust"]
+	if type != "":
+		ev["damage_type"] = type
 	gs._emit("ranged_attack", ev)
 	if r["hit"] or potent:
 		take_damage(gs, m, dmg, type, hero, r["crit"])
@@ -543,6 +586,8 @@ static func hero_save_spell(gs: Node, hero: Dictionary, m: Dictionary, opt: Dict
 	var ev := {"actor": m["id"], "actor_key": m["key"], "by": hero["id"], "from": hero["pos"], "to": m["pos"], "ability": ability, "dc": dc,
 		"natural": r["natural"], "modifier": mod, "total": r["total"], "success": r["success"], "damage": dmg, "with": str(opt["id"])}
 	add_save_keys(ev, r, d)
+	if type != "":
+		ev["damage_type"] = type
 	gs._emit("save", ev)
 	if dealt:
 		take_damage(gs, m, dmg, type, hero)
@@ -577,7 +622,7 @@ static func add_save_keys(ev: Dictionary, r: Dictionary, d: Dictionary) -> void:
 static func monster_melee(gs: Node, m: Dictionary, hero: Dictionary, opportunity: bool = false) -> void:
 	var test := attack_test(gs, m, hero, "melee", _OPPORTUNITY if opportunity else _NO_ONE)
 	var r := roll_attack(gs, int(m["attack_bonus"]), int(hero["ac"]), test)
-	var type := str(m.get("damage_type", ""))
+	var type := str(defense(m, "damage_type"))
 	var dmg := 0
 	var d := NO_ADJUST
 	if r["hit"]:
@@ -595,6 +640,8 @@ static func monster_melee(gs: Node, m: Dictionary, hero: Dictionary, opportunity
 		ev["reasons"] = test["disadvantage"] + test["advantage"]
 	if d["adjust"] != "":
 		ev["adjust"] = d["adjust"]
+	if type != "":
+		ev["damage_type"] = type
 	gs._emit("attack", ev)
 	var how := " as %s pulls away" % hero["name"] if opportunity else ""
 	how += mode_words(test)
@@ -611,7 +658,7 @@ static func monster_ranged(gs: Node, m: Dictionary, hero: Dictionary) -> void:
 	var rg: Dictionary = m["ranged"]
 	var test := attack_test(gs, m, hero, "ranged")
 	var r := roll_attack(gs, int(rg["attack_bonus"]), int(hero["ac"]), test)
-	var type := str(rg.get("damage_type", ""))
+	var type := ranged_damage_type(m)
 	var dmg := 0
 	var d := NO_ADJUST
 	if r["hit"]:
@@ -625,6 +672,8 @@ static func monster_ranged(gs: Node, m: Dictionary, hero: Dictionary) -> void:
 		"with": str(rg["name"]), "spell": false, "bonus": int(rg["attack_bonus"]) + int(test["flat"]), "total": r["total"], "ac": int(r["ac"])}
 	if d["adjust"] != "":
 		ev["adjust"] = d["adjust"]
+	if type != "":
+		ev["damage_type"] = type
 	gs._emit("ranged_attack", ev)
 	var how := mode_words(test)
 	if r["hit"]:
@@ -633,6 +682,16 @@ static func monster_ranged(gs: Node, m: Dictionary, hero: Dictionary) -> void:
 	else:
 		gs.add_log("combat", "The %s looses its %s at %s%s and misses (rolled %d)." % [m["name"], rg["name"], hero["name"], how, r["natural"]])
 	after_attack(gs, m, hero, "ranged", r, dmg, str(rg["name"]))
+
+
+## A creature's ranged attack's damage type: its own `ranged` dictionary's, else its kind's
+## (creatures from saves before damage types carry none).
+static func ranged_damage_type(m: Dictionary) -> String:
+	var rg = m.get("ranged")
+	if typeof(rg) == TYPE_DICTIONARY and rg.has("damage_type"):
+		return str(rg["damage_type"])
+	var spec: GameData.MonsterSpec = GameData.monsters.get(str(m.get("key", "")))
+	return str(spec.ranged.get("damage_type", "")) if spec != null and spec.ranged != null else ""
 
 
 ## A trap goes off on `hero` (SRD 5.2.1 Gameplay Toolbox, Traps): a saving throw where the
@@ -667,6 +726,7 @@ static func spring_trap(gs: Node, hero: Dictionary, p: Vector2i, trap_id: String
 		add_save_keys(ev, r, d)
 	elif d["adjust"] != "":
 		ev["adjust"] = d["adjust"]
+	ev["damage_type"] = t.damage_type
 	gs._emit("trap_triggered", ev)
 	text += "%s takes %d %s damage%s." % [hero["name"], dmg, t.damage_type, (" (%s)" % d["adjust"]) if d["adjust"] != "" else ""] if dmg > 0 else "%s escapes unhurt." % hero["name"]
 	gs.add_log("combat", text + door_line)

@@ -391,6 +391,57 @@ def items():
     return out
 
 
+def _line(im, x0, y0, x1, y1, c, w=2):
+    """A thick straight stroke (for the status pictograms)."""
+    n = max(abs(x1 - x0), abs(y1 - y0), 1) * 2
+    for k in range(n + 1):
+        x = x0 + (x1 - x0) * k / n
+        y = y0 + (y1 - y0) * k / n
+        im.rect(int(round(x - w / 2)), int(round(y - w / 2)), w, w, c)
+
+
+def _ring(im, cx, cy, r, c, w=2):
+    for j in range(im.h):
+        for i in range(im.w):
+            d = ((i + 0.5 - cx) ** 2 + (j + 0.5 - cy) ** 2) ** 0.5
+            if r - w <= d <= r:
+                im.px[j][i] = c
+
+
+STATUS = 24   # status icon size, px (art/ui/status/; StatusIcons scales them)
+
+
+def status_icons():
+    """Stand-in status icons, one per condition in data/rules/conditions.json: a dark disc,
+    a ring in the condition's colour and a pictogram (the same shapes StatusIcons draws in code
+    when a file is missing). Original drawings; the owner replaces them (or runs
+    scripts/fetch-status-icons.py for game-icons.net's CC BY 3.0 set)."""
+    import json
+    data = json.loads((GAME / "data" / "rules" / "conditions.json").read_text())["conditions"]
+    out = {}
+    for cid, spec in data.items():
+        col = rgb(spec.get("color", "c0c0c0"))
+        im = Img(STATUS, STATUS)
+        im.oval(12, 12, 11.5, 11.5, (16, 11, 13, 235))
+        _ring(im, 12, 12, 11.5, col, 2)
+        g = {
+            "blinded": lambda: (_line(im, 6, 11, 18, 11, col), _line(im, 6, 6, 18, 17, col)),
+            "frightened": lambda: (im.oval(8.5, 9.5, 2, 2.5, col), im.oval(15.5, 9.5, 2, 2.5, col), _ring(im, 12, 16, 3, col, 1.5)),
+            "grappled": lambda: (_line(im, 6, 14, 18, 14, col), _line(im, 8, 7, 8, 14, col), _line(im, 12, 6, 12, 14, col), _line(im, 16, 7, 16, 14, col)),
+            "incapacitated": lambda: (_ring(im, 12, 12, 6.5, col, 1), im.oval(12, 5.5, 2, 2, col), im.oval(6.5, 15, 2, 2, col), im.oval(17.5, 15, 2, 2, col)),
+            "invisible": lambda: [im.rect(x, y, 2, 2, col) for x, y in ((11, 4), (16, 6), (19, 11), (16, 17), (11, 19), (6, 17), (3, 11), (6, 6))],
+            "paralyzed": lambda: (_line(im, 15, 4, 9, 12, col), _line(im, 9, 12, 15, 12, col), _line(im, 15, 12, 9, 20, col)),
+            "poisoned": lambda: (im.oval(12, 14.5, 5, 5, col), _line(im, 12, 5, 8, 12, col), _line(im, 12, 5, 16, 12, col), im.rect(10, 8, 4, 5, col)),
+            "prone": lambda: (im.oval(6.5, 12.5, 2.5, 2.5, col), _line(im, 9, 13, 19, 13, col), _line(im, 4, 17, 20, 17, (col[0], col[1], col[2], 150), 1)),
+            "restrained": lambda: (_ring(im, 9, 12, 4.5, col, 1.5), _ring(im, 15, 12, 4.5, col, 1.5)),
+            "unconscious": lambda: (_line(im, 5, 6, 11, 6, col), _line(im, 11, 6, 5, 12, col), _line(im, 5, 12, 11, 12, col),
+                                    _line(im, 13, 12, 18, 12, col, 1), _line(im, 18, 12, 13, 18, col, 1), _line(im, 13, 18, 18, 18, col, 1)),
+        }
+        g.get(cid, lambda: im.oval(12, 12, 4, 4, col))()
+        out["ui/status/" + spec.get("icon", cid)] = im
+    return out
+
+
 def art():
     files = {"tiles/floor": floor("a"), "tiles/floor_2": floor("b"), "tiles/floor_3": floor("c"),
              "tiles/wall": stone("a"), "tiles/wall_2": stone("b"), "tiles/wall_autotile": autotile(),
@@ -400,6 +451,7 @@ def art():
              "tiles/door_secret": door_kind("secret"), "tiles/stairs_down": stairs()}
     files.update({"monsters/" + k: v for k, v in monsters().items()})
     files.update({"items/" + k: v for k, v in items().items()})
+    files.update(status_icons())
     return {"art/%s.png" % k: v.png() for k, v in files.items()}
 
 

@@ -21,7 +21,7 @@ static func melee(hero: Dictionary, mid: String) -> Dictionary:
 	var mode := int(test["mode"])
 	var bonus := int(hero["attack_bonus"]) + int(test["flat"])
 	var ac := int(m["ac"]) + int(test["ac_plus"])
-	var c := Rules.hit_chance(bonus, ac, mode, Character.is_lucky(hero), Character.crit_on(hero))
+	var c := _with_auto_crit(Rules.hit_chance(bonus, ac, mode, Character.is_lucky(hero), Character.crit_on(hero)), test)
 	var sneak := Character.sneak_attack_dice(hero)
 	if not _sneak_applies(hero, m, sneak, mode):
 		sneak = ""
@@ -60,7 +60,7 @@ static func ranged(hero: Dictionary, mid: String) -> Dictionary:
 	var mode := int(test["mode"])
 	var bonus := int(opt["bonus"]) + int(test["flat"])
 	var ac := int(m["ac"]) + int(test["ac_plus"])
-	var c := Rules.hit_chance(bonus, ac, mode, Character.is_lucky(hero), Character.crit_on(hero) if weapon else 20)
+	var c := _with_auto_crit(Rules.hit_chance(bonus, ac, mode, Character.is_lucky(hero), Character.crit_on(hero) if weapon else 20), test)
 	var sneak := Character.sneak_attack_dice(hero, true) if weapon else ""
 	if not _sneak_applies(hero, m, sneak, mode):
 		sneak = ""
@@ -88,10 +88,18 @@ static func foe_hits(m: Dictionary, hero: Dictionary) -> Dictionary:
 	var test := Resolve.attack_test(GameState, m, hero, attack, {"preview": true})
 	bonus += int(test["flat"])
 	var ac := int(hero["ac"]) + int(test["ac_plus"])
-	var c := Rules.hit_chance(bonus, ac, int(test["mode"]))
+	var c := _with_auto_crit(Rules.hit_chance(bonus, ac, int(test["mode"])), test)
 	var out := {"chance": c["hit"], "crit": c["crit"], "bonus": bonus, "ac": ac, "damage": dmg, "sneak": "", "with": with}
 	_add_range(out)
 	return out
+
+
+## A test with auto_crit (a Paralyzed or Unconscious target within 5 ft: every hit is a
+## Critical Hit, as Resolve.roll_attack makes it) crits whenever it hits.
+static func _with_auto_crit(c: Dictionary, test: Dictionary) -> Dictionary:
+	if str(test.get("auto_crit", "")) != "":
+		c["crit"] = c["hit"]
+	return c
 
 
 ## As Resolve.sneak_attack(), without using it: the class has the dice, not used this

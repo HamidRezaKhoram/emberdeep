@@ -1,0 +1,71 @@
+{
+  "_note": "Conditions (SRD 5.2.1 Rules Glossary, Conditions and each condition's entry; CC-BY-4.0, attribution in docs/LEGAL.md), read by Conditions (game/scripts/core/conditions.gd). Each condition is a list of effect flags the engine knows (docs/DATA.md, Conditions); the engine has no condition of its own. A condition doesn't stack with itself (SRD: a recipient either has a condition or doesn't): a creature may hold it from several sources (each with its own duration) and has it while any is left. includes: conditions it gives as well (Paralyzed is Incapacitated). leaves: what stays when it ends (Unconscious leaves you Prone). Charmed, Deafened, Exhaustion, Petrified and Stunned are cut (DESIGN_NOTES 8.4: nothing in the curated lists causes them); a stat block's immunity to them is kept in monsters.json for later.",
+  "_effects_note": "Effect flags. attacks_by / attacks_against: advantage or disadvantage on attack rolls the creature makes / that are made against it. against_within_5ft / against_beyond_5ft: the same, by the attacker's distance (Prone). crit_within_5ft: an attack roll that hits it is a Critical Hit if the attacker is within 5 feet. while_source_seen: attacks_by and checks apply only while the source is in the creature's line of sight (Frightened). except_against_source: attacks_by doesn't apply against the source (Grappled). auto_fail_saves / save_disadvantage: abilities. checks: advantage or disadvantage on ability checks; auto_fail_sight_checks: the skills in sight_checks fail. initiative: advantage or disadvantage. speed_zero: Speed 0, and it can't increase (Dash adds nothing). no_actions, no_bonus_actions, no_reactions: the turn passes, no Opportunity Attacks, no Uncanny Dodge. breaks_concentration: watchers are told (Spellcasting ends Concentration). cant_see: the creature sees nothing (no Opportunity Attacks; ranged attacks by others next to it aren't hindered by it). unseen: no one sees the creature (attacks against it Disadvantage, its attacks Advantage, its moves provoke nothing). cant_approach_source: it can't willingly move closer to the source. stand_up: Prone is ended by spending half the creature's Speed (round down); Emberdeep stands a creature up at the start of its turn in a fight (crawling is cut) and on its first step outside one. ends_if_source_incapacitated, ends_beyond_squares: Grappled ends when the grappler is Incapacitated or farther away than its reach (1 square: 5 ft), and when the grappler is gone.",
+  "sight_checks": ["investigation", "perception"],
+  "_sight_checks_note": "Emberdeep: the skills whose checks need sight (Blinded: you automatically fail any ability check that requires sight). Searching for doors and traps here is done by looking.",
+  "conditions": {
+    "blinded": {
+      "name": "Blinded", "icon": "blinded", "color": "9aa0b0",
+      "rule": "Can't see; fails checks that need sight. Attacks against it have Advantage, its attacks Disadvantage.",
+      "effects": {"cant_see": true, "auto_fail_sight_checks": true, "attacks_against": "advantage", "attacks_by": "disadvantage"},
+      "_srd": "Rules Glossary, Blinded: Can't See (you can't see and automatically fail any ability check that requires sight); Attacks Affected (attack rolls against you have Advantage, and your attack rolls have Disadvantage)"
+    },
+    "frightened": {
+      "name": "Frightened", "icon": "frightened", "color": "b48ae0",
+      "rule": "Disadvantage on attacks and checks while it can see the source of its fear; it can't move closer to it.",
+      "effects": {"attacks_by": "disadvantage", "checks": "disadvantage", "while_source_seen": true, "cant_approach_source": true},
+      "_srd": "Rules Glossary, Frightened: Ability Checks and Attacks Affected (Disadvantage on ability checks and attack rolls while the source of fear is within line of sight); Can't Approach (you can't willingly move closer to the source of fear)"
+    },
+    "grappled": {
+      "name": "Grappled", "icon": "grappled", "color": "d4a05a",
+      "rule": "Speed 0. Disadvantage on attacks against anyone but the grappler. Ends if the grappler is incapacitated or out of reach.",
+      "effects": {"speed_zero": true, "attacks_by": "disadvantage", "except_against_source": true, "ends_if_source_incapacitated": true, "ends_beyond_squares": 1},
+      "_srd": "Rules Glossary, Grappled: Speed 0 (your Speed is 0 and can't increase); Attacks Affected (Disadvantage on attack rolls against any target other than the grappler); Movable (the grappler can drag or carry you: not played, nothing grapples and moves yet). Escape: an action and a Strength (Athletics) or Dexterity (Acrobatics) check against the escape DC (a later track's intent); it also ends if the grappler is Incapacitated or the distance exceeds the grapple's range"
+    },
+    "incapacitated": {
+      "name": "Incapacitated", "icon": "incapacitated", "color": "c9b37a",
+      "rule": "Can't take actions, Bonus Actions or Reactions; Concentration breaks; Disadvantage on Initiative.",
+      "effects": {"no_actions": true, "no_bonus_actions": true, "no_reactions": true, "breaks_concentration": true, "initiative": "disadvantage"},
+      "_srd": "Rules Glossary, Incapacitated: Inactive (you can't take any action, Bonus Action, or Reaction); No Concentration (your Concentration is broken); Speechless (you can't speak: nothing to play); Surprised (if you're Incapacitated when you roll Initiative, you have Disadvantage on the roll)"
+    },
+    "invisible": {
+      "name": "Invisible", "icon": "invisible", "color": "8fd3e8",
+      "rule": "Unseen: attacks against it have Disadvantage, its attacks Advantage; Advantage on Initiative.",
+      "effects": {"unseen": true, "attacks_against": "disadvantage", "attacks_by": "advantage", "initiative": "advantage"},
+      "_srd": "Rules Glossary, Invisible: Surprise (Advantage on Initiative rolls if you're Invisible when you roll); Concealed (not affected by effects that require its target to be seen unless the effect's creator can somehow see you); Attacks Affected (attack rolls against you have Disadvantage, and your attack rolls have Advantage; neither applies against a creature that can somehow see you: nothing in Emberdeep sees the invisible yet)"
+    },
+    "paralyzed": {
+      "name": "Paralyzed", "icon": "paralyzed", "color": "e8d45a",
+      "rule": "Incapacitated, Speed 0; fails Strength and Dexterity saves. Attacks against it have Advantage; hits from within 5 ft are critical.",
+      "includes": ["incapacitated"],
+      "effects": {"speed_zero": true, "auto_fail_saves": ["str", "dex"], "attacks_against": "advantage", "crit_within_5ft": true},
+      "_srd": "Rules Glossary, Paralyzed: Incapacitated; Speed 0 (can't increase); Saving Throws Affected (you automatically fail Strength and Dexterity saving throws); Attacks Affected (attack rolls against you have Advantage); Automatic Critical Hits (any attack roll that hits you is a Critical Hit if the attacker is within 5 feet of you)"
+    },
+    "poisoned": {
+      "name": "Poisoned", "icon": "poisoned", "color": "7ac74f",
+      "rule": "Disadvantage on attack rolls and ability checks.",
+      "effects": {"attacks_by": "disadvantage", "checks": "disadvantage"},
+      "_srd": "Rules Glossary, Poisoned: Ability Checks and Attacks Affected (you have Disadvantage on attack rolls and ability checks)"
+    },
+    "prone": {
+      "name": "Prone", "icon": "prone", "color": "c98a5a",
+      "rule": "Disadvantage on its attacks. Attacks against it have Advantage from within 5 ft, Disadvantage from farther. Standing costs half its Speed.",
+      "effects": {"attacks_by": "disadvantage", "against_within_5ft": "advantage", "against_beyond_5ft": "disadvantage", "stand_up": true},
+      "_srd": "Rules Glossary, Prone: Restricted Movement (your only movement options are to crawl or to spend an amount of movement equal to half your Speed, round down, to right yourself and end the condition; if your Speed is 0, you can't right yourself); Attacks Affected (you have Disadvantage on attack rolls; an attack roll against you has Advantage if the attacker is within 5 feet of you, otherwise Disadvantage). Crawling is cut: a Prone creature that can't stand doesn't move"
+    },
+    "restrained": {
+      "name": "Restrained", "icon": "restrained", "color": "b0b8c8",
+      "rule": "Speed 0. Attacks against it have Advantage, its attacks Disadvantage; Disadvantage on Dexterity saves.",
+      "effects": {"speed_zero": true, "attacks_against": "advantage", "attacks_by": "disadvantage", "save_disadvantage": ["dex"]},
+      "_srd": "Rules Glossary, Restrained: Speed 0 (can't increase); Attacks Affected (attack rolls against you have Advantage, and your attack rolls have Disadvantage); Saving Throws Affected (you have Disadvantage on Dexterity saving throws)"
+    },
+    "unconscious": {
+      "name": "Unconscious", "icon": "unconscious", "color": "8a9ae0",
+      "rule": "Incapacitated and Prone, Speed 0; fails Strength and Dexterity saves. Attacks against it have Advantage; hits from within 5 ft are critical.",
+      "includes": ["incapacitated", "prone"],
+      "leaves": ["prone"],
+      "effects": {"speed_zero": true, "auto_fail_saves": ["str", "dex"], "attacks_against": "advantage", "crit_within_5ft": true},
+      "_srd": "Rules Glossary, Unconscious: Inert (you have the Incapacitated and Prone conditions, and you drop whatever you're holding; when this condition ends, you remain Prone); Speed 0 (can't increase); Attacks Affected (attack rolls against you have Advantage); Saving Throws Affected (you automatically fail Strength and Dexterity saving throws); Automatic Critical Hits (within 5 feet); Unaware. Playing the Game, Dropping to 0 Hit Points: a character at 0 HP has the Unconscious condition until it regains any Hit Points (Conditions applies it when a hero drops, and ends it when the hero is back up)"
+    }
+  }
+}

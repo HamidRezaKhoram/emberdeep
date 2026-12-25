@@ -227,6 +227,7 @@ func remove_players_of(owner_peer: int) -> void:
 			add_log("system", "%s leaves the party." % players[id]["name"])
 			players.erase(id)
 			player_order.erase(id)
+			Conditions.source_gone(self, id)
 			_remove_from_initiative(id)
 	changed.emit()
 
@@ -885,6 +886,8 @@ func _intent_move(hero: Dictionary, d: Vector2i) -> void:
 			return
 	if not dungeon.is_walkable(target) or not player_at(target).is_empty():
 		return
+	if not Conditions.before_move(self, hero, target):
+		return   # Speed 0, Prone without the movement to stand, or a step towards its fear
 	var from: Vector2i = hero["pos"]
 	if mode == "combat" and not hero.get("disengaged", false):
 		_opportunity_attacks_on_hero(hero, target)
@@ -1115,7 +1118,7 @@ func can_see(a: Vector2i, b: Vector2i) -> bool:
 func foe_within_5ft(p: Vector2i) -> String:
 	for d in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
 		var mid := monster_at(p + d)
-		if mid != "" and _awake_ids.has(mid):
+		if mid != "" and _awake_ids.has(mid) and not Conditions.has(monsters[mid], "incapacitated") and not Conditions.flag(monsters[mid], "cant_see"):
 			return mid
 	return ""
 
@@ -1300,7 +1303,8 @@ func _opportunity_attacks_on_hero(hero: Dictionary, to: Vector2i) -> void:
 		if int(hero["hp"]) <= 0:
 			return
 		var m: Dictionary = monsters[mid]
-		if not m.get("has_reaction", true) or _manhattan(m["pos"], hero["pos"]) != 1 or _manhattan(m["pos"], to) <= 1:
+		if not m.get("has_reaction", true) or _manhattan(m["pos"], hero["pos"]) != 1 or _manhattan(m["pos"], to) <= 1 \
+				or not Conditions.can_react(m) or not Conditions.sees(m, hero):
 			continue
 		m["has_reaction"] = false
 		_emit("opportunity_attack", {"attacker": mid, "attacker_key": m["key"], "target": hero["id"], "from": m["pos"], "to": hero["pos"]})
@@ -1315,7 +1319,8 @@ func _opportunity_attacks_on_monster(m: Dictionary, to: Vector2i) -> bool:
 		if not monsters.has(str(m["id"])):
 			return false
 		var h: Dictionary = players[hid]
-		if int(h["hp"]) <= 0 or not h.get("has_reaction", true) or _manhattan(h["pos"], m["pos"]) != 1 or _manhattan(h["pos"], to) <= 1:
+		if int(h["hp"]) <= 0 or not h.get("has_reaction", true) or _manhattan(h["pos"], m["pos"]) != 1 or _manhattan(h["pos"], to) <= 1 \
+				or not Conditions.can_react(h) or not Conditions.sees(h, m):
 			continue
 		h["has_reaction"] = false
 		_emit("opportunity_attack", {"attacker": hid, "target": m["id"], "from": h["pos"], "to": m["pos"]})
@@ -1522,12 +1527,12 @@ func _monster_turn(m: Dictionary) -> void:
 	m["lost_turns"] = 0
 	var target: Dictionary = players[chase["target"]]
 	var path: Array = chase["path"]
-	var steps := int(m["speed"])
+	var steps := Conditions.steps_for_turn(m)   # its Speed; 0 when Grappled, less after standing up
 	var i := 0
 	while steps > 0 and _manhattan(m["pos"], target["pos"]) > 1 and i < path.size() - 1:
 		var next: Vector2i = path[i]
-		if not monster_at(next).is_empty() or not player_at(next).is_empty():
-			break   # someone stepped into the way since the path was planned
+		if not monster_at(next).is_empty() or not player_at(next).is_empty() or not Conditions.may_step(self, m, next):
+			break   # someone stepped into the way since the path was planned, or it fears what lies ahead
 		if not _opportunity_attacks_on_monster(m, next) or mode != "combat":
 			return   # it fell to an opportunity attack (perhaps ending the fight)
 		move_monster(str(m["id"]), next)
@@ -1705,6 +1710,7 @@ func _recover_stable_heroes() -> void:
 func _revive(hero: Dictionary, hp: int) -> void:
 	hero["hp"] = clampi(hp, 1, int(hero["max_hp"]))
 	_emit("revived", {"actor": hero["id"]})
+	Conditions.remove(self, hero, "unconscious", Conditions.DYING["id"])   # back up, but still Prone
 	hero["death_successes"] = 0
 	hero["death_failures"] = 0
 	hero["stable"] = false
@@ -1822,7 +1828,7 @@ func _intent_dash(hero: Dictionary, intent: Dictionary) -> void:
 	else:
 		hero["has_action"] = false
 		hero["attacks_left"] = 0
-	hero["moves_left"] = int(hero["moves_left"]) + int(hero.get("speed", GameData.balance.speed_tiles))
+	hero["moves_left"] = int(hero["moves_left"]) + Conditions.speed(hero)   # Speed 0 can't increase
 	_emit("dash", {"actor": hero["id"], "bonus": bonus, "moves": int(hero["moves_left"])})
 	add_log("combat", "%s dashes%s: %d moves left." % [hero["name"], " with a Cunning Action (a bonus action)" if bonus else "", hero["moves_left"]])
 	_maybe_auto_end(hero)
@@ -2253,6 +2259,7 @@ func _remove_monster(id: String) -> void:
 		_monster_at_tile.erase(m["pos"])
 	_awake_ids.erase(id)
 	monsters.erase(id)
+	Conditions.source_gone(self, id)   # a grapple it held, durations it owned
 	_remove_from_initiative(id)
 
 
