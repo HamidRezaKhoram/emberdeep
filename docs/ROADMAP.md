@@ -30,31 +30,58 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 
 **The plan in one line per version** (for the owner):
 
-- **0.7.0, The workbench:** a dev mode to jump anywhere and see every feature, effect and sound
-  in minutes, plus a fight you can read at a glance (turn order bar, hit chances, bigger map),
-  rebindable controls with pad pictures, and the first real stand-in sounds.
-- **0.8.0, Spells and tricks:** the SRD 5.2.1 depth: saving throws, conditions with status
-  icons, spell slots and a curated spell list for the Cleric and the Wizard with area previews,
-  creatures with their own tricks, cover, Help, Weapon Mastery, long rests and Heroic Inspiration.
-- **0.9.0, A delve with an ending, and friends who stay:** a goal and a lair at the bottom of each
-  world, an end-of-run screen and a chronicle, loot, gold and a peddler, a lobby, reconnect,
-  save-and-resume with friends, chat, pings, spectating, and difficulty choices.
-- **1.0.0-beta, Ready for the table:** a full stand-in look and layered music by world, a guided
-  first delve, streaming narration, an accessibility and performance pass, bug-report zips, and
-  playtests with real people on two machines.
+- **0.7.0, The workbench** (released): a dev mode to jump anywhere and see every feature, effect
+  and sound in minutes, plus a fight you can read at a glance (turn order bar, hit chances, bigger
+  map), rebindable controls with pad pictures, and the first real stand-in sounds.
+- **0.8.0, Spells and tricks** (built on five branches, being merged): the SRD 5.2.1 depth: saving
+  throws, conditions with status icons, spell slots and a curated spell list for the Cleric and
+  the Wizard with area previews, creatures with their own tricks, cover, Help, Weapon Mastery,
+  long rests and Heroic Inspiration.
+- **0.8.1, The gauges:** a dev performance overlay: FPS and a frame-time graph, memory (RAM),
+  draw calls and nodes, network bytes, ping and snapshot sizes, the game master's response time;
+  a "Show FPS" setting and a CSV log.
+- **0.9.0, A clear table:** the UI redesign: the map fills the screen, party portraits
+  bottom-left, an action bar with icons and keys, the story on a page that folds away, bigger
+  numbers and fewer words, foes showing what they'll do, keyword tooltips, a more readable font,
+  menus in steps and sections; and heroes with their own look: Gnome, Goliath and Orc join the
+  four species, with skin tone, hair, beard, marks and cloak, shown on the token, sheet and to
+  friends.
+- **0.10.0, A delve with an ending, and friends who stay:** a goal and a lair at the bottom of
+  each world, an end-of-run screen and a chronicle, a lobby, reconnect, save-and-resume with
+  friends, chat, pings, spectating, and difficulty choices.
+- **0.11.0, Treasure:** the SRD 5.2.1's whole equipment and magic-item lists (about 400 items),
+  about 40 magic items you can use, gold and a peddler, random starting trinkets and gear, 100
+  curios of our own and magic items per world, loot by depth and world.
+- **0.12.0, The deep changes:** biomes by level in every world (a green overgrown level, the mines,
+  crypts, sea-caves, ice graves, a fungal deep): their own tiles and colours, light, rooms,
+  creatures, traps, music and the game master's words, the same from the same seed.
+- **0.13.0, The long view:** the 2.5D three-quarter view like Hades: walls that stand up,
+  torchlight on the floor, figures standing in the room; today's top-down view kept as a setting;
+  an art spec and a sprite-render tool for the owner.
+- **1.0.0-beta, Ready for the table:** a full stand-in look (biomes and 2.5D included) and layered
+  music by world, a guided first delve, streaming narration, an accessibility and performance
+  pass, bug-report zips, and playtests with real people on two machines.
 - **After the beta:** 1.0.0 fixes what the beta playtests find and adds Steam; 1.1+ grows the
-  game (more classes, regions, NPC dialogue, internet play without port forwarding).
+  game (more classes, NPC dialogue, internet play without port forwarding).
 
 Why this order: the dev mode comes first because every later version is checked with it (it makes
 the pictures, it sets up each rule in seconds); readability comes before new rules so the new
-rules have somewhere to show (DESIGN_NOTES B1); the rules come before the run structure because
-the run's lair, loot and end screen are built from them; polish and human playtests come last,
-on a game that is whole. Research behind every item: [DESIGN_NOTES.md section 8](DESIGN_NOTES.md#8-research-for-10-beta).
+rules have somewhere to show (DESIGN_NOTES B1); then the rules (0.8.0). The gauges are small and
+come next so every later change, the 2.5D view above all, is measured. The UI redesign comes
+before the lobby, end screen, shop and inventory so those are built once, in the new style, and
+the looks ride with it because the hero creator is rebuilt anyway. The run and the friends'
+features (0.10.0) come before treasure because playing with friends is the goal (G1) and the
+lair, end screen and stair landing are where loot and the peddler live. Treasure comes before
+biomes so a biome's loot is only data, and biomes before the 2.5D view so its art spec covers the
+biome folders at once and no 2.5D track touches the generator. The 2.5D view is last, as the owner
+asked: it is view-only and big, and it lands on rules and screens that are settled. Polish and
+human playtests close the beta. Research: [DESIGN_NOTES.md section 8](DESIGN_NOTES.md#8-research-for-10-beta)
+and, for 0.8.1-0.13.0, [section 9](DESIGN_NOTES.md#9-research-for-the-owners-second-list-december-2026).
 
 ### How every version is worked (the loop)
 
-1. **Tracks in parallel.** Each version below splits into 3-5 tracks with the files each owns, so
-   agents work on separate branches (`v0.7/<track>`) with few conflicts. A track writes its tests
+1. **Tracks in parallel.** Each version below splits into 3-7 tracks with the files each owns, so
+   agents work on separate branches (`v<version>/<track>`) with few conflicts. A track writes its tests
    first, then the code, and runs `scripts/run-tests.sh`, `bench.sh`, `smoke.sh` and, if it touches
    rules, `playtest.sh` before it asks to merge.
 2. **One integrator per version** merges the tracks in the order given, and is the only one who
@@ -295,6 +322,9 @@ cuts, with reasons: [DESIGN_NOTES 8.4](DESIGN_NOTES.md#84-srd-521-mechanics-what
 **Needs the owner:** approve the curated spell list and the cuts; pick the status-icon style
 from two `--dev-shots` sets; a hot-seat evening with a Cleric and a Wizard.
 
+**Status:** T0 is on `main`; T1-T5 are done on `feat/conditions`, `feat/spells`, `feat/traits`,
+`feat/spellui` and `feat/gm8` and are being merged. The spell bar folds into 0.9.0's action bar.
+
 **Tracks** (T0 first and alone; then T1-T5 in parallel, merged in number order)
 
 | Track | What | Files |
@@ -306,9 +336,156 @@ from two `--dev-shots` sets; a hot-seat evening with a Cleric and a Wizard.
 | T4 seeing it | spell bar, radial, area previews, cover, status icons, examine | `scripts/ui/spell_bar.gd`, `examine_panel.gd` (new), `scripts/view/area_preview.gd` (new), `map_view.gd`, `hud.gd`, `turn_bar.gd`, targeting in `main.gd`, `rules.gd` (`area()`, `cover()`), `art/ui/status/`, `tests/test_targeting.gd` |
 | T5 GM, worlds, sound | `inspire`, STATE fields, prompt lines, offline lines, fixtures, sounds | `scripts/gm/game_master.gd`, `_apply_gm_action` hook, `data/prompts/gm_system.md`, `data/settings/*.json`, `tests/gm_fixtures/`, `game/audio/sfx/`, `docs/AI_GAME_MASTER.md`, `docs/EVENTS.md` |
 
-### 0.9.0: A delve with an ending, and friends who stay
+### 0.8.1: The gauges (a dev performance overlay)
 
-**Theme:** a session with a shape (G3) and a group that can come back to it.
+**Theme:** see what the game costs while it runs. Small and early, so every later version, and
+the 2.5D view above all, is measured with it. No rule changes. Research:
+[DESIGN_NOTES 9.7](DESIGN_NOTES.md#97-the-dev-performance-overlay).
+
+**Features**
+
+- **F1 in three steps:** off, compact (FPS, frame ms, memory MB in a corner) and full. The compact
+  readout is also in release builds as Settings > Display > "Show FPS"; the full overlay stays
+  in debug builds (as the dev mode).
+- **Frame:** FPS, frame time now, average, p95 and p99 over the last 600 frames, a frame-time graph
+  (process and physics, a 16.7 ms and a 33.3 ms line), the worst frame of the last ten seconds.
+- **Memory:** static memory and its peak (debug builds; "n/a" in release), the process's resident
+  memory (RSS, from `/proc/self/statm` on Linux; the engine's own figure elsewhere, labelled),
+  video, texture and buffer memory.
+- **Scene:** objects, resources, nodes, orphan nodes; draw calls, objects and primitives in the
+  frame; active physics objects.
+- **Network** (hosting or joined): bytes in and out per second per peer, the last and average
+  snapshot size, intents sent and received per second, round-trip time and packet loss (ENet's
+  peer statistics), the protocol version.
+- **Game master:** the provider, the last and average request time, requests waiting, failures
+  and fallbacks to the offline line.
+- **The game's own costs:** events queued, the Presenter's queue, `Lighting` and pathfinding ms
+  in the frame, the state hash time; each also a `Performance` custom monitor under
+  `Emberdeep/…`, so it shows in the Godot editor's debugger too.
+- **`--perf-log=FILE`:** one CSV row a second with every number, for `soak.sh`, the benches and
+  the 2.5D comparison; the dev panel's Record tab gets a "Copy numbers" button.
+
+**Pass criteria**
+
+- `tests/test_perf.gd`: each overlay number equals its `Performance` monitor read in the same
+  frame; the custom monitors are added once and removed on exit; on Linux the RSS figure is within
+  5 % of `/proc/self/status` `VmRSS`.
+- `scripts/net-test.sh`: the payload bytes the host counts out to each friend equal the bytes that
+  friend counts in, exactly, for the whole run; snapshot sizes are logged and their average printed.
+- Bench: the full overlay costs at most 0.3 ms a frame and the compact one 0.05 ms (new budgets
+  `perf_overlay_ms`, `perf_compact_ms`).
+- `scripts/soak.sh --minutes=10 --perf-log=…` writes 600 rows with the header; a summary prints the
+  memory slope per hour (flat: under 1 MB/h, as the 0.5.0 soak).
+- The exported release build: `--dev --dev-probe` still prints `DEV=off`; "Show FPS" works there.
+- `--ui-shots` adds `perf-compact`, `perf-full`, `perf-net` (with two bot friends).
+
+**Needs the owner:** a look at the full overlay: which numbers matter, which are noise; whether
+"Show FPS" may be in release builds.
+
+**Tracks** (three, merged in number order)
+
+| Track | What | Files |
+|---|---|---|
+| T1 overlay | the three steps, the graph, Show FPS, shots | `scripts/debug/perf_overlay.gd` (new), `scripts/debug/debug_tools.gd` (F1), `scripts/ui/settings_screen.gd` (Show FPS), `scripts/debug/ui_shots.gd` (append), `tests/test_perf.gd` (new) |
+| T2 counters | ring buffers, percentiles, RSS, custom monitors; net and GM counts | `scripts/core/perf_counters.gd` (new, view-only data), a few counting lines in `scripts/net/network.gd` and `scripts/gm/game_master.gd`, a queue-size getter in `scripts/view/presenter.gd` |
+| T3 logs and checks | `--perf-log`, soak and bench wiring, docs | the flag in `main.gd` (a hook), `scripts/soak.sh`, `scripts/bench.sh`, `tests/budgets.json`, `docs/DEBUG.md`, `docs/PERFORMANCE.md` |
+
+### 0.9.0: A clear table (the UI redesign and heroes with their own look)
+
+**Theme:** read the game at a glance and know what you can do, with a mouse, a pad or keys; heroes
+look like their players chose. The map is the screen, the HUD lives at its edges, every action is
+a button with an icon and its key, numbers are pips and bars, game words are keywords. Built now,
+before the lobby, end screen, shop and inventory, so those screens are made once, in the new
+style. Rules change only by the three new species. Research: [DESIGN_NOTES 9.1-9.4](DESIGN_NOTES.md#91-how-emberdeeps-screens-read-today-070),
+the layout sketch in [9.3](DESIGN_NOTES.md#93-the-redesign-layout-type-colour-icons-menus).
+
+**Features**
+
+- **The HUD at the edges:** party frames bottom-left (each hero's token at 2x, badge, name, an HP
+  bar with numbers that steps colour at Bloodied, condition icons, concentration and inspiration
+  marks; the acting hero raised; XP, potions and features move to the sheet); the turn bar on top
+  with 40 px chips, a letter for each duplicate ("Goblin A", also on the token) and an HP bar
+  under each chip; a short banner ("Your turn · Mara"); where you are top-left (world, level).
+- **The action bar** bottom-centre: icon buttons with their key or pad glyph: Shoot/Cast, the
+  0.8.0 spell bar's spells as slots of the same bar, Potion, the class actions, Disengage, Help,
+  Shove, Search, Rest, and End turn set apart; a button that can't be used is dimmed and says why;
+  under it the turn's resources as pips (action, bonus action, reaction, movement squares, spell
+  slots by level). The bar replaces the help line; LB/RB walk along it on a pad, the 0.8.0 wheel
+  stays for spells.
+- **Intent icons** (as Slay the Spire's): in a fight each foe in sight shows what it will do on
+  its turn (strike whom, shoot whom, close in, flee), from a read-only preview of the creature AI's
+  own choice (`_monster_ranged_target()`, `_find_chase()` and 0.8.0's traits), so it can't lie.
+- **The story page:** the log becomes a narrow panel on the right that folds to a tab with a
+  "new words" dot; a chapter heading per room; the GM's words larger in the serif italic; rolls and
+  system lines as one-line rows with an icon, a "story only" filter; the talk box under it.
+- **Tooltips in two sizes and keywords:** a short one first (the number that matters first), a
+  long one on a held key or pad Y; game words (Bloodied, Prone, Advantage, Cover, Concentration,
+  every condition) coloured and opening their rule from `conditions.json` and a new
+  `data/rules/glossary.json` (moved here from 1.0.0-beta).
+- **Hints as callouts** above the button they teach, one at a time, never over the map's middle.
+- **Type and colour:** a hyperlegible sans for all UI text (Atkinson Hyperlegible, SIL OFL; Open
+  Sans as the fallback and a Settings choice), IM FELL only for titles, headings of 28 px or more
+  and the GM's voice; a type scale (12 / 14 / 16 / 20 / 28 / 48+ px at 1280x720); one colour per
+  meaning with a second cue; damage numbers 20 px bold with an outline; a 60 ms hit stop and a
+  small shake on criticals (off with reduce motion).
+- **Menus:** Play here and Host as a hero card with a live preview and world cards; the hero
+  creator in steps (Looks, Species, Class, Background, Abilities, Skills, Spells, Done) with the
+  hero always shown and Quick build on every step, point buy as plus and minus buttons; Settings
+  in sections with one-line descriptions; the sheet fits 1280x720 without scrolling.
+- **Three more species from the SRD 5.2.1:** Gnome (Gnomish Cunning; the lineage listed), Goliath
+  (Speed 35, Powerful Build, two or three Giant Ancestries such as Stone's Endurance; Large Form
+  cut) and Orc (Adrenaline Rush, Relentless Endurance); Darkvision listed, not played; a line in
+  every world; in the bots' mixes.
+- **Looks** (cosmetic, never a number): skin from a 12-tone inclusive ramp plus tones per species,
+  hair colour (12), hair style (6), beard (4), a mark, cloak colour (the player's colour by
+  default; the badge and ring still say who is who), height; Randomise; remembered with the hero;
+  sent to friends in the hello and checked; a paper-doll token from layers found by file name
+  (`tokens/layers/…`) with drawn stand-ins; shown on the token, party frames, sheet, creator and
+  (0.10.0) lobby cards; one plain line about it in the GM's STATE.
+
+**Pass criteria**
+
+- `tests/test_hud.gd`: at 1280x720, 1280x800, 1600x900 and 1920x1080 and UI scales 0.75-2.0
+  nothing overlaps; in a fight at 1280x720 and scale 1.0 the HUD covers at most 25 % of the window
+  with the story page open and 15 % with it folded (0.7.0: the side panel alone is a third).
+- No text under 12 px at 1280x720 and scale 1.0 (XAG's 18 px at 1080p) or under 9 px at 0.75;
+  every text style at least 4.5:1 against its panel, computed from the theme (`tests/test_theme.gd`);
+  every pair of state colours apart under the three colour-blind simulations (CIEDE2000 10+).
+- Fewer words: the combat picture shows at most 25 words outside the story page and tooltips
+  (a test counts the visible labels; 0.7.0's shows about 70).
+- Every play action in `bindings.json` has an action-bar button with an icon and a glyph,
+  reachable by mouse, by pad and by key; every refusal reason the rules can give has the dimmed
+  button's words (a table test).
+- Intent icons: in 200 seeded bot fights the icon shown before a creature's turn names what it did
+  in 95 % or more of turns (the rest only when the board changed between: a test logs each case).
+- Every keyword in a tooltip resolves to a glossary or condition entry (test).
+- Species: each new trait has a test, or is listed `played: false`; `scripts/playtest.sh` seeds
+  1-25 with the new species in the mixes stays within 3 points of 0.8.0's survival.
+- Looks: an unknown or missing id in a hello is refused (a new cheating-client case in
+  `net-scenarios.sh`); looks survive save, load and replay; every peer draws the same token
+  (view hash). One save-format and one protocol bump.
+- `--ui-shots` adds `hud-explore`, `hud-combat`, `actionbar`, `actionbar-pad`, `story-folded`,
+  `tooltip-keyword`, `intents`, `play-card`, `creator-looks`, `creator-steps`, `settings-sections`,
+  `sheet-fit`; a before-and-after set for the owner.
+
+**Needs the owner:** pick the UI font from two shot sets; approve the layout from the pictures;
+Tiefling and Dragonborn too, yes or no; approve the looks lists; an evening with the new HUD.
+
+**Tracks** (T1 first for the theme API; then in parallel, merged in number order)
+
+| Track | What | Files |
+|---|---|---|
+| T1 type and colour | the type scale, fonts, colours, styles, contrast test | `scripts/ui/ui_theme.gd`, `scripts/ui/palette.gd` (state colours), `game/ui/fonts/` (Atkinson Hyperlegible + its OFL), `data/credits.json`, `CREDITS.md`, `docs/LEGAL.md` (fonts), `tests/test_theme.gd` (new) |
+| T2 the HUD | party frames, action bar, pips, story page, banner, turn bar letters, callouts | `scripts/ui/hud/` (new: `party_frames.gd`, `action_bar.gd`, `resource_pips.gd`, `story_page.gd`), `scripts/ui/hud.gd` (becomes the frame), `turn_bar.gd`, `hints.gd`, `scripts/view/narration_log.gd`, 0.8.0's `spell_bar.gd` (folds into the bar), hooks in `main.gd`, `art/ui/actions/`, `tests/test_hud.gd` (new) |
+| T3 tooltips, keywords, intents | two-size tooltips, glossary, intent preview and icons | `scripts/ui/map_tooltip.gd`, `scripts/ui/keywords.gd` (new), `data/rules/glossary.json` (new), `scripts/core/intent_preview.gd` (new, read-only over the AI's queries), `scripts/view/intent_icons.gd` (new), `art/ui/intents/`, `tests/test_intents.gd` (new) |
+| T4 menus | play and host cards, creator steps, settings sections, sheet, pause | `scripts/ui/title_screen.gd`, `hero_creator.gd`, `settings_screen.gd`, `char_sheet.gd`, `pause_menu.gd`, the `_test_ui_screens` cases in `tests/test_main.gd` |
+| T5 species and looks | three species, looks data, the paper doll, hello checks | `data/rules/heroes.json` (species), `scripts/core/species_traits.gd` (new, one `Hooks.install()` line), `data/rules/looks.json` (new), `scripts/view/hero_looks.gd` (new), `scripts/ui/looks_picker.gd` (new; T4 places it), the hero texture lookup in `map_view.gd`, the hello check in `game_state.gd`'s `add_player` path, `data/settings/*.json` (species lines), `scripts/make-placeholders.py` (layers), `tests/test_species.gd`, `tests/test_looks.gd` (new) |
+
+### 0.10.0: A delve with an ending, and friends who stay
+
+**Theme:** a session with a shape (G3) and a group that can come back to it. (Planned as 0.9.0;
+moved after the UI redesign so its new screens are built in the new style. Loot, gold and the
+peddler moved to [0.11.0](#0110-treasure-items-loot-gold-and-the-peddler), whole.)
 
 **Features**
 
@@ -326,14 +503,6 @@ from two `--dev-shots` sets; a hot-seat evening with a Cleric and a Wizard.
   title (cosmetic only: no power carried over, so every delve stays fair).
 - **Havens:** some room kinds per world are havens (our recommendation 11): long rests are safest
   there, and the narration warms up.
-- **Loot and gold:** coins in rooms; SRD 5.2.1 magic items, Common and Uncommon (Potion of Healing
-  and Greater Healing, Spell Scroll, Ammunition +1, Cloak of Protection, Bracers of Archery, Brooch
-  of Shielding, Circlet of Blasting, Boots of Striding and Springing, Adamantine Armor, Bag of
-  Holding), attunement (three), a loot table by depth in data; items learned on a short rest.
-- **Gear and a peddler:** SRD prices for Healer's Kit, Holy Water, Alchemist's Fire, Oil,
-  Caltrops, Ball Bearings, Antitoxin, potions and ammunition; a peddler on each stair landing
-  (the world's own figure, voiced by the GM); buy and sell (half price); thrown gear with area
-  previews; the inventory can equip, attune, give to the ally next to you and drop.
 - **Talk instead of fight:** a creature that talks rolls an attitude (SRD Influence: Willing,
   Hesitant, Unwilling), shown in its tooltip; the GM may let a hesitant one be talked round with a
   check; XP for a creature overcome without a fight.
@@ -362,8 +531,6 @@ from two `--dev-shots` sets; a hot-seat evening with a Cleric and a Wizard.
 - `tests/test_run.gd`: the end screen's totals equal an independent recount of the events for 25
   seeded bot runs; the chronicle survives a restart and its world-memory line is clamped and
   validated like `remember`.
-- `tests/test_items.gd`: every item, buy and sell prices, gold never negative, attunement limits;
-  shopping from afar or in a fight refused.
 - `scripts/net-scenarios.sh` adds: `lobby` (start only when all are ready; cards agree on every
   peer), `save_resume` (host saves mid-level, everyone quits, host loads, two friends rejoin and
   reclaim their heroes, every peer's state agrees), `reconnect` (a friend's game is killed and
@@ -372,9 +539,9 @@ from two `--dev-shots` sets; a hot-seat evening with a Cleric and a Wizard.
   snapshots and sends no rules intents that are accepted).
 - `scripts/soak.sh --minutes=60` with lobby, reconnect and save-resume in the mix: no desync,
   every delve replays, memory flat.
-- `scripts/gm-eval.sh`: fixtures for parley, the peddler, the lair and `delve_over`; 0 hard
+- `scripts/gm-eval.sh`: fixtures for parley, the lair and `delve_over`; 0 hard
   failures offline.
-- `--ui-shots` adds `lobby`, `shop`, `inventory`, `end-win`, `end-wipe`, `chat`, `pings`,
+- `--ui-shots` adds `lobby`, `end-win`, `end-wipe`, `chat`, `pings`,
   `spectate`, `omens`.
 
 **Needs the owner:** the default run length and difficulty; approve each world's lair creature
@@ -385,11 +552,227 @@ and its words; a two-machine evening with the lobby, a drop and rejoin, and save
 
 | Track | What | Files |
 |---|---|---|
-| T1 run and ending | goal, lair, end screen, chronicle, havens, omens line | `scripts/core/run.gd`, `run_stats.gd` (new), `scripts/ui/end_screen.gd` (new), `data/rules/dungeon.json` (goal), `data/srd/monsters.json` (lair creatures), `data/settings/*.json` (lairs, havens), `hud.gd` (omens), `tests/test_run.gd` |
-| T2 loot and peddler | gold, magic items, gear, shop, inventory | `data/srd/magic_items.json` (new), `data/rules/items.json`, `scripts/core/inventory.gd` (new), `scripts/ui/shop_screen.gd` (new), `char_sheet.gd`, `tests/test_items.gd` |
-| T3 lobby, reconnect, saves online | the network side of staying together | `scripts/net/network.gd`, `scripts/core/save_game.gd`, `scripts/ui/lobby_screen.gd` (new), `title_screen.gd`, `scripts/debug/net_bot.gd`, `scripts/net-scenarios.sh`, `docs/NETWORKING.md`, `docs/SAVES.md` |
-| T4 chat, pings, spectate | talking and watching | `scripts/net/chatter.gd` (new, its own RPCs so T3's file stays T3's), `scripts/ui/chat_panel.gd`, `scripts/view/pings.gd` (new), `hud.gd`, camera in `main.gd` |
-| T5 difficulty, parley, GM | presets, attitude, peddler voice, `delve_over` | `data/rules/balance.json` (`difficulty`), `data/rules/instincts.json` (`talks`), `scripts/gm/game_master.gd`, `gm_system.md`, `offline_provider.gd`, `scripts/debug/playtest.gd` (`--difficulty`), fixtures |
+| T1 run and ending | goal, lair, end screen, chronicle, havens, omens line | `scripts/core/run.gd`, `run_stats.gd` (new), `scripts/ui/end_screen.gd` (new), `data/rules/dungeon.json` (goal), `data/srd/monsters.json` (lair creatures), `data/settings/*.json` (lairs, havens), `scripts/ui/hud/` (omens line), `tests/test_run.gd` |
+| T2 lobby, reconnect, saves online | the network side of staying together (the lobby's hero cards show 0.9.0's looks) | `scripts/net/network.gd`, `scripts/core/save_game.gd`, `scripts/ui/lobby_screen.gd` (new), `title_screen.gd`, `scripts/debug/net_bot.gd`, `scripts/net-scenarios.sh`, `docs/NETWORKING.md`, `docs/SAVES.md` |
+| T3 chat, pings, spectate | talking and watching | `scripts/net/chatter.gd` (new, its own RPCs so T2's file stays T2's), `scripts/ui/chat_panel.gd` (a tab of 0.9.0's story page), `scripts/view/pings.gd` (new), `scripts/ui/hud/`, camera in `main.gd` |
+| T4 difficulty, parley, GM | presets, attitude, `delve_over` | `data/rules/balance.json` (`difficulty`), `data/rules/instincts.json` (`talks`), `scripts/gm/game_master.gd`, `gm_system.md`, `offline_provider.gd`, `scripts/debug/playtest.gd` (`--difficulty`), fixtures |
+
+### 0.11.0: Treasure (items, loot, gold and the peddler)
+
+**Theme:** "lots of items", every one of them open: the whole SRD 5.2.1 equipment and magic-item
+lists as data, the ones the engine can run made playable, our own curios and a few magic items
+per world in the tone, rolled starting items, and loot by depth and world. It follows 0.10.0 so
+the lair, the end screen and the stair landing where the peddler stands already exist. Nothing is
+copied from games or books that are not openly licensed, even for a game among friends
+([DESIGN_NOTES 9.5](DESIGN_NOTES.md#95-items-loot-and-where-they-come-from), [LEGAL.md](LEGAL.md)).
+
+**Features**
+
+- **The catalogue:** `data/srd/equipment.json` (coins, 38 weapons, 13 armours with the Shield,
+  25 tools, 82 pieces of adventuring gear, with SRD prices and weights) and
+  `data/srd/magic_items.json` (every SRD 5.2.1 magic item, about 250: rarity, category,
+  attunement, value from the Magic Item Rarities and Values table, the SRD text), each entry with
+  its `_srd` page and `played: true` only when the engine runs it. Unplayed items can still be
+  found, carried, sold and talked about with the GM.
+- **Playable magic items** (about 40 Common and Uncommon, a few Rare for the lair): the potions of
+  healing in their four strengths, Spell Scrolls, Ammunition, Weapon and Armor +1, Cloak of
+  Protection, Bracers of Archery, Brooch of Shielding, Circlet of Blasting, Boots of Striding and
+  Springing, Adamantine Armor, Bag of Holding, Gauntlets of Ogre Power, Headband of Intellect,
+  Goggles of Night (a wider light radius), Eyes of the Eagle, Boots of Elvenkind, Gloves of
+  Thievery, Dust of Sneezing and Choking (an area), Potion of Fire Breath and more, each through
+  the 0.8.0 hook points; attunement (three); items learned on a short rest.
+- **Gold and gear:** coins in the SRD's five denominations (shown as gold with the coins on hover);
+  thrown gear with 0.8.0's area previews (Alchemist's Fire, Holy Water, Oil, Caltrops, Ball
+  Bearings, Acid); a Healer's Kit for stabilising; the inventory equips, attunes, gives to the ally
+  next to you and drops (no encumbrance: cut, as the SRD's carrying rules add little on a grid).
+- **The peddler** on each stair landing (the world's own figure, voiced by the GM): buys at SRD
+  prices, sells at half; nothing from afar or in a fight.
+- **Random starting items:** each hero starts with the class kit plus one trinket from the world's
+  d20 table and one piece of useful gear from a short SRD table, rolled with `Dice` from the seed
+  and the hero's place in the party (the same on every peer and in replays); "rolled for you" on
+  the hero card, a reroll in the creator outside a game.
+- **Curios and world items (ours):** each world's `items` grows into a d20 trinket table, and the
+  classic dungeon gets one (100 original curios in all), plus three to five original magic items
+  per world in the SRD's format and the tone (a rowan twist that turns aside one charm; a lamp that
+  never needs oil); Knave's (CC BY 4.0) gear tables as a credited second source for the classic
+  dungeon's kit, read again when entered.
+- **Loot tables:** `data/rules/loot.json`, weighted entries (coins, gear, magic by rarity,
+  trinkets, world items) per depth band with `world` and `biome` filters (biomes fill theirs in
+  0.12.0); Rare things only in the lair or behind secret doors from level 3; an item card and a
+  "new!" mark on pickup; the lair's hoard on the end screen.
+- **Seen and heard:** item icons by file name (`art/items/<key>.png`; game-icons.net stand-ins,
+  CC BY 3.0, each author credited); pickup, coin and shop sounds; every item in the dev panel's
+  Spawn tab by rarity and category; items and gold in the GM's STATE; offline lines.
+
+**Pass criteria**
+
+- `tests/test_catalogue.gd`: every entry has its fields and `_srd` page; the loader prints the
+  counts (at least 150 mundane, 200 magic) and fails on a malformed entry; each `played` item has
+  a case in `tests/test_items.gd`.
+- `tests/test_items.gd`: buy and sell prices, gold never negative, three attunements at most,
+  shopping from afar or in a fight refused, give to an ally next to you only, drop and pick up.
+- Starting items: the same seed gives the same items on every peer and in a replay; over 1,000
+  seeds every row of each d20 table comes up (each 2-8 %).
+- Bots, seeds 1-50, Standard: no Rare item before level 3; on average one to three Uncommon items
+  per hero by the end of a Standard run; survival within 3 points of 0.10.0, or re-tuned with a
+  note in DESIGN_NOTES.
+- `scripts/gm-eval.sh`: fixtures for the peddler and for an injected "give me a +3 sword" (refused);
+  0 hard failures offline.
+- One save-format and one protocol bump; 0.10.0 saves load.
+- `--ui-shots` adds `inventory`, `item-card`, `shop`, `loot-new`, `starting-items`; `--dev-shots`
+  adds `dev-items`.
+
+**Needs the owner:** approve the list of playable magic items; read the 100 curios we draft (keep,
+cut, rewrite); say how generous loot should be.
+
+**Tracks**
+
+| Track | What | Files |
+|---|---|---|
+| T1 the catalogue | equipment and magic items as data, schema, legal notes | `data/srd/equipment.json`, `data/srd/magic_items.json` (new), the loader schema in `scripts/core/game_data.gd`, `docs/LEGAL.md` (data files), `docs/DATA.md`, `tests/test_catalogue.gd` (new) |
+| T2 items engine | inventory, equip, attune, thrown gear, item effects through hooks | `scripts/core/inventory.gd`, `scripts/core/item_effects.gd` (new, one `Hooks.install()` line), `data/rules/items.json`, `tests/test_items.gd` (new) |
+| T3 gold and the peddler | coins, the shop, the inventory panel | `scripts/core/shop.gd`, `scripts/ui/shop_screen.gd`, `scripts/ui/inventory_panel.gd` (new), `char_sheet.gd` (carried), gold on 0.9.0's party frames |
+| T4 loot and starting items | loot tables, rolls, curios, world items | `data/rules/loot.json`, `scripts/core/loot.gd` (new, called from the room-population hook), the starting roll in `scripts/core/character.gd`, `data/settings/*.json` (`items` as d20 tables, world magic items), `tests/test_loot.gd` (new) |
+| T5 GM, icons, sound, dev | STATE, prompt, lines, fixtures, icons, sounds, the dev panel | `scripts/gm/game_master.gd`, `gm_system.md`, `offline_provider.gd`, `tests/gm_fixtures/`, `art/items/` (stand-ins), `scripts/fetch-item-icons.py` (new), `game/audio/sfx/`, `scripts/debug/dev_panel.gd` (Spawn items), `CREDITS.md`, `data/credits.json` |
+
+### 0.12.0: The deep changes (biomes)
+
+**Theme:** the deeper you go, the more the world changes: each dungeon level is a biome of its
+world (the green overgrown level and the mines the owner asked for in the classic dungeon; the
+Hollow Hill's root hollows and barrows; Hearthmere's howes and sea-caves; the Saltmill's ice graves
+and black river; Spindlefell's old workings, warrens and sump), with its own look, rooms, creatures,
+sound and words. It fills the content plan's `regions.json` and the map's `regions/<id>/tiles/`
+override that have waited since M2. Before the 2.5D view so its art spec covers biome folders at
+once. Research: [DESIGN_NOTES 9.6](DESIGN_NOTES.md#96-biomes-the-deep-changes).
+
+**Features**
+
+- **Biome data:** `data/rules/biomes.json` (shared biomes: cellars, overgrown, mines, crypt, fungal
+  deep …) and `biomes` in each world's file (its own, by level); ids lower case with underscores,
+  shared by code, art and sound.
+- **Which biome:** a pure function of the world, the level index and, where a world offers a
+  choice at a level, the seed (`DungeonGenerator.rng_for("biome")`), so saves, replays and peers
+  agree with no new state; every room carries its biome as its `region`.
+- **Look:** tiles by file name (`art/regions/<biome>/tiles/`, the existing override); a palette per
+  biome from one grey stand-in set recoloured by a gradient map (`scripts/recolour-biome.py`, Dead
+  Cells' method), until the owner paints each; a torch tint and a remembered-tile tint per biome;
+  view-only dressing on floor tiles from the seed (roots, rails, bones, puddles, mushrooms).
+- **Rooms:** weights for room kinds and each world's names and lines per biome.
+- **Creatures:** encounter weights by monster key per biome, still spent from the SRD XP budget;
+  a few new SRD 5.2.1 creatures where a biome needs them (fungi and swarms, for example), each
+  stat block checked in the SRD before adding, with its traits.
+- **Traps and doors:** weights per biome (falling rocks in the mines, pits in the overgrown level).
+- **Sound:** `music/<world>/<biome>/…` before the world's own and the default (most specific
+  first, as today), ambience per biome, a crossfade on the stairs.
+- **Words:** the biome's name and line in the GM's STATE and the offline lines; a chapter heading
+  on a level's first room ("Level 2 · The Root Hollows"); the stairs' narration names the change;
+  0.11.0's loot tables get their biome filters.
+- **Dev:** the Jump tab goes to any world's biome; the gallery shows each biome's palette and
+  tiles.
+
+**Pass criteria**
+
+- `tests/test_biomes.gd`: the biome of every (world, level, seed) is the same in three runs and on
+  every peer; each world has at least three biomes with a name, lines, ambience and creature
+  weights; for every biome and party level 1-5 an encounter can be built within the XP budget.
+- `scripts/playtest.sh` seeds 1-25: survival within 3 points of 0.11.0; median fight 2-4 rounds in
+  every biome (a per-biome table).
+- Look: the stand-in floors of two biomes of the same world differ by a mean CIEDE2000 of 15 or
+  more; tokens and effects keep a luminance contrast of 3:1 or more against every biome's floor
+  (the contrast ladder).
+- Every biome's music and ambience name resolves through `AudioDirector`'s fallback chain (test).
+- `scripts/gm-eval.sh`: a biome-change fixture; 0 hard failures offline.
+- Bench: a new level still under 0.5 s; dressing within the map's draw budget.
+- One `generator_version` bump; 0.11.0 replays report the intended mismatch.
+- `--dev-shots` adds `biome-<world>-<id>` for every biome.
+
+**Needs the owner:** the biomes' names and moods (we draft them per world); which new creatures;
+biome art whenever ready (a folder per biome, by file name).
+
+**Tracks**
+
+| Track | What | Files |
+|---|---|---|
+| T1 biome rules | data, the pure choice, room and trap weights, creature weights | `data/rules/biomes.json` (new), `scripts/world/biomes.gd` (new, pure), small hooks in `dungeon_generator.gd` (room `region`, kind weights) and the room-population code, `data/rules/dungeon.json`, `tests/test_biomes.gd` (new) |
+| T2 the worlds' words | biome names, lines, room names, GM STATE, offline lines | `data/settings/*.json` (`biomes`), `docs/settings/README.md`, `scripts/gm/game_master.gd`, `gm_system.md`, `offline_provider.gd`, `tests/gm_fixtures/` |
+| T3 the look | gradient-map stand-ins, tints, dressing, gallery | `scripts/recolour-biome.py` (new), `scripts/make-placeholders.py`, `art/regions/`, view-only tint and dressing in `scripts/world/map_view.gd` and `scripts/view/light_overlay.gd`, `scripts/debug/dev_gallery.gd` (biome page) |
+| T4 the sound | lookup chain, crossfade, stand-ins, manifest | `scripts/view/audio_director.gd`, `game/audio/music/`, `game/audio/ambience/`, `game/audio/STANDINS.json`, `docs/ASSETS.md` |
+| T5 creatures | new SRD creatures per biome, their traits, tokens, the per-biome playtest table | `data/srd/monsters.json`, 0.8.0's `scripts/core/traits.gd` (new traits only), `art/monsters/` stand-ins, `scripts/debug/playtest.gd` |
+
+### 0.13.0: The long view (2.5D, like Hades)
+
+**Theme:** the same game seen from a three-quarter angle: walls that stand up, torchlight pooling
+on the floor, figures standing in the room. The owner's "big ask", last as they asked, on a game
+whose rules and screens are settled. **View only:** no rule, save, protocol or generator change,
+so every test, bot and replay keeps working. The approach, the options weighed and the art spec:
+[DESIGN_NOTES 9.8](DESIGN_NOTES.md#98-25d-like-hades-how-and-which-way).
+
+**Features**
+
+- **A 3D board with an orthographic camera and 2D sprites** (yaw 0°, pitched about 50-60° down;
+  the pitch picked by the owner from shots): floors and wall tops from the same square tile PNGs as
+  today, wall and door faces standing up, the stairs as a step-down; built per tile and rebuilt
+  only where a door opening changed something, as the 2D map does.
+- **Tokens** as billboard sprites standing on their tiles (0.9.0's paper-doll heroes, creatures,
+  items), with badges, rings, status icons and intent icons; the Presenter's slides, lunges,
+  flashes and shakes move them as today.
+- **Light and fog:** a torch light on each hero and a few per biome; explored, remembered and
+  unexplored tiles from today's pure `Lighting`, read by the floor and wall shader; biome tints;
+  shadows if the spike shows the Compatibility renderer can afford them on an Intel UHD 630.
+- **Overlays and picking:** paths, threat squares, area previews, cover marks and pings drawn on
+  the floor from the same squares the rules return; the mouse picks a tile by a ray to the floor
+  (a click on a figure's head picks its tile); floaters, the dice and tooltips stay 2D, placed by
+  projecting the 3D point.
+- **Nothing hides:** walls between the camera and a hero or the hovered tile fade to a stub, and
+  any figure behind a wall shows an outline.
+- **Camera:** follow, zoom steps that keep pixels whole, peek and fit as today.
+- **Both views:** Settings > Display > View: 2.5D or Top-down (today's map, kept through 0.13.0 as
+  a fallback and a reference), switched live; both behind one `BoardView` interface.
+- **The 2.5D art spec and pipeline for the owner:** new file names (`tiles/wall_face.png` 32x48,
+  door and stair faces, standing tokens 32x48 with the feet at the bottom centre, optional `_n.png`
+  normal maps), biome folders over all of them, stand-ins for every new name from
+  `make-placeholders.py`, and `tools/render_sprites/`, a Godot scene that renders a `.glb` model
+  into the token PNGs at the game's angle (as Hades' and Dead Cells' artists render 3D models to
+  sprites), so the owner can model instead of drawing at an angle.
+
+**Pass criteria**
+
+- View only: `scripts/check-view-only.sh` (new, in CI) finds no change under `scripts/core/`,
+  `scripts/net/`, `scripts/gm/` or `data/` since the 0.12.0 tag; `run-tests.sh`, the playtest
+  table (line for line), `net-test.sh`, `net-scenarios.sh` and every replay give the same results
+  as 0.12.0.
+- Picking: for every visible tile at every zoom step and at four window sizes,
+  `screen_to_tile(tile_to_screen(t)) == t` in both views; a click on a figure's upper half picks
+  its tile (`tests/test_board_view.gd`).
+- Overlays: the floor overlay's squares equal `Rules.area()`'s and the path's in both views (added
+  to 0.8.0's `tests/test_targeting.gd`).
+- Nothing hides: in ten recorded map set-ups no hero and no hovered tile is fully hidden (the fade
+  or the outline shows; a test reads the occlusion function).
+- Performance: in a 300-room dungeon the 2.5D view stays under budgets for draw calls, nodes and
+  a door-open update (set by T6 from the spike, e.g. 300 draw calls, 2 ms per door); a new level
+  under 0.5 s; on the owner's Intel UHD 630, 60 fps at 1280x720 in a six-hero fight (the owner's
+  check, with 0.8.1's overlay and `--perf-log`).
+- `--ui-shots` and `--dev-shots` run in both views; the T0 seam changes no pixel of the top-down
+  pictures; a design review of the 2.5D pictures against B1-B20.
+- Every new art name falls back when its file is missing (a square token stands as a card, a wall
+  face is drawn from the wall's colour) and has a stand-in.
+
+**Needs the owner:** pick the camera pitch from shots at 50°, 55° and 60°, and yaw 0° or the
+diagonal 45° (closer to Hades, but every key then moves diagonally on screen); art in the new spec
+whenever ready (or 3D models to render); a check of the frame rate on their own machine; whether
+the top-down view stays after 1.0.
+
+**Tracks** (T0 first and alone, with a one-day spike; then T1-T6 in parallel, merged in number order)
+
+| Track | What | Files |
+|---|---|---|
+| T0 the seam and the spike | pull `BoardView` out of `MapView` and route every caller through it, no pixel changed; a spike: one room with six torch lights and 40 sprites in the Compatibility renderer under xvfb (draw calls, frame time, shadows) to set the budgets | `scripts/view/board_view.gd` (new interface), `scripts/world/map_view.gd` (implements it), the call sites in `main.gd`, `scripts/debug/dev_mode.gd`, `ui_shots.gd`, `scripts/view/presenter.gd`, `light_overlay.gd`, `area_preview.gd`, `scripts/ui/cast_mode.gd`, `tests/test_board_view.gd` (new) |
+| T1 the board | floor, wall-top and face meshes, doors, stairs, incremental rebuild, camera rig | `scripts/view3d/board_3d.gd`, `board_meshes.gd`, `camera_rig.gd` (new), `game/shaders/board.gdshader` (new) |
+| T2 tokens | billboard sprites, badges, rings, status and intent icons, floater anchors | `scripts/view3d/tokens_3d.gd` (new), the anchor calls in `presenter.gd` (through T0's interface) |
+| T3 light and fog | torch lights, the fog data texture, tints, shadows by the spike's verdict | `scripts/view3d/light_3d.gd` (new), `game/shaders/fog.gdshaderinc` (new), `Lighting` read only |
+| T4 overlays, picking, nothing hides | floor overlays, ray picking, fades and outlines, tooltip anchor | `scripts/view3d/overlays_3d.gd`, `picking.gd`, `occlusion.gd` (new), `game/shaders/cutaway.gdshader`, `outline.gdshader` (new) |
+| T5 the art pipeline | the 2.5D names and fallbacks, stand-ins, the sprite render scene, the gallery's 2.5D page | `scripts/view/asset_library.gd` (new names), `scripts/make-placeholders.py`, `tools/render_sprites/` (new), `scripts/debug/dev_gallery.gd`, `docs/ASSETS.md`, `docs/CONTENT_PLAN.md` |
+| T6 checks and switch | the view setting, the view-only check, benches and shots in both views | `scripts/ui/settings_screen.gd` (View), `scripts/check-view-only.sh` (new), `tests/bench.gd`, `tests/budgets.json`, `ui_shots.gd` (both views), `.github/workflows/`, `docs/PERFORMANCE.md`, `docs/ARCHITECTURE.md` |
 
 ### 1.0.0-beta: Ready for the table
 
@@ -399,7 +782,8 @@ by file name at any time; the beta must look and sound complete without them.
 **Features**
 
 - **A complete stand-in look:** tiles, wall autotiles, doors, the stairs, every creature, a hero
-  per class, items and icons, 32 px, from CC0 packs (Kenney's 1-Bit Pack or Tiny Dungeon at 16 px,
+  per class, items and icons, every biome's set and the 2.5D names (wall and door faces, standing
+  tokens; 0.12.0 and 0.13.0), 32 px, from CC0 packs (Kenney's 1-Bit Pack or Tiny Dungeon at 16 px,
   scaled 2x nearest, recoloured to one palette with a dominant hue per world by a script), each
   file listed in `art/STANDINS.json` with its source and licence; the dev gallery marks stand-ins.
 - **Layered music by world:** an explore base, a tension layer when a creature wakes nearby, a
@@ -409,15 +793,15 @@ by file name at any time; the beta must look and sound complete without them.
 - **Captions** for sounds that carry meaning (a creature waking out of sight: "a growl to the
   north"), on by default with reduce-motion's neighbour in Settings.
 - **A guided first delve:** five beats in a small hand-placed start (move, a door, a fight, a
-  potion, talk to the GM), skippable, once per profile; "why?" on every roll links to a glossary
-  built from `conditions.json` and the rules data.
+  potion, talk to the GM), skippable, once per profile; "why?" on every roll links to the glossary
+  (0.9.0's `glossary.json`, built from `conditions.json` and the rules data).
 - **Streaming narration:** the GM's words appear as they arrive (Claude SSE, `stream: true` for
   local models), with a "the game master is thinking" mark and a soft timeout to the offline line.
 - **Accessibility pass:** every Game Accessibility Guidelines basic item and every Steam Deck
   criterion ticked or waived with a reason in `docs/ACCESSIBILITY.md` (new); every setting reachable
   in the UI; per-section reset.
 - **Performance targets:** 60 fps (p95 frame under 16.7 ms) on an Intel UHD 630 at 1280x720 in a
-  6-hero fight with every effect on; 30 fps worst case at 1280x800 on a Steam Deck; title in under
+  6-hero fight with every effect on, in the 2.5D view and the top-down one; 30 fps worst case at 1280x800 on a Steam Deck; title in under
   3 s; a new level under 0.5 s; `bench.sh` budgets for the new systems.
 - **Bug reports:** after a crash or script error, the next start offers "Save a bug report" (a zip
   of the last logs, the replay, the version and settings without keys) and opens its folder. A
@@ -450,7 +834,7 @@ playtests, the SRD 5.2.1 PDF check, and whether to use a hosted crash service.
 |---|---|---|
 | T1 the look | stand-in pipeline and set, manifest | `scripts/fetch-standins.py` (new: pinned URLs and SHA-256, converts into `game/art/`), `art/STANDINS.json` (new), `scripts/view/asset_library.gd`, `CREDITS.md`, `data/credits.json`, `docs/ASSETS.md`, `tests/test_assets.gd` (new) |
 | T2 the sound | layered music, ambience, stings, captions | `scripts/view/audio_director.gd`, `game/audio/`, `scripts/ui/captions.gd` (new), `docs/CONTENT_PLAN.md` |
-| T3 the first evening | guided first delve, glossary, streaming | `scripts/ui/tutorial.gd` (new), `hints.gd`, `data/rules/glossary.json` (new), `scripts/gm/anthropic_provider.gd`, `local_llm_provider.gd`, `scripts/view/narration_log.gd` |
+| T3 the first evening | guided first delve, "why?" links, streaming | `scripts/ui/tutorial.gd` (new), `hints.gd`, `data/rules/glossary.json` (0.9.0's), `scripts/gm/anthropic_provider.gd`, `local_llm_provider.gd`, `scripts/view/narration_log.gd` |
 | T4 robust | performance, bug reports, settings audit, accessibility doc | `tests/bench.gd`, `tests/budgets.json`, `scripts/core/bug_report.gd` (new), `settings_screen.gd`, `docs/PERFORMANCE.md`, `docs/ACCESSIBILITY.md` (new) |
 | T5 playtest and release | checklists, results, release | `docs/PLAYTEST_CHECKLIST.md`, `docs/DESIGN_NOTES.md` (results), `docs/RELEASING.md`, `CHANGELOG.md`; the sessions themselves are the owner's |
 
@@ -459,23 +843,27 @@ playtests, the SRD 5.2.1 PDF check, and whether to use a hosted crash service.
 - **1.0.0:** fixes from the beta playtests, Steam (GodotSteam lobbies and invites, [NETWORKING.md](NETWORKING.md)),
   Windows signing and macOS notarization, store page and the Steam Deck check.
 - **1.1 and later:** the cut mechanics (Hide, Ready, Exhaustion, light and obscurement, hero
-  Grapple, the creatures' one-off traits), more classes from the SRD, regions by depth, NPCs with
-  a dialogue mode, internet play without port forwarding, in-engine local inference.
+  Grapple, the creatures' one-off traits), more classes from the SRD, the Tiefling and Dragonborn if not taken in
+  0.9.0, NPCs with a dialogue mode, internet play without port forwarding, in-engine local inference.
 
 ### Where the open roadmap items land
 
 | Open item (above and below) | Version |
 |---|---|
-| G2: gold to buy gear | 0.9.0 |
+| G2: gold to buy gear | 0.11.0 |
 | G3: a human playtest | 1.0.0-beta (and an evening per version) |
 | G6: per-world music and ambience; streaming narration | 1.0.0-beta |
 | G7: cover | 0.8.0 |
 | G8: scoring a Local LLM and Claude | 1.0.0-beta (owner's key and machine) |
-| G9: the two-machine test | 0.9.0 evening, passed for 1.0.0-beta |
+| G9: the two-machine test | 0.10.0 evening, passed for 1.0.0-beta |
 | M1: saving-throw proficiencies, Weapon Mastery, Divine Order, Fighting Styles; long rests | 0.8.0 |
 | M2: pixel-art tileset (content), sound | 1.0.0-beta stand-ins; the owner's art whenever ready |
-| M3: reconnect, spectators, chat | 0.9.0 |
-| M4: spells, conditions, creature abilities | 0.8.0; loot tables and shops: 0.9.0 |
+| M3: reconnect, spectators, chat | 0.10.0 |
+| M4: spells, conditions, creature abilities | 0.8.0; loot tables and shops: 0.11.0 |
+| M4: regions and themes by depth | 0.12.0 (biomes) |
+| Character customization ("How we scope: not now"), more species | 0.9.0 (looks; Gnome, Goliath, Orc) |
+| DESIGN.md: "optional 3/4 semi-2D wall faces later" | 0.13.0 (the 2.5D view) |
+| A dev view of FPS, memory and network costs | 0.8.1 |
 | M3: internet play, Steam | after the beta |
 
 ## M0: Skeleton
@@ -498,8 +886,8 @@ playtests, the SRD 5.2.1 PDF check, and whether to use a hosted crash service.
   and noted).
 - **Cut, don't half-build.** A feature that slips moves to a later milestone whole. Nothing
   half-wired ships behind a flag.
-- **Not now:** procedural quests, crafting, character customization beyond the four SRD classes,
-  multiple levels loaded at once, a mobile build. Revisit after M3.
+- **Not now:** procedural quests, crafting, classes beyond the four SRD classes (looks and three
+  more species come in 0.9.0), multiple levels loaded at once, a mobile build. Revisit after M3.
 
 ## Engineering foundations (done before M1 content)
 
@@ -583,10 +971,10 @@ playtests, the SRD 5.2.1 PDF check, and whether to use a hosted crash service.
 
 - [ ] Spells (curated SRD subset), conditions, monster special abilities
 - [x] Stairs between levels and locked/trapped/secret doors: generator v2 rolls door kinds by depth, SRD 5.2.1 locks (Thieves' Tools or Athletics), traps (Gameplay Toolbox) and Search/passive Perception, one stair down per level, a new level from the seed and its index, one level loaded; the GM may lock or trap a door and hint at a secret one ([MAP_GENERATION.md](MAP_GENERATION.md#doors))
-- [ ] Regions and themes by depth (tiles, room kinds and monster tables per level band)
+- [ ] Regions and themes by depth (tiles, room kinds and monster tables per level band): planned as 0.12.0's biomes
 - [ ] GM plot hooks on doors; NPCs with memory and dialogue mode; quests
 - [x] XP and levels 1-5: SRD 5.2.1 thresholds, fixed Hit Points, Proficiency Bonus, the Ability Score Improvement, cantrip upgrades and the class features the engine can play (Action Surge, Improved Critical, Remarkable Athlete, Extra Attack; Cunning Action, Steady Aim, Sneak Attack dice, Uncanny Dodge; Divine Spark; Scholar, Potent Cantrip); XP shared when a creature falls, level-ups after the fight; a new delve starts at level 1 ([DATA.md](DATA.md#levels), [DESIGN_NOTES.md](DESIGN_NOTES.md#levels-m4)).; a room's CR cap follows the party's level too, the budget is spent and groups from level 4 may be led by a stronger creature, so levels 4-5 meet fair fights ([DESIGN_NOTES.md](DESIGN_NOTES.md#encounters-at-higher-levels-after-levels-and-doors))
-- [ ] Loot tables; shops at a surface camp
+- [ ] Loot tables; shops at a surface camp: planned as 0.11.0 (a peddler on each stair landing)
 - [x] GM eval harness (recorded fixtures + checks per provider/model): `scripts/gm-eval.sh --provider=offline|local|claude` ([AI_GAME_MASTER.md](AI_GAME_MASTER.md#eval-harness))
 - [ ] In-engine local inference option (llama.cpp GDExtension, model shipped beside the binary)
 

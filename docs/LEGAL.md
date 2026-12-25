@@ -45,6 +45,11 @@ next to the builds.
 - Content that is not in the SRD: named settings, characters, and monsters the SRD leaves out.
   If a creature isn't in the SRD 5.2.1, design our own instead.
 - The separate "Basic Rules": they are not under Creative Commons.
+- Item lists, tables, settings, names or text from other games or books that are not under an
+  open licence, even though Emberdeep is played among friends and not sold: the repository is
+  public, and the work is still someone's. Items come from the SRD 5.2.1, CC BY material with its
+  credit, or are our own ([DESIGN_NOTES 9.5](DESIGN_NOTES.md#95-items-loot-and-where-they-come-from)).
+  Share-alike (CC-BY-SA) and OGL 1.0a material is not mixed into the data files.
 
 ## Data files
 

@@ -16,6 +16,8 @@ Contents: 1. What the tone means, concretely. 2. GM principles and how each maps
 3. Recommendations, ranked. 4. Worldbuilding principles. 5. Changes to the GM prompt (proposal).
 6. Sources. 7. Open questions. 8. Research for 1.0 beta (how great games of this kind look and
 behave, co-op essentials, the SRD 5.2.1 mechanics we pick; the plan is in [ROADMAP.md](ROADMAP.md#plan-to-100-beta)).
+9. Research for the owner's second list (the UI redesign, species and looks, items and loot,
+biomes, the dev performance overlay, and the 2.5D view).
 
 ---
 
@@ -700,6 +702,11 @@ from the machine that did the reading). Sources are in [8.7](#87-sources). We ta
 **principles, never looks**: no game's art, layout, names, icons or sounds are copied, and the
 trademark stays out of game text (CLAUDE.md, [LEGAL.md](LEGAL.md)).
 
+*Version numbers in this section are the first plan's. Since the owner's second list
+([section 9](#9-research-for-the-owners-second-list-december-2026)), what is marked 0.9 here is
+in 0.10.0, except loot, gold, gear and the peddler (0.11.0); the HUD items are redone in 0.9.0's
+redesign; and "regions by depth" became 0.12.0's biomes.*
+
 ### 8.1 How Emberdeep looks today (0.6.0)
 
 From `--ui-shots` at 1280x720 (title, game, combat, sheet, settings):
@@ -896,3 +903,378 @@ or text from these games is used.
 Checked and not used: Pillars of Eternity's turn-based mode (search results only, nothing read in
 depth); OpenGameArt pages for dungeon music (the site refuses automated reading, so each file is
 checked by hand when picked); dndbeyond.com (blocked from this machine).
+
+## 9. Research for the owner's second list (December 2026)
+
+For the owner's asks of 25 December 2026: "character customization, not too much, a few races and
+the ability to change their skin color and some other things"; "random starting items, we need
+lots of items"; "in dev mode we need to see other important stats like ram use, fps and such";
+"as we delve deeper into the world it should change, like maybe a green biome, and a mines biome";
+"I don't like the overall UI of the game, it's hard to read and not intuitive: see how other good
+indie games do their style and copy them when it makes sense"; "make the camera angle and game
+2.5D like Hades, do it last". The plan that follows is in
+[ROADMAP.md](ROADMAP.md#plan-to-100-beta) (versions 0.8.1 to 0.13.0). Sources are in
+[9.9](#99-sources). As in section 8 we borrow **layouts, conventions and principles, never looks**:
+art, icons, fonts and words stay our own or come from openly licensed packs.
+
+One limit set with the owner's ask about items: the owner suggested copying a whole item list or
+setting from another game "even if it is not open source", since the game is for friends. We
+don't: a published game's or book's lists, names and text are someone's copyrighted work whether
+or not we sell, and the project is a public repository. The SRD 5.2.1 (CC-BY-4.0) alone has about
+160 pieces of mundane equipment and roughly 250 magic items, which is "lots of items"; the
+worlds add our own on top ([9.5](#95-items-loot-and-where-they-come-from)).
+
+### 9.1 How Emberdeep's screens read today (0.7.0)
+
+From `--ui-shots` at 1280x720 (title, play, creator, game, doors, combat, odds-melee, sheet,
+settings), judged against [B1-B20](#82-principles-with-sources-and-how-each-maps-to-emberdeep)
+and the text guidance of the Xbox Accessibility Guidelines (XAG 101):
+
+| Screen | What works | What makes it hard to read or use |
+|---|---|---|
+| Game (exploring) | the room is clear; tokens have number badges; the hint names the keys with pictures | a third of the window (the 420 px side panel) is text; the map is a small island in black; each party row is three lines (HP, AC, Hit Dice, XP, potions by their world name, Second Wind) at 13-16 px, the same weight for everything; the log mixes join lines, the seed, debug lines and the GM's narration in one column; the help line is nine key pairs in 13 px at the bottom right |
+| Combat | the turn bar exists; the banner says what is left; the tooltip gives the odds | the turn bar's names are cut ("Hob Of T…", "Goblin …", "Kobold …"), two of the same creature can't be told apart, chips are 24 px; the banner is a sentence in small caps ("Round 1 · Your turn, Companion 2: 6 moves, attack ready") where pips would do; the hint box covers the bottom of the map (a token is under it in `combat.png`); the dice roller and its caption float over the map's left edge; there is no button for any action: a mouse player can't see what they can do; HP bars are all the same orange whatever the HP |
+| Tooltip | says what a click does, with numbers | five lines of the same weight; the important number (55 % to hit) is last |
+| Sheet | every number explained, cards in a grid | it scrolls at 720p; the header line is a paragraph; skills are a long list in two weights |
+| Play setup | everything on one screen | three dropdowns for class, species and background and no picture of the hero; the quick-build summary is six lines of 13 px grey text |
+| Hero creator | shows every rule choice | a form of a dozen dropdowns and checkboxes ("Picked for you" five times), no live hero, no steps; the scores' arithmetic is in words |
+| Settings | honest about what leaves the computer | one long scrolling page; explanations are paragraphs in the same size as the options; no sections to jump to |
+| Title | the serif title and tagline already say "old and cozy" | fine as is |
+
+Type and colour, measured from `ui_theme.gd`: body 16 px, small 13 px, banner 20 px, headings
+24 px at 1280x720. XAG 101 asks for at least 18 px at 1080p on PC (12 px at our 720p canvas), so
+the sizes pass, but the small-caps IM FELL in the banner and headings has a low x-height and reads
+smaller than its size; ink `#efe3c8` on wood `#1d1712` is about 14:1 and muted `#b3a68c` about 7:1
+(both above 4.5:1), so the problem is **hierarchy and density, not contrast**: everything is the
+same weight, too many words are on screen at once, and nothing is a button.
+
+### 9.2 What well-loved indie games do, and what we borrow
+
+| Game | What it does (as read, or as the game shows it) | What Emberdeep borrows |
+|---|---|---|
+| Hades | HUD at the screen's edges: health and resources bottom-left, abilities bottom-right as icons with their button, nothing in the middle of the fight; health pulses when low; a colour script per region; characters built as 3D models with hand-painted line work, rendered into a fixed three-quarter view over painted rooms (Supergiant: Maya models, Photoshop 2D, a colour script per biome) | edges-only HUD; icon buttons with key glyphs; a dominant hue per biome ([9.6](#96-biomes-the-deep-changes)); the three-quarter view ([9.8](#98-25d-like-hades-how-and-which-way)) |
+| Slay the Spire | everything relevant stays on screen (designed so a stream viewer can follow at once); the foe's next move as an icon with a number over its head; game words in card text are keywords with their own tooltip; familiar layout conventions; colour per character | the foe's **intent icon** (what it will do on its turn, from the AI that already decides it) over its token in a fight; **keyword tooltips**: Bloodied, Prone, Advantage, Cover in any tooltip open their rule from the data; colour per player kept on badges |
+| Into the Breach | sacrifice cool ideas for clarity; animated previews; threat shown before it lands (section 8) | already B1-B3; the action bar's tooltips show the effect gallery's preview |
+| Darkest Dungeon | the party along the bottom, each hero a portrait with HP under it; a strong, narrow identity; warm parchment palette, a dominant hue per area (section 8) | party frames bottom-left as portraits with an HP bar under each, not text rows |
+| Dead Cells | biomes drawn in grey and recoloured with gradient maps so a palette can be swapped; threats (foes, shots, spells) get the most saturation, contrast and brightness; interactive things sit between background and threats; warm places with an unsettling detail | biome palettes as gradient-map recolours of one tile set ([9.6](#96-biomes-the-deep-changes)); the contrast ladder: floor < walls < doors and items < creatures and effects |
+| Sea of Stars | the counter to a foe's big move (its weakness "lock") is drawn on the threat itself, and progress toward breaking it is shown | the readable cue sits on the thing: a door's lock, trap or secret mark on the door, a creature's condition on its token, not only in the log |
+| Cult of the Lamb | "2.5D": 2D sprites in a 3D scene with a mostly fixed camera; important things placed toward the top of the screen; lighting does much of the mood | the 2.5D approach (3D scene, 2D sprites, fixed angle) and real lights for "a lamp in a dark place" ([9.8](#98-25d-like-hades-how-and-which-way)) |
+| Baldur's Gate 3, Solasta (section 8) | turn order across the top; hotbar of actions bottom-centre; examine for free | the turn bar stays on top; an action bar bottom-centre |
+| Stardew Valley, Wildfrost, Inscryption, Wildermyth | not read for this note; the conventions everyone knows from them: a numbered hotbar at the bottom (Stardew), big readable numbers on units (Wildfrost), a tactile table look (Inscryption), comic-panel story beats (Wildermyth) | big numbers on tokens (damage floaters 20 px bold with an outline); the story log as a page with a chapter heading per room |
+| XAG 101 (Xbox Accessibility Guidelines, text display) | at least 18 px text at 1080p on PC, scalable to 200 %; a plain sans-serif choice beside any stylised font; lines of 80 characters or fewer; left-aligned body text; sentence case as an option to all caps | a minimum of 12 px at 1280x720 (18 px at 1080p) stays the test; a plain font for all UI text, the serif only for titles and the GM's voice; log lines wrap at about 60 characters |
+
+### 9.3 The redesign: layout, type, colour, icons, menus
+
+**The rule of the redesign:** the map is the screen; the HUD lives at the edges; every action is a
+button with an icon and its key; numbers are pips and bars, not sentences; game words are
+keywords with a tooltip; the log is for the story.
+
+```
+ ┌───────────────────────────────────────────────────────────────────────────────┐
+ │ The Hollow Hill · Root Hollows · L2        [turn bar: round · chips 40 px]  ≡ │  top: where, who acts, menu
+ │ omens line (0.10)                          [  Your turn · Mara           ]     │
+ │                                                                     ┌────────┐ │
+ │                                                                     │ Story  │ │  right: narrow story page
+ │                              THE MAP                                │ (fold) │ │  (320 px, folds to a tab;
+ │                     (tokens, intents over foes,                     │        │ │   GM text 18 px serif,
+ │                      path and area previews)                        │ talk ⏎ │ │   rolls as one-line icons)
+ │ [dice]                                                              └────────┘ │
+ │ ┌hero┐┌hero┐┌hero┐┌hero┐      [ ⚔ F | ✦1 ✦2 ✦3 … | ⚗ Q | ↺ C | ⇥ X | ☐ E ]  [END ␣] │  bottom: party frames, action bar,
+ │ │ HP ││ HP ││ HP ││ HP │       ●action ▲bonus ◆reaction  ▮▮▮▮▮▮ moves  slots ◉◉○  │  resources as pips
+ │ └────┘└────┘└────┘└────┘            hint callout sits above the bar (one at a time)│
+ └───────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Party frames (bottom-left, Darkest Dungeon and Hades):** one card per hero, 64 px tall: the
+  hero's token at 2x (with their looks, [9.4](#94-species-and-looks)), the player badge, the name,
+  an HP bar with the numbers inside and its colour stepping at Bloodied, condition icons, a
+  concentration mark and Heroic Inspiration's candle. The acting hero's card is raised. XP,
+  potions and features move to the sheet (I). In hot-seat the card of the hands on the controls
+  says so.
+- **Action bar (bottom-centre, BG3 and Stardew):** icon buttons with their key or pad glyph in a
+  corner (from `Glyphs`): the attack or move hint, Shoot/Cast (F), the 0.8.0 spell bar's spells
+  (1-9) as slots in the same bar, Potion (Q), the class actions (C, V), Disengage (X), Help,
+  Shove, Search (E), Rest (Z), End turn (Space) set apart and bigger. A button that can't be used
+  now is dimmed and its tooltip says why ("no action left", "a foe is near"). Under the bar, the
+  turn's resources as pips: action, bonus action, reaction, six movement squares, spell slots by
+  level. The bar replaces the help line; the pad uses the bar with LB/RB to move along it and the
+  0.8.0 wheel for spells.
+- **Turn bar (top-centre, kept from 0.7.0):** chips 40 px, a letter for duplicates ("Goblin A",
+  "Goblin B", also on the token), a thin HP bar under each chip (foes as Bloodied or not, never a
+  number), condition icons; names in full in the tooltip only.
+- **Banner:** "Your turn · Mara" (or "Exploring"); the rest is in the pips.
+- **Intent icons (Slay the Spire):** in a fight each awake foe the party can see shows what it
+  means to do on its next turn (a sword with a target arrow, a bow, a run-away arrow, a spell
+  school mark), from the creature AI's own choice in a pure preview, so the icon can't lie (B4).
+- **Story page (right):** a narrow panel (320 px at 1280x720) that folds to a tab with a "new
+  words" dot; a chapter heading per room ("Feasting Hall"); the GM's words in IM FELL italic
+  18 px; rolls and system lines as one-line rows with an icon (a d20, a heart, a door), a filter
+  for "story only"; the talk box under it.
+- **Tooltips:** two sizes: a short one on hover (name, the one number that matters first, e.g.
+  "55 % to hit · 5-15"), a long one on a held key or a second hover (Alt / pad Y): every
+  modifier and the rules. Keywords in either are coloured and open their rule from
+  `conditions.json` and a glossary (B16).
+- **Hints:** a callout above the action bar pointing at the button it teaches, never over the
+  map's middle; one at a time; "Got it" or acting on it closes it.
+- **Floaters and juice:** damage numbers 20 px bold with an outline, "miss" smaller; a 60 ms hit
+  stop on a critical hit and a small shake (both off with reduce motion); buttons that grow 3 %
+  on hover with the menu sounds of 0.7.0.
+
+**Type system.** Two families: IM FELL (OFL, already shipped) only for the title, headings of 28 px
+or more and the GM's voice; a hyperlegible sans for everything else: **Atkinson Hyperlegible**
+(Braille Institute, SIL OFL 1.1, on Google Fonts), designed for low-vision readers, with Open Sans
+(today's default) as the fallback and a Settings choice between them. Scale at 1280x720, UI
+scale 1.0: 12 (minimum: captions, key glyph labels), 14 (secondary), 16 (body), 20 (numbers that
+matter, buttons), 28 (headings), 48-72 (titles). Numbers use tabular figures. Sentence case
+everywhere but the title; small caps only in headings.
+
+**Colour system.** Panels keep the dark wood (`#1d1712` at 90 % over the map) with a brass edge;
+ink and muted text as today. Meaning has one colour each, always with a second cue (shape or
+icon; B18): HP red-orange stepping to dark red at Bloodied; temporary HP pale gold; arcane slots
+blue and divine slots gold (pips with the school mark); friend and foe from the Okabe-Ito set as
+today (blue rings and vermilion rings with different shapes); warnings yellow with a "!" mark;
+disabled at 40 % opacity with the reason in the tooltip. A test checks every text style against
+its panel at 4.5:1 or more (WCAG's AA for normal text) and every pair of state colours under
+the three colour-blind simulations (as 0.7.0's palette test does for hero colours).
+
+**Icons.** One original line style for the action bar and items: 32 px (64 px source), a 2 px
+dark outline, one fill colour from the palette, readable as a silhouette at 24 px. Stand-ins from
+game-icons.net (CC BY 3.0, each author credited, as 0.8.0's status icons) until the owner draws
+their own; found by file name (`art/ui/actions/<action>.png`, `art/items/<item key>.png`).
+
+**Menus.** The title stays. *Play here / Host:* a hero card with a live preview on the left
+(token, name, species, class, background) and world cards with their colour and blurb on the
+right, instead of dropdowns. *Hero creator:* steps along the top (Looks → Species → Class →
+Background → Abilities → Skills → Spells → Done), the live hero card always on the left, Quick
+build on every step; point buy as plus and minus buttons with the cost on them. *Settings:*
+sections in a left column (Game master, Display, Sound, Controls, Accessibility), one line per
+option with a one-line description beside it, the long text in a tooltip. *Sheet:* fits
+1280x720 without scrolling: abilities and saves in a strip, then three columns (defence and
+attacks; features and spells; skills, with the trained ones first).
+
+### 9.4 Species and looks
+
+**Species in the SRD 5.2.1** (Character Origins, read in the Fantasy Grounds library's conversion):
+Dragonborn, Dwarf, Elf, Gnome, Goliath, Halfling, Human, Orc, Tiefling. Emberdeep has four
+(Dwarf, Elf, Halfling, Human). The SRD gives no appearance options (only that a Dragonborn's
+ancestry shows in their look), so looks are ours.
+
+| Species | Traits (SRD 5.2.1) | Playable with the engine after 0.8.0 | Fits the four folk-tale worlds | Decision |
+|---|---|---|---|---|
+| Gnome | Darkvision; Gnomish Cunning (Advantage on Int, Wis and Cha saves); Gnomish Lineage (a cantrip and spells by lineage) | Cunning: yes (saves exist); Lineage: the Forest Gnome's Minor Illusion and Speak with Animals are not in the curated spells, so the lineage is listed, not played, as the Elf's is | very well: hill-folk, mines, tinkers (Spindlefell, Hollow Hill) | **add** |
+| Goliath | Giant Ancestry (one of six boons, each usable a few times per long rest), Large Form (level 5), Powerful Build; Speed 35 | Speed, Powerful Build (flavour: no carrying limits yet); Giant Ancestry: Stone's Endurance (a Reaction that reduces damage) and Fire's Burn / Frost's Chill (extra damage on a hit) fit the hook points; Large Form cut (size changes the grid) | well: giant-kin in Hearthmere and the Saltmill's north | **add** with two or three of the six ancestries |
+| Orc | Adrenaline Rush (Dash as a Bonus Action with temporary HP), Darkvision, Relentless Endurance (once per long rest, drop to 1 HP instead of 0) | yes: Dash and bonus actions exist; temporary HP come with 0.8.0 (Aid); Relentless Endurance is one `damage_in` hook | well, written as a people of the old roads and mines, never as a monster race | **add** |
+| Tiefling | Darkvision, Fiendish Legacy (a cantrip, then spells at 3 and 5), Otherworldly Presence (Thaumaturgy) | partly: the legacies' spells (e.g. Fire Bolt for one, Ray of Sickness and Hold Person for others) overlap the curated list, the rest need spells we cut | the "mystic" note, as a person marked by an old bargain (Hollow Hill's Court) | **owner's choice** (a second batch) |
+| Dragonborn | Draconic Ancestry, Breath Weapon (a cone or line save), Damage Resistance, Darkvision, Draconic Flight (level 5) | Breath Weapon: yes with 0.8.0's areas; flight cut | the least folk-tale of the nine | **owner's choice** (a second batch) |
+
+The owner asked for "a few": **add Gnome, Goliath and Orc** (seven species), and ask about
+Tiefling and Dragonborn. Darkvision stays listed, not played, until light and obscurement (after
+1.0). Each new species gets its line in every world (how that world sees them), a stand-in token
+layer, and a pick in the bots' class mixes.
+
+**Looks** (cosmetic only: never a rule, never a number):
+
+| Part | Choices | Notes |
+|---|---|---|
+| Skin | 12 tones on one inclusive ramp from very light to very deep (sampled from a published skin-tone scale such as the Monk Skin Tone Scale's ten, plus two), and per species a few more: Orc greens and grey-greens, Goliath stone greys with marks, Tiefling reds, violets and blues, Dragonborn scales by ancestry | every species may take any tone of the human ramp; the extra tones are offered first to their species |
+| Hair | 12 colours (black, browns, auburn, red, blond, ash, grey, white, and four dyes: moss, ember, sea, plum) | |
+| Hair style | 6: shaved, cropped, long, braid, bun, topknot | drawn as a token layer |
+| Beard | 4: none, stubble, short, long braided | any species |
+| Mark | none, freckles, a scar, woad lines, a tattoo of the world's sign | |
+| Cloak | the player's own colour by default (the Okabe-Ito hero colour), or any of the palette's 12 | the player colour still shows on the badge and ring, so a cloak of another colour never hides who is who |
+| Height | short, middle, tall within the species (a few pixels of the token) | |
+
+How it is built: `data/rules/looks.json` (ids, names, colours, which species offers what);
+`hero.looks` `{skin, hair, hair_style, beard, mark, cloak, height}` in the hero's state, sent in
+the hello and checked like every other choice (unknown ids refused: hellos are untrusted), saved
+and replayed; the token is a paper doll composed once per hero by `HeroLooks` from greyscale
+layers found by file name (`tokens/layers/body_<species>.png`, `hair_<style>.png`,
+`beard_<style>.png`, `mark_<id>.png`, `cloak.png`, `outfit_<class>.png`), each tinted, cached as
+one texture; with no files, a drawn figure in the same colours. The GM gets one plain line
+("a tall grey goliath with a long red braid") so narration can mention it. Randomise and
+"keep my looks" buttons; looks are remembered with the hero.
+
+### 9.5 Items, loot and where they come from
+
+| Source | Licence | What it gives | Use |
+|---|---|---|---|
+| SRD 5.2.1, Equipment (Wizards of the Coast) | CC-BY-4.0 (attribution as in [LEGAL.md](LEGAL.md)) | coins (CP, SP, EP, GP, PP); 38 weapons, 13 armours (with the Shield), 25 tools, 82 pieces of adventuring gear (Acid, Alchemist's Fire, Antitoxin, Ball Bearings, Caltrops, Healer's Kit, Holy Water, Oil, rope, lanterns, spell scrolls of cantrips and level 1 …), mounts and vehicles, lifestyle and services; prices and weights | the whole mundane catalogue as data (`data/srd/equipment.json`), each entry `played: true` only when the engine does something with it (weapons, armour, thrown gear with areas, healing, light); the rest are carried, sold and talked about |
+| SRD 5.2.1, Magic Items | CC-BY-4.0 | roughly 250 items A-Z (counted when entered; of the first 107 entries read, Adamantine Armor to Ioun Stone: 1 Common, 36 Uncommon, 34 Rare, 18 Very Rare, 9 Legendary, 1 Artifact, 8 varying), their rarity, category and attunement, the Magic Item Rarities and Values table (read when entered; Rare is 4,000 GP) | the whole list as data (`data/srd/magic_items.json`, name, rarity, category, attunement, value, the SRD text), `played` for the ones the engine can run at levels 1-5: about 40 Common and Uncommon items (the first plan's list and more: Gauntlets of Ogre Power, Headband of Intellect, Goggles of Night as a light radius, Eyes of the Eagle as Perception, Boots of Elvenkind as Stealth, Gloves of Thievery as Thieves' Tools, Weapon and Armor +1, Potion of Fire Breath, Dust of Sneezing and Choking as an area …) and a few Rare ones for the lair |
+| SRD 5.2.1 | — | **no trinket table** (it has no Trinkets section; the 2024 rule books' table is not open) and no treasure-hoard tables | trinkets are ours (below); loot tables are ours, built from the rarity table |
+| Knave (Ben Milton), first edition | CC BY 4.0 (stated on its itch.io page) | short random tables of dungeon gear, general gear and traits, for rolling a starting kit | a second source for the classic dungeon's random starting kit, credited by name and licence; read again when entered |
+| Our worlds (`data/settings/*.json` `items`) | ours (MIT with the code) | 7 curios per world today, each a small story ("a guest's cup with a name worn off it") | grow to a **d20 trinket table per world** and one for the classic dungeon (100 original curios), and a few original magic items per world in the SRD's format, written in the tone (the Hollow Hill's rowan-twist that turns aside one fey charm; Spindlefell's lamp that never needs oil) |
+| Checked, not used | | Cairn (CC-BY-SA 4.0: share-alike would bind our data files); OGL 1.0a material (Open5e's third-party sets): a different licence with Product Identity rules, not mixed in; any commercial game's or book's lists: not open | |
+
+**Random starting items:** each hero starts with the SRD class kit (as today) plus one trinket
+rolled on the world's d20 table and one piece of useful gear rolled on a short table of the SRD's
+(a Healer's Kit, Oil, Caltrops, Ball Bearings, a Holy Water, an Antitoxin, a Torch bundle, a
+Potion of Healing), all with `Dice` from the delve's seed and the hero's place in the party, so a
+seed reproduces them; shown on the hero card in the lobby and the creator ("rolled for you").
+
+**Loot by depth, world and biome:** `data/rules/loot.json`: tables of weighted entries
+(`coins`, `gear`, `magic` by rarity, `trinket`, `world` items) per depth band, with
+`world` and `biome` filters ([9.6](#96-biomes-the-deep-changes)): Common and Uncommon from the
+first level, Rare only in the lair or behind secret doors at level 3+; coins in the SRD's
+denominations; the peddler (0.10.0's figure per world) sells from the same catalogue at SRD prices
+and buys at half. Every number in data; a fingerprint change like any other data.
+
+### 9.6 Biomes: the deep changes
+
+Each world's file already says what its depth means: the Hollow Hill's Court halls, then root
+hollows and barrows, then the Cauldron Pool; Hearthmere's mead-hall, then howes and hoards, then
+the sea-caves; the Saltmill's salt stores and root rooms, then singers' halls and ice graves, then
+the black river; Spindlefell's worked-out mine, then the goblin warrens, then the sump. The
+content plan's `regions.json` contract (CONTENT_PLAN.md) and the map's `regions/<id>/tiles/`
+override (ASSETS.md, `MapView._region_at()`) were made for this and never filled. A **biome** is
+that region: one per dungeon level band, so a level is one biome and the stairs are the change.
+
+| World | Level 1 | Level 2 | Level 3 | Level 4+ (Long runs) |
+|---|---|---|---|---|
+| Classic dungeon | Cellars (stone, torchlit) | **Overgrown** (green: roots through the walls, moss, a green-gold light) | **Mines** (timber props, rails, ore veins, lamp-orange) | Crypt, then Fungal deep (violet glow) |
+| The Hollow Hill | Court halls (warm, bowers) | **Root hollows** (green) | Barrows | The Cauldron Pool (deep water, silver) |
+| Hearthmere | The drowned mead-hall | Howes and hoards (gold in the dark) | Sea-caves (blue-black, wet) | Firelit pools |
+| The Saltmill | Salt stores (white, grey) | Singers' halls and ice graves (blue) | The black river | the mill's roots |
+| Spindlefell | **The old workings** (mines) | Goblin warrens | The sump (flooded, green-black) | below the sump |
+
+What a biome sets (`data/rules/biomes.json` for shared biomes, `biomes` in each world's file for
+its own; ids lower case with underscores, used by code, art and sound alike):
+
+- **Look:** a tile set by file name, `art/regions/<biome>/tiles/` (the override that exists), and a
+  palette: Dead Cells' trick of a grey set recoloured by a gradient map per biome, so one stand-in
+  set gives every biome its hue until the owner paints each; a light tint for the torches and the
+  remembered tiles; view-only **dressing** (roots, rails, bones, puddles, mushrooms) drawn on
+  floor tiles from the seed, never in the rules.
+- **Rooms:** weights for room kinds (more caverns and wells in the deep, kennels in the overgrown
+  level) and its own room names and lines per world.
+- **Creatures:** an encounter-table weight by monster key (overgrown: wolf, giant spider, giant
+  centipede, stirge, giant bat; mines: kobold, goblin, hobgoblin, bugbear, grimlock, darkmantle,
+  animated armour; crypt: skeleton, zombie, ghoul, ghast, shadow, cultist; fungal deep: gray ooze,
+  gelatinous cube, darkmantle, grimlock, ogre), still spent from the SRD XP budget, so balance
+  holds; new SRD creatures per biome (e.g. Shrieker and Violet Fungus for the fungal deep, a
+  Swarm of Bats or Rats) each checked in the SRD 5.2.1 before adding, as the worlds' wishlists say.
+- **Traps and doors:** weights (falling rocks in the mines, pits in the overgrown level).
+- **Sound:** `music/<world>/<biome>/explore.ogg` before `music/<world>/explore.ogg` (most specific
+  first, as today); ambience per biome (wind and leaves, dripping timber, the river).
+- **Story:** the biome's name and a line in the GM's STATE and in the offline lines; a chapter
+  heading on the level's first room ("Level 2 · The Root Hollows"); the stairs' narration names
+  the change.
+
+**Deterministic:** a level's biome is a pure function of the world, the level index and, for
+worlds with a choice at a level, the seed (`DungeonGenerator.rng_for("biome")`), so saves,
+replays and every peer agree with no new state sent; changing biomes bumps `generator_version`
+once.
+
+### 9.7 The dev performance overlay
+
+0.7.0's F1 overlay shows version, FPS, frame time, static memory and game counts. The owner asked
+for "RAM use, FPS and such". What Godot 4.6 measures for us (`Performance` monitors, read in the
+engine's class reference): `TIME_FPS`, `TIME_PROCESS`, `TIME_PHYSICS_PROCESS`, `MEMORY_STATIC` and
+`MEMORY_STATIC_MAX` (debug builds only), `OBJECT_COUNT`, `OBJECT_RESOURCE_COUNT`,
+`OBJECT_NODE_COUNT`, `OBJECT_ORPHAN_NODE_COUNT` (debug only), `RENDER_TOTAL_OBJECTS_IN_FRAME`,
+`RENDER_TOTAL_PRIMITIVES_IN_FRAME`, `RENDER_TOTAL_DRAW_CALLS_IN_FRAME`, `RENDER_VIDEO_MEM_USED`,
+`RENDER_TEXTURE_MEM_USED`, `RENDER_BUFFER_MEM_USED`, physics counts; and
+`Performance.add_custom_monitor("Emberdeep/…", callable)` puts our own numbers in the same list
+(and in the editor's debugger). What we add: the process's resident memory (RSS: `/proc/self/statm`
+on Linux, the engine's static memory elsewhere, labelled as such), frame-time percentiles from a
+ring of the last 600 frames, net bytes in and out per second per peer and snapshot sizes (counted
+in `Net` where it sends and receives), round-trip time and loss from ENet's peer statistics, GM
+request latency and queue length, and the game's own costs (events queued, the Presenter's queue,
+`Lighting`, pathfinding, the state hash). Three levels on F1: off, compact (FPS, ms, MB in a
+corner, also allowed in release builds as "Show FPS" in Settings), and full (graphs and every
+number). `--perf-log=FILE` writes a CSV a second for `soak.sh` and the 2.5D comparison.
+
+### 9.8 2.5D like Hades: how, and which way
+
+**What Hades does:** a fixed three-quarter camera over rooms painted in 2D; characters made as 3D
+models with hand-painted line work and rendered into sprites (MCV and Game Developer interviews);
+the camera never turns. Cult of the Lamb gets a similar look with 2D sprites standing in a 3D
+scene under a mostly fixed camera, with real lights doing much of the mood (Unity's case study).
+
+**What our view must keep:** a square grid (the rules, `Rules.area()`, cover and paths are grid
+maths and never change); procedurally grown rooms (no hand-painted rooms); the owner's art by file
+name with a fallback shape; light and remembered tiles; mouse picking, path, threat and area
+previews; tokens with badges and status icons; floaters; camera follow, zoom and peek; and every
+test, bot and replay working, since the rules never see the view.
+
+| Option | How | For | Against | Cost |
+|---|---|---|---|---|
+| A. **3D scene, orthographic camera, 2D sprites** (Cult of the Lamb's way; Hades' look) | floors and wall tops as quads, wall faces as upright quads (or a `MultiMeshInstance3D` per tile kind), built from the same square tile PNGs; `Camera3D` orthographic, pitched about 50-60° down, yaw 0°; tokens as `Sprite3D` billboards (fixed-Y, nearest filter); torches as `OmniLight3D`; fog and remembered tiles as a per-tile data texture the floor and wall shader read (from today's pure `Lighting`); picking by a ray to the floor plane | true depth: walls stand up and hide what is behind them; real light and soft shadows for "a lamp in a dark place"; the **floor and wall-top art stays the square 32 px PNGs**, so 2D art carries over and only wall faces and standing tokens are new; zoom and a later camera tilt are free; picking is one plane test | the biggest change of the view: every `_draw` in `map_view.gd`, the light overlay, area previews and floaters must be redone in 3D or projected; the Compatibility renderer (which we use for old laptops) has fewer lights per object; ui-shots under xvfb get slower | large (6-7 tracks) |
+| B. 2D isometric `TileMapLayer` (diamond tiles, y-sort) | `TILE_SHAPE_ISOMETRIC`, tall wall tiles with a texture origin, y-sort on every layer (Godot's TileSet docs: isometric works best with y-sort on all sibling layers) | stays 2D; Godot's tile tools | all art redrawn as diamonds and four wall facings; the grid turns 45° so WASD moves diagonally on screen; walls hide tokens with no light to help; picking diamond maths; the light overlay redone anyway | large, and the owner's art redone |
+| C. 2D three-quarter (Zelda / Stardew style) | the square grid stays; walls get a front face drawn below their top; tokens stand with their feet at the tile's centre and y-sort; floors squashed a little | cheapest; art close to today's | not the Hades look the owner asked for; no real depth or light | small-medium |
+
+**Chosen: A, a 3D scene with an orthographic camera and 2D sprites, yaw 0°.** It is the only one
+that gives the Hades feel (standing walls, depth, light pooling around a lamp) on rooms that grow at
+run time, and the one that keeps the owner's square tile art. Yaw 0° keeps "up" on the keyboard as
+"up" on the screen, since heroes move in four grid directions; a 45° diagonal view, the closest to
+Hades, would make every key move diagonally on screen, so it is an owner's choice, not the
+default. The 2D `MapView` stays as **Settings > Display > View: 2.5D / Top-down** through 0.13.0
+(a fallback for old machines and a reference for tests), behind one view interface so `main.gd`
+and the Presenter don't know which is drawing.
+
+**The seam that makes it parallel:** first one small track pulls a `BoardView` interface out of
+`MapView` (`refresh()`, `reload_art()`, `screen_to_tile()`, `tile_to_screen()`, camera follow,
+zoom, peek and fit, `shows_creature()`, an overlay API for paths, areas, threat squares and pings,
+and an anchor for floaters and the tooltip). Every caller today (`main.gd`, `dev_mode.gd`,
+`ui_shots.gd`, `light_overlay.gd`, `presenter.gd`, 0.8.0's `area_preview.gd` and `cast_mode.gd`)
+goes through it, with no picture changing. Then the 3D board, tokens, light and fog, overlays and
+picking, the art pipeline and the checks go to separate tracks.
+
+**Hard parts and how we meet them:**
+
+- *Walls hiding heroes:* walls between the camera and a hero or the hovered tile fade to a low
+  stub (a cut-away shader by distance to the heroes), and tokens behind any wall draw an outline
+  (a second pass with depth test reversed), as isometric crawlers do.
+- *Light in the Compatibility renderer:* one `OmniLight3D` per hero (at most six) plus a few
+  fixed lights per biome; the per-object light limit and shadow support are checked in a spike
+  first; if shadows cost too much on an Intel UHD 630, lights stay without shadows and the fog
+  texture does the shading as today.
+- *Pixel-art crispness:* sprites with nearest filtering, the camera's size snapped so a tile is a
+  whole number of pixels at each zoom step, optional snapping of sprite positions to the pixel grid.
+- *Text and effects:* floaters, the dice and the tooltips stay 2D on a `CanvasLayer`, placed with
+  `Camera3D.unproject_position()`; rings, paths and areas are floor overlays (one quad per tile in
+  a `MultiMesh`, or one overlay texture), drawn from the same squares the rules return.
+- *Tests and bots:* the rules never change, so `run-tests.sh`, playtests, net tests and replays
+  run as before (headless, no view); a new test round-trips `tile_to_screen` and `screen_to_tile`
+  at every zoom and checks that every visible tile maps back to itself; `--ui-shots` runs in both
+  views.
+
+**The 2.5D art spec (by file name, as ever):** floors and wall tops keep `tiles/floor*.png` and
+`tiles/wall*.png` (32x32, seen from above); new `tiles/wall_face.png` (32 wide x 48 tall, the
+wall's front, variants `_2`…), `tiles/door_closed_face.png`, `door_open_face.png` and the other
+door kinds' faces (32x48), `tiles/stairs_down_face.png`; tokens become **standing sprites**:
+`tokens/hero_<class>.png`, `monsters/<key>.png` and the looks layers at 32 wide x 48 tall with the
+feet at the bottom centre (a square 32x32 token still works: it stands on its tile as a card);
+optional `_n.png` normal maps beside any of them for the lights; biome folders override all of it
+(`regions/<biome>/tiles/wall_face.png`). Like Hades and Dead Cells, the owner may model in 3D and
+render to sprites: a small Godot scene (`tools/render_sprites/`, an orthographic camera at the
+game's pitch, transparent background, one PNG per pose, as Kenney's guide does) turns a `.glb`
+model into the token PNGs, so the owner never has to draw a figure from the camera's angle by hand.
+`make-placeholders.py` writes stand-ins of every new name.
+
+### 9.9 Sources
+
+Read on 25 December 2026, for what they say; nothing in the game is copied from them.
+
+| Source | URL | Used for |
+|---|---|---|
+| SRD 5.2.1, Character Origins (Fantasy Grounds library's conversion) | https://www.fantasygrounds.com/library/5e/dd-srd-5-2-1/character-origins | 9.4: the nine species and their traits |
+| SRD 5.2.1, Equipment (same) | https://www.fantasygrounds.com/library/5e/dd-srd-5-2-1/equipment | 9.5: counts, the gear list, no trinkets |
+| SRD 5.2.1, Magic Items (same) | https://www.fantasygrounds.com/library/5e/dd-srd-5-2-1/magic-items | 9.5: rarities, categories, the values table |
+| SRD 5.2.1, Gameplay Toolbox (same) | https://www.fantasygrounds.com/library/5e/dd-srd-5-2-1/gameplay-toolbox | 9.5: no treasure tables |
+| Knave (Ben Milton), itch.io page (licence) | https://questingbeast.itch.io/knave | 9.5: CC BY 4.0, random gear tables |
+| Cairn SRD (licence) | https://github.com/yochaigal/cairn/blob/main/cairn-srd.md | 9.5: checked, not used (CC-BY-SA 4.0) |
+| Edge, on Slay the Spire's design (via PressReader) | https://www.pressreader.com/australia/edge/20190620/282351156287993 | 9.2: everything relevant on screen, familiar layout, colour per character |
+| MCV/Develop, "Behind the art of Hades" | https://mcvuk.com/business-news/behind-the-art-of-hades-we-value-artistic-integrity-and-excellence-in-artistic-craft-at-supergiant-however-were-first-and-foremost-a-game-design-lead-team/ | 9.2, 9.8: 2D painted assets, 3D models in Maya, a colour script per biome |
+| Game Developer, "Learn how Supergiant brought Hades' hand-painted characters to life" | https://gamedeveloper.com/art/learn-how-supergiant-brought-i-hades-i-hand-painted-characters-to-life | 9.8: 3D characters with hand-painted lines |
+| Nat Rowley, "How Hades creates a responsive underworld" (section 8) | https://medium.com/@Nat.Rowley/how-hades-creates-a-responsive-underworld-915715a7c2a | 9.2: HUD at the edges, low-health pulse |
+| Game Developer, "Art Design Deep Dive: giving back colors to cryptic worlds in Dead Cells" | https://gamedeveloper.com/production/art-design-deep-dive-giving-back-colors-to-cryptic-worlds-in-i-dead-cells-i- | 9.2, 9.6: palettes per biome by gradient maps, the contrast ladder for threats |
+| Unity, "Creepy, cute, compelling: the recipe behind Cult of the Lamb" | https://unity.com/blog/games/recipe-behind-smash-hit-cult-of-the-lamb | 9.2, 9.8: 2.5D with a fixed camera, lighting |
+| Nintendo Life, "Sea of Stars shares in-depth look at its combat" | https://nintendolife.com/news/2022/07/sea-of-stars-shares-in-depth-look-at-chrono-trigger-inspired-combat | 9.2: the counter shown on the threat |
+| Xbox Accessibility Guidelines 101, text display | https://devdocs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-101-text-display.md | 9.1, 9.3: minimum sizes, line length, a plain font |
+| Atkinson Hyperlegible (Google Fonts repository, licence) | https://github.com/googlefonts/atkinson-hyperlegible | 9.3: SIL OFL 1.1 |
+| Godot class reference: TileSet (isometric shape), TileMapLayer and CanvasItem (y-sort), Performance (monitors, custom monitors), via Context7's copy of docs.godotengine.org/en/stable | https://docs.godotengine.org/en/stable/classes/class_tileset.html, https://docs.godotengine.org/en/stable/classes/class_performance.html | 9.7, 9.8 |
+| Kenney, "Rendering isometric sprites using Godot" | https://www.kenney.nl/knowledge-base/learning/rendering-isometric-sprites-using-godot | 9.8: the sprite render scene for the owner's models |
+
+Not read for this note, though named in the owner's ask or the brief: Inscryption, Wildfrost,
+Stardew Valley and Wildermyth's UI (only their well-known conventions are named in 9.2, marked so);
+the Monk Skin Tone Scale's page (named as a model for the ramp; read it when the tones are picked).
