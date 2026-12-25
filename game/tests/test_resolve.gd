@@ -26,7 +26,14 @@ static func run(t: Node) -> void:
 	_test_turn_hooks(t)
 	_test_rest_and_combat_end(t)
 	Hooks.reset()
-	t.check(Hooks.listing().is_empty(), "hooks: reset leaves no provider (0.7.0 rules have none of their own)")
+	t.check(Hooks.listing() == _modules_only(), "hooks: reset leaves only the rules modules' own providers")
+
+
+## What Hooks.install() adds by itself (the rules modules: Conditions in 0.8.0 T1), for tests
+## that count providers: a fresh registry's listing.
+static func _modules_only() -> Dictionary:
+	Hooks.reset()
+	return Hooks.listing()
 
 
 static func _hero(i: int) -> Dictionary:
@@ -54,7 +61,9 @@ static func _log_has(text: String, last_n: int = 6) -> bool:
 # --- the registry ---------------------------------------------------------------------------
 
 static func _test_registry(t: Node) -> void:
-	t.check(Hooks.listing().is_empty(), "hooks: no provider is installed by the 0.7.0 rules")
+	var base := _modules_only()
+	t.check(base.get("d20", []).has("conditions") and base.get("turn_start", []).has("conditions") and base.get("turn_end", []).has("conditions")
+		and base.get("combat_end", []).has("conditions"), "hooks: the conditions module is installed by Hooks.install() (%s)" % str(base))
 	var seen: Array = []
 	Hooks.add("turn_end", "b", func(_gs, _c): seen.append("b"), 10)
 	Hooks.add("turn_end", "a", func(_gs, _c): seen.append("a"), 10)
@@ -66,7 +75,10 @@ static func _test_registry(t: Node) -> void:
 	Hooks.run("turn_end", GameState, {})
 	t.check(seen == ["z", "A", "b"], "hooks: adding an id again replaces it (%s)" % str(seen))
 	Hooks.remove("turn_end", "z")
-	t.check(Hooks.listing()["turn_end"] == ["a", "b"] and Hooks.any("turn_end") and not Hooks.any("turn_start"), "hooks: remove, listing, any")
+	var mine: Array = Hooks.listing()["turn_end"].filter(func(id): return id in ["a", "b", "z"])
+	Hooks.remove("turn_end", "a")
+	Hooks.remove("turn_end", "b")
+	t.check(mine == ["a", "b"] and Hooks.any("turn_end") == base.has("turn_end") and not Hooks.any("short_rest"), "hooks: remove, listing, any")
 	for point in ["d20", "damage_in", "damaged", "attack_hit", "attack_after", "healing", "turn_start", "turn_end", "combat_end", "short_rest"]:
 		t.check(Hooks.POINTS.has(point), "hooks: point %s is documented" % point)
 	Hooks.reset()
@@ -190,8 +202,12 @@ static func _test_saves(t: Node) -> void:
 	f["save_proficiencies"] = ["dex"]
 	t.check(Resolve.save_modifier(GameState, f, "dex") == dex + Rules.proficiency_bonus(int(f["level"])), "saves: plus the Proficiency Bonus when proficient")
 	f.erase("save_proficiencies")
-	t.check(Resolve.save_modifier(GameState, m, "dex") == Rules.ability_modifier(int(m["dex"])) and Resolve.save_modifier(GameState, m, "con") == 0,
-		"saves: a creature adds its Dexterity, +0 where no score is stored")
+	# a creature: the Save column of its stat block (monsters.json defenses): the Zombie's Wis save is +0 though its Wis is 6 (-2)
+	t.check(Resolve.save_modifier(GameState, m, "dex") == -2 and Resolve.save_modifier(GameState, m, "con") == 3 and Resolve.save_modifier(GameState, m, "wis") == 0,
+		"saves: a creature adds its stat block's save (Zombie: Dex -2, Con +3, Wis +0)")
+	var bare := {"id": "x", "dex": 14}
+	t.check(Resolve.save_modifier(GameState, bare, "dex") == 2 and Resolve.save_modifier(GameState, bare, "con") == 0,
+		"saves: a creature of no known kind adds its Dexterity, +0 where no score is stored")
 	m["saves"] = {"con": 5}
 	t.check(Resolve.save_modifier(GameState, m, "con") == 5, "saves: a creature's stat block save wins")
 	m.erase("saves")

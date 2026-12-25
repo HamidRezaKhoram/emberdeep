@@ -77,6 +77,16 @@ Replays that start from an old save get the same treatment in `GameState.load_sa
 world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field, levels'
 included (`upgrade_hero_levels()`), `GameState.upgrade_monster()` every creature field, and a state
 without `level` is on the first dungeon level with v1 rooms for the doors it had opened).
+Format 10 (0.8.0 T1: saving throws, damage types, conditions) adds each hero's
+`save_proficiencies` (its class's two), `damage_type` (its melee weapon's) and, for a Dwarf,
+`resistances` (`Character.upgrade_hero_defenses()`), and makes a hero at 0 HP who is not dead
+Unconscious (`conditions: [{id: "unconscious", source: {id: "dying"}, ...}]`), as the rules now
+say. Creatures need nothing: they read their saves and defenses from their kind
+(`monsters.json` `defenses`). Any hero or creature may now carry `conditions` (absent when none;
+[ARCHITECTURE.md](ARCHITECTURE.md#conditions)). The migration is its own step (`9:` in
+`_migrate()`), so another track's bump chains after it; `Character.upgrade_hero()` calls the same
+function for replays that start from an old state. An old game plays on under the new rules
+(proficient saves, typed damage, conditions), and an old replay reports `data_changed`.
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety

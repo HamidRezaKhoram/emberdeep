@@ -12,7 +12,8 @@ To tune the game, edit a file; no code changes needed.
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
 | `data/srd/skills.json` | skill ids, names and associated abilities | SRD 5.2.1 derived |
 | `data/srd/spells.json` | the cantrips the classes cast: range, spell attack or saving throw, damage ([below](#combat-choices)) | SRD 5.2.1 derived (Fire Bolt, Sacred Flame) |
-| `data/srd/monsters.json` | monster stat blocks (below) | SRD 5.2.1 derived, checked against the SRD; page per entry in `_srd` |
+| `data/srd/monsters.json` | monster stat blocks (below); `defenses`: each creature's saving throws, damage types, resistances, vulnerabilities, immunities and condition immunities ([below](#damage-types)) | SRD 5.2.1 derived, checked against the SRD; page per entry in `_srd` |
+| `data/rules/conditions.json` | the conditions (Prone, Poisoned, Frightened, Grappled, Restrained, Incapacitated, Paralyzed, Unconscious, Blinded, Invisible): each a name, a one-line rule, an icon and its effect flags ([below](#conditions)) | SRD 5.2.1 derived (Rules Glossary), each entry cited in `_srd` |
 | `data/srd/traps.json` | traps on doors (detect, disarm, save, damage by level tier, the depth they start at) and Thieves' Tools (who is proficient, the DCs) ([below](#doors-and-traps)) | SRD 5.2.1 derived (Gameplay Toolbox, Traps; Equipment, Tools); simplifications in each `_srd` |
 | `data/rules/instincts.json` | what each creature wants (`instincts`: monster key -> text), shown to the GM in STATE `creature_wants` | original text; a setting's `instinct` wins; words only |
 | `data/settings/<id>.json` | settings ("worlds"): room names and lines, creature and item names, potion name, GM tone, people, secrets, offline lines ([settings/README.md](settings/README.md)) | original text; re-skins only, never numbers; every `.json` here is offered in the menu |
@@ -267,7 +268,7 @@ the code comments. What Emberdeep decides itself is marked **(ours)**.
 | Seeing the target | *Spells, Targets*: a clear path, no Total Cover; Sacred Flame: a creature you can see | `GameState.can_see()`: a clear line of sight (`DungeonGenerator.has_line_of_sight()`), and the same room or within `sight_tiles` grid steps, as the rules' awareness and the light on screen use **(ours)**. So the dark caps a long range: a shortbow's 320 feet reaches only what the party sees |
 | Cover | *Playing the Game, Cover* | not played: walls block the line of sight or they don't, and creatures don't give cover (Sacred Flame ignores Half and Three-Quarters Cover anyway) |
 | Ranged weapons | *Equipment*: Shortbow 1d6, Ammunition (80/320), Two-Handed; *Attack Rolls*: a ranged weapon uses Dexterity | `heroes.json` `weapons.shortbow.range`; the Rogue's `ranged` (its starting equipment A has a Shortbow and 20 Arrows). Arrows are not counted **(ours)** |
-| Cantrips | *Spells*: a cantrip uses no spell slot; spell attack = spellcasting modifier + Proficiency Bonus; spell save DC = 8 + spellcasting modifier + Proficiency Bonus | `spells.json`: Fire Bolt (Wizard, Intelligence: 120 ft, a ranged spell attack, 1d10 fire) and Sacred Flame (Cleric, Wisdom: 60 ft, a Dexterity save or 1d8 radiant, none on a success). A level-1 Wizard and Cleric know three cantrips; these are the ones played. A creature's save is d20 + its Dexterity modifier (stat-block save proficiencies are not modelled **(ours)**) |
+| Cantrips | *Spells*: a cantrip uses no spell slot; spell attack = spellcasting modifier + Proficiency Bonus; spell save DC = 8 + spellcasting modifier + Proficiency Bonus | `spells.json`: Fire Bolt (Wizard, Intelligence: 120 ft, a ranged spell attack, 1d10 fire) and Sacred Flame (Cleric, Wisdom: 60 ft, a Dexterity save or 1d8 radiant, none on a success). A level-1 Wizard and Cleric know three cantrips; these are the ones played. A creature's save is d20 + the Save column of its stat block (`monsters.json` `defenses.<key>.saves`; 0.8.0 T1) |
 | Opportunity attacks | *Rules Glossary, Opportunity Attacks*: a creature you can see leaving your reach provokes one; you take your Reaction to make one melee attack right before it leaves | both ways: an awake creature strikes a hero who steps out of its reach (`_opportunity_attacks_on_hero()`), a hero strikes a creature that walks out of theirs (`_opportunity_attacks_on_monster()`). Reach is the four squares next to you, where a melee attack lands here **(ours)**. Heroes always take the opportunity (there is no prompt in the middle of a creature's turn) **(ours)** |
 | Reactions | *Playing the Game, Reactions*: one, back at the start of your turn | `has_reaction` on heroes and creatures, reset at the start of each one's turn and when a fight starts |
 | Disengage | *Actions, Disengage*: your movement doesn't provoke Opportunity Attacks for the rest of the turn | intent `disengage` (X): takes the action, sets `disengaged` until the turn ends; only in a fight. Any class can; from level 2 a Rogue's Cunning Action makes it a Bonus Action ([Levels](#levels)) |
@@ -280,6 +281,79 @@ the code comments. What Emberdeep decides itself is marked **(ours)**.
 A hero's turn now also ends by itself only when no bonus action is worth taking
 (`GameState.bonus_action_useful()`: hurt with a potion or Second Wind left, or a potion and a
 dying ally next to them), so a hurt hero can still drink after striking.
+
+## Saving throws
+
+0.8.0 T1. SRD 5.2.1 (Playing the Game, *Saving Throws*: "You add your Proficiency Bonus to your
+saving throw if you have proficiency in that kind of save"; each class's *Core Traits* table).
+
+| Who | The save's modifier | Data |
+|---|---|---|
+| A hero | the ability modifier, plus the Proficiency Bonus for its class's two: Fighter Strength and Constitution, Rogue Dexterity and Intelligence, Cleric Wisdom and Charisma, Wizard Intelligence and Wisdom | `heroes.json` `classes.<id>.save_proficiencies` (cited in `_save_proficiencies_srd`); `Character.defenses()` copies them onto the hero (`save_proficiencies`); `Resolve.save_modifier()` / `save_proficiency()` |
+| A creature | the Save column of its stat block (the Zombie's Wisdom save is +0 though its Wisdom is 6; the Cultist's +2; the Giant Rat's Dexterity +5) | `monsters.json` `defenses.<key>.saves` (all six); read by kind through `Resolve.defense()`, so the dungeon's creatures carry no copy |
+| Species | Advantage on saves to avoid or end a condition: the Dwarf's Dwarven Resilience (Poisoned), the Halfling's Brave (Frightened) | `heroes.json` `species.<id>.save_advantage`; the save passes the condition as `against` (`Resolve.save_test`) |
+
+Traps (`spring_trap`), Sacred Flame, Divine Spark and the saves that end conditions all go through
+`Resolve.saving_throw()`, so they all add the proficiency; the dice roller shows the sum. A
+creature with a condition that fails a save automatically (Paralyzed, Unconscious: Strength and
+Dexterity) rolls nothing: the event has `auto_fail` and `natural` 0.
+
+## Damage types
+
+0.8.0 T1. SRD 5.2.1 (Rules Glossary, *Damage Types*, *Resistance*, *Vulnerability*, *Immunity*;
+Playing the Game, *Damage and Healing*: adjustments first, then Resistance, then Vulnerability;
+each applies once to one instance of damage). `GameData.DAMAGE_TYPES` lists the thirteen; the
+loader refuses any other.
+
+| Where | Data |
+|---|---|
+| A hero's melee blow | its weapon's type, `heroes.json` `weapons.<id>.damage_type` (Equipment, Weapons table: Dagger, Shortsword, Shortbow, Longbow Piercing; Greatsword, Scimitar Slashing; Mace Bludgeoning), on the hero as `damage_type` |
+| A hero's shot or cantrip | the weapon's, or the spell's (`spells.json`: Fire Bolt fire, Sacred Flame radiant) |
+| A creature's attacks | `monsters.json` `defenses.<key>.damage_type` (melee) and `ranged_damage_type` (an attack that adds a second type keeps its first: the Ghoul's Bite is Piercing, its Necrotic folded in, as its `_srd` says) |
+| Traps | `traps.json` `effect.damage_type` |
+| Resistance, vulnerability, immunity | creatures: `defenses.<key>.resistances`, `vulnerabilities`, `immunities` (the Skeleton is vulnerable to bludgeoning and immune to poison; the Zombie, Ghoul, Ghast and Animated Armor ignore poison; the Shadow resists acid, cold, fire, lightning and thunder, takes double radiant and no necrotic; the Gray Ooze resists acid, cold and fire; the Gelatinous Cube ignores acid; the Ghast resists necrotic). Heroes: the species' `resistances` (Dwarven Resilience: poison) |
+
+The maths is `Resolve.adjust_damage()`: immunity 0; resistance halves (round down), then
+vulnerability doubles (7 fire on a creature with both: 3, then 6). The `attack`, `ranged_attack`,
+`save` and `trap_triggered` events carry `damage_type` and, when it changed the damage, `adjust`
+("resisted", "vulnerable", "immune"): the Presenter colours the number by type and floats the
+word beside it ([EVENTS.md](EVENTS.md)).
+
+## Conditions
+
+0.8.0 T1. `data/rules/conditions.json`, played by `Conditions` (`scripts/core/conditions.gd`;
+the API in [ARCHITECTURE.md](ARCHITECTURE.md#conditions)). The engine knows effect flags; each
+condition is a list of them, so a new one (or a house rule) is a data edit. Every entry cites its
+SRD 5.2.1 glossary entry in `_srd`.
+
+| Condition | Effects (flags) | Emberdeep's notes **(ours)** |
+|---|---|---|
+| Blinded | its attacks Disadvantage, attacks against it Advantage (`attacks_by`, `attacks_against`); checks that need sight fail (`auto_fail_sight_checks`: the skills in `sight_checks`, Perception and Investigation, as searching here is looking); it sees nothing (`cant_see`): no Opportunity Attacks, no Uncanny Dodge, no hindrance to a ranged attack next to it | |
+| Frightened | Disadvantage on attacks and checks while the source is in its line of sight (`while_source_seen`); can't move closer to the source (`cant_approach_source`: the hero's step is refused, a creature stops) | the source is the creature that frightened it; gone, it hinders nothing |
+| Grappled | Speed 0 (`speed_zero`: Dash adds nothing); Disadvantage on attacks against anyone but the grappler (`except_against_source`); ends when the grappler is Incapacitated, farther than its reach, or gone (`ends_if_source_incapacitated`, `ends_beyond_squares` 1) | being dragged and escaping are a later track's (T3: the Bugbear's Grab) |
+| Incapacitated | no actions, Bonus Actions or Reactions (`no_actions`, `no_bonus_actions`, `no_reactions`): the turn passes (the log says why), no Opportunity Attacks or Uncanny Dodge; Concentration breaks (`breaks_concentration`: watchers hear of it); Disadvantage on Initiative | a hero Incapacitated on its own turn loses the action and Bonus Action left |
+| Invisible | attacks against it Disadvantage, its own Advantage, Advantage on Initiative; no one sees it (`unseen`): its moves provoke no Opportunity Attack | nothing in the game sees the invisible yet |
+| Paralyzed | Incapacitated (`includes`), Speed 0, fails Strength and Dexterity saves (`auto_fail_saves`), attacks against it Advantage, a hit from within 5 ft is a Critical Hit (`crit_within_5ft`) | |
+| Poisoned | Disadvantage on attack rolls and ability checks | |
+| Prone | its attacks Disadvantage; attacks against it Advantage from within 5 ft, Disadvantage from farther (`against_within_5ft`, `against_beyond_5ft`); standing costs half its Speed, round down (`stand_up`) | a creature stands at the start of its turn in a fight (a hero's moves, a creature's steps), and on its first step outside one (free); a hero knocked down on its own turn stands on its next step if half its Speed and a square are left. Crawling is cut. With Speed 0 it can't stand |
+| Restrained | Speed 0; attacks against it Advantage, its own Disadvantage; Disadvantage on Dexterity saves (`save_disadvantage`) | |
+| Unconscious | Incapacitated and Prone (`includes`), Speed 0, fails Strength and Dexterity saves, attacks against it Advantage, critical within 5 ft; when it ends the creature stays Prone (`leaves`) | a hero who drops to 0 HP is Unconscious (source "dying") until it regains HP (Playing the Game, *Dropping to 0 Hit Points*); healing, a natural 20 and coming to after a fight end it, and the hero gets up on its turn |
+
+"Within 5 ft" is any of the eight squares around (`Rules.squares_between() <= 1`). Several
+conditions' Advantage and Disadvantage cancel as any others do (one d20). A creature's
+`condition_immunities` (`monsters.json` `defenses`) refuse a condition (`condition_immune`).
+
+**Durations** (the `duration` of `Conditions.apply()`): `turn_end` / `turn_start` (the end or start
+of the owner's next turn: the Ghoul's Claw, the Giant Centipede's poison), `rounds` (counted at the
+start of the owner's turns), `save_end` and any duration with a `save` (the creature repeats the
+save at the end of each of its turns; a success ends it: `condition_save`), `concentration` (its
+spell ends it), `permanent`. **(ours):** turn-based durations end when the fight ends (the game has
+no clock outside a fight); a duration owned by a creature that falls ends (its next turn never
+comes), except rounds, which go on counted on the bearer's own turns.
+
+**Dying** (Playing the Game, *Damage at 0 Hit Points*): damage to a hero at 0 HP is one death save
+failure, two from a Critical Hit, and ends stability (a `death_save` event with `damage`).
+Instant death from massive damage is left out **(ours)**.
 
 ## Short rests
 

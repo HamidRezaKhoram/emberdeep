@@ -112,6 +112,7 @@ static func build(raw_choice: Variant) -> Dictionary:
 		"hit_die": cls.hit_die, "hit_dice": level * rules.hit_dice_per_level,
 		"second_wind": cls.second_wind_uses,
 	}
+	hero.merge(defenses({"class_id": cls.id, "species": sp.id, "choice": ch}))
 	if is_custom(ch):
 		hero["choice"] = ch   # what feats and kit read in play; left out for a suggested build (older hashes stay)
 	return hero
@@ -371,6 +372,7 @@ static func upgrade_hero(h: Dictionary) -> void:
 		if not h.has(key):
 			h[key] = TURN_DEFAULTS[key]
 	upgrade_hero_levels(h)
+	upgrade_hero_defenses(h)
 
 # --- levels 1-5 (heroes.json `levels`; docs/DATA.md, Levels) -----------------------------
 
@@ -397,6 +399,41 @@ static func upgrade_hero_levels(h: Dictionary) -> void:
 	for key in add:
 		if not h.has(key):
 			h[key] = add[key]
+
+
+# --- saving throws and damage types (0.8.0 T1; docs/DATA.md, Saving throws, Damage types) ------
+
+## What a hero carries for saves and damage: save_proficiencies (its class's Saving Throw
+## Proficiencies, SRD 5.2.1 Core Traits), damage_type (its melee weapon's, Equipment,
+## Weapons) and, when its species gives any, resistances (Dwarven Resilience: Poison).
+## Resolve.save_modifier and Resolve.adjust_damage read them; Conditions reads conditions.
+static func defenses(hero: Dictionary) -> Dictionary:
+	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")), GameData.classes[GameData.default_class])
+	var w: GameData.WeaponSpec = GameData.weapon(kit_of(cls, hero).weapon)
+	var out := {"save_proficiencies": _plain(cls.save_proficiencies), "damage_type": w.damage_type if w != null else ""}
+	var sp: GameData.SpeciesSpec = GameData.species.get(str(hero.get("species", "")))
+	if sp != null and not sp.resistances.is_empty():
+		out["resistances"] = _plain(sp.resistances)
+	return out
+
+
+## Fills in what heroes from before saving-throw proficiencies and damage types lack (save
+## format 9 and older): the keys defenses() gives, and the Unconscious condition for a hero
+## at 0 HP who is not dead (SRD 5.2.1: Unconscious until it regains any Hit Points).
+static func upgrade_hero_defenses(h: Dictionary) -> void:
+	var add := defenses(h)
+	for key in add:
+		if not h.has(key):
+			h[key] = add[key]
+	if int(h.get("hp", 1)) <= 0 and not h.get("dead", false) and not h.has("conditions"):
+		h["conditions"] = [Conditions.entry("unconscious", Conditions.DYING, {})]
+
+
+## Whether the hero's species gives Advantage on saving throws to avoid or end condition
+## `id` (Dwarven Resilience: Poisoned; Brave: Frightened).
+static func save_advantage_against(hero: Dictionary, id: String) -> bool:
+	var sp: GameData.SpeciesSpec = GameData.species.get(str(hero.get("species", "")))
+	return sp != null and id in sp.save_advantage
 
 
 ## XP needed to reach `level` (SRD 5.2.1 Character Advancement: 0, 300, 900, 2700, 6500).

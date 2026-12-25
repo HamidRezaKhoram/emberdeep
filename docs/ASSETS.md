@@ -200,6 +200,28 @@ pixel-font stand-in for it (`Glyphs.draw()`), so today's build, which has no fil
 machine that built 0.7.0 could not reach kenney.nl), shows only drawn ones. To use your own
 pictures, save them under the same names.
 
+## Status icons
+
+`game/art/ui/status/<icon>.png`: one icon per condition (`data/rules/conditions.json`, its `icon`:
+`blinded`, `frightened`, `grappled`, `incapacitated`, `invisible`, `paralyzed`, `poisoned`, `prone`,
+`restrained`, `unconscious`), drawn by `StatusIcons` (`scripts/ui/status_icons.gd`) on the turn
+bar's chips, and for tokens and party rows; any size, scaled smoothly into a small disc with a
+ring in the condition's colour. Today's files are original stand-ins from
+`scripts/make-placeholders.py` (24 px: a dark disc, the condition's colour, a pictogram: a drop for
+Poisoned, Zz for Unconscious, a zigzag for Paralyzed...); without a file `StatusIcons.draw()` draws
+the same pictogram in code, so a condition is never invisible.
+
+`python3 -I scripts/fetch-status-icons.py` puts **game-icons.net** icons (CC BY 3.0) in their place:
+it reads game-icons.net's PNG pack (downloaded from the site into a new temporary directory, or
+`--zip` of one you downloaded), takes for each condition the first of a few candidate icons the pack
+has (`CANDIDATES` in the script: edit it to pick others), checks each is a sane PNG, writes it under
+our name, and records author, icon, licence and SHA-256 per file in `game/art/ui/status/SOURCES.json`;
+`--list` shows the plan, `--sha256` pins the pack, `--self-test` checks the matching offline. CC BY
+3.0 asks for every icon's **author** to be credited: the script prints the lines to add to
+`CREDITS.md` and `game/data/credits.json`. The machine that built 0.8.0 T1 could not reach
+game-icons.net, so the stand-ins ship until the owner runs it (and picks the style: ROADMAP 0.8.0,
+"Needs the owner"). To use your own, save them under the same names.
+
 ## Wall autotiles
 
 `tiles/wall_autotile.png` is **128×128**: 16 pieces of 32×32 in a 4×4 grid. Each wall picks

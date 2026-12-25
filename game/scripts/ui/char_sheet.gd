@@ -197,14 +197,17 @@ func _pair(parent: Control, left: String, right: String, left_variation: String 
 func _abilities_card(m: Dictionary) -> void:
 	var box := _card("Abilities")
 	for a in m["abilities"]:
-		_pair(box, "%s  %d" % [a["name"], a["score"]], "%+d" % a["mod"])
-	note(box, "Proficiency Bonus %+d" % m["proficiency"])
+		var sv: Dictionary = m["saves"][a["id"]]
+		_pair(box, "%s  %d" % [a["name"], a["score"]], "%+d   save %+d%s" % [a["mod"], sv["bonus"], " ●" if sv["proficient"] else "  "])
+	note(box, "Proficiency Bonus %+d  ·  ● proficient saving throw" % m["proficiency"])
 
 
 func _defence_card(m: Dictionary) -> void:
 	var box := _card("Defence")
 	for pair in m["defence"]:
 		_pair(box, pair[0], pair[1])
+	for line in m.get("conditions", []):
+		note(box, line).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func _attacks_card(m: Dictionary) -> void:
@@ -271,6 +274,11 @@ func model(h: Dictionary) -> Dictionary:
 		var score := int(h["abilities"][a])
 		abilities.append({"id": a, "name": Rules.ABILITY_NAMES[a], "score": score, "mod": Rules.ability_modifier(score)})
 	out["abilities"] = abilities
+	# saving throws (0.8.0 T1): the ability modifier, plus the Proficiency Bonus for the class's two
+	var saves := {}
+	for a in Rules.ABILITIES:
+		saves[a] = {"bonus": Resolve.save_modifier(GameState, h, a), "proficient": a in h.get("save_proficiencies", [])}
+	out["saves"] = saves
 	var hd_max := level * GameData.heroes.hit_dice_per_level
 	var defence: Array = [
 		["Armor Class", str(int(h["ac"]))],
@@ -284,10 +292,15 @@ func model(h: Dictionary) -> Dictionary:
 	var cond := GameState.hero_condition(h)
 	if cond != "ok":
 		defence.append(["Condition", cond])
+	if not h.get("resistances", []).is_empty():
+		defence.append(["Resistance", ", ".join(h["resistances"])])
+	for d in Conditions.describe(GameState, h):   # each condition, how long, and its rule (0.8.0 T1)
+		defence.append([str(d["name"]), str(d["until"]) if str(d["until"]) != "" else "until it ends"])
+	out["conditions"] = Conditions.describe(GameState, h).map(func(d): return "%s: %s" % [d["name"], d["rule"]])
 	out["defence"] = defence
 	var attacks: Array = [{"name": _cap(str(h["weapon"])),
 		"odds": "%+d to hit" % int(h["attack_bonus"]), "bonus": int(h["attack_bonus"]), "damage": str(h["damage"]),
-		"detail": "Melee: %s damage; walk into a foe (or click it) to strike" % h["damage"]}]
+		"detail": "Melee: %s%s damage; walk into a foe (or click it) to strike" % [h["damage"], (" " + str(h["damage_type"])) if str(h.get("damage_type", "")) != "" else ""]}]
 	var opt := Character.ranged_option(h)
 	if not opt.is_empty():
 		var reach := "%d ft" % int(opt["normal_ft"]) if int(opt["normal_ft"]) == int(opt["long_ft"]) else "%d/%d ft" % [opt["normal_ft"], opt["long_ft"]]

@@ -74,6 +74,8 @@
     "fighter": {
       "name": "Fighter",
       "_srd": "Core Fighter Traits; Standard Array by Class; starting equipment A (Chain Mail, Greatsword; the Flail and 8 Javelins are left out); Fighting Style feat: Defense (+1 AC in armor); Second Wind",
+      "save_proficiencies": ["str", "con"],
+      "_save_proficiencies_srd": "SRD 5.2.1 Core Fighter Traits: Saving Throw Proficiencies, Strength and Constitution (Resolve.save_proficiency adds the Proficiency Bonus)",
       "hit_die": 10,
       "abilities": {"str": 15, "dex": 14, "con": 13, "int": 8, "wis": 10, "cha": 12},
       "ability_priority": ["str", "con", "dex", "wis", "cha", "int"],
@@ -98,6 +100,8 @@
     "rogue": {
       "name": "Rogue",
       "_srd": "Core Rogue Traits; Standard Array by Class; starting equipment A (Leather Armor, Shortsword, Shortbow with 20 Arrows; the 2 Daggers are left out); Expertise (2 skills); Sneak Attack 1d6 with a Finesse or Ranged weapon when an ally is within 5 feet of the target and the roll has no Disadvantage. Cunning Action is a level-2 feature, so a level-1 Rogue Disengages with its action like anyone",
+      "save_proficiencies": ["dex", "int"],
+      "_save_proficiencies_srd": "SRD 5.2.1 Core Rogue Traits: Saving Throw Proficiencies, Dexterity and Intelligence (Resolve.save_proficiency adds the Proficiency Bonus)",
       "hit_die": 8,
       "abilities": {"str": 12, "dex": 15, "con": 13, "int": 14, "wis": 10, "cha": 8},
       "ability_priority": ["dex", "con", "wis", "int", "str", "cha"],
@@ -121,6 +125,8 @@
     "cleric": {
       "name": "Cleric",
       "_srd": "Core Cleric Traits; Standard Array by Class; starting equipment A (Chain Shirt, Shield, Mace). Spellcasting (Wisdom): of the three cantrips a level-1 Cleric knows, Sacred Flame (one the SRD recommends) is played; spell slots, prepared spells and Divine Order wait for spells (M4).",
+      "save_proficiencies": ["wis", "cha"],
+      "_save_proficiencies_srd": "SRD 5.2.1 Core Cleric Traits: Saving Throw Proficiencies, Wisdom and Charisma (Resolve.save_proficiency adds the Proficiency Bonus)",
       "hit_die": 8,
       "abilities": {"str": 14, "dex": 8, "con": 13, "int": 10, "wis": 15, "cha": 12},
       "ability_priority": ["wis", "con", "str", "dex", "cha", "int"],
@@ -144,6 +150,8 @@
     "wizard": {
       "name": "Wizard",
       "_srd": "Core Wizard Traits; Standard Array by Class; starting equipment A (2 Daggers, no armor). Spellcasting (Intelligence): of the three cantrips a level-1 Wizard knows (its choice; the SRD recommends Light, Mage Hand, Ray of Frost), Fire Bolt is played; spell slots and the spellbook wait for spells (M4).",
+      "save_proficiencies": ["int", "wis"],
+      "_save_proficiencies_srd": "SRD 5.2.1 Core Wizard Traits: Saving Throw Proficiencies, Intelligence and Wisdom (Resolve.save_proficiency adds the Proficiency Bonus)",
       "hit_die": 6,
       "abilities": {"str": 8, "dex": 12, "con": 13, "int": 15, "wis": 14, "cha": 10},
       "ability_priority": ["int", "con", "dex", "wis", "cha", "str"],
@@ -165,11 +173,11 @@
       "note": "Fire Bolt (F): a cantrip, 120 ft, a ranged spell attack for 1d10 fire. Up close, a dagger. Other spells arrive in a later update."
     }
   },
-  "_species_note": "SRD 5.2.1 Character Origins. speed in feet. hp_per_level: Dwarven Toughness. skill_choices + skill_count: Keen Senses (Elf), Skillful (Human). feat: Versatile (Human; Skilled, as the SRD recommends); feat_choices: the Origin feats a hand-picked Human may take instead (Versatile: \"an Origin feat of your choice\"; Magic Initiate is left out until it does something). lucky: Halfling Luck (a natural 1 on a d20 Test is rerolled once). Traits the engine can't play yet (darkvision, resistances, Brave, Trance, Stonecunning...) are left out.",
+  "_species_note": "SRD 5.2.1 Character Origins. speed in feet. hp_per_level: Dwarven Toughness. skill_choices + skill_count: Keen Senses (Elf), Skillful (Human). feat: Versatile (Human; Skilled, as the SRD recommends); feat_choices: the Origin feats a hand-picked Human may take instead (Versatile: \"an Origin feat of your choice\"; Magic Initiate is left out until it does something). lucky: Halfling Luck (a natural 1 on a d20 Test is rerolled once). resistances: damage types (Dwarven Resilience: Poison). save_advantage: conditions whose saving throws to avoid or end them have Advantage (Dwarven Resilience: Poisoned; Brave: Frightened). Traits the engine can't play yet (darkvision, Fey Ancestry against Charmed, which nothing causes, Trance, Stonecunning...) are left out.",
   "species": {
-    "dwarf": {"name": "Dwarf", "speed": 30, "hp_per_level": 1, "skill_choices": [], "skill_count": 0, "feat": "", "lucky": false},
+    "dwarf": {"name": "Dwarf", "speed": 30, "hp_per_level": 1, "skill_choices": [], "skill_count": 0, "feat": "", "lucky": false, "resistances": ["poison"], "save_advantage": ["poisoned"], "_srd": "Dwarven Resilience: you have Resistance to Poison damage; you also have Advantage on saving throws you make to avoid or end the Poisoned condition"},
     "elf": {"name": "Elf", "speed": 30, "hp_per_level": 0, "skill_choices": ["insight", "perception", "survival"], "skill_count": 1, "feat": "", "lucky": false},
-    "halfling": {"name": "Halfling", "speed": 30, "hp_per_level": 0, "skill_choices": [], "skill_count": 0, "feat": "", "lucky": true},
+    "halfling": {"name": "Halfling", "speed": 30, "hp_per_level": 0, "skill_choices": [], "skill_count": 0, "feat": "", "lucky": true, "save_advantage": ["frightened"], "_srd": "Brave: you have Advantage on saving throws you make to avoid or end the Frightened condition"},
     "human": {"name": "Human", "speed": 30, "hp_per_level": 0, "skill_choices": ["acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival"], "skill_count": 1, "feat": "skilled", "feat_choices": ["skilled", "alert", "savage_attacker"], "lucky": false}
   },
   "_backgrounds_note": "SRD 5.2.1 Character Origins: the four SRD backgrounds, each with its three abilities, two skills and Origin feat. Tool proficiencies and equipment are left out (no tool checks or gold yet).",
@@ -187,15 +195,15 @@
     "savage_attacker": {"name": "Savage Attacker", "initiative_proficiency": false, "extra_skills": 0, "reroll_weapon_damage": true, "repeatable": false},
     "skilled": {"name": "Skilled", "initiative_proficiency": false, "extra_skills": 3, "reroll_weapon_damage": false, "repeatable": true}
   },
-  "_weapons_note": "SRD 5.2.1 Equipment, Weapons. finesse: attack and damage use the higher of Strength and Dexterity (the SRD lets you choose). range: [normal, long] in feet for a ranged weapon (SRD 5.2.1 Equipment, Weapon properties, Range: beyond normal range the attack roll has Disadvantage, beyond long range it can't be made); a ranged weapon attacks with Dexterity (SRD 5.2.1 Playing the Game, Attack Rolls). No range: a melee weapon. Ammunition is not counted (an Emberdeep simplification; the SRD lets you recover half after a fight). Thrown, Versatile and mastery properties are not played yet.",
+  "_weapons_note": "SRD 5.2.1 Equipment, Weapons. finesse: attack and damage use the higher of Strength and Dexterity (the SRD lets you choose). range: [normal, long] in feet for a ranged weapon (SRD 5.2.1 Equipment, Weapon properties, Range: beyond normal range the attack roll has Disadvantage, beyond long range it can't be made); a ranged weapon attacks with Dexterity (SRD 5.2.1 Playing the Game, Attack Rolls). No range: a melee weapon. Ammunition is not counted (an Emberdeep simplification; the SRD lets you recover half after a fight). damage_type: the weapon's damage type (SRD 5.2.1 Equipment, Weapons table: Dagger, Shortsword, Shortbow, Longbow Piercing; Greatsword, Scimitar Slashing; Mace Bludgeoning), which resistance, vulnerability and immunity read (docs/DATA.md, Damage types). Thrown, Versatile and mastery properties are not played yet.",
   "weapons": {
-    "dagger": {"name": "dagger", "damage": "1d4", "finesse": true},
-    "greatsword": {"name": "greatsword", "damage": "2d6", "finesse": false},
-    "longbow": {"name": "longbow", "damage": "1d8", "finesse": false, "range": [150, 600], "_srd": "SRD 5.2.1 Equipment, Weapons: Longbow, 1d8 Piercing, Ammunition (Range 150/600; Arrow), Heavy, Two-Handed"},
-    "mace": {"name": "mace", "damage": "1d6", "finesse": false},
-    "scimitar": {"name": "scimitar", "damage": "1d6", "finesse": true, "_srd": "SRD 5.2.1 Equipment, Weapons: Scimitar, 1d6 Slashing, Finesse, Light"},
-    "shortsword": {"name": "shortsword", "damage": "1d6", "finesse": true},
-    "shortbow": {"name": "shortbow", "damage": "1d6", "finesse": false, "range": [80, 320], "_srd": "SRD 5.2.1 Equipment, Weapons: Shortbow, 1d6 Piercing, Ammunition (Range 80/320; Arrow), Two-Handed"}
+    "dagger": {"name": "dagger", "damage": "1d4", "damage_type": "piercing", "finesse": true},
+    "greatsword": {"name": "greatsword", "damage": "2d6", "damage_type": "slashing", "finesse": false},
+    "longbow": {"name": "longbow", "damage": "1d8", "damage_type": "piercing", "finesse": false, "range": [150, 600], "_srd": "SRD 5.2.1 Equipment, Weapons: Longbow, 1d8 Piercing, Ammunition (Range 150/600; Arrow), Heavy, Two-Handed"},
+    "mace": {"name": "mace", "damage": "1d6", "damage_type": "bludgeoning", "finesse": false},
+    "scimitar": {"name": "scimitar", "damage": "1d6", "damage_type": "slashing", "finesse": true, "_srd": "SRD 5.2.1 Equipment, Weapons: Scimitar, 1d6 Slashing, Finesse, Light"},
+    "shortsword": {"name": "shortsword", "damage": "1d6", "damage_type": "piercing", "finesse": true},
+    "shortbow": {"name": "shortbow", "damage": "1d6", "damage_type": "piercing", "finesse": false, "range": [80, 320], "_srd": "SRD 5.2.1 Equipment, Weapons: Shortbow, 1d6 Piercing, Ammunition (Range 80/320; Arrow), Two-Handed"}
   },
   "_armor_note": "SRD 5.2.1 Equipment, Armor. AC = base + Dexterity modifier, at most dex_max (-1: no limit, 0: Dexterity doesn't count). Wearing none: unarmored_ac + Dexterity modifier. shield_ac: what a Shield adds.",
   "shield_ac": 2,

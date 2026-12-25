@@ -118,6 +118,18 @@ static func event_samples() -> Array:
 	add.call("Checks and story", "An item picked up (pickup)", {"type": "pickup", "actor": "@hero", "item": "a potion of healing", "pos": "@h"})
 	add.call("Checks and story", "A secret comes to light (secret_revealed)", {"type": "secret_revealed", "actor": "@hero", "index": 0, "text": "The mill wheel turns at night.", "known": 1, "of": 6})
 	add.call("Checks and story", "The GM remembers (remembered)", {"type": "remembered", "actor": "@hero", "kind": "npc", "name": "Old Wenna"})
+	# conditions and damage types (0.8.0 T1)
+	add.call("Conditions", "Knocked Prone (condition_on)", {"type": "condition_on", "actor": "@hero", "condition": "prone", "source": "@foe", "until": "permanent"})
+	add.call("Conditions", "Poisoned until its next turn (condition_on)", {"type": "condition_on", "actor": "@hero", "condition": "poisoned", "source": "@foe", "until": "turn_start"})
+	add.call("Conditions", "Paralyzed (condition_on)", {"type": "condition_on", "actor": "@foe", "condition": "paralyzed", "source": "@hero", "until": "turn_end"})
+	add.call("Conditions", "Gets up (condition_off)", {"type": "condition_off", "actor": "@hero", "condition": "prone", "source": "", "stood": true})
+	add.call("Conditions", "A condition ends (condition_off)", {"type": "condition_off", "actor": "@foe", "condition": "paralyzed", "source": "@hero"})
+	add.call("Conditions", "Shakes it off (condition_save, success)", {"type": "condition_save", "actor": "@hero", "condition": "poisoned", "ability": "con", "dc": 11, "natural": 15, "modifier": 3, "total": 18, "success": true})
+	add.call("Conditions", "Still held (condition_save, auto_fail)", {"type": "condition_save", "actor": "@foe", "condition": "restrained", "ability": "dex", "dc": 12, "natural": 0, "modifier": 2, "total": 0, "success": false, "auto_fail": "Paralyzed"})
+	add.call("Conditions", "Immune (condition_immune)", {"type": "condition_immune", "actor": "@foe", "condition": "poisoned", "source": "@hero"})
+	add.call("Conditions", "A resisted blow (attack, adjust)", {"type": "attack", "attacker": "@hero", "target": "@foe", "hit": true, "crit": false, "damage": 3, "natural": 14, "bonus": 5, "total": 19, "ac": 12, "adjust": "resisted", "damage_type": "fire", "sneak_attack": 0})
+	add.call("Conditions", "A vulnerable foe: a mace on bone (attack, adjust)", {"type": "attack", "attacker": "@hero", "target": "@foe", "hit": true, "crit": false, "damage": 12, "natural": 16, "bonus": 4, "total": 20, "ac": 14, "adjust": "vulnerable", "damage_type": "bludgeoning", "sneak_attack": 0})
+	add.call("Conditions", "Hurt while down (death_save, damage)", {"type": "death_save", "actor": "@hero", "natural": 0, "success": false, "damage": true})
 	add.call("Checks and story", "The threat clock, a portent (threat)", {"type": "threat", "clock": 2, "of": 6, "why": "doors", "portent": 0, "text": "Somewhere below, a bell rings once."})
 	return out
 

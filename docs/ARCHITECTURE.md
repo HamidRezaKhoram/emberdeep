@@ -119,14 +119,10 @@ from its stat block), `damage_type` and its `ranged.damage_type`.
 
 ### How to add ...
 
-- **A condition** (T1, `scripts/core/conditions.gd`): keep the hero's or creature's conditions in
-  its dictionary (`conditions: [{id, until, source}]`, a save-format bump), with each condition's
-  effects as data flags in `data/rules/conditions.json`. One `d20` provider turns the flags into
-  reasons (Poisoned: `disadvantage` on its attacks and checks; Restrained: `advantage` on attacks
-  against it, `disadvantage` on its Dexterity saves; Paralyzed: `auto_fail` on Strength and
-  Dexterity saves, `auto_crit` for an attacker within 5 ft), a `turn_start` provider does Speed 0
-  and `skip` for Incapacitated, and `turn_end` / `combat_end` providers end durations. Then add
-  `Conditions.install()` to `Hooks.install()` (its own line).
+- **A condition** (done in T1: [Conditions](#conditions) below): a new entry in
+  `data/rules/conditions.json` made of the effect flags the engine knows ([DATA.md](DATA.md#conditions));
+  a new kind of effect is a flag in `GameData.ConditionSpec.KNOWN` and its few lines in
+  `Conditions` (a `d20` reason, a turn rule).
 - **A creature trait** (T3, `scripts/core/traits.gd`, `traits` in `monsters.json`): Pack Tactics
   is a `d20` provider (`advantage` when an ally of the attacker stands within 5 ft of the target);
   the Goblin's extra damage an `attack_hit` provider (`ctx.mode > 0`); Undead Fortitude a
@@ -142,6 +138,63 @@ from its stat block), `damage_type` and its `ranged.damage_type`.
   save `Resolve.saving_throw`; its damage `adjust_damage` + `take_damage`; concentration a
   `damaged` provider (Constitution save DC 10 or half the damage, at most 30).
 
+### Conditions
+
+`Conditions` (`scripts/core/conditions.gd`, 0.8.0 T1) is the engine every later track uses
+(spells, creature traits, Turn Undead, Shove). Its data is `data/rules/conditions.json`
+([DATA.md](DATA.md#conditions)); it plugs into `d20`, `turn_start`, `turn_end` and `combat_end`
+(`Conditions.install()`, one line in `Hooks.install()`).
+
+```gdscript
+# The agreed API (other tracks code against it)
+Conditions.apply(gs, creature, id, source := {}, duration := {}) -> bool
+Conditions.remove(gs, creature, id, source_id := "") -> void
+Conditions.has(creature, id) -> bool         # also through another: Paralyzed is Incapacitated
+Conditions.active(creature) -> Array         # copies of its own entries: [{id, source: {id, name}, duration}]
+Conditions.install()                         # its hook providers; Hooks.install() calls it
+# duration: {until: "turn_end" | "turn_start" | "save_end" | "rounds" | "concentration" | "permanent",
+#            rounds?, save?: {ability, dc}, owner?: actor id, this_turn?: bool}
+# more
+Conditions.entry(id, source, duration, creature := {}) -> Dictionary   # the stored shape, checked
+Conditions.remove_from_source(gs, source_id, until := "")   # a spell ends: until "concentration"
+Conditions.source_gone(gs, id)               # GameState calls it when a creature or hero leaves
+Conditions.watch(id, fn: Callable(gs, creature, condition_id, on: bool), order := 100)   Conditions.unwatch(id)
+Conditions.effective(creature) -> {id: entry}   Conditions.flag(creature, flag) -> bool   Conditions.why(creature, flag) -> String
+Conditions.speed_zero(c)  Conditions.speed(c)  Conditions.can_act(c)  Conditions.can_react(c)  Conditions.sees(watcher, target)
+Conditions.before_move(gs, c, to) -> bool    Conditions.may_step(gs, c, to) -> bool    Conditions.steps_for_turn(c) -> int
+Conditions.stand_up(gs, c)                   Conditions.immunities(c) -> Array
+Conditions.describe(gs, c) -> [{id, name, rule, icon, color, source, until}]   Conditions.duration_text(gs, c, duration) -> String
+Conditions.DYING                             # {id: "dying", name}: the source of a dropped hero's Unconscious
+```
+
+- **The shape.** `creature["conditions"]` is a list of entries `{id, source: {id, name},
+  duration}`, absent when empty (so older snapshots and hashes stay as they were). A condition
+  doesn't stack with itself: each source keeps its own entry and duration, the creature has the
+  condition while one is left; the same source again replaces its entry. `condition_on` /
+  `condition_off` fire only when the creature gains or loses the condition itself.
+- **Owners.** `turn_end` / `turn_start` count the owner's turns (the creature itself unless
+  `owner` is given: the Giant Centipede's poison is `{until: "turn_start", owner: <centipede>}`);
+  "until the end of its next turn" given on the owner's own turn skips this turn's end (`wait`;
+  `this_turn: true` for "the current turn"). `rounds` count down at the start of the owner's turns
+  (the source creature, else the creature itself). Any duration with a `save` rolls it at the end
+  of each of the creature's turns (`Resolve.saving_throw` with `against`, so Dwarven Resilience and
+  Brave apply): Hold Person is `{until: "concentration", save: {ability: "wis", dc: 13}}`.
+- **What the engine does with the flags**: the `d20` provider adds the reasons ("Prone target",
+  "Poisoned"), `auto_fail` and `auto_crit` (pure: the odds on screen and the bots ask it too);
+  `turn_start` ends durations, skips an Incapacitated creature's turn (`skip`), takes a hero's
+  movement under Speed 0 and stands a Prone creature up for half its Speed (`stood_up` on a
+  creature for that turn, read by `steps_for_turn()`); `turn_end` ends durations and rolls the saves
+  (`condition_save`); `combat_end` ends turn-based durations. `GameState` asks it in a few lines:
+  `before_move()` in the hero's move, `steps_for_turn()` and `may_step()` in a creature's walk,
+  `can_react()` and `sees()` for Opportunity Attacks (and `Resolve.uncanny_dodge`), `speed()` for
+  Dash, Incapacitated and Blinded foes in `foe_within_5ft()`, `source_gone()` when a creature or
+  hero leaves; `Resolve.take_damage` makes a hero at 0 HP Unconscious (source `DYING`) and
+  `GameState._revive` ends it.
+- **Watchers** hear every gain and loss, also through another (Paralyzed brings Incapacitated):
+  Spellcasting watches `incapacitated` to end Concentration (`breaks_concentration`).
+- **Pure helpers** (`has`, `effective`, `flag`, `sees`, `speed`, `describe`) read only the creature
+  and `GameData`; the view uses them (`StatusIcons`, the turn bar, the tooltip, the sheet).
+
 ### Proof of no change
 
 `tests/replay_fixtures/` holds 22 bot games recorded on 0.7.0 before the move (parties of 2-6,
@@ -156,6 +209,8 @@ meant to change games records them again, on purpose.
 | `game/scripts/core/game_state.gd` | Autoload `GameState`. Heroes, monsters, items, modes, initiative, log. Intent handling, turn order, creature turns (where they go), room population, GM action validation, snapshots. How an attack, save, damage, healing or a turn's start resolves is `Resolve`'s. |
 | `game/scripts/core/resolve.gd` | `Resolve`: how the rules resolve, called by `GameState` with itself as `gs`: d20 Tests through one modifier pipeline, attacks, saving throws, damage with a type (resistance, vulnerability, immunity), healing, turn start and end, death saves, traps. See [Resolution and hooks](#resolution-and-hooks). |
 | `game/scripts/core/hooks.gd` | `Hooks`: the rules' extension points (`POINTS`), where conditions, spells, creature traits and class features plug in; one `install()` line per rules module. |
+| `game/scripts/core/conditions.gd` | `Conditions`: the conditions engine (data in `data/rules/conditions.json`): apply, remove, durations, the `d20` reasons, turns skipped, Speed 0, standing up; the API in [Conditions](#conditions). |
+| `game/scripts/ui/status_icons.gd` | `StatusIcons`: a condition's icon (`art/ui/status/<icon>.png`, or a stand-in drawn in code) and its words, for the turn bar, tooltips and the sheet. |
 | `game/scripts/core/odds.gd` | `Odds`: the odds on screen (hover, targeting, the sheet), from the same pipeline as the rolls (`Resolve.attack_test`, `save_test`, preview on). |
 | `game/scripts/core/game_data.gd` | `GameData`: loads and validates every file in `game/data/` into typed rules (balance, dungeon, classes, monsters, items); data fingerprint. See [DATA.md](DATA.md). |
 | `game/scripts/core/dice.gd` | `Dice`: seeded roller, `NdM+K` parser, d20 with advantage. |
@@ -213,6 +268,11 @@ Monster: `{id, key, name, pos, hp, max_hp, ac, attack_bonus, damage, speed, dex,
 
 Both may carry what `Resolve` reads ([Resolution and hooks](#resolution-and-hooks)): `resistances`,
 `vulnerabilities`, `immunities`, `damage_type`; a hero `save_proficiencies`, a creature `saves`.
+Since 0.8.0 T1 every hero carries `save_proficiencies` and `damage_type` (and `resistances` when
+its species gives some: `Character.defenses()`); a creature reads its own from its kind
+(`Resolve.defense()`: `monsters.json` `defenses`), and its `ranged` carries `damage_type`. Either
+may carry `conditions` ([Conditions](#conditions)); a creature that stood up this turn carries
+`stood_up` until its turn ends.
 
 ## Scaling rules
 
