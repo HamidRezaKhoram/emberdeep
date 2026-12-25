@@ -68,6 +68,8 @@ func run(text: String) -> bool:
 			Net.send_intent({"type": "debug", "op": "heal", "actor": actor})
 		"clear":
 			Net.send_intent({"type": "debug", "op": "clear", "actor": actor})
+		"doors":
+			Net.send_intent({"type": "debug", "op": "doors", "actor": actor})
 		"slowmo":
 			var pr: Presenter = map_view.presenter
 			pr.time_scale = 0.25 if pr.time_scale == 1.0 else 1.0
@@ -83,7 +85,7 @@ func run(text: String) -> bool:
 			var full := GameState.state_hash() if GameState.dice != null else "(host only)"
 			GameState.add_log("system", "[debug] state hash %s, view hash %s" % [full, GameState.view_hash()])
 		_:
-			GameState.add_log("system", "[debug] commands: /spawn <monster> [count], /heal, /clear, /slowmo, /reload, /hash. Keys: F1 overlay, F2 spawn, F3 heal, F4 clear, F7 slow motion, F8 reload")
+			GameState.add_log("system", "[debug] commands: /spawn <monster> [count], /heal, /clear, /doors, /slowmo, /reload, /hash. Keys: F1 overlay, F2 spawn, F3 heal, F4 clear, F7 slow motion, F8 reload")
 	return true
 
 

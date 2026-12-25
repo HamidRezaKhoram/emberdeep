@@ -1221,6 +1221,13 @@ func _bot_play(steps: int) -> void:
 			_smoke_press(KEY_F)
 			await get_tree().create_timer(0.03).timeout
 			continue
+		if _smoke_wants_door_key():
+			_smoke_press(KEY_E)   # search the room, or take the stairs (the host presses twice: confirm)
+			await get_tree().create_timer(0.03).timeout
+			if _smoke_on_stairs() and Net.is_authority():
+				_smoke_press(KEY_E)
+				await get_tree().create_timer(0.03).timeout
+			continue
 		var d := _smoke_next_step()
 		_smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
 		await get_tree().create_timer(0.03).timeout
@@ -1448,11 +1455,19 @@ func _run_smoke() -> void:
 			if GameState.players.has(drinker) and GameState.potion_count(GameState.players[drinker]) < before:
 				potions_used += 1
 			continue
+		if _smoke_wants_door_key():
+			_smoke_press(KEY_E)   # search the room, or take the stairs (pressed twice: lead everyone down)
+			await get_tree().process_frame
+			if _smoke_on_stairs():
+				_smoke_press(KEY_E)
+				await get_tree().process_frame
+			await get_tree().process_frame
+			continue
 		var d := _smoke_next_step()
 		_smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
 		await get_tree().process_frame
 		await get_tree().process_frame
-	print("SMOKE potions_used=%d shots=%d second_winds=%d" % [potions_used, shots, second_winds])
+	print("SMOKE potions_used=%d shots=%d second_winds=%d searches=%d level=%d" % [potions_used, shots, second_winds, _bot_searched.size(), GameState.dungeon_level + 1])
 	await get_tree().create_timer(0.5).timeout
 	get_viewport().get_texture().get_image().save_png(shot)
 	if record != "":
@@ -1502,6 +1517,35 @@ func _smoke_wants_shot() -> bool:
 	return false
 
 
+## The bots press E (search) once per hero and room past the entrance, out of a fight;
+## the host's bot also presses it on the stairs once SMOKE_DESCEND_AFTER rooms are open.
+const SMOKE_DESCEND_AFTER := 5
+var _bot_searched := {}   # "level:room:hero" -> true: searched (a client can't see the host's list)
+
+
+func _smoke_wants_door_key() -> bool:
+	var id := _acting_id()
+	if GameState.mode != "explore" or not GameState.players.has(id) or int(GameState.players[id]["hp"]) <= 0:
+		return false
+	if _smoke_on_stairs():
+		return Net.is_authority() and GameState.dungeon.rooms.size() > SMOKE_DESCEND_AFTER
+	var rid := GameState.dungeon.room_at(GameState.players[id]["pos"])
+	var key := "%d:%d:%s" % [GameState.dungeon_level, rid, id]
+	if rid <= 0 or _bot_searched.has(key):
+		return false
+	_bot_searched[key] = true
+	return true
+
+
+func _smoke_heads_down() -> bool:
+	return Net.is_authority() and GameState.dungeon.stairs != DungeonGenerator.NO_STAIRS and GameState.dungeon.rooms.size() > SMOKE_DESCEND_AFTER
+
+
+func _smoke_on_stairs() -> bool:
+	var id := _acting_id()
+	return GameState.players.has(id) and GameState.dungeon.stairs != DungeonGenerator.NO_STAIRS and GameState.players[id]["pos"] == GameState.dungeon.stairs
+
+
 ## A hurt Fighter on its turn, below half HP, with a Second Wind and a bonus action left.
 func _smoke_wants_second_wind() -> bool:
 	var id := _acting_id()
@@ -1513,7 +1557,7 @@ func _smoke_wants_second_wind() -> bool:
 
 ## First step of a shortest path to a goal (a foe to hit in combat, else an unexplored
 ## door), or ZERO for "end turn".
-func _smoke_next_step() -> Vector2i:
+func _smoke_next_step(stairs_ok: bool = true) -> Vector2i:
 	var id := _acting_id()
 	if not GameState.players.has(id):
 		return Vector2i.ZERO
@@ -1538,6 +1582,8 @@ func _smoke_next_step() -> Vector2i:
 			for d in DungeonGenerator.DIRS:
 				if not GameState.monster_at(p + d).is_empty():
 					goal = true
+		elif stairs_ok and _smoke_heads_down():
+			goal = p == GameState.dungeon.stairs   # the host's bot heads for the stairs
 		else:
 			goal = DungeonGenerator.is_closed_door(GameState.dungeon.get_tile(p))
 		if goal and p != start:
@@ -1552,4 +1598,5 @@ func _smoke_next_step() -> Vector2i:
 				continue
 			first[q] = d if p == start else first[p]
 			queue.append(q)
-	return Vector2i.ZERO
+	# no way to the stairs: the doors, then
+	return _smoke_next_step(false) if stairs_ok and not combat and _smoke_heads_down() else Vector2i.ZERO

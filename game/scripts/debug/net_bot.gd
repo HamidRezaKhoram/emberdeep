@@ -32,6 +32,8 @@ static func spam_intents(me: int, step: int) -> Array:
 		out.append({"type": "use_item", "actor": id, "target": mine})
 		out.append({"type": "second_wind", "actor": id})
 		out.append({"type": "disengage", "actor": id})
+		out.append({"type": "search", "actor": id})
+		out.append({"type": "descend", "actor": id, "confirm": true})
 		for mid in GameState.monsters.keys().slice(0, 2):
 			out.append({"type": "ranged", "actor": id, "target": mid})
 		if step % 5 == 0:
@@ -53,6 +55,8 @@ static func spam_intents(me: int, step: int) -> Array:
 		out.append({"type": "debug", "op": "heal", "actor": mine})
 		out.append({"type": "debug", "op": "spawn", "key": "goblin", "count": 6, "actor": mine})
 		out.append({"type": "debug", "op": "clear", "actor": mine})
+		out.append({"type": "debug", "op": "doors", "actor": mine})
+		out.append({"type": "descend", "actor": mine, "confirm": "yes please"})   # off the stairs: nothing
 		if GameState.mode == "combat" and GameState.current_actor() != mine:
 			out.append({"type": "move", "actor": mine, "dir": d})
 			out.append({"type": "end_turn", "actor": mine})
@@ -77,7 +81,7 @@ static func may_change(sender: int, intent: Dictionary) -> bool:
 	var kind := str(intent.get("type", ""))
 	if kind == "debug":
 		return sender == 1 and GameState.debug_enabled
-	if not kind in ["move", "end_turn", "use_item", "say", "ranged", "second_wind", "disengage"]:
+	if not kind in ["move", "end_turn", "use_item", "say", "ranged", "second_wind", "disengage", "search", "descend"]:
 		return false
 	if kind == "say":
 		return true

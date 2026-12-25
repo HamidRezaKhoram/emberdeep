@@ -261,7 +261,7 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 		"search":
 			_intent_search(hero)
 		"descend":
-			_intent_descend(hero, sender, bool(intent.get("confirm", false)))
+			_intent_descend(hero, sender, intent.get("confirm", false) is bool and intent["confirm"])
 		"debug":
 			if debug_enabled and sender == 1:
 				_intent_debug(hero, intent)
@@ -564,6 +564,26 @@ func _intent_debug(hero: Dictionary, intent: Dictionary) -> void:
 				n += 1
 			add_log("system", "[debug] removed %d awake monsters" % n)
 			_check_combat_over()
+		"doors":
+			# Every door look at once, for screenshots: the doors of the hero's room become
+			# locked, trapped (found) and secret (found), and stairs appear in the room if the
+			# level has none. Debug only: such a map no longer rebuilds, so a save made after
+			# this won't load.
+			var rid := dungeon.room_at(hero["pos"])
+			if rid < 0:
+				add_log("system", "[debug] stand in a room for /doors")
+				return
+			var looks := [{"lock": true}, {"trap": "poisoned_darts", "trap_found": true}, {"secret": true, "found": true}]
+			var doors := _room_doors(rid, true)
+			for i in mini(doors.size(), looks.size()):
+				dungeon.set_door(doors[i], looks[i])
+			if dungeon.stairs == DungeonGenerator.NO_STAIRS:
+				var c: Vector2i = dungeon.rooms[rid]["center"] + Vector2i(1, 1)
+				dungeon.tiles[c] = DungeonGenerator.Tile.STAIRS_DOWN
+				dungeon._changed[c] = true
+				dungeon.stairs = c
+			map_version += 1
+			add_log("system", "[debug] %d doors dressed; stairs at %s" % [mini(doors.size(), looks.size()), str(dungeon.stairs)])
 
 
 # --- saves, replays and state hashing ------------------------------------------------
