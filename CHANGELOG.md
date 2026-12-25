@@ -11,7 +11,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - A Settings screen: who tells the story, with what leaves your computer for each game master;
   Claude model and effort; local model URL and name; where your API key comes from (a saved key is
   never shown, and can be forgotten); master, music, effects and ambience volumes; text and HUD
-  size; reduce motion; first-run hints; held-move repeat; the key bindings; the network port. Changes apply at once.
+  size; reduce motion; first-run hints; held-move repeat; the key bindings; the network port.
+  Changes apply at once.
 - An in-game menu on Esc (controller: Back): Resume, Settings, Leave game. A host is asked before
   closing the table for everyone; a local game is asked before losing what wasn't quick-saved.
 - First-run hints for moving, attacking by walking into a foe, ending a turn, drinking a potion,
@@ -22,8 +23,9 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - Light and remembered tiles: what the heroes see now is lit, with a flickering warm torch on each
   hero and a soft falloff; explored places out of sight are drawn dim and cold; the unexplored dark
   is black. Creatures that are awake and out of sight are no longer drawn.
-- A dice roller: a d20 in the corner tumbles and lands on every roll (attacks, death saves, checks,
-  heals), gold on a natural 20, cracked red on a 1, with the die not kept on advantage.
+- A dice roller: a d20 in the map's bottom-left corner (above a first-run hint when one shows)
+  tumbles and lands on every roll (attacks, death saves, checks, heals), gold on a natural 20,
+  cracked red on a 1, with the die not kept on advantage.
 - The GM's narration is typed out; any key shows it at once.
 - Feedback for every hit, miss, crit, heal, door and turn: knock-backs and sidesteps, impact and
   burst rings, a green heal flash, the room's name over a door you open, a pulse on your turn.
@@ -48,20 +50,22 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   falling back to the current files.
 - Short rests (SRD 5.2.1): Z (LB) out of a fight, with no creature near and no ally dying; every
   hurt hero spends Hit Point Dice (die + Constitution modifier, at least 1 each). A level-1 hero
-  has one; they come back with a new delve. The GM is told (`short_rest` event).
+  has one; they come back with a new delve. The GM is told (`short_rest` event); the offline
+  storyteller has a rest line in every world (`offline.short_rest`).
 - `scripts/playtest.sh`: bots play seeded games for parties of 2-4 and every class mix and print
   a balance table (rooms reached, rounds per fight, damage, potions, rests, wipes by depth, causes
   of death). `docs/TESTING.md`.
 
 ### Changed
-- The HUD: party rows with HP bars, Hit Point Dice left and potions by the world's name, the party block scrolls instead of pushing the log off the
-  screen, a fallen hero is dimmed; nothing overlaps at any window size or UI scale (tested).
+- The HUD: party rows with HP bars, Hit Point Dice left and potions by the world's name; the
+  hosting line stays in view and the party block scrolls instead of pushing the log off the
+  screen; a fallen hero is dimmed; nothing overlaps at any window size or UI scale (tested).
 - Every screen is usable with a keyboard or controller alone, with a visible focus ring; Esc / B goes back.
 - The space around the map is dark instead of grey.
 - The GM prompt follows the design notes: folk-tale tone (cozy, old, mystic, fun, grim at
   times), checks only when both outcomes are interesting, failure moves the story, one sight +
   one other sense + one hook per room, heroes' names, creatures with wants, a breath after fights.
-- Settings data: the brute creatures' flavor moved from the removed `orc` key to `ogre`
+- World data (`game/data/settings/`): the brute creatures' flavor moved from the removed `orc` key to `ogre`
   (Spindlefell: `bugbear_warrior`); creature names lost their leading "the".
 - Every world now names all 23 creatures (a Stirge is a thimble-midge in the Hollow Hill and a
   lamp-gnat in Spindlefell), each with a look, a want and a voice; Spindlefell's wishlist drops
