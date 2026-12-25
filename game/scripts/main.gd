@@ -28,6 +28,7 @@ var controlled_id := ""
 var repeater: MoveRepeater
 var audio: AudioDirector
 var debug: DebugTools   # debug builds only
+var perf: PerfOverlay   # F1 (debug builds) and Settings > Display > Show FPS (every build)
 var dev_mode: Node      # DevMode, debug builds only
 var ui_scale := 1.0
 var save_choices := true   # off for command-line sessions, so test runs don't overwrite settings
@@ -121,6 +122,11 @@ func _ready() -> void:
 	spells.setup(hud, map_view, _acting_id, func(intent: Dictionary): Net.send_intent(intent))
 	spells.note_action = _note_action
 	spells.aim_target = aim_target
+	perf = PerfOverlay.new()   # the compact readout keeps clear of the HUD and the dice
+	perf.hud = hud
+	perf.dice = dice_roller
+	add_child(perf)
+	perf.apply_settings(cfg)
 	_apply_ui_scale()
 	GameState.log_added.connect(_on_log)
 	GameState.changed.connect(_on_state_changed)
@@ -134,6 +140,7 @@ func _ready() -> void:
 		debug = DebugTools.new()
 		debug.map_view = map_view
 		debug.acting_id = _acting_id
+		debug.perf = perf
 		debug.reload_assets = func():
 			map_view.reload_art()
 			audio.reload_sounds()
@@ -374,6 +381,8 @@ func _on_setting_changed(section: String, key: String) -> void:
 				fight.apply_settings(cfg)
 			elif key == "reduce_motion":
 				_apply_reduce_motion()
+			elif key == "show_fps":
+				perf.apply_settings(cfg)
 			elif key == "colours":
 				Palette.apply(cfg)
 				map_view.queue_redraw()
@@ -622,6 +631,8 @@ func _apply_ui_scale() -> void:
 	map_view.hud_width = roundi(hud.side_width)
 	if dice_roller:
 		dice_roller.set_ui_scale(ui_scale)
+	if perf:
+		perf.set_ui_scale(ui_scale)
 
 
 ## Reduce motion (settings: ui.reduce_motion), live: the map (shake, nudges, torch

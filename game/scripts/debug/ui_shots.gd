@@ -20,6 +20,10 @@ extends RefCounted
 ##   0.8.0 T4 (scripts/debug/spell_shots.gd): spellbar, radial, aoe-cone, aoe-allies, aoe-line,
 ##   cast-creature, cover, conditions, examine, examine-hero, sheet-spells, long-rest
 ##   (`--ui-shots-only=spells`: just these)
+##   0.8.1 T1 (the performance overlay, perf_shots()): perf-compact (Show FPS's corner readout
+##   over the game), perf-full (F1's full step), perf-net (the full step while hosting, with two
+##   headless bot friends started for it; if they can't join in 30 s, a faked net section,
+##   and the line says so)
 
 
 static func run(main: Node, dir: String, scale: float) -> void:
@@ -140,6 +144,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	await FightShots.run(main, shot)   # turnbar, odds-melee, odds-ranged, dice-sum, bloodied, confirm (T3)
 	await condition_shots(main, shot)   # conditions-live, sheet-conditions (0.8.0 T1)
 	await SpellShots.run(main, shot)   # spellbar, radial, aoe-cone, aoe-allies, aoe-line, cast-creature, cover, conditions, examine, examine-hero (0.8.0 T4)
+	await perf_shots(main, shot)   # perf-compact, perf-full (0.8.1 T1)
 	main._open_pause()
 	await shot.call("pause")
 	main.pause_menu._on_leave()
@@ -158,8 +163,74 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		main._open_pause()
 		main.pause_menu._on_leave()
 		await shot.call("hosting-leave")
+		main.pause_menu._cancel_confirm()
+		main._close_pause()
+		await perf_net_shot(main, shot)   # perf-net (0.8.1 T1)
 		main._leave_game()
 	tree.quit(0)
+
+
+## 0.8.1 T1: the performance overlay's compact readout (Show FPS) and its full step (F1),
+## over the game as it is; then back to the step the settings say.
+static func perf_shots(main: Node, shot: Callable) -> void:
+	var perf: PerfOverlay = main.perf
+	if perf == null:
+		return
+	perf.set_mode(PerfOverlay.COMPACT)
+	await shot.call("perf-compact")
+	if perf.set_mode(PerfOverlay.FULL):
+		await shot.call("perf-full")
+	perf.apply_settings(main.cfg)
+
+
+## perf-net: the full overlay while hosting, with two headless bot friends joined for it
+## (this Godot, this project, `--join` on the hosting port); they are stopped after the shot.
+## If they aren't in within 30 s the Network section is filled with made-up numbers
+## (FakeNet) and the line says so.
+static func perf_net_shot(main: Node, shot: Callable) -> void:
+	var perf: PerfOverlay = main.perf
+	if perf == null or not perf.allow_full:
+		return
+	var tree: SceneTree = main.get_tree()
+	var port := Settings.net_port(main.cfg) if main.port_override == 0 else int(main.port_override)
+	var pids: Array = []
+	for name in ["Ann", "Bob"]:
+		var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--", "--join=127.0.0.1:%d" % port, "--name=%s" % name, "--bot=60"]
+		var pid := OS.create_process(OS.get_executable_path(), PackedStringArray(args))
+		if pid > 0:
+			pids.append(pid)
+	var until := Time.get_ticks_msec() + 30000
+	while Net.accepted_peers().size() < 2 and Time.get_ticks_msec() < until:
+		await tree.create_timer(0.25).timeout
+	var joined := Net.accepted_peers().size()
+	var real_counters: Object = perf.counters
+	if joined < 2:
+		perf.counters = FakeNet.new(real_counters)
+	else:
+		await tree.create_timer(3.0).timeout   # the friends move: intents and snapshots flow
+	perf.set_mode(PerfOverlay.FULL)
+	await shot.call("perf-net")
+	print("PERFNET friends=%d%s" % [joined, "" if joined >= 2 else " faked=net (the bot friends did not join)"])
+	perf.counters = real_counters
+	perf.apply_settings(main.cfg)
+	for pid in pids:
+		OS.kill(pid)
+
+
+## The real counters with a made-up net section (perf-net when no friends could join).
+class FakeNet extends RefCounted:
+	var real: Object
+	func _init(r: Object) -> void:
+		real = r
+	func compact() -> Dictionary:
+		return real.call("compact")
+	func snapshot() -> Dictionary:
+		var s: Dictionary = real.call("snapshot")
+		s["net"] = {"role": "host", "protocol": Net.PROTOCOL, "bytes_in_total": 182000, "bytes_out_total": 951000,
+			"snapshot_last_bytes": 3120, "snapshot_avg_bytes": 2980, "intents_in_s": 2.5, "intents_out_s": 0.0,
+			"peers": [{"id": 1938221, "bytes_in_s": 610.0, "bytes_out_s": 3900.0, "rtt_ms": 2.0, "loss_pct": 0.0},
+				{"id": 77120034, "bytes_in_s": 540.0, "bytes_out_s": 3900.0, "rtt_ms": 3.0, "loss_pct": 0.0}]}
+		return s
 
 
 ## Moves the pointer over map square p, as a real mouse would.

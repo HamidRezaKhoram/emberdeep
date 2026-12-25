@@ -278,12 +278,21 @@ func _ready() -> void:
 	GameState.game_event.disconnect(mv.presenter.push)
 	mv.free()
 
+	# 0.8.1 T1: the performance overlay's own work a frame, full and compact (tests/test_perf.gd)
+	var po := PerfTests.overlay_cost(self)
+	report("perf_overlay_ms.full", po["full"], "the full overlay: text 4 times a second, the graph, a busy HUD")
+	report("perf_overlay_ms.compact", po["compact"], "the compact readout (Show FPS): text 4 times a second, its place every frame")
+
 	print("\nbench: %d over budget" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
 
+## `key` may name a budget inside another ("perf_overlay_ms.full").
 func report(key: String, value: float, note: String) -> void:
-	var budget := float(budgets[key])
+	var b: Variant = budgets
+	for part in key.split("."):
+		b = b[part]
+	var budget := float(b)
 	var ok := value <= budget
 	if not ok:
 		failures += 1
