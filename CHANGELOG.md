@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-25 - Spells and tricks
+
 0.8.0 "Spells and tricks" (docs/ROADMAP.md): the SRD 5.2.1 rules that make a fight a puzzle,
 in five tracks on one rules pipeline: conditions and damage types (T1), spells (T2), creature
 traits and class features (T3), seeing them on screen (T4) and the storyteller's side (T5).
