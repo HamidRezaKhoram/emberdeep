@@ -106,7 +106,11 @@ Tab (X) switches hero (hot-seat) · I (right stick up) opens the character sheet
 Esc opens the menu (Back on a controller), or leaves the text box (B) · F5 / F9 quick save / load · F12 saves a replay for bug reports.
 Mouse: hover a square to see the path, click to walk there (in a fight, as far as your moves go),
 click a foe to attack or aim, a dying friend to help, your hero for the sheet; right-click stops,
-the wheel zooms.
+the wheel zooms. Hovering a foe shows your chance to hit and its damage, and its chance to hit you.
+In a fight the turn bar over the map shows who acts and who is next; Bloodied foes are cracked.
+A move that gives a foe a free swing asks once (press again to go). Settings: "Follow turns"
+(Display), "Enemy turns" normal / fast / instant and "Ask before a risky move" (Controls); any
+key skips a creature's turn as it plays.
 All rebindable: [docs/INPUT.md](docs/INPUT.md). Saves and replays: [docs/SAVES.md](docs/SAVES.md). Adding art and sound: [docs/ASSETS.md](docs/ASSETS.md).
 Gold squares are unexplored doors. Walk into a locked one to pick or force its lock, and into
 one with a trap you found to make it safe; secret doors hide in the walls until someone spots them.

@@ -15,6 +15,10 @@ input → GameState (rules, instant) ──game_event──► Presenter (timing
   dead monsters fade out. When more than 6 events are waiting, playback speeds up so the screen
   never falls behind (`speed()`, `catching_up()`). When nothing is queued, every token snaps to the
   true state. `began` fires as an event starts playing, `played` as it finishes.
+  Creatures' events (`Presenter.actor_of()`: the mover, attacker or caster is a creature) play at
+  the player's enemy turn speed (`enemy_speed`: normal, fast, instant; `duration_of()`), and
+  `hurry()` (any key or click while one plays) lands the rest of that creature's part at once.
+  `shown_actor` is whoever's events are playing: the turn bar lights it and the camera follows it.
 - **Feedback** (Presenter, drawn by `MapView`): each event the player should notice has a picture
   and a sound (by file name, silent when the file is missing):
 

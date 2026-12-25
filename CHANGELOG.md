@@ -5,6 +5,43 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- A fight you can read at a glance (roadmap 0.7.0, track T3; DESIGN_NOTES B3-B6, B12, B15, B18):
+  - **Turn bar** over the map: every creature in initiative order (foes once seen), the round,
+    the one acting lit ("now", or "you" in hot-seat), the next hero "next", Bloodied, down and
+    dead marked, round tokens for heroes and square ones for foes, an empty status-icon slot per
+    chip (0.8). It follows a creature's turn as it plays back. Hover a chip to light its
+    creature on the map, click it to centre the view there. Fits 12 at every window size and UI
+    scale.
+  - **Odds on screen** from one function, `Rules.hit_chance()` (with `Rules.fail_chance()` for
+    saves), through `Odds` (`scripts/core/odds.gd`): hovering a foe shows your chance to hit, the
+    damage and its range (Sneak Attack's dice when they'd apply), any Advantage or Disadvantage
+    and why, and in a fight its chance to hit you; the targeting banner and tooltip show the same.
+    Checked against 200,000 seeded rolls per case (normal, Advantage, Disadvantage, natural 1 and
+    20, Halfling Luck, Improved Critical): worst difference 0.21 %.
+  - **The dice roller** shows the sum against the target (`14 + 5 = 19 vs AC 15 hit`, a save's
+    `vs DC`) and a "why" line: the bonus's parts (`+3 Str, +2 prof`), Advantage or Disadvantage
+    and their reasons, Halfling Luck, natural 20s and 1s. Attack events carry `bonus`, `total`,
+    `ac` and `why` (docs/EVENTS.md).
+  - **Bloodied** (SRD 5.2.1: half its Hit Points or fewer): a cracked ring on the token, the word
+    in the tooltip and on the turn bar. A hero's row pulses and says "low!" below a third of HP.
+  - **Camera:** a default zoom that fills the map area (2x at 1280x720); in a fight the view eases
+    to whoever acts and back (Settings > Display > "Follow turns"; cuts with reduce motion); the
+    hero sits below the turn bar; a new level cuts instead of flying across the map.
+  - **Enemy turns** normal, fast or instant (Settings > Controls); any key or click skips a
+    creature's turn as it plays.
+  - **Ask before a risky move** (Settings > Controls, on by default): a step or walk that gives a
+    foe a free swing, leaves a dying friend alone, or End turn with moves and the action left asks
+    once; the same key again goes, Esc stays, "Don't ask again" turns it off. Never for the bots.
+  - `--ui-shots` adds `turnbar`, `odds-melee`, `odds-ranged`, `dice-sum`, `bloodied` and `confirm`
+    (a set-piece fight of 12: `scripts/debug/fight_shots.gd`).
+  - Tests (`tests/test_readability.gd`): the 200k-roll check, the odds, the event sums, the turn
+    bar's entries and its fit at 4 sizes x 5 UI scales with the banner, question, hint and dice,
+    no HUD text under 12 px at 1280x800 (9 px at 0.75), fast and instant playback, the
+    risky-move question, the settings, and the real game by keys. Bench: `turn_bar_entries_ms`,
+    `odds_hover_ms`. No rule changed: `scripts/playtest.sh` (seeds 1-20 and 1-25) prints the same
+    table as before.
+
 ## [0.6.0] - 2026-12-25 - Levels, doors, your own hero, mouse play
 
 ### Added

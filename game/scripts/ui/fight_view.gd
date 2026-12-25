@@ -34,6 +34,8 @@ func setup(the_hud: Hud, the_map: Node2D, cfg: ConfigFile, acting_id: Callable) 
 	hud.confirm_never_toggled.connect(func(on: bool):
 		cfg.set_value("controls", "confirm_risky", not on)
 		guard.enabled = not on
+		if on:
+			guard.clear()   # the question goes with it
 		never_changed.emit())
 	apply_settings(cfg)
 
@@ -52,8 +54,10 @@ func apply_settings(cfg: ConfigFile) -> void:
 func refresh() -> void:
 	if GameState.mode != "combat" or GameState.game_over:
 		_seen.clear()
-		hud.turn_bar.show_entries([], 0)
-		map_view.highlight_id = ""
+		if hud.turn_bar.visible:
+			hud.turn_bar.show_entries([], 0)
+		if map_view.highlight_id != "":
+			map_view.highlight_id = ""
 		return
 	var p: Presenter = map_view.presenter
 	var shown := p.shown_actor if p.busy() and GameState.initiative.has(p.shown_actor) else GameState.current_actor()
@@ -99,7 +103,8 @@ func _process(_delta: float) -> void:
 ## Any key, button or click while a creature's turn plays back lands it at once (the press
 ## still does its job: this never marks the event handled).
 func on_input(event: InputEvent) -> void:
-	if (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
+	var click := event is InputEventMouseButton and (event as InputEventMouseButton).button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]
+	if (event is InputEventKey or click or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
 		if map_view.presenter.creatures_playing():
 			map_view.presenter.hurry()
 
