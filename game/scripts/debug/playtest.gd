@@ -750,6 +750,8 @@ func _on_event(ev: Dictionary) -> void:
 			if int(ev.get("slot", 0)) > 0:
 				_stats["spells"] = int(_stats["spells"]) + 1
 				_stats["spell_kinds"][str(ev["spell"])] = int(_stats["spell_kinds"].get(str(ev["spell"]), 0)) + 1
+			if str(ev["spell"]) in ["sleep", "hold_person"] and not _fight.is_empty():
+				_fight["control"] = true   # ROADMAP 0.8.0: Sleep or Hold Person must not make fights trivial
 		"long_rest":
 			_stats["long_rests_broken" if ev.get("interrupted", false) else "long_rests"] = int(_stats["long_rests_broken" if ev.get("interrupted", false) else "long_rests"]) + 1
 		"level_up":
@@ -770,8 +772,8 @@ func _on_event(ev: Dictionary) -> void:
 			_stats["mastery_kinds"][str(ev["mastery"])] = int(_stats["mastery_kinds"].get(str(ev["mastery"]), 0)) + 1
 		"surprised":
 			_stats["surprised"] = int(_stats["surprised"]) + 1
-		"condition":
-			if ev.get("on", false) and GameState.players.has(str(ev["actor"])):
+		"condition_on":   # T1's event; a hero dropping to 0 HP (Unconscious) is counted as a down
+			if GameState.players.has(str(ev["actor"])) and str(ev.get("source", "")) != Conditions.DYING["id"]:
 				_stats["hero_conditions"] = int(_stats["hero_conditions"]) + 1
 		"descend":
 			_stats["dungeon_levels"] = int(_stats["dungeon_levels"]) + 1
@@ -955,6 +957,13 @@ static func table(games: Array, survive_rooms: int = 8) -> String:
 	lines.append("Spells: levelled spells per caster per game %s (median %s; %d of %d caster games at 3 or more), long rests per game %.2f (broken %.2f); most cast: %s" % [
 		"%.1f" % (per_caster.reduce(func(a, x): return a + x, 0.0) / maxf(1.0, per_caster.size())), _median(per_caster),
 		per_caster.filter(func(x): return x >= 3.0).size(), per_caster.size(), choice.call("long_rests"), choice.call("long_rests_broken"), _top(skinds)])
+	var ctl: Array = []
+	var other: Array = []
+	for g in games:
+		for f in g["fights"]:
+			if int(f.get("level", 1)) <= 3:
+				(ctl if f.get("control", false) else other).append(int(f["rounds"]))
+	lines.append("Sleep or Hold Person at party levels 1-3: %d fights, rounds median %s (the others: %d, median %s)" % [ctl.size(), _median(ctl), other.size(), _median(other)])
 	lines.append(levels_table(games, survive_rooms))
 	lines.append(fights_by_level(games))
 	var deeper := games.filter(func(g): return int(g.get("dungeon_levels", 1)) > 1).size()

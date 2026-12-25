@@ -1332,9 +1332,14 @@ func _test_encounter_budget() -> void:
 
 ## Samples many rooms at several depths and party sizes through the real encounter roll:
 ## groups stay within the XP budget, the CR cap and the group limits, grow with the party
-## and with depth, and draw on the whole list. Prints the table in docs/DATA.md.
+## and with depth, and draw on the whole list. Prints the table in docs/DATA.md. The heroes are
+## level 1 at every depth, so min_spend_by_level (0.8.0: level 1 spends at least 0.6 of the
+## budget, which at depth 14 leaves only the strongest kinds) is off here: the variety the
+## depth itself offers is checked; test_levels.gd checks min_spend_by_level.
 func _test_encounter_sampling() -> void:
 	var b := GameData.balance
+	var spend_kept: Array = b.min_spend_by_level.duplicate()
+	b.min_spend_by_level = []
 	var report: Array[String] = ["| depth | difficulty | max CR | party | budget XP | kinds | largest group | mean group XP | mean creatures | breathers |", "|---|---|---|---|---|---|---|---|---|---|"]
 	var bad: Array[String] = []
 	var kinds_at := {}
@@ -1400,6 +1405,7 @@ func _test_encounter_sampling() -> void:
 		return GameData.monsters.values().filter(func(m): return m.cr <= b.max_cr_base + b.max_cr_per_depth * d + 0.0001).size()
 	check(kinds_at[0] == options.call(0) and kinds_at[14] == options.call(14), "every creature within the CR cap turns up for four heroes (%d at depth 0, %d at depth 14)" % [kinds_at[0], kinds_at[14]])
 	check(kinds_at[0] < kinds_at[6] and kinds_at[6] <= kinds_at[14], "deeper rooms draw on more kinds of creature")
+	b.min_spend_by_level = spend_kept
 	for size: int in [1, 4]:
 		var levels: Array = []
 		levels.resize(size)
