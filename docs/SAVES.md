@@ -77,6 +77,15 @@ Replays that start from an old save get the same treatment in `GameState.load_sa
 world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field, levels'
 included (`upgrade_hero_levels()`), `GameState.upgrade_monster()` every creature field, and a state
 without `level` is on the first dungeon level with v1 rooms for the doors it had opened).
+Format 10 (0.8.0 track T3, traits and features) adds `traits_seen` (creature key -> the trait
+ids the party has seen it use this delve: what the examine panel and the GM may name); an older
+save starts with none seen, which is what it had. Its migration is its own step (`9:` in
+`_migrate()`). The other T3 state is optional fields that an older save simply lacks: a hero's
+`style` / `order` choices (a missing one is the class default: Defense, Thaumaturge), the turn's
+`help_*`, `vex`, `sapped`, `slowed`, `cleave_used` marks, a creature's `grappling`, `turned_by`,
+`surprised`, and a hero's `stench_safe`. A save made before conditions stores none, so nothing
+is Prone or Grappled on load. (Tracks T1, T2 and T5 also bump the format in 0.8.0: the integrator
+renumbers the steps so each runs once, in merge order.)
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety

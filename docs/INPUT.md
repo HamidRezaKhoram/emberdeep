@@ -18,6 +18,9 @@ Defaults live in `game/data/input/bindings.json`.
 | `fire` (aim the ranged weapon or cantrip: the targeting mode, below) | F | right trigger (`joy_axis:right_trigger+`) |
 | `class_action` (the class feature: a Fighter's Second Wind, a bonus action; a Rogue's Steady Aim from level 3; a Cleric's Divine Spark from level 2, on the most hurt ally in reach) | C | left trigger (`joy_axis:left_trigger+`) |
 | `class_action_2` (the second: a Fighter's Action Surge from level 2; otherwise Dash, the action, or a Rogue's bonus action with Cunning Action) | V | left stick click (`left_stick`) |
+| `class_action_3` (the third: a Life Domain Cleric's Preserve Life from level 3. A Cleric's V is Turn Undead from level 2; on a pad, V gives Preserve Life when no Undead are in range and an ally is Bloodied) | T | through `class_action_2` (`pad_via`) |
+| `help_action` (in a fight, your action: Help an ally, Advantage on the next attack on the foe you stand by that the most allies are near) | Y | LB (`left_shoulder`, shared with `rest`: one is only in a fight, the other only out of one) |
+| `shove` (in a fight, one attack: knock the creature next to you Prone, or push it 5 ft from the mouse's radial; it saves with Strength or Dexterity) | G | Start (shared with `restart`: only after a wipe) |
 | `disengage` (your action, or a Rogue's bonus action with Cunning Action from level 2: step away from foes without opportunity attacks this turn) | X | right stick click (`right_stick`) |
 | `sheet` (the character sheet and inventory; also a click on your own hero) | I | right stick up (`joy_axis:right_y-`) |
 | `search` (search the room you stand in for hidden doors and traps, each hero once, your action in a fight; on the stairs: take the party down, and press again within 4 s to lead everyone down when someone is elsewhere: only the host's counts) | E | right stick down (`joy_axis:right_y+`) |
@@ -27,6 +30,10 @@ Defaults live in `game/data/input/bindings.json`.
 | `restart` (new delve after a loss) | R | Start |
 | `quick_save` / `quick_load` | F5 / F9 | |
 | `save_replay` (for bug reports, see [SAVES.md](SAVES.md)) | F12 | |
+
+Walking while Grappled tries to break free (an Athletics or Acrobatics check, your action), so
+escaping needs no key either. Weapon Mastery, Fighting Styles and creature traits work on their
+own.
 
 Doors need no key of their own: walk into a locked door to pick or force its lock, and into a door
 with a trap you found to make it safe (see [MAP_GENERATION.md](MAP_GENERATION.md#doors)). The help
@@ -155,7 +162,10 @@ captured by position, like the defaults (WASD stays where it is on AZERTY).
 **Conflicts.** A key or button another action already uses is named ("Tab already does Switch
 hero. Use it for End turn?") with three choices: **Swap them** (the other action gets this slot's
 old binding), **Clear it there** (the other action loses it), **Cancel**. Leave text box and the
-menu may share Esc: they never listen at the same time (`InputBindings.SHAREABLE`). Debug keys
+menu may share Esc, rest and Help may share LB, a new delve and Shove may share Start: they never
+listen at the same time (`InputBindings.SHAREABLE`, `InputBindings.shareable()`). An action with
+`pad_via` in `bindings.json` (Preserve Life) has no pad button of its own: the pad reaches it
+through another action's button, so the controller test doesn't count it as unbound. Debug keys
 aren't conflicts.
 
 Every change goes into `settings.cfg` at once, in the `[input]` format below, and only for actions

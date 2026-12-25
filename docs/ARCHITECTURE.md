@@ -80,7 +80,7 @@ Resolve.turn_end(gs, id, creature)
 Resolve.combat_end(gs)
 # the registry
 Hooks.add(point, id, fn: Callable(gs, ctx), order := 100)   Hooks.remove(point, id)
-Hooks.run(point, gs, ctx) -> ctx    Hooks.any(point) -> bool    Hooks.listing()    Hooks.reset()
+Hooks.run(point, gs, ctx) -> ctx    Hooks.any(point) -> bool    Hooks.listing()    Hooks.reset()    Hooks.clear()   # clear: no providers at all (tests)
 ```
 
 `GameState` keeps thin wrappers that tests and tools call (`_hero_attacks`, `_monster_attacks`,
@@ -103,6 +103,7 @@ and must change nothing.
 | `turn_start` | a hero's turn after its resources reset, before `turn_start` is emitted; a creature's before it acts | set `skip` to a reason (Incapacitated: the turn passes); change state (Speed 0, a condition ending) |
 | `turn_end` | the hero ends its turn (or it ends by itself); a creature after it acted | save-ends conditions, "until the end of its turn" effects |
 | `combat_end` | the fight is over, before stable heroes wake | end effects that last a fight |
+| `check_after` | an ability check was rolled (`Resolve.ability_check`) | consume a one-use effect (Help on a check) |
 | `short_rest` | each standing hero, after Second Wind and feature uses come back | Arcane Recovery; append words to `told` for the GM |
 
 Rules for providers: never roll dice (ask for them in the context: Resolve rolls them after the
@@ -131,8 +132,19 @@ from its stat block), `damage_type` and its `ranged.damage_type`.
   is a `d20` provider (`advantage` when an ally of the attacker stands within 5 ft of the target);
   the Goblin's extra damage an `attack_hit` provider (`ctx.mode > 0`); Undead Fortitude a
   `damaged` provider (a Constitution save with `Resolve.saving_throw`, then 1 HP); the Wolf's
-  Prone bite and the Ghoul's paralysing claw `attack_after` providers. Multiattack is the creature
-  turn calling `Resolve.monster_melee` more than once (`GameState._monster_turn`).
+  Prone bite and the Ghoul's paralysing claw `attack_after` providers (an attack's `rider` in the
+  data). Multiattack and the choice of attack are `Traits.creature_melee()`, which
+  `GameState._monster_turn` calls in place of one `Resolve.monster_melee`; a turn that is not an
+  approach-and-hit (Nimble Escape, a turned creature fleeing) is `Traits.creature_turn()`, which
+  returns true when it played the turn, and `Traits.creature_speed()` is the squares it may walk.
+  A trait that takes effect calls `Traits.show_trait()` (the `trait` event, `traits_seen`).
+- **A class feature or an action for everyone** (T3, `Traits`): its intent goes through
+  `Traits.intent()` (one `handle_intent` arm: `help`, `shove`, `turn_undead`, `preserve_life`,
+  `escape`), which checks the turn, the hero able to act and the action, then resolves; its
+  passive part is a provider (Archery and Thaumaturge `d20` bonuses, Great Weapon Fighting through
+  `Resolve.weapon_damage(..., weapon_id)`, Weapon Mastery in `attack_after`, Disciple of Life in
+  `healing`). `Traits.actions(gs, hero)` lists what the hero can do now (for the radial and the
+  hints), `Traits.sheet_lines(hero)` the character sheet's lines.
 - **A damage type**: put the type on the source (a weapon's `damage_type`, a spell's, a creature's
   attack's) and the creature's or hero's `resistances` / `vulnerabilities` / `immunities` in its
   data; `Resolve.adjust_damage` does the rest, and every event of a blow that was adjusted gets
@@ -156,6 +168,8 @@ meant to change games records them again, on purpose.
 | `game/scripts/core/game_state.gd` | Autoload `GameState`. Heroes, monsters, items, modes, initiative, log. Intent handling, turn order, creature turns (where they go), room population, GM action validation, snapshots. How an attack, save, damage, healing or a turn's start resolves is `Resolve`'s. |
 | `game/scripts/core/resolve.gd` | `Resolve`: how the rules resolve, called by `GameState` with itself as `gs`: d20 Tests through one modifier pipeline, attacks, saving throws, damage with a type (resistance, vulnerability, immunity), healing, turn start and end, death saves, traps. See [Resolution and hooks](#resolution-and-hooks). |
 | `game/scripts/core/hooks.gd` | `Hooks`: the rules' extension points (`POINTS`), where conditions, spells, creature traits and class features plug in; one `install()` line per rules module. |
+| `game/scripts/core/traits.gd` | `Traits` (0.8.0 T3): creature traits (Pack Tactics, Nimble Escape, Undead Fortitude, Multiattack, riders, Stench), Weapon Mastery, Fighting Styles, Divine Order, Turn and Sear Undead, Life Domain, Help, Shove, escaping a grapple, surprise; providers on the hook points and the intents. See [DATA.md](DATA.md#creature-traits). |
+| `game/scripts/core/conditions.gd` | `Conditions`: on the T3 branch a stub of track T1's API (apply, remove, has, active, durations) so traits can apply Prone, Grappled, Poisoned and Paralyzed; T1's file replaces it. |
 | `game/scripts/core/odds.gd` | `Odds`: the odds on screen (hover, targeting, the sheet), from the same pipeline as the rolls (`Resolve.attack_test`, `save_test`, preview on). |
 | `game/scripts/core/game_data.gd` | `GameData`: loads and validates every file in `game/data/` into typed rules (balance, dungeon, classes, monsters, items); data fingerprint. See [DATA.md](DATA.md). |
 | `game/scripts/core/dice.gd` | `Dice`: seeded roller, `NdM+K` parser, d20 with advantage. |
