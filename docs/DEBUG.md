@@ -47,10 +47,27 @@ Put these after `--`, e.g. `"$GODOT" --path game -- --play --seed=42 --heroes=2 
 | `--hold=S` | host bot: stay S seconds (default 3) after the last NETBOT, then leave and quit |
 | `--shot=file.png` | bot, in a window: save `file-<round>.png` at each NETBOT |
 | `--fake-version=X` | debug builds: report version X in the hello, to test the version check |
+| `--replay=file --spam-check` | debug builds: replay a host recording and prove every intent a `--spam` bot sent that the rules must refuse left the state hash unchanged; prints `SPAMCHECK error=… spam=… allowed=… violations=… matches=… hash=… first=…`, exit 0 only with no violations |
+
+Scenario flags for the bots (debug builds only; `scripts/net-scenarios.sh`, [TESTING.md](TESTING.md)):
+
+| Flag | What |
+|---|---|
+| `--rounds=N` | bot: play N rounds, a NETBOT line each (with `--restart` each round after the first is a new delve; `--restart` alone means 2) |
+| `--gate=PATH` | host bot: before round r ≥ 2, wait (up to 120 s) for the file `PATH-r`, so the test script decides when the next round starts |
+| `--record=PATH` | host bot: save the recording as `PATH-<round>.replay` at each NETBOT and print `NETREPLAY round=… file=… state=<state hash>` |
+| `--drop-on-turn` | friend bot: on its first turn in a fight print `NETDROP peer=… actor=… round=… how=…` and hang up; `=crash` kills its own process instead (no goodbye packet, like a crash or a pulled cable) |
+| `--hold-combat-for=N` | host bot: in the first fight, stop acting (printing `NETHOLD`) until N friends are in, so one can join mid-fight |
+| `--spam` | friend bot: with every step also send a burst of intents it must not get away with (tagged `_spam`), and once the host-only RPCs |
+
+With `--bot` the host also prints `NETPEER joined peer=… hero=… name=… hp=… mode=… in_initiative=… party=…`
+for every hero added and `NETPEER left peer=… heroes_left=… mode=… turn=… turn_owner=… round=… party=… view=…`
+for every friend who leaves, after the rules have dealt with it. NETBOT lines carry `state=<state hash>`
+on the host (`-` on friends).
 
 A bot that ends up back in the menu (host quit, refused, unreachable) prints
 `NETMENU in_game=… menu=… hud=… map=… reason=…` and quits. Command-line sessions don't save the
-menu choices to `settings.cfg`. `scripts/net-test.sh` uses all of these.
+menu choices to `settings.cfg`. `scripts/net-test.sh` and `scripts/net-scenarios.sh` use these.
 
 ## Rules for debug commands
 

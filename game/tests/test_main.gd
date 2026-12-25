@@ -47,6 +47,8 @@ func _ready() -> void:
 	_test_net_handshake()
 	_test_party_restart()
 	_test_snapshot_keeps_owners()
+	_test_leave_and_join_in_combat()
+	_test_intent_spam()
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -1519,3 +1521,84 @@ func _test_snapshot_keeps_owners() -> void:
 	GameState.event_seq = maxi(GameState.event_seq, seqs[1])
 	GameState.new_game(78, ["After"], 1)
 	check(GameState.dice != null, "a new game after a client snapshot works")
+
+
+## A fight with a friend's hero in it: the GM wakes goblins next to the party.
+func _fight_with_friends(seed_value: int) -> void:
+	GameState.new_game(seed_value, ["Hal"], 1)
+	GameState.add_player("Ann", 2)
+	GameState.add_player("Eve", 3)
+	var ev := {"kind": "player_action", "text": "", "actor": GameState.player_order[0], "chain": 0}
+	GameState.apply_gm_response({"narration": "", "actions": [{"type": "spawn_monster", "ability": "", "dc": 0, "monster": "goblin", "count": 2, "item": "", "reason": ""}]}, ev)
+
+
+## Online play in a fight (scripts/net-scenarios.sh drop and late do this end to end):
+## a friend who leaves on their own turn passes it on, and one who joins gets a place
+## in the initiative without taking the turn from whoever has it.
+func _test_leave_and_join_in_combat() -> void:
+	var found := false
+	for s in [21, 22, 23, 24, 25]:
+		_fight_with_friends(s)
+		if GameState.mode != "combat":
+			continue
+		# play until it is Ann's turn (peer 2)
+		var steps := 0
+		while GameState.mode == "combat" and not GameState.game_over and steps < 50:
+			var cur := GameState.current_actor()
+			if GameState.players.has(cur) and int(GameState.players[cur]["owner"]) == 2:
+				break
+			steps += 1
+			GameState.handle_intent(int(GameState.players[cur]["owner"]), {"type": "end_turn", "actor": cur})
+		var cur := GameState.current_actor()
+		if GameState.mode != "combat" or not GameState.players.has(cur) or int(GameState.players[cur]["owner"]) != 2:
+			continue
+		found = true
+		var round_before := GameState.round_num
+		GameState.remove_players_of(2)
+		var now := GameState.current_actor()
+		check(not GameState.players.has(cur) and not GameState.initiative.has(cur), "seed %d: a friend who leaves takes their hero out of the fight" % s)
+		check(GameState.mode != "combat" or (GameState.players.has(now) and int(GameState.players[now]["owner"]) != 2), "seed %d: their turn passes to someone still here (%s)" % [s, now])
+		check(GameState.game_over or GameState.round_num >= round_before, "seed %d: the fight goes on" % s)
+		if GameState.mode == "combat":
+			var turn_before := GameState.current_actor()
+			var bob := GameState.add_player("Bob", 4)
+			check(GameState.initiative.has(bob), "seed %d: a friend joining mid-fight gets a place in the initiative" % s)
+			check(GameState.current_actor() == turn_before, "seed %d: joining doesn't take the turn from %s" % [s, turn_before])
+		var rec := GameState.recording.duplicate(true)
+		rec["final_hash"] = GameState.state_hash()
+		check(Replay.run(rec)["matches"], "seed %d: leaving and joining mid-fight replays exactly" % s)
+		break
+	check(found, "found a fight where it is a friend's turn")
+
+
+## Intents a friend must never get away with (NetBot.spam_intents, the `--spam` bot)
+## change nothing, in and out of a fight; NetBot.may_change() agrees with the rules.
+func _test_intent_spam() -> void:
+	GameState.debug_enabled = true   # as on a debug-build host: friends still can't use it
+	_fight_with_friends(31)
+	check(GameState.mode == "combat", "the spawned goblins start a fight")
+	var hal: String = GameState.player_order[0]
+	check(NetBot.may_change(1, {"type": "say", "actor": hal, "text": "hi"}), "may_change: the owner may speak")
+	check(not NetBot.may_change(3, {"type": "say", "actor": hal, "text": "hi"}), "may_change: nobody speaks for another's hero")
+	check(not NetBot.may_change(3, {"type": "debug", "op": "heal", "actor": GameState.player_order[2]}), "may_change: a friend can't send debug ops")
+	check(not NetBot.may_change(1, {"type": "move", "actor": hal, "dir": Vector2i(2, 0)}), "may_change: only one-step moves")
+	var changed := 0
+	var sent := 0
+	for round_no in 2:
+		for step in 8:
+			for peer in [2, 3]:
+				for intent in NetBot.spam_intents(peer, step):
+					if NetBot.may_change(peer, intent):
+						continue
+					var before := GameState.state_hash()
+					GameState.handle_intent(peer, intent)
+					sent += 1
+					if GameState.state_hash() != before:
+						changed += 1
+						if changed == 1:
+							check(false, "spam changed the game: peer %d %s" % [peer, str(intent).left(120)])
+		GameState.handle_intent(1, {"type": "debug", "op": "clear", "actor": hal})   # out of the fight, again
+	check(sent > 100 and changed == 0, "%d spam intents in and out of a fight change nothing" % sent)
+	check(GameState.mode == "explore", "the host's own debug op still works (fight cleared)")
+	GameState.debug_enabled = false
+	check(Net.PEER_TIMEOUT_MS <= Net.CONNECT_TIMEOUT_MS and Net.PEER_TIMEOUT_MIN_MS < Net.PEER_TIMEOUT_MS, "a silent peer is dropped within the connect timeout, on both sides")

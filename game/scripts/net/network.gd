@@ -21,6 +21,11 @@ const DISCOVERY_PORT := 24566
 const MAX_CONNECTIONS := 10
 const PROTOCOL := "emberdeep/2"
 const CONNECT_TIMEOUT_MS := 12000    # from join() to the first snapshot
+## A peer that stops answering (crash, cable, sleep) is dropped after at most this
+## long, on both sides: friends notice a dead host, and the host notices a dead friend
+## (whose turn would otherwise stall the fight; ENet's own maximum is 30 s).
+const PEER_TIMEOUT_MS := 12000
+const PEER_TIMEOUT_MIN_MS := 5000
 const REJECT_GRACE_S := 0.5          # lets the refusal message arrive before we hang up
 
 var port := GAME_PORT                # the port we host on or joined
@@ -313,6 +318,14 @@ func _process(delta: float) -> void:
 func _on_peer_connected(id: int) -> void:
 	if multiplayer.is_server():
 		status.emit("Peer %d connected." % id)
+		_set_peer_timeout(id)
+
+
+## ENet drops a silent peer after PEER_TIMEOUT_MS (instead of its default 30 s).
+func _set_peer_timeout(id: int) -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet and enet.get_peer(id):
+		enet.get_peer(id).set_timeout(32, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MS)
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -323,10 +336,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_connected_to_server() -> void:
 	status.emit("Connected. Joining the party...")
-	# Notice a host that vanished (crash, cable) in ~12 s rather than ENet's default 30 s.
-	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if enet and enet.get_peer(1):
-		enet.get_peer(1).set_timeout(32, 5000, 12000)
+	_set_peer_timeout(1)   # notice a host that vanished (crash, cable) in ~12 s
 	_rpc_hello.rpc_id(1, {"name": _join_name, "proto": PROTOCOL, "version": my_version()})
 
 

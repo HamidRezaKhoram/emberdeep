@@ -50,6 +50,7 @@
 | `game/scripts/world/pathfinder.gd` | `Pathfinder`: A* on the tile grid with a cap on tiles expanded, so cost doesn't grow with the map. Deterministic tie-breaking. |
 | `game/scripts/world/map_view.gd` | Two layers: tiles in a `TileMapLayer` (only tiles a door opening changed are repainted, autotiled walls, art by file name) and tokens (sprites or shapes, animated, culled to the camera). Frame-rate-independent camera. See [ASSETS.md](ASSETS.md). |
 | `game/scripts/debug/debug_tools.gd` | `DebugTools` (debug builds only): F1 overlay, spawn/heal/clear as recorded debug intents, slow motion, data hot reload, `/commands`. See [DEBUG.md](DEBUG.md). |
+| `game/scripts/debug/net_bot.gd` | `NetBot` (debug builds only): bad intents for the `--spam` bot and the replay check that proves they changed nothing. See [TESTING.md](TESTING.md). |
 | `game/scripts/view/presenter.gd` | `Presenter`: plays `GameState.game_event`s back over time (slides, lunges, flashes, floating numbers), catches up when behind, snaps to the truth when idle. See [EVENTS.md](EVENTS.md). |
 | `game/scripts/view/asset_library.gd` | `AssetLibrary`: finds art and sound files by name, variants, region overrides, cached; reads raw files in editor builds so new files need no import. |
 | `game/scripts/view/audio_director.gd` | `AudioDirector`: sound effects on played events, music crossfade (explore/combat), ambience by room kind; files by name, missing = silent. |
@@ -61,7 +62,7 @@
 | `game/data/rules/*.json` | Balance, dungeon generation, hero classes, items. |
 | `game/data/srd/monsters.json` | Stat blocks (placeholders until checked against SRD 5.2.1). |
 | `game/data/prompts/gm_system.md` | The GM system prompt. |
-| `game/tests/` | Headless test scene (`scripts/run-tests.sh`). |
+| `game/tests/` | Headless test scene (`scripts/run-tests.sh`). Multiplayer tests: [TESTING.md](TESTING.md). |
 
 ## State shapes
 

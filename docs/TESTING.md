@@ -1,0 +1,141 @@
+# Testing
+
+| Command | What it checks | Time |
+|---|---|---|
+| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers: ~680 checks in one headless scene (`game/tests/test_main.gd`) | ~5 s |
+| `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
+| `scripts/smoke.sh` | a bot plays through real key events in a window; screenshot | ~30 s |
+| `scripts/net-test.sh` | headless host + 2 bot friends on 127.0.0.1 agree over 2 delves; wrong version refused; friends back in the menu when the host quits | ~25 s |
+| `scripts/net-scenarios.sh` | party of 6, a friend crashing on their turn and coming back, joining mid-fight, a cheating client; host replays reproduce | ~95 s |
+| `scripts/net-soak.sh` | net-test and the scenarios again with the game port's packets delayed, dropped and reordered | ~2 min |
+
+All of them run in CI (`.github/workflows/ci.yml`); the soak runs in its own job.
+
+## Multiplayer testing
+
+### What studios do
+
+1. **Real builds, headless, played by bots.** Multiplayer is tested by running the real
+   server and several real clients on one machine or in containers, with scripted bots in
+   place of players. Unreal's editor runs a listen or separate dedicated server plus any
+   number of clients for exactly this ([Epic: testing networked games][ue-test]); nDreams
+   scale-tested *Ghostbusters: Rise of the Ghost Lord* with containerised headless Unreal
+   clients that log in, join missions and move around ([AWS for Games][ndreams]); bots that
+   roam a game and log state and anomalies are the usual way to test at volume
+   ([Game Developer][bots]).
+2. **Agreement checks: hash the state, compare.** Lockstep and replay-based games prove
+   that peers agree by comparing checksums of the game state ([Gaffer on Games][gaffer]).
+   Riot catches divergences in League of Legends by comparing a game against a playback of
+   its server's network recording, then diffing the first difference, on thousands of
+   games a day ([Riot][riot]). Factorio's "heavy mode" saves and reloads every tick and
+   reports any state that changes across it ([Factorio wiki][factorio]).
+3. **Bad networks on purpose.** Clean loopback hides races. Engines ship emulators: Unreal's
+   Network Emulation sets latency, jitter, loss, duplication and reordering on server and
+   clients and suggests harsh settings such as 500 ms and 10 % loss ([Epic][ue-emu],
+   [Epic blog][ue-exploits]); Unity's Network Simulator does the same, and Unity's guidance
+   is ~100-150 ms with 5-10 % loss on desktop, plus 200/500/1000 ms runs to shake out
+   timing bugs ([Unity][unity-sim], [Unity: testing with artificial conditions][unity-cond]).
+   Outside the engine the OS tools are standard: Linux `tc netem` ([man page][netem]),
+   [Clumsy][clumsy] on Windows, Network Link Conditioner or `dnctl`/`pfctl` on macOS
+   ([NSHipster][nlc], [Unity][unity-cond]).
+4. **Chaos: kill and rejoin.** Kill a client (no goodbye packet) at the worst moment and
+   check that the session times it out, carries on, and lets the player back in.
+5. **Never trust the client.** A server must refuse whatever a modified client can send:
+   other players' actions, out-of-turn actions, malformed data, calls meant only for the
+   host.
+6. **Test frameworks** for the in-process layer; in Godot that is [GUT][gut] or
+   [gdUnit4][gdunit4] (see below). Multi-process tests stay in a small orchestrator script,
+   as everywhere else.
+
+### How Emberdeep follows it
+
+Emberdeep is host-authoritative: the host's `GameState` takes every input
+(`handle_intent`, `add_player`, `remove_players_of`, GM replies), records it, and sends
+snapshots. That makes the checks above cheap:
+
+| Practice | Here | Asserts |
+|---|---|---|
+| headless real builds + bots | `scripts/net-test.sh`, `scripts/net-scenarios.sh`: the real game with `--headless --host/--join --bot` ([DEBUG.md](DEBUG.md)); the smoke bot presses real keys | every peer prints a `NETBOT` line once the game is quiet |
+| state agreement | `GameState.view_hash()` on every peer (clients have no dice, so not `state_hash()`) | same view hash, party (names and owners), rooms, mode on every peer, every round |
+| deterministic replay ("playback of the server recording") | the host saves its recording each round (`--record`); `-- --replay=file` replays it | replay hash = the host's live `state_hash()`; any change that bypassed a recorded input fails this |
+| big party, many sessions | `net-scenarios.sh party`: 2 hot-seat heroes + 4 friends = 6, three delves; a 7th is refused | agreement each delve; "The party is full (6 of 6 heroes)." |
+| chaos: crash on your turn, rejoin | `net-scenarios.sh drop`: the friend's bot kills its own process (`--drop-on-turn=crash`) on its turn in a fight | the host notices within 15 s, the turn passes to someone still there, play goes on; the friend rejoins with a fresh, full-health hero; agreement; replay |
+| join in progress | `net-scenarios.sh late`: the host holds its first fight (`--hold-combat-for=1`) until a friend joins | the friend's hero is in the initiative; agreement; replay |
+| adversarial client | `net-scenarios.sh spam`: a friend (`--spam`) sends ~4000 bad intents (other heroes, out of turn, malformed, debug ops, unknown types) and host-only RPCs (a fake snapshot, a refusal, a second hello, a non-Dictionary intent) | `--replay=file --spam-check` steps the recording and proves that no tagged intent the rules must refuse changed the state hash; the party has no extra hero; Godot refused the host-only RPCs |
+| bad networks | `scripts/net-soak.sh`: all of the above with `tc netem` on the game port (80 ms ±20 ms, 2 % loss, 0.5 % reordering per packet); `iptables` loss only where netem is missing | same assertions, waits doubled (`NET_SCALE=2`) |
+| fast in-process layer | `run-tests.sh`: ownership, turn order, leaving on your turn, joining mid-fight, every spam intent against the rules, replays | |
+
+The spam check is an *oracle* test: `NetBot.may_change()` states the rules independently
+(only your own hero; no debug ops from friends; only `say` after a wipe; one-step moves;
+your turn in a fight), and an intent it refuses must leave `state_hash()` unchanged. An
+out-of-turn intent that became legal on its way to the host counts as `allowed`, not as a
+failure. Removing the ownership check from `GameState.handle_intent` makes the scenario
+fail with the first offending intent; letting clients send snapshots makes the host fail.
+
+Every scenario has run at least three times in a row before being added; run
+`scripts/net-scenarios.sh --repeat=5` after touching `Net`, intents or the snapshot.
+
+### Running on a bad network yourself
+
+- **Linux:** `scripts/net-soak.sh` (needs root or passwordless `sudo`; `iproute2` for
+  `tc`). It touches only the game port's packets on `lo` and removes its rules on exit.
+  Without the `sch_netem` kernel module (some containers) it falls back to 2 % loss through
+  `iptables -m statistic`, and says so. Change the conditions with
+  `NETEM="delay 150ms 40ms distribution normal loss 5%" scripts/net-soak.sh`.
+  On Ubuntu, `sudo modprobe sch_netem`; if that fails,
+  `sudo apt-get install linux-modules-extra-$(uname -r)` first.
+- **Windows:** [Clumsy][clumsy] (works on localhost). Filter
+  `udp and (udp.DstPort == 24565 or udp.SrcPort == 24565)`, tick Lag (80 ms) and Drop (2 %),
+  Start, then host and join on the same PC or across the LAN.
+- **macOS:** Network Link Conditioner ("Additional Tools for Xcode"), a custom profile of
+  80 ms delay and 2 % loss each way; it is system-wide, so turn it off afterwards. It may
+  not shape `127.0.0.1`: play between two machines. `dnctl`/`pfctl` (dummynet) can be
+  scripted instead.
+
+Godot's ENet has no built-in emulator, so these OS tools are the way in.
+
+### GUT or gdUnit4 for `run-tests.sh`?
+
+The current harness is one scene (`game/tests/test_main.gd`): ~40 test functions,
+`check(cond, what)`, exit code 0/1, and the script fails on any `SCRIPT ERROR`. It has no
+dependencies, runs in ~5 s, and every test is synchronous and seeded, so it is
+deterministic. What it lacks: running one test, per-test isolation (tests share the
+`GameState` autoload and reset it with `new_game`), JUnit reports for CI annotations,
+doubles/mocks, and async tests.
+
+| | [GUT][gut] 9.x (Godot 4) | [gdUnit4][gdunit4] 6.x |
+|---|---|---|
+| Godot 4.6 | yes | yes (6.2 covers 4.5-4.7) |
+| headless CLI | `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit`, exit 0/1 | `addons/gdUnit4/runtest.sh -a res://tests`, plus an official GitHub Action |
+| CI report | `-gjunit_xml_file` | JUnit XML and HTML; the Action annotates PRs |
+| scenes and input | basic | scene runner: simulated keys/mouse, waits for signals |
+| mocks | doubles, stubs, spies | mocks, spies, argument matchers |
+| version churn | slow, one major line for Godot 4 | a major line per few Godot minors; pin it |
+
+**Recommendation: keep the custom harness for now; when it needs test selection, JUnit
+reports or in-process async/scene tests, move to gdUnit4.** Reasons: its maintained
+GitHub Action and JUnit output give per-test results in PRs for free; its scene runner and
+`await` support fit what our bots do (real input, waiting for the game to settle), which
+GUT covers less well. The cost is low and mechanical (each `_test_x()` becomes a
+`test_x()` in a `GdUnitTestSuite`, `check()` becomes `assert_bool(cond).override_failure_message(what).is_true()`
+or a one-line shim; about a day), plus vendoring a pinned copy under `game/addons/` and
+enabling the plugin. Determinism is unaffected: tests stay seeded and run in order. GUT is
+the right pick instead if keeping third-party code small matters more than PR reports.
+The multi-process tests (`net-*.sh`) stay shell scripts either way: no unit-test framework
+starts several game processes.
+
+[ue-test]: https://dev.epicgames.com/documentation/unreal-engine/testing-and-debugging-networked-games-in-unreal-engine
+[ue-emu]: https://dev.epicgames.com/documentation/unreal-engine/using-network-emulation-in-unreal-engine
+[ue-exploits]: https://www.unrealengine.com/en-US/blog/finding-network-based-exploits
+[ndreams]: https://aws.amazon.com/blogs/gametech/launching-ghostbusters-rise-of-the-ghost-lord-how-ndreams-scale-tested-with-aws-fargate
+[bots]: https://www.gamedeveloper.com/programming/testing-games-with-ai-bots
+[gaffer]: https://gafferongames.com/post/deterministic_lockstep/
+[riot]: https://www.riotgames.com/en/news/determinism-league-legends-fixing-divergences
+[factorio]: https://wiki.factorio.com/Desynchronization
+[unity-sim]: https://docs.unity3d.com/Packages/com.unity.multiplayer.tools@2.2/manual/network-simulator.html
+[unity-cond]: https://mp-docs.dl.it.unity3d.com/netcode/2.3.2/tutorials/testing/testing_with_artificial_conditions/
+[netem]: https://man7.org/linux/man-pages/man8/tc-netem.8.html
+[clumsy]: https://github.com/jagt/clumsy
+[nlc]: https://nshipster.com/network-link-conditioner/
+[gut]: https://gut.readthedocs.io/en/latest/Command-Line.html
+[gdunit4]: https://github.com/MikeSchulze/gdUnit4

@@ -526,6 +526,8 @@ func _quick_play(args: PackedStringArray) -> void:
 ##   `--restart`: a second round; the host starts a new delve as R does after a wipe;
 ##   `--hold=S` (host): stay S seconds after the last NETBOT, then leave and quit;
 ##   `--shot=file.png`: save file-<round>.png at each NETBOT (in a window only).
+## Test scenarios (debug builds; scripts/net-scenarios.sh): `--rounds=N`, `--gate=PATH`,
+## `--record=PATH`, `--drop-on-turn[=crash]`, `--hold-combat-for=N`, `--spam`.
 ## A bot that lands back in the menu (host left, refused, unreachable) prints NETMENU
 ## and quits.
 func _quick_net(args: PackedStringArray) -> void:
@@ -535,6 +537,21 @@ func _quick_net(args: PackedStringArray) -> void:
 	var wait_friends := 0
 	var hold := 3.0
 	var rounds := 2 if "--restart" in args else 1
+	var restart := "--restart" in args
+	if OS.is_debug_build():
+		for a in args:
+			if a.begins_with("--rounds="):
+				rounds = maxi(1, a.trim_prefix("--rounds=").to_int())
+			elif a.begins_with("--gate="):
+				_bot_gate = a.trim_prefix("--gate=")
+			elif a.begins_with("--record="):
+				_bot_record = a.trim_prefix("--record=")
+			elif a == "--drop-on-turn" or a.begins_with("--drop-on-turn="):
+				_bot_drop = "crash" if a == "--drop-on-turn=crash" else "leave"
+			elif a.begins_with("--hold-combat-for="):
+				_bot_hold_for = a.trim_prefix("--hold-combat-for=").to_int()
+			elif a == "--spam":
+				_bot_spam = true
 	for a in args:
 		if a.begins_with("--name="):
 			name_edit.text = a.trim_prefix("--name=")
@@ -570,6 +587,11 @@ func _quick_net(args: PackedStringArray) -> void:
 			print("NETBOT error=could not host: %s" % menu_status.text)
 			get_tree().quit(1)
 			return
+		if bot >= 0:
+			GameState.game_event.connect(func(ev: Dictionary):
+				if ev["type"] == "spawned":
+					_bot_print_peer.call_deferred("joined", str(ev.get("actor", "")), 0))
+			multiplayer.peer_disconnected.connect(func(id: int): _bot_print_peer.call_deferred("left", "", id))
 	else:
 		_join(join)
 		if not Net.is_online():
@@ -577,6 +599,8 @@ func _quick_net(args: PackedStringArray) -> void:
 			get_tree().quit(1)
 			return
 		await Net.joined
+		if bot >= 0 and _bot_spam:
+			NetBot.rogue_rpcs()
 	if bot < 0:
 		return
 	if host and wait_friends > 0:
@@ -588,12 +612,16 @@ func _quick_net(args: PackedStringArray) -> void:
 		if r > 0:
 			if host:
 				await get_tree().create_timer(3.0).timeout   # every peer has printed round r
-				_restart_online()
-			else:
+				await _bot_wait_gate(r + 1)
+				if restart:
+					_restart_online()
+			elif restart:
 				var until := Time.get_ticks_msec() + 30000
 				while in_game and GameState.map_version == seen_map and Time.get_ticks_msec() < until:
 					await get_tree().create_timer(0.1).timeout
 		await _bot_play(bot)
+		if _bot_dropped:
+			return
 		await _bot_settle()
 		_print_netbot(r + 1)
 		seen_map = GameState.map_version
@@ -606,6 +634,14 @@ func _quick_net(args: PackedStringArray) -> void:
 var _bot_last_change := 0
 var _bot_shot := ""    # `--shot=file.png`: a screenshot per round (needs a window, not --headless)
 var _bot_delves := 0   # "reset" events seen: new delves started (a client misses the one before it joined)
+# Test scenarios (debug builds only; docs/DEBUG.md, scripts/net-scenarios.sh):
+var _bot_gate := ""      # `--gate=PATH`: host waits for the file PATH-<round> before rounds 2+
+var _bot_record := ""    # `--record=PATH`: host saves PATH-<round>.replay at each NETBOT
+var _bot_drop := ""      # `--drop-on-turn[=crash]`: friend leaves (or dies) on its first turn in a fight
+var _bot_dropped := false
+var _bot_hold_for := 0   # `--hold-combat-for=N`: host stops acting in its first fight until N friends are in
+var _bot_held := false
+var _bot_spam := false   # `--spam`: friend also sends bursts of intents it must not get away with
 
 
 func _bot_count_delves(ev: Dictionary) -> void:
@@ -618,9 +654,80 @@ func _bot_play(steps: int) -> void:
 	for i in steps:
 		if not in_game:
 			return
+		if _bot_hold_for > 0 and not _bot_held and GameState.mode == "combat":
+			await _bot_hold_combat()
+		if _bot_drop != "" and _bot_my_turn():
+			_bot_leave_now()
+			return
+		if _bot_spam:
+			for intent in NetBot.spam_intents(Net.local_peer_id(), i):
+				Net.send_intent(intent)
 		var d := _smoke_next_step()
 		_smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
 		await get_tree().create_timer(0.03).timeout
+	if _bot_drop != "":
+		print("NETDROP none: no turn in a fight came up")
+
+
+## It is one of our heroes' turn in a fight.
+func _bot_my_turn() -> bool:
+	var cur := GameState.current_actor()
+	return GameState.players.has(cur) and int(GameState.players[cur]["owner"]) == Net.local_peer_id()
+
+
+## `--drop-on-turn`: hang up in the middle of our own turn ("leave"), or die on the
+## spot with no goodbye, as a crash or a pulled cable would ("crash").
+func _bot_leave_now() -> void:
+	var cur := GameState.current_actor()
+	print("NETDROP peer=%d actor=%s round=%d how=%s" % [Net.local_peer_id(), cur, GameState.round_num, _bot_drop])
+	_bot_dropped = true
+	if _bot_drop == "crash":
+		OS.kill(OS.get_process_id())
+		return
+	Net.leave()
+	get_tree().quit(0)
+
+
+## `--hold-combat-for=N`: the host's heroes stop acting in the first fight until N
+## friends are in, so a friend can join mid-combat (at most 60 s).
+func _bot_hold_combat() -> void:
+	_bot_held = true
+	print("NETHOLD round=%d friends=%d" % [GameState.round_num, Net.accepted_peers().size()])
+	var until := Time.get_ticks_msec() + 60000
+	while Net.accepted_peers().size() < _bot_hold_for and Time.get_ticks_msec() < until:
+		await get_tree().create_timer(0.1).timeout
+
+
+## `--gate=PATH`: before round `round_no`, wait (at most 120 s) for the test script to
+## create PATH-<round_no>, e.g. once a dropped friend has come back.
+func _bot_wait_gate(round_no: int) -> void:
+	if _bot_gate == "":
+		return
+	var path := "%s-%d" % [_bot_gate, round_no]
+	var until := Time.get_ticks_msec() + 120000
+	while not FileAccess.file_exists(path) and Time.get_ticks_msec() < until:
+		await get_tree().create_timer(0.1).timeout
+
+
+## Host: one line per hero that joins (a friend's hello, a restart) and per friend
+## who leaves, after the rules have dealt with it (deferred).
+func _bot_print_peer(what: String, hero_id: String, peer: int) -> void:
+	var cur := GameState.current_actor()
+	var turn_owner := int(GameState.players[cur]["owner"]) if GameState.players.has(cur) else 0
+	if what == "joined":
+		if not GameState.players.has(hero_id):
+			return
+		var h: Dictionary = GameState.players[hero_id]
+		print("NETPEER joined peer=%d hero=%s name=%s hp=%d/%d mode=%s in_initiative=%s party=%d" % [
+			int(h["owner"]), hero_id, str(h["name"]).replace(" ", "_"), int(h["hp"]), int(h["max_hp"]),
+			GameState.mode, GameState.initiative.has(hero_id), GameState.player_order.size()])
+	else:
+		var left := 0
+		for id in GameState.player_order:
+			if int(GameState.players[id]["owner"]) == peer:
+				left += 1
+		print("NETPEER left peer=%d heroes_left=%d mode=%s turn=%s turn_owner=%d round=%d party=%d view=%s" % [
+			peer, left, GameState.mode, cur if cur != "" else "-", turn_owner, GameState.round_num, GameState.player_order.size(), GameState.view_hash()])
 
 
 ## Waits until no state change for 2 s (every bot has stopped and the last snapshot
@@ -637,9 +744,13 @@ func _print_netbot(round_no: int) -> void:
 		party.append("%s/%d" % [GameState.players[id]["name"], int(GameState.players[id]["owner"])])
 	_ensure_controlled()
 	var own := GameState.players.has(controlled_id) and int(GameState.players[controlled_id]["owner"]) == Net.local_peer_id()
-	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s party=[%s]" % [
+	var state := GameState.state_hash() if Net.is_authority() and GameState.dice else "-"
+	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s state=%s party=[%s]" % [
 		round_no, Net.local_peer_id(), Net.is_authority(), in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0,
-		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), "|".join(party)])
+		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), state, "|".join(party)])
+	if _bot_record != "" and Net.is_authority():
+		var path := Replay.save("%s-%d.replay" % [_bot_record, round_no])
+		print("NETREPLAY round=%d file=%s state=%s" % [round_no, ProjectSettings.globalize_path(path) if path != "" else "-", state])
 	print("NETHUD round=%d %s" % [round_no, status_label.text.get_slice("\n", 0)])
 	if _bot_shot != "" and DisplayServer.get_name() != "headless":
 		var path := _bot_shot.get_basename() + "-%d.png" % round_no
@@ -655,12 +766,19 @@ func _bot_back_in_menu(reason: String) -> void:
 # --- replays ----------------------------------------------------------------------
 
 ## `-- --replay=<file>`: re-runs a recorded game and checks it reproduces (exit 0/1).
-## With `--watch`, plays it in the window at reading speed instead.
+## With `--watch`, plays it in the window at reading speed instead. With `--spam-check`
+## (debug builds), also proves every intent a `--spam` bot sent changed nothing.
 func _run_replay(path: String, watch: bool) -> void:
 	var rec := Replay.read(path)
 	if rec.is_empty():
 		print("REPLAY error=could not read %s" % path)
 		get_tree().quit(2)
+		return
+	if "--spam-check" in OS.get_cmdline_user_args() and OS.is_debug_build():
+		var c := NetBot.spam_check(rec)
+		print("SPAMCHECK error=%s spam=%d allowed=%d violations=%d matches=%s hash=%s first=%s" % [
+			c["error"], c["spam"], c["allowed"], c["violations"], c["matches"], c["hash"], c["first"]])
+		get_tree().quit(0 if c["error"] == "" and c["violations"] == 0 and c["matches"] else 1)
 		return
 	if not watch:
 		var r := Replay.run(rec)

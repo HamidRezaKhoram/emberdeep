@@ -1,0 +1,313 @@
+#!/usr/bin/env bash
+# Multiplayer scenarios beyond scripts/net-test.sh: headless host and bot friends on this
+# machine (main.gd --bot; docs/DEBUG.md), each scenario ending with every peer agreeing on
+# the party, the map and the view hash, and the host's recording replaying to the host's
+# exact state hash (the deterministic-replay check; docs/TESTING.md).
+#
+#   party  host with 2 hot-seat heroes + 4 friends (a party of 6) over 3 delves;
+#          a 7th hero is refused because the party is full
+#   drop   a friend's game dies (no goodbye) on its turn in a fight: the host passes the
+#          turn and plays on; the friend comes back and gets a fresh hero
+#   late   a friend joins in the middle of a fight and gets a place in the initiative
+#   spam   a friend floods the host with intents it must not get away with (other heroes,
+#          out of turn, broken, debug, host-only RPCs): the replay proves none changed anything
+#
+#   scripts/net-scenarios.sh [--port=N] [--repeat=N] [scenario ...]   (default: all; port 24575)
+# Uses UDP port N (and 24566 for the LAN beacon). NET_SCALE=2 doubles the waits (slow networks).
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GODOT="${GODOT:-}"
+if [[ -z "$GODOT" ]]; then
+  if [[ -x "$ROOT/.tools/godot" ]]; then GODOT="$ROOT/.tools/godot"; else GODOT="godot"; fi
+fi
+PORT=24575
+REPEAT=1
+SCENARIOS=""
+for a in "$@"; do
+  case "$a" in
+    --port=*) PORT="${a#--port=}" ;;
+    --repeat=*) REPEAT="${a#--repeat=}" ;;
+    party|drop|late|spam) SCENARIOS="$SCENARIOS $a" ;;
+    *) echo "usage: $0 [--port=N] [--repeat=N] [party|drop|late|spam ...]" >&2; exit 2 ;;
+  esac
+done
+[[ -n "$SCENARIOS" ]] || SCENARIOS="party drop late spam"
+SCALE="${NET_SCALE:-1}"
+# GNU timeout is `gtimeout` on macOS with Homebrew coreutils; run uncapped if neither exists.
+CAP=$((240 * SCALE))
+TIMEOUT=()
+if command -v timeout >/dev/null; then TIMEOUT=(timeout "$CAP")
+elif command -v gtimeout >/dev/null; then TIMEOUT=(gtimeout "$CAP"); fi
+
+"$GODOT" --headless --path "$ROOT/game" --import >/dev/null 2>&1 || true
+
+DIR=""
+PIDS=""
+NAMES=""
+FAILS=0
+cleanup() {
+  for p in $PIDS; do kill "$p" 2>/dev/null || true; done
+  if [[ -n "$DIR" ]]; then rm -rf "$DIR"; fi
+}
+trap cleanup EXIT
+
+fail() { echo "FAIL [$SCENARIO]: $*" >&2; FAILS=$((FAILS + 1)); }
+
+# run NAME ARGS...: one headless copy of the game in the background, output in $DIR/NAME.log
+run() {
+  local name="$1"; shift
+  ${TIMEOUT[@]+"${TIMEOUT[@]}"} "$GODOT" --headless --path "$ROOT/game" -- "$@" >"$DIR/$name.log" 2>&1 &
+  PIDS="$PIDS $!"
+  NAMES="$NAMES $name"
+  eval "PID_$name=$!"
+}
+
+line() { grep -E "^$2" "$DIR/$1.log" 2>/dev/null | head -n 1 || true; }
+lines() { grep -E "^$2" "$DIR/$1.log" 2>/dev/null || true; }
+field() { echo "$1" | sed -n "s/.* $2=\([^ ]*\).*/\1/p"; }
+party() { echo "$1" | sed -n 's/.* party=\[\(.*\)\]$/\1/p'; }
+
+# wait_for NAME REGEX SECONDS: until a line of NAME's log matches (0) or time runs out (1)
+wait_for() {
+  local until=$((SECONDS + $3 * SCALE))
+  while [[ $SECONDS -lt $until ]]; do
+    if grep -qE "$2" "$DIR/$1.log" 2>/dev/null; then return 0; fi
+    sleep 0.2
+  done
+  return 1
+}
+
+# wait_until SECONDS COMMAND...: until COMMAND succeeds (0) or time runs out (1)
+wait_until() {
+  local until=$((SECONDS + $1 * SCALE)); shift
+  while [[ $SECONDS -lt $until ]]; do
+    if "$@"; then return 0; fi
+    sleep 0.2
+  done
+  return 1
+}
+
+# finish [EXPECTED_CODE_NAME=CODE ...]: waits for every process; each must exit 0 (or the
+# code given for it) and print no script errors.
+finish() {
+  local name pid code want
+  for name in $NAMES; do
+    eval "pid=\$PID_$name"
+    set +e
+    wait "$pid"
+    code=$?
+    set -e
+    want=0
+    for e in "$@"; do [[ "${e%%=*}" == "$name" ]] && want="${e#*=}"; done
+    [[ $code -eq $want ]] || fail "$name exited with $code, expected $want$([[ $code -eq 124 ]] && echo ' (timed out)')"
+    if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" "$DIR/$name.log"; then
+      fail "$name reported script errors"
+      grep -E -A3 "SCRIPT ERROR|Parse Error" "$DIR/$name.log" | head -n 12 >&2
+    fi
+  done
+  PIDS=""
+}
+
+# agree ROUND_TAG PEER:ROUND ...: those NETBOT lines exist, are in the game, control a hero
+# of their own and agree on rooms, mode, game over, view hash and party. Prints the party.
+agree() {
+  local tag="$1"; shift
+  local first="" fl="" spec who r l
+  for spec in "$@"; do
+    who="${spec%%:*}"; r="${spec#*:}"
+    l="$(line "$who" "NETBOT round=$r ")"
+    if [[ -z "$l" ]]; then fail "$tag: no NETBOT round=$r from $who"; continue; fi
+    echo "  $who: $(echo "$l" | cut -c1-150)..."
+    [[ "$(field "$l" in_game)" == "true" ]] || fail "$tag: $who is not in the game"
+    [[ "$(field "$l" controls_own)" == "true" ]] || fail "$tag: $who does not control a hero of its own"
+    if [[ -z "$first" ]]; then first="$who"; fl="$l"; continue; fi
+    for key in rooms mode game_over view; do
+      [[ "$(field "$l" $key)" == "$(field "$fl" $key)" ]] || fail "$tag: $who and $first disagree on $key"
+    done
+    [[ "$(party "$l")" == "$(party "$fl")" ]] || fail "$tag: $who and $first disagree on the party"
+  done
+  AGREED_PARTY="$(party "$fl")"
+}
+
+# replay_ok ROUND: the host's recording of that round replays to the state hash the host
+# printed in its NETBOT line (the same inputs give the same game).
+replay_ok() {
+  local r="$1" rl file state out
+  rl="$(line host "NETREPLAY round=$r ")"
+  file="$(field "$rl" file)"
+  state="$(field "$(line host "NETBOT round=$r ")" state)"
+  if [[ -z "$file" || "$file" == "-" || ! -f "$file" ]]; then fail "round $r: the host saved no replay"; return; fi
+  out="$(${TIMEOUT[@]+"${TIMEOUT[@]}"} "$GODOT" --headless --path "$ROOT/game" -- --replay="$file" 2>&1 | grep '^REPLAY' || true)"
+  echo "  replay round $r: $out"
+  [[ "$out" == *"matches=true"* ]] || fail "round $r: the host's replay does not reproduce its final state"
+  [[ -n "$state" && "$(field "$out" hash)" == "$state" ]] || fail "round $r: the replay's hash is not the host's live state hash"
+}
+
+# friend_peers PARTY: owner ids other than 1, in party order
+friend_peers() { echo "$1" | tr '|' '\n' | sed -n 's/.*\/\([0-9]*\)$/\1/p' | grep -v '^1$' || true; }
+
+HOST_ARGS() { echo "--host --port=$PORT --name=Host --hold=4 --record=$DIR/host"; }
+JOIN="127.0.0.1:$PORT"
+
+# --- scenarios -------------------------------------------------------------------------
+
+scenario_party() {
+  # shellcheck disable=SC2046
+  run host $(HOST_ARGS) --seed=7 --heroes=2 --bot=120 --wait-friends=4 --rounds=3 --restart
+  sleep 2
+  for n in Ann Bob Cid Dee; do run "$n" --join="$JOIN" --name="$n" --bot=120 --rounds=3 --restart; done
+  if wait_for host "^NETBOT round=1 " 90; then
+    run Eve --join="$JOIN" --name=Eve --bot
+  else
+    fail "the host never finished round 1"
+  fi
+  finish
+  local r
+  for r in 1 2 3; do
+    echo " round $r"
+    agree "round $r" host:$r Ann:$r Bob:$r Cid:$r Dee:$r
+    local n
+    n="$(echo "$AGREED_PARTY" | tr '|' '\n' | grep -c . || true)"
+    [[ "$n" -eq 6 ]] || fail "round $r: party of $n, expected 6 [$AGREED_PARTY]"
+    [[ "$AGREED_PARTY" == "Host/1|Companion 2/1|"* ]] || fail "round $r: the host's heroes should come first"
+    [[ "$(friend_peers "$AGREED_PARTY" | sort -u | wc -l | tr -d ' ')" -eq 4 ]] || fail "round $r: not one hero per friend"
+    replay_ok "$r"
+  done
+  for who in host Ann Bob Cid Dee; do
+    local d1 d3
+    d1="$(field "$(line "$who" "NETBOT round=1 ")" delves)"
+    d3="$(field "$(line "$who" "NETBOT round=3 ")" delves)"
+    if [[ -z "$d1" || -z "$d3" || $((d3 - d1)) -ne 2 ]]; then fail "$who did not see two new delves ($d1 -> $d3)"; fi
+  done
+  local m
+  m="$(line Eve "NETMENU ")"
+  echo "  Eve: $m"
+  [[ "$m" == *"reason=The party is full (6 of 6 heroes)."* ]] || fail "a 7th hero was not refused as 'party is full'"
+  [[ -z "$(line Eve "NETBOT ")" ]] || fail "the 7th hero got into the game"
+}
+
+# rejoined PEER: the host's line for a hero named Ann of another peer than PEER
+rejoined() { lines host "NETPEER joined peer=" | grep ' name=Ann ' | grep -v "peer=$1 " | head -n 1 | grep . ; }
+
+scenario_drop() {
+  # shellcheck disable=SC2046
+  run host $(HOST_ARGS) --seed=42 --heroes=2 --bot=200 --wait-friends=1 --rounds=2 --gate="$DIR/gate"
+  sleep 2
+  run ann1 --join="$JOIN" --name=Ann --bot=200 --drop-on-turn=crash
+  local t0 t1
+  if ! wait_for ann1 "^NETDROP" 90; then fail "the friend never dropped"; return; fi
+  t0=$SECONDS
+  local drop
+  drop="$(line ann1 "NETDROP")"
+  echo "  ann1: $drop"
+  [[ "$drop" == "NETDROP peer="*" actor=h"* ]] || fail "the friend's turn in a fight never came ($drop)"
+  local p
+  p="$(field "$drop" peer)"
+  if ! wait_for host "^NETPEER left peer=$p " 40; then fail "the host never noticed the dead friend"; fi
+  t1=$SECONDS
+  local left
+  left="$(line host "NETPEER left peer=$p ")"
+  echo "  host: $left (after $((t1 - t0)) s)"
+  [[ $((t1 - t0)) -le $((15 * SCALE)) ]] || fail "the host took $((t1 - t0)) s to notice a dead friend (at most 15 s)"
+  [[ "$(field "$left" heroes_left)" == "0" ]] || fail "the dead friend's hero is still in the party"
+  [[ "$(field "$left" turn_owner)" != "$p" ]] || fail "the turn did not pass on from the dead friend"
+  if [[ "$(field "$left" mode)" == "combat" && "$(field "$left" turn_owner)" == "0" && "$(field "$left" turn)" == "-" ]]; then
+    fail "a fight with no one's turn"
+  fi
+  wait_for host "^NETBOT round=1 " 90 || fail "the host never finished round 1"
+  [[ "$(field "$(line host "NETBOT round=1 ")" view)" != "$(field "$left" view)" ]] || fail "the game did not go on after the friend died"
+  run ann2 --join="$JOIN" --name=Ann --bot=200
+  wait_until 30 rejoined "$p" || fail "the friend could not come back"
+  touch "$DIR/gate-2"
+  finish ann1=137
+  local first second
+  first="$(lines host "NETPEER joined peer=$p " | head -n 1)"
+  second="$(rejoined "$p")"
+  echo "  host: $second"
+  [[ -n "$second" && "$(field "$second" hero)" != "$(field "$first" hero)" ]] || fail "the friend did not get a fresh hero"
+  local hp
+  hp="$(field "$second" hp)"
+  [[ -n "$hp" && "${hp%/*}" == "${hp#*/}" ]] || fail "the returning hero is not at full health ($hp)"
+  echo " after the rejoin"
+  agree "after the rejoin" host:2 ann2:1
+  local q
+  q="$(field "$second" peer)"
+  [[ "$AGREED_PARTY" == "Host/1|Companion 2/1|Ann/$q" ]] || fail "party after the rejoin should be [Host/1|Companion 2/1|Ann/$q], is [$AGREED_PARTY]"
+  if [[ "$(field "$(line host "NETBOT round=1 ")" game_over)" == "true" ]]; then
+    echo "  note: the party had fallen before the friend came back"
+  else
+    [[ "$(field "$(line host "NETBOT round=1 ")" view)" != "$(field "$(line host "NETBOT round=2 ")" view)" ]] \
+      || fail "the game did not go on after the rejoin"
+  fi
+  replay_ok 2
+}
+
+scenario_late() {
+  # shellcheck disable=SC2046
+  run host $(HOST_ARGS) --seed=42 --heroes=2 --bot=300 --hold-combat-for=1
+  if ! wait_for host "^NETHOLD" 90; then fail "no fight started"; return; fi
+  echo "  host: $(line host NETHOLD)"
+  run bob --join="$JOIN" --name=Bob --bot=300
+  finish
+  local j
+  j="$(lines host "NETPEER joined peer=" | grep ' name=Bob ' | head -n 1)"
+  echo "  host: $j"
+  [[ "$(field "$j" mode)" == "combat" ]] || fail "Bob did not join during the fight"
+  [[ "$(field "$j" in_initiative)" == "true" ]] || fail "Bob joined the fight but has no place in the initiative"
+  agree "late join" host:1 bob:1
+  [[ "$AGREED_PARTY" == "Host/1|Companion 2/1|Bob/"* ]] || fail "unexpected party [$AGREED_PARTY]"
+  replay_ok 1
+}
+
+scenario_spam() {
+  # shellcheck disable=SC2046
+  run host $(HOST_ARGS) --seed=42 --heroes=1 --bot=200 --wait-friends=2
+  sleep 2
+  run ann --join="$JOIN" --name=Ann --bot=200
+  run eve --join="$JOIN" --name=Eve --bot=200 --spam
+  finish
+  agree "spam" host:1 ann:1 eve:1
+  [[ "$(echo "$AGREED_PARTY" | sed 's/\/[0-9]*//g')" == "Host|Ann|Eve" || "$(echo "$AGREED_PARTY" | sed 's/\/[0-9]*//g')" == "Host|Eve|Ann" ]] \
+    || fail "unexpected party [$AGREED_PARTY] (a second hello must not add a hero)"
+  replay_ok 1
+  local file out
+  file="$(field "$(line host "NETREPLAY round=1 ")" file)"
+  out="$(${TIMEOUT[@]+"${TIMEOUT[@]}"} "$GODOT" --headless --path "$ROOT/game" -- --replay="$file" --spam-check 2>&1 | grep '^SPAMCHECK' || true)"
+  echo "  $out"
+  [[ "$(field "$out" violations)" == "0" && "$(field "$out" matches)" == "true" ]] || fail "spam changed the host's game: $out"
+  grep -q "RPC '_rpc_snapshot' is not allowed" "$DIR/host.log" || fail "the host did not refuse a snapshot sent by a friend"
+  grep -q "_rpc_intent': Cannot convert argument 1" "$DIR/host.log" || fail "the host did not refuse an intent that isn't a Dictionary"
+  local n
+  n="$(field "$out" spam)"
+  [[ -n "$n" && "$n" -ge 500 ]] || fail "too few spam intents reached the host ($n)"
+}
+
+# --- main ------------------------------------------------------------------------------
+
+TOTAL=0
+for i in $(seq 1 "$REPEAT"); do
+  for SCENARIO in $SCENARIOS; do
+    DIR="$(mktemp -d)"
+    NAMES=""
+    before=$FAILS
+    echo "== $SCENARIO (run $i of $REPEAT, port $PORT)"
+    start=$SECONDS
+    "scenario_$SCENARIO"
+    if [[ $FAILS -gt $before ]]; then
+      for name in $NAMES; do echo "----- $name.log"; tail -n 25 "$DIR/$name.log"; done >&2
+      echo "== $SCENARIO: FAILED ($((SECONDS - start)) s)"
+    else
+      echo "== $SCENARIO: ok ($((SECONDS - start)) s)"
+    fi
+    for p in $PIDS; do kill "$p" 2>/dev/null || true; done
+    PIDS=""
+    rm -rf "$DIR"
+    DIR=""
+    TOTAL=$((TOTAL + 1))
+  done
+done
+if [[ $FAILS -gt 0 ]]; then
+  echo "net-scenarios: $FAILS failure(s) in $TOTAL scenario run(s)" >&2
+  exit 1
+fi
+echo "net-scenarios: ok ($TOTAL scenario run(s):$SCENARIOS x $REPEAT)"
