@@ -425,6 +425,11 @@ func _build_hud(ui: CanvasLayer) -> void:
 	log_label = hud.log_label
 	input_line = hud.input_line
 	input_line.text_submitted.connect(_on_say)
+	# Godot 4.4+: Esc stops editing but keeps the focus, which would swallow every game
+	# key after it; leaving the box gives the keys back to the game
+	input_line.editing_toggled.connect(func(on: bool):
+		if not on:
+			input_line.release_focus())
 	help_label = hud.help_label
 	help_label.text = InputBindings.help_text()
 	hud.side_width_changed.connect(func(w: float): map_view.hud_width = roundi(w))

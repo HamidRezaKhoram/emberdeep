@@ -5,7 +5,8 @@ extends RefCounted
 ## window size (Godot's own `--resolution 1920x1080`) and UI scale without clicking
 ## through by hand. Nothing is saved to settings. docs/DEBUG.md.
 ##   title, play, host, join, settings, settings-bottom, game (hint showing), combat,
-##   pause, pause-leave (the confirm)
+##   pause, pause-leave (the confirm), title-after-leave, hosting (4 heroes; on --port or
+##   24860), hosting-leave
 
 
 static func run(main: Node, dir: String, scale: float) -> void:
@@ -57,4 +58,17 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	await shot.call("pause-leave")
 	main.pause_menu._cancel_confirm()
 	main._close_pause()
+	main._leave_game()
+	await shot.call("title-after-leave")
+	# hosting (on a test port, away from the game's own 24565): the hosting line and its leave confirm
+	if main.port_override == 0:
+		main.port_override = 24860
+	main.heroes_spin.value = 4
+	main._host_lan()
+	if Net.is_hosting():
+		await shot.call("hosting")
+		main._open_pause()
+		main.pause_menu._on_leave()
+		await shot.call("hosting-leave")
+		main._leave_game()
 	tree.quit(0)

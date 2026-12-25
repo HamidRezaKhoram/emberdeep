@@ -220,7 +220,15 @@ func show_party(entries: Array) -> void:
 			_potions(int(e["potions"])), "" if cond == "ok" else "  ·  " + cond]
 		# a fallen hero is shown gently: dimmed, not removed (docs/DESIGN_NOTES.md, UI)
 		row["root"].modulate = Color(1, 1, 1, 0.55) if int(e["hp"]) <= 0 else Color.WHITE
+		if acting:
+			_follow.call_deferred(row["root"])
 	_relayout.call_deferred()
+
+
+## Keeps the acting hero's row in view when the party block scrolls.
+func _follow(row: Control) -> void:
+	if is_instance_valid(row) and party_scroll.is_visible_in_tree():
+		party_scroll.ensure_control_visible(row)
 
 
 static func _potions(n: int) -> String:

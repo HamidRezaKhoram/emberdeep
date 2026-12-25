@@ -61,6 +61,7 @@ func _ready() -> void:
 	_test_settings_roundtrip()
 	await _test_ui_screens()
 	await _test_hud_layout()
+	await _test_keyboard_only()
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -2198,3 +2199,75 @@ func _test_hud_layout() -> void:
 					problems.append("side panel too wide at %s" % where)
 				frame.queue_free()
 	check(problems.is_empty(), "HUD blocks never overlap or leave the screen: %s" % str(problems.slice(0, 6)))
+
+
+func _press(key: Key) -> void:
+	for down in [true, false]:
+		var ev := InputEventKey.new()   # like a real keyboard: logical and physical code
+		ev.keycode = key
+		ev.physical_keycode = key
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+	await _settle()
+
+
+func _focused_text() -> String:
+	var f := get_viewport().gui_get_focus_owner()
+	return str(f.get("text")) if f else ""
+
+
+## The real main scene, driven by key presses only: title -> Play -> a game -> the Esc
+## menu -> Settings -> back -> the text box -> leave. Menus must never eat game keys.
+func _test_keyboard_only() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	main.set("save_choices", false)   # never touch the player's settings.cfg
+	add_child(main)
+	await _settle()
+	main.title.show_main()
+	main.title.continue_button.visible = false
+	main.title.focus_first([main.title.play_button])
+	await _settle()
+	check(_focused_text() == "Play here", "the title opens with Play focused")
+	await _press(KEY_ENTER)
+	check(main.title.mode == "play" and _focused_text() == "Begin the delve", "Enter opens Play here, focus on its start button")
+	await _press(KEY_ESCAPE)
+	check(main.title.mode == "", "Esc goes back to the title")
+	await _press(KEY_ENTER)
+	await _press(KEY_ENTER)
+	check(main.in_game and get_viewport().gui_get_focus_owner() == null, "Enter, Enter: in a game, and no button keeps the focus")
+	var id: String = main._acting_id()
+	var start: Vector2i = GameState.players[id]["pos"]
+	await _press(KEY_D)
+	await _press(KEY_S)
+	check(GameState.players[id]["pos"] != start, "game keys reach the game after the title")
+	await _press(KEY_ESCAPE)
+	check(main.pause_menu.visible and _focused_text() == "Resume", "Esc opens the in-game menu on Resume")
+	var held: Vector2i = GameState.players[id]["pos"]
+	await _press(KEY_D)
+	check(GameState.players[id]["pos"] == held, "no moves while the menu is open")
+	await _press(KEY_DOWN)
+	await _press(KEY_ENTER)
+	check(main.settings_screen.visible, "Settings opens from the in-game menu")
+	await _press(KEY_ESCAPE)
+	check(main.pause_menu.visible and not main.settings_screen.visible, "Esc in Settings goes back to the in-game menu")
+	await _press(KEY_ESCAPE)
+	check(not main.pause_menu.visible, "Esc again resumes")
+	await _press(KEY_ENTER)
+	check(main.input_line.has_focus(), "Enter opens the text box")
+	await _press(KEY_ESCAPE)
+	check(not main.input_line.has_focus() and not main.pause_menu.visible, "Esc leaves the text box (and opens no menu)")
+	var before: Vector2i = GameState.players[main._acting_id()]["pos"]
+	await _press(KEY_A)
+	check(GameState.players[main._acting_id()]["pos"] != before, "game keys work again after the text box")
+	await _press(KEY_ESCAPE)
+	await _press(KEY_DOWN)
+	await _press(KEY_DOWN)
+	await _press(KEY_ENTER)
+	check(main.pause_menu.confirm_box.visible and _focused_text() == "Stay", "leaving a local game asks first, focus on Stay")
+	await _press(KEY_RIGHT)
+	await _press(KEY_ENTER)
+	check(main.title.visible and not main.in_game and main.title.mode == "" and _focused_text() != "", "Leave: back on the title's main page, a button focused")
+	Net.leave()
+	main.queue_free()
+	await _settle()
