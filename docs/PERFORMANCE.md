@@ -135,8 +135,10 @@ Measured (4-core Linux container, 2026-12-25, beside a second soak): `--minutes=
 next; the perf log's slope after the warm-up was +30 MB/h static and +17 MB/h RSS, and the 0.8.0
 build without the counters, run at the same time, gave +13 MB/h by the same least squares on its
 checkpoints (both "flat" by the soak's fifths rule). Ten minutes is too short for the slope to
-say "under 1 MB/h": each delve's own ups and downs of 2-4 MB swamp it. Judge the slope on an
-hour's soak, as the 0.5.0 one.
+say "under 1 MB/h": each delve's own ups and downs of 2-4 MB swamp it. A 30-minute soak (same
+box and day: 1802 rows, 170 checkpoints, 47 delves replayed) gave +2.4 MB/h static and
+-0.00 MB/h RSS after the warm-up (static 99.3 MB in the second fifth, 100.0 MB in the last).
+Judge the slope on an hour's soak, as the 0.5.0 one.
 
 ## Targets
 
