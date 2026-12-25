@@ -21,6 +21,7 @@ Defaults live in `game/data/input/bindings.json`.
 | `disengage` (your action, or a Rogue's bonus action with Cunning Action from level 2: step away from foes without opportunity attacks this turn) | X | right stick click (`right_stick`) |
 | `sheet` (the character sheet and inventory; also a click on your own hero) | I | right stick up (`joy_axis:right_y-`) |
 | `search` (search the room you stand in for hidden doors and traps, each hero once, your action in a fight; on the stairs: take the party down, and press again within 4 s to lead everyone down when someone is elsewhere: only the host's counts) | E | right stick down (`joy_axis:right_y+`) |
+| `inspiration` (Heroic Inspiration: ready it for your next failed d20 roll, or keep it for later; free, any time; it is ready as soon as it is gained) | H | right stick right (`joy_axis:right_x+`) |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
 | `pause` (the in-game menu: Resume, Settings, Credits, Leave game) | Escape | Back / View |

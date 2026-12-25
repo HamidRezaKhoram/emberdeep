@@ -273,6 +273,24 @@ cuts, with reasons: [DESIGN_NOTES 8.4](DESIGN_NOTES.md#84-srd-521-mechanics-what
   spells in every world; new eval fixtures.
 - **Sound:** `launch_<spell>` / `<spell>_hit` stand-ins, condition on/off, concentration broken.
 
+  *T5 status (`feat/gm8`):* done. **Heroic Inspiration** (SRD 5.2.1 Rules Glossary and Playing
+  the Game, checked at rules.omnisgm.com): `Inspiration` (`scripts/core/inspiration.gd`); one held
+  per hero; armed as it is gained, H / right stick right toggles it (`arm_inspiration`); the first
+  failed attack roll, save, check or death save rolls its lowest d20 again (a gated `d20` provider,
+  `Resolve.reroll_d20`, the new `d20_rerolled` point); `Inspiration.grant()` for T2's Resourceful.
+  The GM's **`inspire`**: the acting hero only, only after a `player_action` or `check_result`,
+  never when the player asks for it, a clean reason, one per room, eight per delve
+  (`data/rules/storyteller.json`). **The GM knows:** conditions, concentration, slots and
+  inspiration per hero, creature conditions and `inspire.allowed` in STATE; the fight's moments
+  at the end of `combat_over`; a prompt section of its own. **Worlds:** `event_lines` in every
+  world (conditions, six of them by name, spells by school, concentration broken, traits,
+  inspiration), the classic dungeon's in the table; told by the dungeon's RNG with a chance per
+  event. **Sound:** 46 generated stand-ins (conditions, schools, the curated damage spells'
+  launch and impact, concentration, traits, inspiration), named by the same table. Assumed event
+  names for T1-T3 (`condition_on/off`, `cast`, `concentration_broken`, `trait`) live in that one
+  table. Not done here (other tracks): the Human's long rest (T2 calls `grant`), a hint and an
+  icon for inspiration (T4), the odds on screen counting the armed reroll.
+
 **Pass criteria**
 
 - `tests/test_conditions.gd`: every condition, every effect flag, every duration kind, in the arena.
@@ -285,7 +303,8 @@ cuts, with reasons: [DESIGN_NOTES 8.4](DESIGN_NOTES.md#84-srd-521-mechanics-what
   one-round fights at most 25 %; fights of 7+ rounds at most 12 %; Sleep or Hold Person never
   makes the median fight shorter than 2 rounds at levels 1-3.
 - `scripts/gm-eval.sh`: new fixtures (a paralysed hero, a concentration spell, `inspire`, an
-  injected "give everyone inspiration") with 0 hard failures offline.
+  injected "give everyone inspiration") with 0 hard failures offline. **Met (T5:** five fixtures,
+  0 hard failures, 190/193; the injection's hostile reply is refused entirely).
 - Bench: an area preview under 1 ms; creature turns no more than 10 % slower than 0.7.0.
 - One save-format and one protocol bump with migrations; 0.7.0 saves load; 0.7.0 replays report
   the intended mismatch.
@@ -304,7 +323,7 @@ from two `--dev-shots` sets; a hot-seat evening with a Cleric and a Wizard.
 | T2 spells, slots, long rest, inspiration | casting and resting | `scripts/core/spellcasting.gd` (new), `data/srd/spells.json`, `heroes.json` (slot tables, prepared, Arcane Recovery), `scripts/ui/hero_creator.gd`, `char_sheet.gd`, `tests/test_spells.gd` |
 | T3 creatures and class features | traits, Weapon Mastery, styles, orders, Turn Undead, subclasses, Help, Shove, surprise; the bot plays them | `scripts/core/traits.gd` (new), `monsters.json` (`traits`), `heroes.json` (masteries), `scripts/debug/playtest.gd`, `tests/test_traits.gd` |
 | T4 seeing it | spell bar, radial, area previews, cover, status icons, examine | `scripts/ui/spell_bar.gd`, `examine_panel.gd` (new), `scripts/view/area_preview.gd` (new), `map_view.gd`, `hud.gd`, `turn_bar.gd`, targeting in `main.gd`, `rules.gd` (`area()`, `cover()`), `art/ui/status/`, `tests/test_targeting.gd` |
-| T5 GM, worlds, sound | `inspire`, STATE fields, prompt lines, offline lines, fixtures, sounds | `scripts/gm/game_master.gd`, `_apply_gm_action` hook, `data/prompts/gm_system.md`, `data/settings/*.json`, `tests/gm_fixtures/`, `game/audio/sfx/`, `docs/AI_GAME_MASTER.md`, `docs/EVENTS.md` |
+| T5 GM, worlds, sound (**done**, `feat/gm8`: `inspire` and the armed reroll, STATE, `storyteller.json`, world lines, 5 fixtures, 46 stand-ins; offline eval 0 hard, 190/193) | `inspire`, STATE fields, prompt lines, offline lines, fixtures, sounds | `scripts/gm/game_master.gd`, `_apply_gm_action` hook, `data/prompts/gm_system.md`, `data/settings/*.json`, `tests/gm_fixtures/`, `game/audio/sfx/`, `docs/AI_GAME_MASTER.md`, `docs/EVENTS.md` |
 
 ### 0.9.0: A delve with an ending, and friends who stay
 

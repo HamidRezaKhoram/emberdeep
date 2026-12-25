@@ -79,8 +79,10 @@ Resolve.turn_start(gs, id, creature) -> String   # "" or why the turn is skipped
 Resolve.turn_end(gs, id, creature)
 Resolve.combat_end(gs)
 # the registry
-Hooks.add(point, id, fn: Callable(gs, ctx), order := 100)   Hooks.remove(point, id)
-Hooks.run(point, gs, ctx) -> ctx    Hooks.any(point) -> bool    Hooks.listing()    Hooks.reset()
+Hooks.add(point, id, fn: Callable(gs, ctx), order := 100, needs := "")   Hooks.remove(point, id)
+Hooks.run(point, gs, ctx) -> ctx    Hooks.any(point) -> bool    Hooks.any_for(point, roller) -> bool
+Hooks.listing()    Hooks.reset()
+Resolve.reroll_d20(gs, rolls, mode) -> [before, natural, rolls]   # a failed test's lowest d20 again
 ```
 
 `GameState` keeps thin wrappers that tests and tools call (`_hero_attacks`, `_monster_attacks`,
@@ -94,7 +96,8 @@ and must change nothing.
 
 | Point | Runs | A provider may |
 |---|---|---|
-| `d20` (pure) | before every attack roll, save, ability check, Initiative and death save is rolled, and for its odds | append reasons to `advantage` / `disadvantage`; add `bonuses` (`{amount}` or `{dice: "1d4"}` with a `why`), `ac_bonus` (attacks); set `auto_fail` (saves, checks) or `auto_crit` (attacks) to a reason |
+| `d20` (pure) | before every attack roll, save, ability check, Initiative and death save is rolled, and for its odds | append reasons to `advantage` / `disadvantage`; add `bonuses` (`{amount}` or `{dice: "1d4"}` with a `why`), `ac_bonus` (attacks); set `auto_fail` (saves, checks) or `auto_crit` (attacks) to a reason; set `reroll` to a reason (a failure is rolled again: below) |
+| `d20_rerolled` | a d20 Test failed and its lowest d20 was rolled again because a provider set `reroll` (never in a preview) | change state: spend Heroic Inspiration (`Inspiration`), log it, emit |
 | `damage_in` (pure) | damage about to land, after the target's `immunities`, `resistances`, `vulnerabilities` | change `amount` (never below 0) and `adjust` (the floater's word) |
 | `damaged` | right after HP is lost, before a hero drops or a creature falls | change state: a concentration save, Undead Fortitude's 1 HP, Relentless Endurance |
 | `attack_hit` | an attack hit, its dice and Sneak Attack rolled | append `extra` damage `{dice, amount, type, why}` (rolled in order, dice doubled on a crit); mark a once-a-turn use |
@@ -104,6 +107,18 @@ and must change nothing.
 | `turn_end` | the hero ends its turn (or it ends by itself); a creature after it acted | save-ends conditions, "until the end of its turn" effects |
 | `combat_end` | the fight is over, before stable heroes wake | end effects that last a fight |
 | `short_rest` | each standing hero, after Second Wind and feature uses come back | Arcane Recovery; append words to `told` for the GM |
+
+**Rerolls** (0.8.0 T5, Heroic Inspiration): when a finished test carries `reroll` and the roll
+fails (an attack misses, a save or check fails, a death save comes under 10), `Resolve` rolls the
+lowest of its d20s again (`Resolve.reroll_d20`: one `gs.dice` draw after every other die of the
+roll; with Advantage that is the die worth rerolling, with Disadvantage the one that counts),
+totals again with the same bonuses and bonus dice, marks the result `inspired`, and runs
+`d20_rerolled` with `before`, `natural` and `success`. Initiative is never rerolled.
+
+**Gated providers:** `Hooks.add(point, id, fn, order, needs)` with `needs` a key the roller must
+have ("inspiration_armed") runs the provider only for such rollers, and `Hooks.any_for(point,
+roller)` lets `Resolve` keep its fast path (no test built) for every roll no provider would
+touch, so a rule that applies to few creatures costs the others nothing (bench `creature_turn_ms`).
 
 Rules for providers: never roll dice (ask for them in the context: Resolve rolls them after the
 d20 or the damage, in list order); never set a creature's `pos` (use `move_monster`); read numbers

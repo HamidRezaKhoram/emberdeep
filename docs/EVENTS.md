@@ -129,6 +129,16 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `remembered` | `actor, kind, name` | the GM noted a person, promise or place in the world memory (`remember`; kind `npc`, `quest` or `place`); nothing on screen yet (a journal later) |
 | `threat` | `clock, of, why, portent, text` | the threat clock (worlds only) filled a step (`why`: doors, a long fight, a natural 1); on a portent step `portent` is the index of the world's portent and `text` its words, else -1 and "" |
 | `party_fallen` | | no hero is conscious |
+| `inspired` | `actor, by, reason, armed` | a hero gained Heroic Inspiration (`by` `gm`: the GM's `inspire`, `reason` its words; `rest`: Resourceful on a long rest; `dev`: the dev panel); `armed` when it is ready for the next failed d20 roll (`auto_arm`). Sound: `inspired` |
+| `inspiration_armed` | `actor, armed` | the owner readied it (`armed` true) or kept it for later (H, intent `arm_inspiration`). Sound: `inspiration_armed` |
+| `inspiration_used` | `actor, test, before, natural, success` | a failed d20 Test (`test` `attack`, `save`, `check` or `death_save`) was rolled again: `before` the natural that failed, `natural` the new one, `success` whether it hits or succeeds now; the roll's own event (`attack`, `check_fail` ...) comes after with the new natural. Sound: `inspiration_used` |
+
+The 0.8.0 tracks' events (`condition_on`, `condition_off`, `cast`, `concentration_broken`,
+`trait`, their fields as their tracks write them) are also voiced by the storyteller: each one a
+`data/rules/storyteller.json` entry keyed by its type, naming the fields that refine its world
+line and its sound ([AI_GAME_MASTER.md](AI_GAME_MASTER.md#the-storytellers-lines)). An event
+type with an entry there gets its sound from the table when `AudioDirector.sound_for()` has no
+case of its own.
 
 ## Adding an event
 
