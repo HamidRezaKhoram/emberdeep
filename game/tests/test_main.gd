@@ -2647,7 +2647,9 @@ func _test_hud_layout() -> void:
 				var keys := rects.keys()
 				for a in keys.size():
 					for b in range(a + 1, keys.size()):
-						if rects[keys[a]].grow(-0.5).intersects(rects[keys[b]].grow(-0.5)):
+						var ra: Rect2 = rects[keys[a]].grow(-0.5)
+						var rb: Rect2 = rects[keys[b]].grow(-0.5)
+						if ra.size.x > 0 and ra.size.y > 0 and rb.size.x > 0 and rb.size.y > 0 and ra.intersects(rb):   # an empty block (no text yet) overlaps nothing
 							problems.append("%s overlaps %s at %s" % [keys[a], keys[b], where])
 				var side := hud.side.get_global_rect()
 				var banner := hud.banner.get_global_rect()
