@@ -72,8 +72,8 @@ no relay or NAT punching of our own.
 - Client → host RPCs (`any_peer`, reliable):
   - `_rpc_hello(info)`: as above; an accepted hello adds a hero of the chosen class owned by the
     sender (`GameState.add_player`, a recorded input with the clamped choice) and gets a full
-    snapshot back. Protocol `emberdeep/4` added the `rest` intent and each hero's `hit_die` and
-    `hit_dice`. Protocol `emberdeep/3` added `hero` to the hello and the character-creation
+    snapshot back. Protocol `emberdeep/4` added the `rest` intent, each hero's `hit_die` and
+    `hit_dice`, and the world (`setting`, `secrets_known`) in snapshots. Protocol `emberdeep/3` added `hero` to the hello and the character-creation
     fields to heroes in snapshots.
   - `_rpc_intent(intent)`: forwarded to `GameState.handle_intent(sender_id, intent)`, only from
     accepted peers.
