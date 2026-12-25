@@ -87,7 +87,9 @@ The GM may only change the world through the action list in its reply; see
 ## Presentation
 
 - Top-down 2D grid, 24 px tiles today (colored shapes). Target: 16x16 or 32x32 pixel-art
-  tileset in a TileMapLayer with fog of war; optional 3/4 "semi-2D" wall faces later.
+  tileset in a TileMapLayer with fog of war. Planned for 0.13.0: a 2.5D three-quarter view (a
+  3D board with an orthographic camera and standing 2D sprites, like Hades), with the top-down
+  view kept as a setting ([ROADMAP.md](ROADMAP.md#0130-the-long-view-25d-like-hades)).
 - Right-hand panel: party status, narration log (GM text in warm italics, rolls in green,
   combat in red), and a text box for talking to the GM.
 - Later: character sheets, portraits, dice animation, ambient sound per room kind, a
