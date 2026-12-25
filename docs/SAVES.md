@@ -77,6 +77,15 @@ Replays that start from an old save get the same treatment in `GameState.load_sa
 world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field, levels'
 included (`upgrade_hero_levels()`), `GameState.upgrade_monster()` every creature field, and a state
 without `level` is on the first dungeon level with v1 rooms for the doors it had opened).
+Format 10 (spells, 0.8.0 T2) adds each Cleric's and Wizard's `cantrips`, `prepared`, `spellbook`
+(Wizard), `slots` (left per spell level), `concentration`, `arcane_recovery` and `can_prepare`
+(`Spellcasting.upgrade_hero()`, its own `9:` step in `_migrate()`): an older caster gets the
+spells its class picks for a hero whose player didn't choose ([DATA.md](DATA.md#spells)) and full
+slots for its level, its HP and everything else unchanged; heroes of other classes are untouched.
+Creatures and heroes gain `spell_effects`, and heroes `long_rest_level`, `slot_turn`,
+`auto_shield`, `revivable`, `death_round` and `spell_targets`, only once a spell or a long rest
+touches them, so an older save simply has none. An old replay reports `data_changed`: the bot's
+casters now cast.
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety

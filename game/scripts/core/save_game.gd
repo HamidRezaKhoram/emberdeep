@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 9
+const FORMAT := 10
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -125,7 +125,10 @@ static func load_slot(slot: String) -> Dictionary:
 ##   steady_aim; old heroes are level 1 with 0 XP and keep their numbers); 9 adds doors and
 ##   dungeon levels (generator v2: `level`, `legacy_openings`, `doors`, `searched`, `hinted`,
 ##   `gm_doors`): an older save is on the first level and its doors so far stay plain (v1
-##   rooms), so its map rebuilds tile for tile; doors opened after it are v2 doors
+##   rooms), so its map rebuilds tile for tile; doors opened after it are v2 doors; 10 adds
+##   spells (0.8.0 T2: per Cleric and Wizard: cantrips, prepared, spellbook, slots,
+##   concentration, arcane_recovery, can_prepare; Spellcasting.upgrade_hero()): an older
+##   caster gets the spells its class picks and full slots for its level
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -208,6 +211,14 @@ static func _migrate(data: Dictionary) -> Dictionary:
 					if int(data.get("generator_version", -1)) == 1:
 						data["generator_version"] = 2
 				data["format"] = 9
+			9:
+				GameData.ensure_loaded()
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY and typeof(state.get("players")) == TYPE_DICTIONARY:
+					for id in state["players"]:
+						if typeof(state["players"][id]) == TYPE_DICTIONARY:
+							Spellcasting.upgrade_hero(state["players"][id])   # a caster's spells, full slots
+				data["format"] = 10
 			_:
 				break
 	return data
