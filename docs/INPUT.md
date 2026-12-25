@@ -18,6 +18,7 @@ Defaults live in `game/data/input/bindings.json`.
 | `fire` (aim the ranged weapon or cantrip: the targeting mode, below) | F | right trigger (`joy_axis:right_trigger+`) |
 | `class_action` (the class feature: a Fighter's Second Wind, a bonus action) | C | left trigger (`joy_axis:left_trigger+`) |
 | `disengage` (your action: step away from foes without opportunity attacks this turn) | X | right stick click (`right_stick`) |
+| `sheet` (the character sheet and inventory; also a click on your own hero) | I | left stick click (`left_stick`) |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
 | `pause` (the in-game menu: Resume, Settings, Credits, Leave game) | Escape | Back / View |
@@ -42,6 +43,58 @@ against its AC, or the save DC for Sacred Flame), any Disadvantage and why, and 
 
 With no foe in reach the mode still opens and says so, so you can see the range. Triggers act
 once per pull (`main.gd` `_just()`), not on every motion event.
+
+## Mouse
+
+The mouse plays the same game as the keys: everything it does is one of the intents above,
+sent for the hero you act as now (hot-seat: whoever's turn it is; online: only ever your own
+hero; the host checks again). `game/scripts/input/mouse_controller.gd` (`MouseController`)
+holds the logic; `main.gd` feeds it the pointer and the frame times.
+
+| Mouse | Does |
+|---|---|
+| hover a square | dots show the path there (warm: walkable now; dim red: past this turn's moves), and a tooltip says what stands there and what a click would do |
+| hover a creature or hero | its name in this world's words, a creature's state in words (unhurt, wounded, badly wounded; awake or asleep), a hero's HP and condition |
+| left-click a square | walk there, one `move` per step on the game's clock (the held-move interval, Settings > Controls). In a fight, as far as your moves go |
+| left-click a closed door | walk there and open it |
+| left-click a foe next to you | attack it (a `move` into it) |
+| left-click a foe in reach of your bow or cantrip | open the targeting mode on it; click it again to let fly (`ranged`), anywhere else to put it away |
+| left-click a farther foe or dying ally | walk next to them |
+| left-click a dying ally next to you | steady them (a Medicine check, a `move` into them) |
+| left-click your own hero | the character sheet |
+| right-click, Esc or any key | stop a walk (Esc only stops it; it opens the menu when nothing is walking) |
+| wheel | zoom the map in and out (0.75x to 2x; the camera keeps following your hero, so there is no edge scrolling) |
+
+What the preview may know: only squares the party has explored, of the kinds anyone can plainly
+walk on (floor, open doors; a closed door only as the goal), and only creatures the map shows.
+So a path never runs through unexplored dark, never finds a hidden way and never bends round a
+creature you can't see. It is read from one flood from the hero (`PATH_BUDGET` squares, made once
+per state change), so hovering a new square costs about 0.03 ms (`scripts/bench.sh`).
+
+A walk stops when anything that matters changes: a door opens (anyone's), a creature wakes, a
+fight starts or the turn passes, the hero is hurt, or a step does not land (refused by the host,
+or no answer within `STEP_TIMEOUT` on a client, which waits for each step to come back before
+sending the next). It also stops before stepping onto a creature it didn't plan for. In a fight
+the tooltip warns when a path leaves a foe's reach (an opportunity attack; Disengage first).
+
+The HUD's side panel, the banner, the hint box, the character sheet and every menu stop the mouse
+(`MOUSE_FILTER_STOP`), and anything a control merely passes on (the wheel over the log) is dropped
+when a control is under the pointer, so clicks on panels never move a hero
+(`tests/test_mouse.gd`). Settings > Controls > "Click to move" (`[controls] click_to_move`,
+default on) turns off walking by click; clicks on creatures and heroes still act.
+
+## Character sheet
+
+I (pad L3), or a click on your own hero, opens the acting hero's sheet over the game (which goes
+on underneath): class, species, background and level; abilities with modifiers; Armor Class, HP,
+Hit Point Dice, speed and initiative; each attack with its odds and damage (melee, and the ranged
+weapon or cantrip); features (Sneak Attack, Second Wind uses, Luck, feats); every skill with its
+bonus, trained and expert ones marked; and what the hero carries, in this world's words, with a
+Use button on potions (the `use_item` intent; "Give to …" when a dying ally stands next to you).
+A disabled Use says why (not your turn, bonus action used, not hurt). ‹ Hero / Hero › show the
+rest of the party (Use only for your own heroes). The arrow keys or D-pad move between the
+buttons, Enter / A presses, Esc / B or I again closes. The numbers come from `CharSheet.model()`,
+which reads the hero and `Character` / `Rules`; a test checks them for every class.
 
 ## Menus
 
@@ -107,3 +160,5 @@ typed out, at once; the press still does its job (moves, talks, ends the turn).
 2. Handle it in `main.gd` with `event.is_action_pressed("<action>")`, never with a keycode.
    If new players need to learn it, give it a first-run hint in `game/scripts/ui/hints.gd`.
 3. Add it to the list in `_test_input_bindings()`.
+4. If the mouse should do it too, give `MouseController.plan()` a kind for it and `main.gd`
+   `_map_click()` a branch; keep the intent the same as the key's.
