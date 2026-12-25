@@ -202,6 +202,13 @@ static func _load_heroes(r: _Reader) -> void:
 		if s.feat != "" and not feats.has(s.feat):
 			sp.child(id).fail("feat", "'%s' is not one of the feats" % s.feat)
 			s.feat = ""
+		var ok_feats: Array[String] = []
+		for f in s.feat_choices:
+			if feats.has(f) and not f in ok_feats:
+				ok_feats.append(f)
+			else:
+				sp.child(id).fail("feat_choices", "'%s' is not one of the feats (or is repeated)" % f)
+		s.feat_choices = ok_feats
 		s.id = id
 	for id in backgrounds:
 		var b: BackgroundSpec = backgrounds[id]
@@ -231,6 +238,21 @@ static func _load_heroes(r: _Reader) -> void:
 		if not backgrounds.has(c.suggested_background):
 			cr.fail("suggested_background", "'%s' is not one of the backgrounds" % c.suggested_background)
 			c.suggested_background = backgrounds.keys()[0]
+		c.kit_a()
+		for kid in c.kits:
+			if kid == "a":
+				continue
+			var k: Kit = c.kits[kid]
+			var kr := _Reader.new({}, section.path + "." + id + ".equipment_options." + kid, r.errors)
+			if not weapons.has(k.weapon):
+				kr.fail("weapon", "'%s' is not one of the weapons" % k.weapon)
+				k.weapon = c.weapon
+			if k.armor != "" and not armor.has(k.armor):
+				kr.fail("armor", "'%s' is not one of the armor (use \"\" for none)" % k.armor)
+				k.armor = ""
+			if k.ranged != "" and not (weapons.has(k.ranged) and weapons[k.ranged].is_ranged()) and not (spells.has(k.ranged) and c.spellcasting != ""):
+				kr.fail("ranged", "'%s' is neither a ranged weapon nor a spell this class casts (use \"\" for none)" % k.ranged)
+				k.ranged = ""
 		var array := c.abilities.values()
 		array.sort()
 		var want := heroes.standard_array.duplicate()
@@ -599,9 +621,34 @@ class HeroRules:
 	var feet_per_square: int
 	var shield_ac: int
 	var hit_dice_per_level: int   # SRD: one Hit Point Die per level
+	var point_buy_budget: int     # SRD Point Cost: 27 points
+	var point_costs: Dictionary = {}   # score (int) -> cost (int), ascending scores
 
 	func _init(r: _Reader) -> void:
 		hit_dice_per_level = r.int_("hit_dice_per_level", 1, 0, 4)
+		# Optional: the Point Cost method (SRD 5.2.1 Character Creation, Step 3).
+		point_buy_budget = 27
+		point_costs = {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9}
+		if r.data.has("point_buy"):
+			var pb := r.child("point_buy")
+			point_buy_budget = pb.int_("budget", 27, 0, 200)
+			var costs := pb.child("costs")
+			var read := {}
+			var last := -1
+			var keys: Array = costs.keys()
+			keys.sort_custom(func(a, b): return str(a).to_int() < str(b).to_int())
+			for k in keys:
+				var score := str(k).to_int()
+				var cost := costs.int_(str(k), 0, 0, 200)
+				if not str(k).is_valid_int() or score < 1 or score > 30 or cost < last:
+					costs.fail(str(k), "point costs need whole scores from 1 to 30 and costs that never fall as scores rise")
+					continue
+				read[score] = cost
+				last = cost
+			if read.is_empty():
+				costs.fail("costs", "must list at least one score")
+			else:
+				point_costs = read
 		standard_array = r.ints("standard_array", [15, 14, 13, 12, 10, 8], 1, 30)
 		if standard_array.size() != 6:
 			r.fail("standard_array", "needs six scores, one per ability")
@@ -651,6 +698,10 @@ class HeroClass:
 	var second_wind_heal: String     # dice; the hero's level is added
 	var suggested_species: String
 	var suggested_background: String
+	## Starting-equipment options (SRD Core Traits, Starting Equipment: "Choose A or B"):
+	## id -> Kit, "a" first. "a" is the class's own weapon/armor/shield/ranged above;
+	## more come from equipment_options. Character.kit() says which one a hero carries.
+	var kits: Dictionary = {}
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "Adventurer")
@@ -693,6 +744,44 @@ class HeroClass:
 		second_wind_heal = sw.dice("heal", "1d10")
 		suggested_species = r.str_("suggested_species", "")
 		suggested_background = r.str_("suggested_background", "")
+		var a := Kit.new()
+		a.id = "a"
+		a.name = str(r.data.get("equipment_name", "")) if typeof(r.data.get("equipment_name")) == TYPE_STRING else ""
+		kits["a"] = a   # weapon, armor, shield, ranged: filled in by kit_a() once checked
+		if r.data.has("equipment_options"):
+			var eo := r.child("equipment_options")
+			for id in eo.keys():
+				if id == "a" or str(id).length() > 8:
+					eo.fail(id, "option ids are short and 'a' is the class's own kit")
+					continue
+				var kr := eo.child(id)
+				var k := Kit.new()
+				k.id = id
+				k.name = kr.str_("name", "Option " + str(id).to_upper())
+				k.weapon = kr.str_("weapon", "")
+				k.armor = kr.str_("armor", "")
+				k.shield = kr.bool_("shield", false)
+				k.ranged = kr.str_("ranged", "")
+				kits[id] = k
+
+	## Option A, as the checked weapon/armor/shield/ranged fields hold it.
+	func kit_a() -> Kit:
+		var a: Kit = kits["a"]
+		a.weapon = weapon
+		a.armor = armor
+		a.shield = shield
+		a.ranged = ranged
+		return a
+
+
+## One starting-equipment option of a class (heroes.json classes.*.equipment_options).
+class Kit:
+	var id: String
+	var name: String
+	var weapon: String     # weapon id
+	var armor: String      # armor id, or ""
+	var shield: bool
+	var ranged: String     # a ranged weapon id or a cantrip id, or ""
 
 
 class SpeciesSpec:
@@ -703,6 +792,7 @@ class SpeciesSpec:
 	var skill_choices: Array[String] = []
 	var skill_count: int
 	var feat: String                 # feat id, or ""
+	var feat_choices: Array[String] = []   # Versatile: Origin feats a hand-picked hero may take instead of `feat`
 	var lucky: bool                  # Halfling Luck
 
 	func _init(r: _Reader) -> void:
@@ -718,6 +808,8 @@ class SpeciesSpec:
 			r.fail("skill_count", "%d is more than the %d skill_choices" % [skill_count, skill_choices.size()])
 			skill_count = skill_choices.size()
 		feat = r.str_("feat", "")
+		if r.data.has("feat_choices"):
+			feat_choices = r.strings("feat_choices", [])
 		lucky = r.bool_("lucky", false)
 
 
@@ -747,9 +839,11 @@ class FeatSpec:
 	var initiative_proficiency: bool   # Alert
 	var extra_skills: int              # Skilled
 	var reroll_weapon_damage: bool     # Savage Attacker
+	var repeatable: bool               # SRD: a feat is taken once unless it says Repeatable
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "Feat")
+		repeatable = r.bool_("repeatable", false) if r.data.has("repeatable") else false
 		initiative_proficiency = r.bool_("initiative_proficiency", false)
 		extra_skills = r.int_("extra_skills", 0, 0, 18)
 		reroll_weapon_damage = r.bool_("reroll_weapon_damage", false)

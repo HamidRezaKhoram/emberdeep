@@ -152,7 +152,7 @@ func new_game_with_party(seed_value: int, party: Array, setting: String = "") ->
 
 ## Who comes back for a new delve: every hero of the host (peer 1), and one hero for
 ## each other peer in `connected` (friends who left are dropped), each with the class,
-## species and background they had. [{name, owner, choice}].
+## species and background they had (and a hand-picked build, all of it). [{name, owner, choice}].
 func party_for_restart(connected: Array) -> Array:
 	var party: Array = []
 	var seen := {}
@@ -163,8 +163,9 @@ func party_for_restart(connected: Array) -> Array:
 		if owner != 1:
 			seen[owner] = true
 		var h: Dictionary = players[id]
-		party.append({"name": str(h["name"]), "owner": owner, "choice": Character.choice(
-			{"class": h.get("class_id", ""), "species": h.get("species", ""), "background": h.get("background", "")})})
+		var picked: Dictionary = h["choice"] if typeof(h.get("choice")) == TYPE_DICTIONARY else {}   # a hand-picked hero keeps its build
+		party.append({"name": str(h["name"]), "owner": owner, "choice": Character.choice(picked.merged(
+			{"class": h.get("class_id", ""), "species": h.get("species", ""), "background": h.get("background", "")}, true))})
 	return party
 
 

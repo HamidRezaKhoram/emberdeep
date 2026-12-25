@@ -4,7 +4,8 @@ extends UiScreen
 ##
 ##   main page:  Continue (when there is a quick save) · Play here · Host for friends ·
 ##               Join a friend · Settings | Credits (one row) · Quit
-##   sub page:   "Your hero" card (name, class, species, background; shared by all three)
+##   sub page:   "Your hero" card (name, class, species, background, Customize / Quick
+##               build; shared by all three)
 ##               + "The table" card (Play / Host: heroes on this screen, seed, game master)
 ##               or "Find a table" card (Join: games on your network, an address)
 ##
@@ -12,7 +13,8 @@ extends UiScreen
 ## for the fields (name_edit, heroes_spin, seed_edit, provider_option, ip_edit,
 ## lan_list, menu_status, class/species/background options), so command-line sessions
 ## and tests drive the same widgets. New options for a new game go in `game_options`
-## (shown for Play and Host).
+## (shown for Play and Host). Customize opens the HeroCreator (hero_creator.gd) over
+## the page: character creation by hand.
 
 signal play_requested
 signal host_requested
@@ -33,6 +35,12 @@ var class_option: OptionButton
 var species_option: OptionButton
 var background_option: OptionButton
 var build_label: Label
+var customize_button: Button
+var quick_build_button: Button
+var creator: HeroCreator
+## The hand-picked parts of the hero (Character.CUSTOM_KEYS), or {} for the quick
+## (suggested) build; remembered in settings as [player] build.
+var custom: Dictionary = {}
 # the table (play and host)
 var game_card: Control
 var hero_card: Control
@@ -116,6 +124,11 @@ func _init(config: ConfigFile) -> void:
 	col.add_child(menu_status)
 	version_label = label(col, "v%s  ·  Esc or B goes back" % ProjectSettings.get_setting("application/config/version", "?"), "Note")
 	version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	creator = HeroCreator.new()
+	add_child(creator)
+	ui_scale_changed.connect(creator.set_ui_scale)
+	creator.done.connect(_on_creator_done)
+	creator.closed.connect(_on_creator_closed)
 	show_main()
 
 
@@ -187,13 +200,25 @@ func _build_hero_card(flow: Control) -> void:
 	class_option = _picker(row, "Class", GameData.classes)
 	species_option = _picker(row, "Species", GameData.species)
 	background_option = _picker(row, "Background", GameData.backgrounds)
+	var build_row := HBoxContainer.new()
+	box.add_child(build_row)
+	customize_button = button(build_row, "Customize...", open_creator)
+	customize_button.tooltip_text = "Character creation by hand: ability scores (standard array or point buy), the background's increase, skills, gear."
+	quick_build_button = button(build_row, "Quick build", func(): select_choice(Character.suggested(my_choice()["class"]).merged(
+		{"species": my_choice()["species"], "background": my_choice()["background"]}, true)))
+	quick_build_button.tooltip_text = "The class's suggested build for this class, species and background."
+	for b in [customize_button, quick_build_button]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	build_label = note(box, "")
 	sized(build_label, Vector2(0, 52))
-	select_choice(Character.choice({"class": cfg.get_value("player", "class", ""),
-		"species": cfg.get_value("player", "species", ""), "background": cfg.get_value("player", "background", "")}))
+	var saved = cfg.get_value("player", "build", {})
+	select_choice(Character.choice((saved if typeof(saved) == TYPE_DICTIONARY else {}).merged({"class": cfg.get_value("player", "class", ""),
+		"species": cfg.get_value("player", "species", ""), "background": cfg.get_value("player", "background", "")}, true)))
+	# A new class starts from its suggestion (its skills and kits differ); a new species
+	# or background keeps what still fits of a hand-picked build.
 	class_option.item_selected.connect(func(_i): select_choice(Character.suggested(my_choice()["class"])))
-	species_option.item_selected.connect(func(_i): update_build_label())
-	background_option.item_selected.connect(func(_i): update_build_label())
+	species_option.item_selected.connect(func(_i): select_choice(my_choice()))
+	background_option.item_selected.connect(func(_i): select_choice(my_choice()))
 
 
 func _build_game_card(flow: Control) -> void:
@@ -320,7 +345,7 @@ func _show_focused() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var f := get_viewport().gui_get_focus_owner()
-	if f and is_ancestor_of(f):
+	if f and scroll.is_ancestor_of(f):
 		scroll.ensure_control_visible(f)
 
 
@@ -339,7 +364,7 @@ func _on_start() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or creator.visible:
 		return
 	if UiScreen.is_back(event) and mode != "":
 		show_main()
@@ -359,26 +384,55 @@ func reopen(status: String = "") -> void:
 
 # --- hero -------------------------------------------------------------------------
 
+## Shows `choice` (clamped first): its class, species and background in the pickers,
+## its hand-picked parts (if any) as the build.
 func select_choice(choice: Dictionary) -> void:
+	var ch := Character.choice(choice)
 	for pair in [[class_option, "class"], [species_option, "species"], [background_option, "background"]]:
 		var option: OptionButton = pair[0]
 		for i in option.item_count:
-			if str(option.get_item_metadata(i)) == str(choice[pair[1]]):
+			if str(option.get_item_metadata(i)) == str(ch[pair[1]]):
 				option.select(i)
+	custom = {}
+	for k in Character.CUSTOM_KEYS:
+		if ch.has(k):
+			custom[k] = ch[k]
 	update_build_label()
 
 
-## The hero this player picked: {class, species, background}.
+## The hero this player picked: {class, species, background} and any hand-picked
+## parts (Character.choice(): what the host will build from our hello).
 func my_choice() -> Dictionary:
-	return Character.choice({
+	return Character.choice(custom.merged({
 		"class": class_option.get_item_metadata(class_option.selected),
 		"species": species_option.get_item_metadata(species_option.selected),
 		"background": background_option.get_item_metadata(background_option.selected),
-	})
+	}, true))
 
 
 func update_build_label() -> void:
-	build_label.text = Character.describe(my_choice())
+	var ch := my_choice()
+	build_label.text = ("Your build: " if Character.is_custom(ch) else "Quick build: ") + Character.describe(ch)
+	quick_build_button.disabled = not Character.is_custom(ch)
+
+
+## Character creation by hand, over this page; Done keeps it, Back or Esc drops it.
+func open_creator() -> void:
+	margin.visible = false
+	creator.theme = theme
+	creator.set_ui_scale(ui_scale)
+	creator.open(my_choice())
+
+
+func _on_creator_done(ch: Dictionary) -> void:
+	select_choice(ch)
+	_on_creator_closed()
+
+
+func _on_creator_closed() -> void:
+	margin.visible = true
+	focus_first([customize_button])
+	_show_focused.call_deferred()
 
 
 func _update_provider_note() -> void:

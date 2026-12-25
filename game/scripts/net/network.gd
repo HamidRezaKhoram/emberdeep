@@ -19,7 +19,7 @@ const DISCOVERY_PORT := 24566
 ## ENet connection slots. More than the largest party (GameData.balance.max_party, at
 ## most 8) so a peer beyond it can still connect and be told why it can't join.
 const MAX_CONNECTIONS := 10
-const PROTOCOL := "emberdeep/5"   # 3: hello carries the hero choice; heroes have class, species, background. 4: short rests (intent rest, heroes carry hit_die and hit_dice); snapshots carry the world (setting, secrets_known). 5: combat choices (intents ranged, second_wind, disengage; heroes carry has_bonus_action, has_reaction, disengaged, sneak_used, second_wind; creatures has_reaction, ranged; events ranged_attack, opportunity_attack, save, second_wind, disengage)
+const PROTOCOL := "emberdeep/6"   # 6: the hello's hero carries a hand-picked build (method, scores, increase, skills, species_skills, feat, feat_skills, expertise, equipment; Character.choice() clamps each); heroes built from one carry it as "choice" (kit and feats read it). 3: hello carries the hero choice; heroes have class, species, background. 4: short rests (intent rest, heroes carry hit_die and hit_dice); snapshots carry the world (setting, secrets_known). 5: combat choices (intents ranged, second_wind, disengage; heroes carry has_bonus_action, has_reaction, disengaged, sneak_used, second_wind; creatures has_reaction, ranged; events ranged_attack, opportunity_attack, save, second_wind, disengage)
 const CONNECT_TIMEOUT_MS := 12000    # from join() to the first snapshot
 ## A peer that stops answering (crash, cable, sleep) is dropped after at most this
 ## long, on both sides: friends notice a dead host, and the host notices a dead friend
@@ -40,7 +40,7 @@ var _listener: PacketPeerUDP
 var _beacon_clock := 0.0
 var _host_name := ""
 var _join_name := ""
-var _join_choice: Dictionary = {}    # {class, species, background} sent in our hello
+var _join_choice: Dictionary = {}    # {class, species, background} and any hand-picked build, sent in our hello
 var _join_address := ""
 var _has_joined := false
 var _client_active := false          # a join() is in progress or joined, and not ended yet
@@ -114,7 +114,8 @@ func host(host_name: String, host_port: int = GAME_PORT) -> Error:
 
 ## `address` is what the player typed: "192.168.1.20", "host:port", "[ipv6]:port" or a
 ## host name. Fails (and says why, through `status`) if it can't be read.
-## `choice` is the hero we want: {class, species, background} (Character.choice()).
+## `choice` is the hero we want: {class, species, background} and any hand-picked
+## parts (Character.choice()).
 func join(address: String, player_name: String, default_port: int = GAME_PORT, choice: Dictionary = {}) -> Error:
 	var a := parse_address(address, default_port)
 	if a["error"] != "":
@@ -262,7 +263,8 @@ static func hello_problem(info: Variant, proto: String, version: String, party_s
 
 
 ## The hero a hello asks for. Untrusted: unknown or malformed ids fall back to the
-## default class and its suggestions (Character.choice()).
+## default class and its suggestions, and each hand-picked part that breaks a rule
+## falls back to the suggested build for that part (Character.choice()).
 static func hello_choice(info: Variant) -> Dictionary:
 	return Character.choice(info.get("hero", {}) if typeof(info) == TYPE_DICTIONARY else {})
 

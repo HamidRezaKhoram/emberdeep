@@ -240,6 +240,8 @@ func _update_build_label() -> void:
 
 
 ## `--class=X --species=Y --background=Z` on the command line pick the menu's hero;
+## `--build=JSON` adds hand-picked parts (Character.CUSTOM_KEYS, e.g.
+## `--build={"method":"pointbuy","scores":{...},"equipment":"b"}`), clamped like a hello;
 ## `--world=ID|random|classic` picks the world.
 func _apply_choice_args(args: PackedStringArray) -> void:
 	var raw := {}
@@ -249,6 +251,12 @@ func _apply_choice_args(args: PackedStringArray) -> void:
 		for key in ["class", "species", "background"]:
 			if a.begins_with("--%s=" % key):
 				raw[key] = a.trim_prefix("--%s=" % key)
+		if a.begins_with("--build="):
+			var parsed = JSON.parse_string(a.trim_prefix("--build="))
+			if typeof(parsed) == TYPE_DICTIONARY:
+				for k in Character.CUSTOM_KEYS:
+					if parsed.has(k):
+						raw[k] = parsed[k]
 	if raw.is_empty():
 		return
 	var ch := Character.choice(raw.merged({"class": _my_choice()["class"]}))
@@ -363,8 +371,9 @@ func _save_menu_choices() -> void:
 		return
 	cfg.set_value("player", "name", name_edit.text.strip_edges())
 	var ch := _my_choice()
-	for key in ch:
+	for key in ["class", "species", "background"]:
 		cfg.set_value("player", key, ch[key])
+	cfg.set_value("player", "build", title.custom.duplicate(true))   # {} for the quick build
 	cfg.set_value("gm", "provider", PROVIDERS[provider_option.selected])
 	cfg.set_value("world", "setting", _world_choice())
 	Settings.save_config(cfg)
@@ -1278,9 +1287,14 @@ func _print_netbot(round_no: int) -> void:
 	var own := GameState.players.has(controlled_id) and int(GameState.players[controlled_id]["owner"]) == Net.local_peer_id()
 	var heroes: Array = GameState.player_order.map(func(id): return Character.title(GameState.players[id]).replace(" ", "-"))
 	var state := GameState.state_hash() if Net.is_authority() and GameState.dice else "-"
-	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s state=%s heroes=%s party=[%s]" % [
+	# each hero's build: max HP/AC/scores (str.dex.con.int.wis.cha)/weapon, so a hand-picked
+	# joiner can be checked (scripts/net-test.sh)
+	var builds: Array = GameState.player_order.map(func(id):
+		var h: Dictionary = GameState.players[id]
+		return "%d/%d/%s/%s" % [int(h["max_hp"]), int(h["ac"]), ".".join(Rules.ABILITIES.map(func(a): return str(h["abilities"][a]))), str(h.get("weapon", "")).replace(" ", "-")])
+	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s state=%s heroes=%s builds=%s party=[%s]" % [
 		round_no, Net.local_peer_id(), Net.is_authority(), in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0,
-		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), state, "|".join(heroes), "|".join(party)])
+		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), state, "|".join(heroes), "|".join(builds), "|".join(party)])
 	if _bot_record != "" and Net.is_authority():
 		var path := Replay.save("%s-%d.replay" % [_bot_record, round_no])
 		print("NETREPLAY round=%d file=%s state=%s" % [round_no, ProjectSettings.globalize_path(path) if path != "" else "-", state])
