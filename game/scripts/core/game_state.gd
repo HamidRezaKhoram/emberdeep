@@ -49,6 +49,11 @@ var memory: Array = []
 ## What the last GM reply did: {applied: [action types], refused: [action types]}. Not
 ## game state (never saved or hashed); for the eval harness and the debug overlay.
 var last_gm_result: Dictionary = {}
+## The threat clock (worlds only): 0..balance.threat_max, filled by doors, long fights and
+## natural 1s. At every (threat_max / portents) steps the world's next portent becomes
+## `portent_pending` (its index) until a GM turn that saw it in STATE has been applied.
+var threat: int = 0
+var portent_pending: int = -1
 var _gm_took := false                # set by _apply_gm_action when an action takes effect
 # Indexes, so lookups stay O(1) however many creatures the dungeon holds.
 # Derived from `monsters`: kept in step by _place_monster/_remove_monster/_wake/_sleep
@@ -84,6 +89,8 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 	setting_id = resolve_setting(setting, dungeon)
 	secrets_known = []
 	memory = []
+	threat = 0
+	portent_pending = -1
 	players.clear()
 	player_order.clear()
 	monsters.clear()
@@ -360,6 +367,10 @@ func apply_gm_response(data: Dictionary, event: Dictionary) -> void:
 	_record(["gm", data.duplicate(true), event.duplicate(true)])
 	if typeof(data.get("notice")) == TYPE_STRING:   # GameMaster's note when its provider failed
 		add_log("system", str(data["notice"]).left(240))
+	# The portent this turn's STATE showed has now been told (GameMaster puts its index
+	# in the event, so a reply to an older turn doesn't count).
+	if portent_pending >= 0 and int(event.get("portent", -1)) == portent_pending:
+		portent_pending = -1
 	var narration := str(data.get("narration", "")).strip_edges()
 	if not narration.is_empty():
 		add_log("gm", narration.left(1500))
@@ -413,6 +424,10 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 	if not memory.is_empty():
 		var here := dungeon.room_at(players[actor_id]["pos"]) if players.has(actor_id) else -1
 		out["memory"] = WorldMemory.state_lines(memory, here, _room_label)
+	if w != null and not w.portents.is_empty():
+		out["threat"] = {"clock": threat, "of": GameData.balance.threat_max}
+		if portent_pending >= 0:
+			out["threat"]["portent"] = w.portents[portent_pending]
 	return out
 
 
@@ -525,6 +540,8 @@ func state_hash() -> String:
 	snap.erase("map_version")
 	if not memory.is_empty():   # left out when empty, so hashes from before world memory still match
 		snap["memory"] = memory
+	if threat > 0 or portent_pending >= 0:   # likewise for the threat clock
+		snap["threat"] = [threat, portent_pending]
 	var texts: Array = []
 	for e in log_entries:
 		texts.append([e["kind"], e["text"]])
@@ -574,7 +591,7 @@ func to_save() -> Dictionary:
 		"gm_spawned": _gm_spawned.duplicate(), "gm_actions": _gm_actions, "init_order": _init_order.duplicate(true),
 		"dice_state": dice.rng.state, "debug_ops": _debug_ops,
 		"setting": setting_id, "secrets_known": secrets_known.duplicate(),
-		"memory": memory.duplicate(true),
+		"memory": memory.duplicate(true), "threat": threat, "portent_pending": portent_pending,
 	}
 
 
@@ -628,6 +645,9 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 		setting_id = ""
 	secrets_known = d.get("secrets_known", []).duplicate() if typeof(d.get("secrets_known")) == TYPE_ARRAY else []
 	memory = WorldMemory.sanitize(d.get("memory", []))   # saves before format 6 have none
+	threat = clampi(int(d.get("threat", 0)), 0, GameData.balance.threat_max) if typeof(d.get("threat")) in [TYPE_INT, TYPE_FLOAT] else 0
+	var pp = d.get("portent_pending", -1)
+	portent_pending = int(pp) if typeof(pp) in [TYPE_INT, TYPE_FLOAT] and world() != null and int(pp) >= 0 and int(pp) < world().portents.size() else -1
 	dice = Dice.new(world_seed)
 	dice.rng.state = int(d["dice_state"])
 	_rebuild_indexes()
@@ -685,10 +705,20 @@ func _emit(type: String, data: Dictionary) -> void:
 	_remember_event(type, data)
 
 
-## Automatic world-memory entries from the engine's own events (trusted text): secrets
-## that came to light and heroes who fell. Deterministic, so replays rebuild the memory.
+## What the GM's memory and the threat clock take from the engine's own events (trusted
+## text): secrets that came to light, heroes who fell; doors, long fights and natural 1s
+## fill the clock. Deterministic, so replays rebuild both.
 func _remember_event(type: String, data: Dictionary) -> void:
 	match type:
+		"door_open":
+			if dungeon.opened_doors.size() % GameData.balance.threat_doors_per_step == 0:
+				_advance_threat("doors")
+		"combat_end":
+			if round_num >= GameData.balance.threat_long_fight_rounds:
+				_advance_threat("a long fight")
+		"check_fail":
+			if int(data.get("natural", 0)) == 1:
+				_advance_threat("a natural 1")
 		"secret_revealed":
 			WorldMemory.add(memory, "secret", "", str(data.get("text", "")), _actor_room(str(data.get("actor", ""))), "engine")
 		"hero_die":
@@ -701,6 +731,25 @@ func _remember_event(type: String, data: Dictionary) -> void:
 				elif not where.to_lower().begins_with("the "):
 					where = "the " + where
 				WorldMemory.add(memory, "fallen", players[id]["name"], "fell in " + where, room, "engine")
+
+
+## One step of the threat clock. On a portent step (2, 4, 6 of 6 for three portents) the
+## world's next portent waits for the GM, and a `threat` event says so.
+func _advance_threat(why: String) -> void:
+	var w := world()
+	if w == null or w.portents.is_empty() or threat >= GameData.balance.threat_max:
+		return
+	threat += 1
+	@warning_ignore("integer_division")
+	var every := maxi(1, GameData.balance.threat_max / w.portents.size())
+	var portent := -1
+	@warning_ignore("integer_division")
+	var step := threat / every
+	if threat % every == 0 and step - 1 < w.portents.size():
+		portent = step - 1
+		portent_pending = portent
+	_emit("threat", {"clock": threat, "of": GameData.balance.threat_max, "why": why, "portent": portent,
+		"text": w.portents[portent] if portent >= 0 else ""})
 
 
 func _actor_room(id: String) -> int:

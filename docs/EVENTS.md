@@ -78,6 +78,7 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `pickup` | `actor, item, pos` | `item` is the real name (a potion stays "a potion of healing"); show it with `GameState.item_display_name()` |
 | `secret_revealed` | `actor, index, text, known, of` | the GM revealed one of the world's secrets (`reveal_secret`); `known` of `of` are known now |
 | `remembered` | `actor, kind, name` | the GM noted a person, promise or place in the world memory (`remember`; kind `npc`, `quest` or `place`); nothing on screen yet (a journal later) |
+| `threat` | `clock, of, why, portent, text` | the threat clock (worlds only) filled a step (`why`: doors, a long fight, a natural 1); on a portent step `portent` is the index of the world's portent and `text` its words, else -1 and "" |
 | `party_fallen` | | no hero is conscious |
 
 ## Adding an event

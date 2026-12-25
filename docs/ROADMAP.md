@@ -20,7 +20,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 | G5 | Clear first five minutes | A title screen, a settings screen (GM provider, model, local URL, privacy note, volume, UI scale), first-run hints for move/attack/end turn/potion/talk, readable HUD that never overlaps | done (0.4.0): title, settings, Esc menu, hints and HUD in `game/scripts/ui/`; `_test_hud_layout` and `_test_ui_screens` check nothing overlaps at four window sizes and UI scales 0.75 to 2.0. Rebinding is still done in `settings.cfg` (the Settings screen lists the bindings) |
 | G6 | Game feel | Dice roll animation, narration typed out as it arrives, light radius and remembered tiles, hit/heal feedback, music and ambience per setting | mostly done (0.4.0): dice, typed narration, light and remembered tiles, feedback for hits/misses/crits/heals/doors/turns, reduce motion (Settings > Display) done; per-world music and ambience are looked up by file name (`music/<world>/`, `ambience/<world>/`, from G4) but the tracks themselves, and streaming the GM's tokens, are open |
 | G7 | Combat with choices | Ranged attacks with line of sight, opportunity attacks, a class feature per class used in play (Second Wind, Sneak Attack, a cantrip-like attack) | open |
-| G8 | A GM that remembers | Rolling "story so far", sleeping creatures and secrets in the GM's view, GM eval fixtures | partly (0.4.0): story so far, who sleeps, creature wants, secrets with `reveal_secret`; eval fixtures and world memory open |
+| G8 | A GM that remembers | Rolling "story so far", sleeping creatures and secrets in the GM's view, GM eval fixtures | done (Unreleased): story so far, who sleeps, creature wants, secrets with `reveal_secret` (0.4.0); a bounded world memory (people, promises, places, revealed secrets, the fallen; the GM's `remember` action), the threat clock with portents, and the GM eval harness (`scripts/gm-eval.sh`, 17 fixtures, offline in CI) ([AI_GAME_MASTER.md](AI_GAME_MASTER.md#world-memory)); open: scoring a Local LLM and Claude on the pack (needs a server or a key) |
 | G9 | Ready to hand out | Tested on two real machines, version tag builds a Release, credits screen with attributions, no crash in a 1-hour bot soak | open |
 
 ## M0: Skeleton
@@ -80,7 +80,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 - [ ] Long rests (wait for a safe camp; spent Hit Point Dice come back only with a new delve)
 - [x] Save / load: versioned, map rebuilt from seed + doors and hash-checked, safe binary format, atomic writes ([SAVES.md](SAVES.md))
 - [x] Replay files: record every input, verify or watch from the command line, F12 for bug reports
-- [ ] Rolling "story so far" summary and world memory for the GM
+- [x] Rolling "story so far" summary and world memory for the GM (people, promises, places, secrets, the fallen; saved and replayed; [AI_GAME_MASTER.md](AI_GAME_MASTER.md#world-memory))
 - [x] Settings screen: provider, model, effort, local URL; privacy note; volumes, UI scale, hints, move repeat, port (`game/scripts/ui/settings_screen.gd`)
 - [x] Verified SRD 5.2.1 stat blocks for ~20 low-CR monsters: 23 creatures of CR 1/8 to 2, each with its SRD page; groups capped by total CR ([DATA.md](DATA.md#monsters))
 
@@ -126,7 +126,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 - [ ] Regions and themes by depth, stairs between levels, locked/trapped/secret doors
 - [ ] GM plot hooks on doors; NPCs with memory and dialogue mode; quests
 - [ ] XP and levels 1-5; loot tables; shops at a surface camp
-- [ ] GM eval harness (recorded fixtures + checks per provider/model)
+- [x] GM eval harness (recorded fixtures + checks per provider/model): `scripts/gm-eval.sh --provider=offline|local|claude` ([AI_GAME_MASTER.md](AI_GAME_MASTER.md#eval-harness))
 - [ ] In-engine local inference option (llama.cpp GDExtension, model shipped beside the binary)
 
 ## M5: Release

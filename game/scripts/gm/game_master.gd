@@ -104,6 +104,8 @@ func _pump() -> void:
 	_using_fallback = false
 	_failure = ""
 	_trim_history(MAX_HISTORY - 1)   # room for this turn's message
+	if GameState.portent_pending >= 0:
+		_current["portent"] = GameState.portent_pending   # STATE shows it this turn (recorded with the reply)
 	history.append({"role": "user", "content": build_message(_current)})
 	provider.request_turn(prompt_for(GameState.world()), history, build_schema(), _current)
 

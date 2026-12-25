@@ -318,6 +318,9 @@ class Balance:
 	var gm_dc_min: int
 	var gm_dc_max: int
 	var gm_max_spawn_count: int
+	var threat_max: int               # the threat clock's size (worlds only)
+	var threat_doors_per_step: int    # doors opened per step of the clock
+	var threat_long_fight_rounds: int # a fight this long or longer fills a step
 	var monster_chance: float
 	var item_chance: float
 	var cr_budget_base: float
@@ -350,6 +353,9 @@ class Balance:
 		gm_dc_min = gm.int_("dc_min", 5, 1, 30)
 		gm_dc_max = gm.int_("dc_max", 30, gm_dc_min, 40)
 		gm_max_spawn_count = gm.int_("max_spawn_count", 3, 1, 20)
+		threat_max = gm.int_("threat_max", 6, 1, 30)
+		threat_doors_per_step = gm.int_("threat_doors_per_step", 3, 1, 100)
+		threat_long_fight_rounds = gm.int_("threat_long_fight_rounds", 6, 1, 100)
 		var enc := r.child("encounters")
 		monster_chance = enc.float_("monster_chance", 0.45, 0.0, 1.0)
 		item_chance = enc.float_("item_chance", 0.3, 0.0, 1.0)

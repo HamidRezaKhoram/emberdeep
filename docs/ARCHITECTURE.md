@@ -58,7 +58,8 @@
 | `game/scripts/view/audio_director.gd` | `AudioDirector`: sound effects on played events, music crossfade (explore/combat), ambience by room kind (a world's own first); files by name, missing = silent. |
 | `game/scripts/net/network.gd` | Autoload `Net`: ENet host/join, address parsing, version handshake and party cap, intents, snapshots, LAN beacon, timeouts and disconnects. See [NETWORKING.md](NETWORKING.md). |
 | `game/scripts/gm/game_master.gd` | `GameMaster`: event queue, prompt (+ the world's section) + history, the rolling story so far, schema, provider fallback. |
-| `game/scripts/gm/*_provider.gd` | `GMProvider` base + Anthropic, local OpenAI-compatible, offline (tells each world in its own lines). |
+| `game/scripts/gm/*_provider.gd` | `GMProvider` base (timeouts, one retry on busy servers) + Anthropic, local OpenAI-compatible, offline (tells each world in its own lines). |
+| `game/scripts/gm/world_memory.gd` | `WorldMemory`: the GM's bounded world memory (people, promises, places, secrets, the fallen), stored in `GameState.memory`. |
 | `game/scripts/main.gd` | The coordinator: builds the screens below, menu choices → new game / host / join, input actions → intents, game state → HUD. Keeps the old menu field names (`name_edit`, `heroes_spin`, `seed_edit`, `provider_option`, `ip_edit`, `lan_list`, `menu_status`, class/species/background options) pointing into the title screen. |
 | `game/scripts/ui/ui_theme.gd` | `UiTheme`: the one `Theme` for every screen, built in code from the UI scale (fonts, colours, panels, focus rings); screens pick looks by type variation (`Title`, `Heading`, `Note`, `Card`, `Banner`, `Primary`…). |
 | `game/scripts/ui/ui_screen.gd` | `UiScreen`: base of the screens (full rect, sizes that follow the UI scale, label/button/card builders, `focus_first`, Esc/B as back). |

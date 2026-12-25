@@ -17,10 +17,18 @@ TIMEOUT=()
 CAP="${GM_EVAL_TIMEOUT:-3600}"   # seconds; CI sets less (the offline run takes a few)
 if command -v timeout >/dev/null; then TIMEOUT=(timeout "$CAP")
 elif command -v gtimeout >/dev/null; then TIMEOUT=(gtimeout "$CAP"); fi
+ARGS=()
+for a in "$@"; do   # --json= is relative to where you run this, not to game/
+  if [[ "$a" == --json=* && "${a#--json=}" != /* ]]; then
+    a="--json=$PWD/${a#--json=}"
+  fi
+  if [[ "$a" == --json=* ]]; then mkdir -p "$(dirname "${a#--json=}")"; fi
+  ARGS+=("$a")
+done
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 set +e
-${TIMEOUT[@]+"${TIMEOUT[@]}"} "$GODOT" --headless --path "$ROOT/game" res://tests/gm_eval.tscn -- "$@" 2>&1 \
+${TIMEOUT[@]+"${TIMEOUT[@]}"} "$GODOT" --headless --path "$ROOT/game" res://tests/gm_eval.tscn -- ${ARGS[@]+"${ARGS[@]}"} 2>&1 \
   | grep -vE "^Godot Engine|^$" | tee "$LOG"
 STATUS=${PIPESTATUS[0]}
 set -e

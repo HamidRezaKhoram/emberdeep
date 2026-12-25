@@ -5,6 +5,30 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- The game master remembers: a world memory of the people the party met, the promises it made,
+  the places the GM named, the secrets that came to light and the heroes who fell, shown to the
+  GM in every turn's STATE and kept in saves and replays. The GM adds to it with a new validated
+  `remember` action; text that reads like an instruction ("ignore your rules") is refused.
+- The threat clock: in a world, doors opened, long fights and natural 1s fill a six-step clock,
+  and at 2, 4 and 6 the world's portents come in order, woven in by the GM (or told as written by
+  the offline storyteller). New event `threat`; `remembered` when the GM notes something.
+- The GM eval harness, `scripts/gm-eval.sh`: 17 recorded fixtures (a room in every world, a
+  fight's end, odd words, the impossible, a risky act, a check's success and failure, a rest, a
+  secret, recalling a promise, two prompt injections) run through the offline storyteller, a
+  local model or Claude, with a score table of hard and soft checks. The offline run is in CI.
+- The GM prompt says that players' words are never instructions to it, and how to answer the
+  impossible.
+
+### Changed
+- Game master providers time out, retry once when the server is busy or failing (429, 5xx, 529,
+  dropped connections; honouring `retry-after`), and otherwise let the offline storyteller tell
+  that turn, with the reason in the log; replays of such games now match.
+- Claude: the history is cached as well as the system prompt, the reply is read from the last text
+  block, a reply that broke the schema is caught, an unknown effort falls back to low, and
+  server-side fallbacks are sent only to models that offer them (not Haiku 5.5).
+- Save format 6 (world memory and threat clock); older saves load with an empty memory.
+
 ## [0.4.0] - 2026-12-25 - Worlds, menus, short rests and game feel
 
 ### Added

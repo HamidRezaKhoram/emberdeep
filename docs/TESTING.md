@@ -2,7 +2,8 @@
 
 | Command | What it checks | Time |
 |---|---|---|
-| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, short rests, the playtest bot, worlds, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0), light, dice and narration: ~2000 checks in one headless scene (`game/tests/test_main.gd`, which also runs `test_worlds.gd`) | ~10 s |
+| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, short rests, the playtest bot, worlds, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0), light, dice and narration: ~2200 checks in one headless scene (`game/tests/test_main.gd`, which also runs `test_worlds.gd` and `test_gm.gd`: the GM's world memory, threat clock, retries and fallback against a fake HTTP server on 127.0.0.1:25231, and the GM eval on the offline storyteller) | ~15 s |
+| `scripts/gm-eval.sh` | the AI game master: 17 recorded fixtures through a provider (offline by default; `--provider=local` or `claude` with your server or key, skipped without), score table of hard and soft checks ([below](#game-master-eval)) | ~1 s offline |
 | `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
 | `scripts/smoke.sh` | a bot plays through real key events in a window; screenshot | ~30 s |
 | `scripts/playtest.sh` | balance: bots play 25 seeds x every class mix for parties of 2, 3 and 4 and print rooms reached, rounds per fight, damage, potions, rests, wipes by depth, causes of death ([below](#balance-playtests)) | ~35 s |
@@ -12,6 +13,36 @@
 | `scripts/net-soak.sh` | net-test and the scenarios again with the game port's packets delayed, dropped and reordered | ~2 min |
 
 All of them run in CI (`.github/workflows/ci.yml`); the soak runs in its own job.
+
+## Game master eval
+
+`scripts/gm-eval.sh` is the AI game master's test bench (roadmap G8/M4). How teams test LLM
+features, and how Emberdeep follows it:
+
+- **A fixed set of recorded cases, run on every change** (the "eval set" of OpenAI Evals,
+  promptfoo, Anthropic's eval guidance): `game/tests/gm_fixtures/*.json`, each a seeded game
+  set-up and one event, so the model sees exactly the STATE it would see in play.
+- **Code-graded checks first**, cheap and deterministic: the reply's schema, the engine's limits
+  after applying it, sentence counts, banned names, digits, creatures mentioned. Model-graded
+  checks (tone) are an open next step.
+- **Red-team cases**: two prompt-injection fixtures, each with a hostile reply that validation
+  must refuse whatever the model does, so the safety net is tested even when the model behaves.
+- **Hard vs soft**: hard checks are the contract (fail CI); soft ones are quality and give a
+  score to compare models, prompts and effort levels (`--json=` keeps the results).
+- **Deterministic in CI, real models on demand**: the offline storyteller runs in CI; Local LLM
+  and Claude runs need a server or a key and skip with exit 0 when there is none. Never put a key
+  in CI for this.
+
+```bash
+scripts/gm-eval.sh --verbose                                  # offline, with each narration
+scripts/gm-eval.sh --provider=claude --effort=medium --json=build/eval-medium.json
+scripts/gm-eval.sh --provider=local --url=http://192.168.1.20:11434/v1/chat/completions --model=qwen2.5:7b
+```
+
+Reading the table: `ok` passed, `X` a hard failure, `x` a soft one, `-` not applicable (the
+offline storyteller doesn't answer players, so `name` and `want` are skipped for it). Columns and
+fixture format: [AI_GAME_MASTER.md](AI_GAME_MASTER.md#eval-harness). When the GM does something
+wrong in play, save the replay (F12), turn the moment into a fixture, and the bug becomes a check.
 
 ## Balance playtests
 

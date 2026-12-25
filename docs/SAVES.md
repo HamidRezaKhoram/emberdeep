@@ -7,8 +7,9 @@ Files go to `user://saves/<slot>.sav` (macOS: `~/Library/Application Support/God
 
 What's stored (`GameState.to_save()`): seed, the doors opened (in order), heroes, monsters, items,
 mode, initiative, log, id counters, the dice's RNG state, the world (`setting`, a setting id or
-`""` for the classic dungeon) with the secrets the GM revealed (`secrets_known`), and the AI game
-master's conversation and story so far (`extra.gm_history`, `extra.gm_story`).
+`""` for the classic dungeon) with the secrets the GM revealed (`secrets_known`), the GM's world
+memory (`memory`) and threat clock (`threat`, `portent_pending`), and the AI game master's
+conversation and story so far (`extra.gm_history`, `extra.gm_story`).
 **The map isn't stored.** It's rebuilt from the seed and the opened doors (the generator is
 deterministic), then checked against a hash of the saved map.
 
@@ -37,6 +38,12 @@ classic dungeon and says so in the log; its creatures keep the names they were s
 Format 5 (short rests) adds `hit_die` (the class's die size) and `hit_dice` (how many are left
 to spend) to each hero; older heroes get their class's die and a full pool (one per level), HP
 unchanged. A format-3 save goes through both steps.
+Format 6 (the GM that remembers) adds the world memory (`memory`: `{kind, name, note, room, by}`
+entries, see [AI_GAME_MASTER.md](AI_GAME_MASTER.md#world-memory)) and the threat clock (`threat`,
+`portent_pending`); older saves start with an empty memory and an empty clock, which is what they
+had. The migration is its own step (`5:` in `_migrate()`), so another format bump chains after it.
+A save's memory is rebuilt entry by entry on load (`WorldMemory.sanitize()`): junk, unknown kinds
+and instruction-like text are dropped.
 Replays that start from an old save get the same treatment in `GameState.load_save()` (a missing
 world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field).
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.

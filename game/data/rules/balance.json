@@ -17,7 +17,11 @@
     "max_chain": 2,
     "dc_min": 5,
     "dc_max": 30,
-    "max_spawn_count": 3
+    "max_spawn_count": 3,
+    "_threat_note": "The threat clock (worlds only; DESIGN_NOTES.md recommendation 8, after Blades in the Dark's progress clocks and Dungeon World's grim portents): it fills by one every threat_doors_per_step doors opened, after a fight that lasted threat_long_fight_rounds rounds or more, and on a natural 1 in a check. When it reaches 2, 4 and 6 of threat_max, the GM is given the world's next portent to narrate.",
+    "threat_max": 6,
+    "threat_doors_per_step": 3,
+    "threat_long_fight_rounds": 6
   },
   "encounters": {
     "_monster_chance_note": "Share of new rooms with creatures. 0.40 (was 0.45): about one fight every three or four rooms, the 'a few rooms of poking around, a fight, then a breath' of DESIGN_NOTES.md (Pacing); fewer fights per room also gives the single Hit Point Die and the potions time to matter.",

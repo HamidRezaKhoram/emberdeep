@@ -19,6 +19,10 @@ jobs:
           key: godot-editor-4.6.3
       - run: scripts/fetch-godot.sh
       - run: scripts/run-tests.sh
+      - name: GM eval (offline storyteller; no model or key in CI)
+        run: scripts/gm-eval.sh --json=build/gm-eval.json
+        env:
+          GM_EVAL_TIMEOUT: "300"
       - name: Online play (host + 2 friends on 127.0.0.1)
         run: scripts/net-test.sh
       - name: Online scenarios (party of 6, crash and rejoin, join mid-fight, cheating client, replays)
