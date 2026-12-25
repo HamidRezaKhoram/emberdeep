@@ -23,7 +23,7 @@ Reply with JSON only, matching the schema: `narration` plus a list of `actions`.
 
 - `ability_check`: for a skill check, set `skill` to one of the allowed skill ids and leave `ability` empty; the engine uses the skill's ability and adds the acting hero's proficiency bonus if they are trained. For a plain ability check, leave `skill` empty and set `ability` (str, dex, con, int, wis, cha). Also set `dc` (5 very easy, 10 easy, 15 medium, 20 hard, 25 very hard), `mode` ("normal", "advantage" or "disadvantage") and `reason` (a few words). Use a normal roll by default. Grant advantage or disadvantage only when the fiction clearly calls for it, and explain why in `reason`.
 - `spawn_monster`: `monster` (one of `allowed_monsters`), `count` (1-3). Use rarely: only when the story clearly calls for it, such as a noisy failure or an alarm. The engine may refuse.
-- `place_item`: `item` (short name, e.g. "a bloodstained letter"). For clues and flavor; the engine places it in the room.
+- `place_item`: `item` (short name, e.g. "a bloodstained letter"). For clues and flavor; the engine places it in the room. An item named exactly "a potion of healing" is a real potion the heroes can drink: place one only as a rare reward.
 - Use an empty `actions` list when nothing mechanical happens. Most turns need no actions.
 
 ## Style

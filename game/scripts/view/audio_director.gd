@@ -96,6 +96,10 @@ static func sound_for(ev: Dictionary, by_hero: bool) -> Array[String]:
 			out.append("monster_die")
 		"death_save":
 			out.append("death_save_success" if ev["success"] else "death_save_fail")
+		"healed":
+			if str(ev.get("item_id", "")) != "":
+				out.append("healed_%s" % ev["item_id"])
+			out.append("healed")
 		"turn_start":
 			if by_hero:
 				out.append("turn_start")

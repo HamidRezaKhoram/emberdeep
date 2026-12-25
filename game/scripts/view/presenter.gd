@@ -26,6 +26,7 @@ const DURATIONS := {
 	"woke": 0.14,
 	"lost_track": 0.1,
 	"death_save": 0.25,
+	"healed": 0.2,
 }
 const CATCH_UP_AFTER := 6
 const FLOATER_SECONDS := 0.9
@@ -180,6 +181,9 @@ func _finish(ev: Dictionary) -> void:
 				_float({"pos": visual[ev["actor"]], "text": "?", "color": Color("9aa0b0"), "t": FLOATER_SECONDS})
 		"hero_down", "hero_die":
 			flashes[ev["actor"]] = 0.35
+		"healed":
+			if visual.has(ev["actor"]):
+				_float({"pos": visual[ev["actor"]], "text": "+%d" % int(ev["amount"]), "color": Color("7be08a"), "t": FLOATER_SECONDS})
 		"death_save":
 			if visual.has(ev["actor"]):
 				_float({"pos": visual[ev["actor"]], "text": "save %d" % int(ev["natural"]), "color": Color("9be07a") if ev["success"] else Color("ff9f8a"), "t": FLOATER_SECONDS})

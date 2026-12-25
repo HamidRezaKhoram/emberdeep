@@ -40,7 +40,7 @@ Each milestone ends with something playable. Tick items as they land.
 - [x] Skills + proficiency in checks; GM can ask for a *skill* (Perception, Stealth, Athletics...)
 - [x] Advantage / disadvantage on GM-requested ability checks; the GM may grant it with a reason
 - [x] Death saving throws, Stabilize (Wisdom (Medicine) DC 10)
-- [ ] Healing potions usable
+- [x] Healing potions usable: Potion of Healing (2d4 + 2, SRD 5.2.1), drink it or give it to a dying ally next to you (Q / RB); one per hero to start
 - [x] Local encounters: creatures sleep until seen, chase along real paths (bounded A*), lose track when cut off
 - [x] Initiative ties by Dexterity; creatures can join a fight in progress
 - [x] Replay test: same seed + same inputs = identical game, with state invariants checked every step

@@ -107,6 +107,9 @@ func add_player(hero_name: String, owner_peer: int) -> String:
 	var id := "h%d" % _next_id
 	_next_id += 1
 	var cls := GameData.hero_class(GameData.default_class)
+	var inventory: Array = []
+	for item_name in GameData.balance.starting_items:
+		inventory.append(item_name)
 	var hero := {
 		"id": id, "name": hero_name.strip_edges().left(24), "owner": owner_peer,
 		"class": cls.name, "level": cls.level, "abilities": cls.abilities.duplicate(),
@@ -114,7 +117,7 @@ func add_player(hero_name: String, owner_peer: int) -> String:
 		"hp": cls.hp, "max_hp": cls.hp, "ac": cls.ac, "attack_bonus": cls.attack_bonus,
 		"damage": cls.damage, "weapon": cls.weapon,
 		"pos": Vector2i.ZERO, "moves_left": GameData.balance.speed_tiles, "has_action": true,
-		"inventory": [], "color": player_order.size(),
+		"inventory": inventory, "color": player_order.size(),
 		# at 0 HP: dying until 3 successes (stable) or 3 failures (dead); see _death_save()
 		"death_successes": 0, "death_failures": 0, "stable": false, "dead": false,
 	}
@@ -165,6 +168,8 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 		"end_turn":
 			if mode == "combat" and current_actor() == actor_id:
 				_advance_turn()
+		"use_item":
+			_intent_use_item(hero, intent)
 		"debug":
 			if debug_enabled and sender == 1:
 				_intent_debug(hero, intent)
@@ -193,6 +198,25 @@ func player_at(p: Vector2i) -> String:
 		if players[id]["pos"] == p and int(players[id]["hp"]) > 0:
 			return id
 	return ""
+
+
+## A dying hero next to p (up, down, left or right), or "". For the UI: give them a potion.
+func dying_ally_next_to(p: Vector2i) -> String:
+	for d in DungeonGenerator.DIRS:
+		var id := _dying_ally_at(p + d)
+		if not id.is_empty():
+			return id
+	return ""
+
+
+## How many healing consumables (potions) a hero carries. For the HUD.
+func potion_count(hero: Dictionary) -> int:
+	var n := 0
+	for item_name in hero.get("inventory", []):
+		var spec := GameData.consumable_named(str(item_name))
+		if spec != null and spec.effect == "heal":
+			n += 1
+	return n
 
 
 func living_players() -> Array:
@@ -525,6 +549,80 @@ func _intent_move(hero: Dictionary, d: Vector2i) -> void:
 		hero["moves_left"] = int(hero["moves_left"]) - 1
 	_update_awareness()
 	if mode == "combat" and current_actor() == hero["id"]:
+		_maybe_auto_end(hero)
+
+
+## {type: "use_item", actor, item?: inventory index | consumable id | item name, target?: hero id}
+## Drink a consumable, or give it to an adjacent hero (a dying one is revived).
+## Without `item`, the first consumable in the inventory. In combat it is only on the
+## actor's turn and uses their action (SRD: a Bonus Action; there are none yet);
+## outside combat it is free. Invalid requests change nothing but the log.
+func _intent_use_item(hero: Dictionary, intent: Dictionary) -> void:
+	if int(hero["hp"]) <= 0:
+		return   # unconscious heroes can't act
+	if mode == "combat" and current_actor() != hero["id"]:
+		return
+	var inv: Array = hero["inventory"]
+	var index := -1
+	var want = intent.get("item")
+	match typeof(want):
+		TYPE_NIL:
+			for i in inv.size():
+				if GameData.consumable_named(str(inv[i])) != null:
+					index = i
+					break
+		TYPE_INT, TYPE_FLOAT:
+			if float(want) == floorf(float(want)) and int(want) >= 0 and int(want) < inv.size():
+				index = int(want)
+		TYPE_STRING:
+			for i in inv.size():
+				var c := GameData.consumable_named(str(inv[i]))
+				if c != null and (c.id == want or c.name == want):
+					index = i
+					break
+	var spec: GameData.ConsumableSpec = GameData.consumable_named(str(inv[index])) if index >= 0 else null
+	if spec == null:
+		add_log("system", "%s has nothing usable like that." % hero["name"] if want != null else "%s has no potion to use." % hero["name"])
+		return
+	var target: Dictionary = hero
+	var want_target = intent.get("target")
+	if want_target != null and str(want_target) != str(hero["id"]):
+		if typeof(want_target) != TYPE_STRING or not players.has(want_target):
+			return
+		target = players[want_target]
+		if _manhattan(target["pos"], hero["pos"]) != 1:
+			add_log("system", "%s can't reach %s from here." % [hero["name"], target["name"]])
+			return
+	if target.get("dead", false):
+		add_log("system", "It is too late for %s." % target["name"])
+		return
+	if int(target["hp"]) >= int(target["max_hp"]):
+		add_log("system", "%s is not hurt." % target["name"])
+		return
+	if mode == "combat":
+		if not hero["has_action"]:
+			add_log("system", "%s has already used their action this turn." % hero["name"])
+			return
+		hero["has_action"] = false
+	inv.remove_at(index)
+	var r := dice.roll(spec.amount)
+	var rolled := maxi(1, int(r["total"]))
+	var before := int(target["hp"])
+	var was_down := before <= 0
+	if was_down:
+		_revive(target, rolled)   # back on their feet: death saves reset
+	else:
+		target["hp"] = mini(int(target["max_hp"]), before + rolled)
+	var gained := int(target["hp"]) - maxi(0, before)
+	_emit("healed", {"actor": target["id"], "by": hero["id"], "item": spec.name, "item_id": spec.id,
+		"amount": gained, "rolled": rolled, "hp": int(target["hp"])})
+	var rolled_text := "%d HP (rolled %s = %d)" % [gained, spec.amount, rolled]
+	if target["id"] == hero["id"]:
+		add_log("roll", "%s drinks %s and regains %s." % [hero["name"], spec.name, rolled_text])
+	else:
+		add_log("roll", "%s gives %s %s: %s regains %s%s." % [
+			hero["name"], target["name"], spec.name, target["name"], rolled_text, " and is back on their feet" if was_down else ""])
+	if mode == "combat":
 		_maybe_auto_end(hero)
 
 

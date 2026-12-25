@@ -35,7 +35,7 @@ explore (free movement) -> open a door -> engine builds the room + rolls content
 - **Combat mode:** starts when a creature wakes. Initiative = d20 + DEX modifier; ties go to the
   higher Dexterity score, then heroes before monsters. A creature that wakes mid-fight joins at
   its place in the order. On your turn: move up to 6 squares (30 ft) and take one action: attack
-  (walk into a foe) or tend a dying ally (walk into them). Space ends the turn.
+  (walk into a foe), tend a dying ally (walk into them), or use a potion (Q). Space ends the turn.
 - **Monsters** chase the nearest hero they can reach, along a real path (A*). A creature that
   has had no route to the party for 2 of its turns loses track, goes back to sleep and leaves
   the fight. The fight ends when no creature is awake.
@@ -43,6 +43,8 @@ explore (free movement) -> open a door -> engine builds the room + rolls content
   saving throw (d20: 10+ success, natural 1 = two failures, natural 20 = back up with 1 HP).
   Three successes: stable. Three failures: dead. An ally can walk into a dying hero to stabilize
   them with a DC 10 Wisdom (Medicine) check (their action in combat; retry freely outside it).
+  A Potion of Healing (2d4 + 2 HP, SRD 5.2.1) given to a dying ally next to you brings them back
+  on their feet and resets their death saves.
   *Simplification until rests exist:* a stable hero comes to with 1 HP once no fight is going on
   (the rules say 1d4 hours). The delve ends when no hero is conscious.
 - **Depth:** each room's depth is its distance in doors from the entrance. Encounter budget grows
@@ -53,11 +55,12 @@ explore (free movement) -> open a door -> engine builds the room + rolls content
 Skeleton today: ability scores and modifiers, proficiency bonus, all 18 SRD skills, ability
 and skill checks with DCs and advantage/disadvantage, attack rolls (natural 20 crits, natural 1
 misses), damage dice with crits doubling the dice, AC, HP, initiative (Dexterity breaks ties),
-speed in 5-ft squares, death saving throws, stabilizing (Wisdom (Medicine) DC 10). One
-pregenerated level-1 Fighter proficient in Athletics and Perception.
+speed in 5-ft squares, death saving throws, stabilizing (Wisdom (Medicine) DC 10), Potions of
+Healing (2d4 + 2; the SRD's Bonus Action costs the action until bonus actions exist; free outside
+combat). One pregenerated level-1 Fighter proficient in Athletics and Perception, carrying one potion.
 
 Next, in order (see [ROADMAP.md](ROADMAP.md)): character creation (species, background,
-classes: Fighter, Rogue, Cleric, Wizard first), healing potions, short/long rests,
+classes: Fighter, Rogue, Cleric, Wizard first), short/long rests,
 opportunity attacks, ranged attacks
 and cover, spells (a curated SRD subset), conditions, XP and levels 1-5, equipment and
 potions, stealth and surprise.

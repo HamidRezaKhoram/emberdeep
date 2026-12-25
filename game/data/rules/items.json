@@ -1,7 +1,11 @@
 {
-  "_note": "Flavor items rooms can hold. Names only for now; items get rules in M1.",
+  "_note": "Items rooms can hold. A flavor item whose name matches a consumable below can be used (Q / RB, intent use_item); the rest are flavor for now.",
   "flavor_items": [
     "a pouch of tarnished coins", "a potion of healing", "a rusted key",
     "a torn map fragment", "a silver holy symbol", "a coil of hempen rope"
-  ]
+  ],
+  "consumables": {
+    "_note": "Usable items, matched by exact name in a hero's inventory. effect: heal (regain amount HP, up to max; a hero at 0 HP is revived). Values follow SRD 5.2.1 (CC-BY-4.0, see docs/LEGAL.md). The SRD makes drinking or administering a potion a Bonus Action; Emberdeep has no bonus actions yet, so in combat it costs the hero's action, and outside combat it is free.",
+    "potion_of_healing": {"name": "a potion of healing", "effect": "heal", "amount": "2d4+2", "_source": "SRD 5.2.1, Potion of Healing: regain 2d4 + 2 Hit Points; drink it or give it to a creature within 5 feet"}
+  }
 }

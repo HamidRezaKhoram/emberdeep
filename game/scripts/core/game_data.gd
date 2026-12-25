@@ -22,6 +22,8 @@ static var default_class := ""
 static var skills: Dictionary = {}         # skill id -> SkillSpec
 static var monsters: Dictionary = {}       # monster key -> MonsterSpec, in file order
 static var flavor_items: Array[String] = []
+static var consumables: Dictionary = {}    # consumable id -> ConsumableSpec, in file order
+static var _consumable_by_name: Dictionary = {}   # item name -> consumable id
 ## Problems found by the last load, as "file: key: what is wrong". Empty when all is well.
 static var errors: Array[String] = []
 ## SHA-256 of every data file. Saves and replays record it, so a game is only
@@ -99,8 +101,26 @@ static func _load_heroes(r: _Reader) -> void:
 			classes[default_class] = HeroClass.new(_Reader.new({}, r.path + ": classes." + default_class, errors))
 
 
+## The consumable an inventory entry (an item name) is, or null for a flavor item.
+static func consumable_named(item_name: String) -> ConsumableSpec:
+	ensure_loaded()
+	var id: String = _consumable_by_name.get(item_name, "")
+	return consumables.get(id)
+
+
 static func _load_items(r: _Reader) -> void:
 	flavor_items = r.strings("flavor_items", ["something"])
+	consumables.clear()
+	_consumable_by_name.clear()
+	var section := r.child("consumables")
+	for id in section.keys():
+		var spec := ConsumableSpec.new(section.child(id))
+		spec.id = id
+		if spec.name.is_empty() or _consumable_by_name.has(spec.name):
+			section.fail(id, "name '%s' is empty or used by another consumable" % spec.name)
+			continue
+		consumables[id] = spec
+		_consumable_by_name[spec.name] = id
 
 
 static func _load_monsters(r: _Reader) -> void:
@@ -124,6 +144,7 @@ class Balance:
 	var chase_range: int     # beyond this grid distance a creature doesn't even search for a path
 	var stabilize_dc: int
 	var max_log: int
+	var starting_items: Array[String] = []   # item names every new hero carries
 	var gm_max_spawns_per_room: int
 	var gm_max_actions_per_turn: int
 	var gm_max_chain: int
@@ -144,6 +165,14 @@ class Balance:
 		chase_range = r.int_("chase_range", 30, 2, 1000)
 		stabilize_dc = r.int_("stabilize_dc", 10, 1, 30)
 		max_log = r.int_("max_log", 200, 10, 10000)
+		for v in r.array("starting_items"):
+			if typeof(v) == TYPE_STRING and not str(v).strip_edges().is_empty() and str(v).length() <= 48:
+				starting_items.append(str(v))
+			else:
+				r.fail("starting_items", "every entry must be an item name (text, 1-48 characters)")
+		if starting_items.size() > 10:
+			r.fail("starting_items", "at most 10 items")
+			starting_items.resize(10)
 		var gm := r.child("gm")
 		gm_max_spawns_per_room = gm.int_("max_spawns_per_room", 3, 0, 20)
 		gm_max_actions_per_turn = gm.int_("max_actions_per_turn", 4, 0, 20)
@@ -233,6 +262,23 @@ class HeroClass:
 		attack_bonus = r.int_("attack_bonus", 0, -10, 30)
 		damage = r.dice("damage", "1d4")
 		weapon = r.str_("weapon", "fists")
+
+
+## A usable item (data/rules/items.json, consumables). Only effect "heal" exists so far.
+class ConsumableSpec:
+	const EFFECTS := ["heal"]
+	var id: String
+	var name: String
+	var effect: String
+	var amount: String      # dice expression: HP regained for "heal"
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "")
+		effect = r.str_("effect", "heal")
+		if not (effect in EFFECTS):
+			r.fail("effect", "'%s' is not one of %s" % [effect, str(EFFECTS)])
+			effect = "heal"
+		amount = r.dice("amount", "1d4")
 
 
 class MonsterSpec:

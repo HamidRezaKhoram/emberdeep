@@ -42,6 +42,7 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `stabilized` | `actor` | 3 death-save successes, or an ally's Medicine check |
 | `hero_die` | `actor` | 3 death-save failures |
 | `revived` | `actor` | back to 1+ HP |
+| `healed` | `actor, by, item, item_id, amount, rolled, hp` | `actor` regains `amount` HP (the roll was `rolled`, capped at max HP) from a consumable `by` used; a hero at 0 HP gets `revived` first |
 | `check_success` / `check_fail` | `actor, ability, skill?, target?, modifier?, proficient?, proficiency?, mode?, natural?, rolls?, dc?, total?` | an ability or skill check (GM-requested, or Medicine); roll details are included |
 | `pickup` | `actor, item, pos` | |
 | `party_fallen` | | no hero is conscious |

@@ -66,7 +66,7 @@
 ## State shapes
 
 Hero: `{id, name, owner, class, level, abilities{str..cha}, skills[], hp, max_hp, ac, attack_bonus,
-damage, weapon, pos: Vector2i, moves_left, has_action, inventory[], color,
+damage, weapon, pos: Vector2i, moves_left, has_action, inventory[] (item names), color,
 death_successes, death_failures, stable, dead}`
 
 Monster: `{id, key, name, pos, hp, max_hp, ac, attack_bonus, damage, speed, dex, awake, room, lost_turns}`
@@ -87,7 +87,8 @@ The dungeon has no size limit, so per-action costs must not grow with it:
 
 Room: `{id, rect: Rect2i, depth, kind, center, entry}`
 
-Intent: `{type: "move"|"end_turn"|"say", actor: hero id, dir?: Vector2i, text?: String}`
+Intent: `{type: "move"|"end_turn"|"say"|"use_item", actor: hero id, dir?: Vector2i, text?: String,
+item?: inventory index | consumable id | item name (default: first consumable), target?: hero id (an adjacent ally)}`
 
 GM event: `{kind: "room_revealed"|"player_action"|"check_result"|"combat_over", text, actor, chain}`
 
