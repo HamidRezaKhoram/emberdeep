@@ -5,6 +5,28 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- Character creation by hand (roadmap M1): the hero card's **Customize...** opens the hero
+  creator. Ability scores by the standard array in your own order or by point buy (27 points,
+  8 to 15, points left shown live and scores you can't afford greyed out), the background's
+  increase (+2/+1 or +1/+1/+1 of its three), the class's skill picks (checkboxes up to its
+  count), Keen Senses or Skillful, a Human's Versatile feat (Skilled, Alert or Savage Attacker)
+  with Skilled's three skills, a Rogue's two Expertise skills, and the starting equipment
+  (the Fighter's kit B: Studded Leather Armor, Scimitar, Longbow 150/600 ft). A live preview
+  shows HP, AC, attacks, skills and feats from the same rules the game uses. Keyboard and
+  controller work throughout; Esc / B leaves without keeping the edits, **Quick build** goes
+  back to the suggested hero. The build is remembered (`[player] build` in settings.cfg) and
+  `--build=JSON` sets one from the command line. SRD 5.2.1 rules and data: docs/DATA.md
+  (Character creation by hand).
+
+### Changed
+- Network protocol `emberdeep/6`: the hello's `hero` carries the hand-picked parts, and the host
+  checks each one against the rules on its own (a broken part falls back to the suggested build,
+  never the whole hero). Heroes built by hand carry their choice (`choice`) in snapshots and
+  saves, so their kit and feat apply in play, after loading and after a new delve; heroes with
+  the suggested build are stored exactly as before (save format unchanged, old replays still
+  reproduce).
+
 ## [0.5.0] - 2026-12-25 - Combat choices, a GM that remembers, ready to hand out
 
 ### Added

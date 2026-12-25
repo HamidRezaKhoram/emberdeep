@@ -51,6 +51,12 @@ Escape / B goes back (Godot's built-in `ui_*` actions). Each screen puts the foc
 button when it opens. In a game nothing takes the focus but the text box, so game keys always
 reach the game.
 
+The hero creator (hero card > Customize...) is the same: arrows move between the method, the
+six scores, the increase, the skill checkboxes and pickers, the kit and the buttons; Enter / A
+opens a list (arrows and Enter pick a score or a skill; scores you can't afford are greyed out)
+or ticks a checkbox; Escape / B closes an open list first, then leaves the creator without
+keeping the edits (back to the hero card, not the title). Done keeps them.
+
 ## Remapping
 
 The Settings screen lists every binding; there is no rebinding screen yet, so changes go in

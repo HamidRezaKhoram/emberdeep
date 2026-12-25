@@ -50,10 +50,15 @@ next to the builds.
 
 `game/data/srd/` (monsters, skills, and in `spells.json` the cantrips Fire Bolt and Sacred Flame
 from the SRD 5.2.1 section Spells), `game/data/rules/heroes.json` (classes, species,
-backgrounds, Origin feats, weapons (the Shortbow's range too), armor, the standard array and its
-per-class assignment, Second Wind, from the SRD 5.2.1 sections Character Creation, Classes,
-Character Origins, Feats and Equipment) and the `consumables` in
-`game/data/rules/items.json` hold rules data derived from the SRD. Each file says where it came from. `game/data/settings/` holds original setting text (see below), not SRD text.
+backgrounds, Origin feats and which are Repeatable, weapons (the Shortbow's, Longbow's and
+Scimitar's numbers too), armor (Studded Leather too), the standard array and its per-class
+assignment, the Point Cost table and budget, the Fighter's starting equipment B, Second Wind,
+from the SRD 5.2.1 sections Character Creation, Classes, Character Origins, Feats and Equipment)
+and the `consumables` in `game/data/rules/items.json` hold rules data derived from the SRD. The
+character-creation-by-hand rules (Point Cost, Standard Array in any order, the background's
+increase, class skill lists and counts, Keen Senses, Skillful, Versatile, Repeatable feats,
+Expertise, starting equipment options) were checked in December 2026 against the SRD 5.2.1 as
+converted at rules.omnisgm.com; recheck against the PDF before release. Each file says where it came from. `game/data/settings/` holds original setting text (see below), not SRD text.
 
 `game/data/srd/monsters.json` holds only creatures in the SRD 5.2.1's index of stat blocks, under
 their SRD names; each entry records its SRD 5.2.1 page in `_srd`. The numbers were checked in

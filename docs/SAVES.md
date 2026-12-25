@@ -50,6 +50,11 @@ Format 7 (combat choices) adds each hero's turn flags (`has_bonus_action`, `has_
 (`GameState.upgrade_monster()`), so an old game's archers shoot. Numbers are otherwise unchanged;
 the turn rules are not (potions are a bonus action now), so an old save plays on under the new
 rules, and an old replay reports `data_changed` (see below).
+A hero made by hand (character creation by hand, [DATA.md](DATA.md#character-creation-by-hand))
+also holds `choice`, its clamped hand-picked choice, which its kit and Versatile feat are read
+from in play; heroes with the suggested build don't have it. That is an optional field, not a
+new format: a save without it (every older one) is a game of suggested builds, which is what
+it was, and a broken `choice` in an edited save counts as none (kit A, the species' own feat).
 Replays that start from an old save get the same treatment in `GameState.load_save()` (a missing
 world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field and
 `GameState.upgrade_monster()` every creature field).
@@ -85,8 +90,9 @@ the game exactly. The AI's replies are recorded, so its randomness doesn't matte
 - The smoke bot can record one: `-- --smoke --record=out.replay`.
 
 A replay stores the hash of the final state, so a mismatch means the rules' behavior changed
-(intended or a bug). A `new` start lists each hero's `choices` ({class, species, background})
-and every `join` input carries the joiner's, so replays rebuild the same heroes. It also records
+(intended or a bug). A `new` start lists each hero's `choices` ({class, species, background}, and the hand-picked
+parts of a hero made by hand) and every `join` input carries the joiner's, clamped, so replays
+rebuild the same heroes. It also records
 the world as the id that was used (`"setting"`; a Random pick is stored as the setting it picked),
 so the same names come back; recordings without it replay as the classic dungeon. Recordings from
 before character creation (no choices) still run, with default heroes, but no longer match:

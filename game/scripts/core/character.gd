@@ -195,7 +195,9 @@ static func increase_options(background_id: String) -> Array:
 			var inc := {}
 			for i in pattern.size():
 				inc[order[i]] = int(pattern[i])
-			out.append(_in_ability_order(inc))
+			inc = _in_ability_order(inc)
+			if not inc in out:   # +1/+1/+1 in any order is one increase
+				out.append(inc)
 	return out
 
 

@@ -58,21 +58,28 @@ no relay or NAT punching of our own.
   beyond it can still connect and be told why it can't join. `SceneMultiplayer.server_relay`
   is off: friends talk only to the host and don't learn of each other.
 - Discovery: the host broadcasts
-  `{"proto":"emberdeep/5","version","name","port","players","max"}` once a second to
+  `{"proto":"emberdeep/6","version","name","port","players","max"}` once a second to
   `255.255.255.255:24566`; the menu listens on 24566 and lists games of the same protocol.
 - Handshake: on connecting, the client sends `_rpc_hello({name, proto, version, hero})` with
   `Net.PROTOCOL`, `application/config/version` and the hero picked in its menu,
-  `hero: {class, species, background}` (ids from `data/rules/heroes.json`). The host reads the
-  hero with `Net.hello_choice()`, which clamps anything unknown or malformed to the default class
-  and its suggestions (`Character.choice()`), so a hostile hello can't build an odd hero. The host checks protocol, version and party
+  `hero: {class, species, background}` (ids from `data/rules/heroes.json`) plus, for a hero made
+  by hand, its hand-picked parts (`method`, `scores`, `increase`, `skills`, `species_skills`,
+  `feat`, `feat_skills`, `expertise`, `equipment`: [DATA.md](DATA.md#character-creation-by-hand)).
+  The host reads the hero with `Net.hello_choice()`, which clamps anything unknown or malformed
+  to the default class and its suggestions, and checks each hand-picked part against the SRD
+  rules on its own, dropping one that breaks them (an 18 by point buy, a fifth Rogue skill, a
+  kit the class lacks) so that part falls back to the suggested build (`Character.choice()`):
+  a hostile hello can't build an odd hero. The host checks protocol, version and party
   size (`Net.hello_problem()`). On a mismatch it sends `_rpc_rejected(reason)` and hangs up
   0.5 s later so the message arrives; the client shows the reason. An older copy that sends a
   bare name gets "Your copy of Emberdeep is older than the host's". **Bump `PROTOCOL`** whenever
   RPCs, the snapshot or the intent shapes change.
 - Client → host RPCs (`any_peer`, reliable):
   - `_rpc_hello(info)`: as above; an accepted hello adds a hero of the chosen class owned by the
-    sender (`GameState.add_player`, a recorded input with the clamped choice) and gets a full
-    snapshot back. Protocol `emberdeep/5` added the `ranged`, `second_wind` and `disengage`
+    sender (`GameState.add_player`, a recorded input with the clamped choice, all of it) and gets a full
+    snapshot back. Protocol `emberdeep/6` added the hand-picked parts to the hello's `hero` and,
+    on heroes built from one, `choice` (the clamped choice: its kit and Versatile feat are read
+    from it in play). Protocol `emberdeep/5` added the `ranged`, `second_wind` and `disengage`
     intents, each hero's turn flags (`has_bonus_action`, `has_reaction`, `disengaged`,
     `sneak_used`) and `second_wind` uses, each creature's `has_reaction` and `ranged` attack, and
     the events `ranged_attack`, `opportunity_attack`, `save`, `second_wind`, `second_wind_back`
@@ -106,7 +113,9 @@ the host.
 `scripts/net-test.sh` (also in CI): a headless host with two hot-seat heroes and two headless
 friends on 127.0.0.1 (one by IP, one by `localhost:port`), all played by the smoke bot. It checks
 that every peer ends both rounds with the same party (names, owners), heroes (species and class),
-room count and view hash, that each friend got the class and species it asked for,
+room count, view hash and builds (max HP, AC, scores, weapon), that each friend got the class
+and species it asked for and that Ann's hand-picked build (`--build=JSON`: point buy, her own
+background increase and skills) arrived whole and survives the new delve,
 that the host's new delve reaches both friends, that a friend with `--fake-version` is refused
 with a readable reason and never gets a hero, and that both friends return to the menu when the
 host quits. The flags it uses are in [DEBUG.md](DEBUG.md).
@@ -123,7 +132,7 @@ Windows and macOS: [TESTING.md](TESTING.md).
 1. Add **GodotSteam** (GDExtension build matching Godot 4.6; pin the version, since its
    networking APIs changed to Steam IDs in later releases).
 2. `SteamInit` at startup with the app id (480 "Spacewar" for development).
-3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/5` (`Net.PROTOCOL`). Clients: join from
+3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/6` (`Net.PROTOCOL`). Clients: join from
    the friend list / invite overlay.
 4. Create a Steam `MultiplayerPeer` (from GodotSteam) instead of ENet, and assign it to
    `multiplayer.multiplayer_peer`. Nothing else in `Net` or `GameState` changes, because all

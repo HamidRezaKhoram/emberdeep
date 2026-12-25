@@ -262,9 +262,7 @@ func _pickers(box: VBoxContainer, title: String, count: int) -> Array:
 func open(choice: Dictionary) -> void:
 	current = Character.choice(choice)
 	_rebuild_for(current)
-	var cls: GameData.HeroClass = GameData.classes[current["class"]]
 	heading.text = "Make your hero"
-	subheading.text = "%s %s, %s · SRD 5.2.1 character creation, level 1" % [GameData.species[current["species"]].name, cls.name, GameData.backgrounds[current["background"]].name]
 	_sync()
 	visible = true
 	_fit()
@@ -329,9 +327,12 @@ func _on_method() -> void:
 		current.erase("method")
 		current.erase("scores")
 	else:
-		# Start from the scores on screen: the class's assignment is a valid array and
-		# costs exactly 27 points.
-		current["scores"] = Character.base_scores(current)
+		# Start from the scores on screen when they fit the new method (the class's
+		# assignment is a valid array and costs exactly 27 points), else from the class's.
+		var scores := Character.base_scores(current)
+		if Character._scores(scores, m).is_empty():
+			scores = GameData.classes[current["class"]].abilities.duplicate()
+		current["scores"] = scores
 		current["method"] = m
 	_changed()
 
@@ -482,6 +483,8 @@ func _sync() -> void:
 		if str(equipment_option.get_item_metadata(i)) == str(ch.get("equipment", "a")):
 			equipment_option.select(i)
 	preview_label.text = preview(ch)
+	# the header keeps the key numbers in view while the cards scroll
+	subheading.text = "%s, %s · HP %d · AC %d · %s %+d" % [Character.title(b), bg.name, b["hp"], b["ac"], str(b["weapon"]).capitalize(), b["attack_bonus"]]
 	_syncing = false
 
 

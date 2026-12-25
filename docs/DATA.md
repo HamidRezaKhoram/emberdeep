@@ -153,7 +153,7 @@ stored in `heroes.json`; the file holds the SRD's pieces and the code does the S
 | Second Wind | uses at level 1 (Fighter: 2), healing dice + Fighter level | `second_wind.uses`, `second_wind.heal` |
 
 Ids that a choice names come from the menu, settings and friends' hellos, so `Character.choice()`
-keeps only known ones: an unknown class becomes `default_class`, an unknown species or
+keeps only known ones (and checks every hand-picked part: [Character creation by hand](#character-creation-by-hand)): an unknown class becomes `default_class`, an unknown species or
 background the class's `suggested_species` / `suggested_background`. Each class's suggestion is
 also what hot-seat companions get (`Character.party_choices()`: each companion is the next class).
 
@@ -165,6 +165,49 @@ At level 1 with the suggested origin, the shipped data gives:
 | Halfling Rogue (Criminal) | 12 17 14 14 10 8 | 10 | 14 (Leather) | shortsword +5, 1d6+3; shortbow +5, 1d6+3, 80/320 ft; Sneak Attack 1d6 | Sleight of Hand, Stealth, Perception, Acrobatics, Investigation, Insight (Stealth, Perception) |
 | Dwarf Cleric (Acolyte) | 14 8 13 10 16 14 | 10 | 14 (Chain Shirt, Shield) | mace +4, 1d6+2; Sacred Flame, DC 13 Dex save, 1d8 radiant, 60 ft | Insight, Religion, Medicine, Persuasion |
 | Elf Wizard (Sage) | 8 12 14 17 14 10 | 8 | 11 (none) | dagger +3, 1d4+1; Fire Bolt +5, 1d10 fire, 120 ft | Arcana, History, Investigation, Insight, Perception |
+
+### Character creation by hand
+
+Roadmap M1. The title's "Your hero" card picks class, species and background and offers
+**Customize...** (the hero creator, `game/scripts/ui/hero_creator.gd`) and **Quick build** (the
+suggested build above). A hand-picked choice is the same dict with optional parts
+(`Character.CUSTOM_KEYS`); each is checked against SRD 5.2.1 on its own by `Character.choice()`
+and dropped when it breaks a rule, so that part (only) falls back to the suggested build. The
+choice comes from the menu, `settings.cfg` (`[player] build`), the command line (`--build=JSON`)
+and friends' hellos, so it is untrusted everywhere:
+
+| Part | SRD 5.2.1 | Kept when | Absent: |
+|---|---|---|---|
+| `method` + `scores` | *Character Creation, Step 3: Generate Your Scores*: Standard Array (15, 14, 13, 12, 10, 8) or Point Cost (27 points; 8-15 cost 0, 1, 2, 3, 4, 5, 7, 9). Random generation is not offered | `"array"`: the six scores are a permutation of `standard_array`; `"pointbuy"`: each score is in `point_buy.costs` and they cost at most `point_buy.budget`. Whole numbers only (a JSON `15.0` is 15) | the class's *Standard Array by Class* assignment |
+| `increase` | *Step 3: Adjust Ability Scores*: +2 and +1, or +1 to all three, of the background's abilities; never above 20 | `{ability: points}` matching a `background_increases` pattern on the background's own abilities, every score staying at or under `max_ability_score` | the best increase for the class (above), on the hero's own scores |
+| `skills` | *Core [Class] Traits, Skill Proficiencies* ("Choose 2: ...", Rogue 4) | skills from the class's `skill_choices` that the background doesn't already give, each once, at most `skill_count` | picked from `skill_preference` |
+| `species_skills` | *Character Origins*: Elf Keen Senses (Insight, Perception or Survival), Human Skillful (any skill) | from the species' `skill_choices`, not already picked, at most `skill_count` | likewise |
+| `feat` | *Character Origins*, Human Versatile ("an Origin feat of your choice"); *Feats, Parts of a Feat*: a feat is taken once unless it is Repeatable | one of the species' `feat_choices` (Skilled, Alert, Savage Attacker: the Origin feats the engine plays; Magic Initiate waits for spells) and not the background's own feat unless `repeatable` | the species' `feat` (Skilled) |
+| `feat_skills` | *Feats*, Skilled: three skills (or tools) of your choice | any skills not already picked, at most the feats' `extra_skills` | likewise |
+| `expertise` | *Rogue, Level 1: Expertise*: two of your skill proficiencies | skills the hero ends up with, at most `expertise_count` | picked from `skill_preference` |
+| `equipment` | *Core [Class] Traits, Starting Equipment*: "Choose A or B" | an id in the class's `equipment_options` (`"a"` is the class's own `weapon`/`armor`/`shield`/`ranged`) | option A |
+
+Hand-picked skills are handed out before the automatic ones, so an automatic pick steps around
+a hand-picked one: background, then every hand-picked skill (class, species, Skilled), then what
+each source still owes. `choice(choice(x)) == choice(x)`, and a choice with none of these parts
+is exactly `{class, species, background}`: replays, saves and hellos from before build the same
+heroes, with the same state hashes. A hero built from a hand-picked choice keeps it as
+`hero["choice"]` (only then), which `Character.kit()` (weapon, armor, ranged option) and the feats
+(Alert, Savage Attacker) read in play, and which a new delve after a wipe rebuilds from
+(`GameState.party_for_restart()`). `Character.point_cost()`, `increase_options()`,
+`final_abilities()` and `base_scores()` are the creator's helpers.
+
+Starting equipment: only the Fighter has a second kit that isn't gold, **B: Studded Leather Armor
+(12 + Dex), Scimitar (1d6, Finesse), Longbow (1d8, 150/600 ft)** (`equipment_options.b`; the
+Shortsword of the kit is left out, as two-weapon fighting isn't played). Every class's gold option
+(Fighter C 155 GP, Rogue B 100 GP, Cleric B 110 GP, Wizard B 55 GP) is left out because gold buys
+nothing yet, and so are the backgrounds' A/B kits (tools, packs, trinkets). A Fighter with B: AC
+12 + Dex + 1 (Defense works in any armor), its melee attack with the better of Str and Dex, and
+the Longbow as its ranged option (F).
+
+Not hand-picked yet: hot-seat companions (they keep their class's suggestion); the Cleric's and
+Wizard's cantrips (one each is played); tool proficiencies; the name of a Skilled pick that is a
+tool.
 
 Features played today, and where: Sneak Attack (`classes.*.sneak_attack`; once per turn, with the
 melee weapon or the shortbow, when another conscious hero is within 5 feet of the target and the

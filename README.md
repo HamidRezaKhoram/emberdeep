@@ -62,8 +62,12 @@ keyboard or a controller alone.
 
 Pick a class (Fighter, Rogue, Cleric, Wizard), species (Dwarf, Elf, Halfling, Human) and
 background (Acolyte, Criminal, Sage, Soldier) on the title screen's hero card; the line under them shows the
-level-1 hero you get (SRD 5.2.1 rules, standard array). Your choice is remembered. Hot-seat
-companions take the other classes; friends who join bring their own. Spells come later, so for
+level-1 hero you get (SRD 5.2.1 rules, standard array). **Customize...** makes the hero by hand:
+the standard array in your own order or point buy (27 points), your background's increase, your
+skills (and a Human's Origin feat, a Rogue's Expertise), and the Fighter's archer kit (Studded
+Leather, Scimitar, Longbow); a live preview shows HP, AC and attacks. **Quick build** goes back
+to the suggested hero. Your choice is remembered. Hot-seat companions take the other classes
+with their suggested builds; friends who join bring their own, built by hand or not. Spells come later, so for
 now the Cleric and the Wizard fight with a mace and a dagger.
 
 ## Choosing a game master
