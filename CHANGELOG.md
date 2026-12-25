@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25 - Worlds, menus, short rests and game feel
+
 ### Added
 - A title screen: the name, a line of tone, and Continue (with a quick save), Play here, Host for
   friends, Join a friend, Settings and Quit. Play, Host and Join share one "Your hero" card.
