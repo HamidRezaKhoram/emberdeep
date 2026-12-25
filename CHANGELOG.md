@@ -5,6 +5,27 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- A title screen: the name, a line of tone, and Continue (with a quick save), Play here, Host for
+  friends, Join a friend, Settings and Quit. Play, Host and Join share one "Your hero" card.
+- A Settings screen: who tells the story, with what leaves your computer for each game master;
+  Claude model and effort; local model URL and name; where your API key comes from (a saved key is
+  never shown, and can be forgotten); master, music, effects and ambience volumes; text and HUD
+  size; first-run hints; held-move repeat; the key bindings; the network port. Changes apply at once.
+- An in-game menu on Esc (controller: Back): Resume, Settings, Leave game. A host is asked before
+  closing the table for everyone; a local game is asked before losing what wasn't quick-saved.
+- First-run hints for moving, attacking by walking into a foe, ending a turn, drinking a potion,
+  talking to the game master and switching heroes: each shows when it is useful, once per profile.
+- A current-turn banner over the map ("Round 2 · Your turn, Ann: 4 moves, attack ready").
+- `--ui-shots=DIR` (debug builds) saves a picture of every screen.
+- IM FELL English (SIL Open Font License) for titles, headings and the game master's narration.
+
+### Changed
+- The HUD: party rows with HP bars, the party block scrolls instead of pushing the log off the
+  screen, a fallen hero is dimmed; nothing overlaps at any window size or UI scale (tested).
+- Every screen is usable with a keyboard or controller alone, with a visible focus ring; Esc / B goes back.
+- The space around the map is dark instead of grey.
+
 ## [0.3.0] - 2026-12-25 - Heroes, creatures and a world to grow into
 
 ### Added

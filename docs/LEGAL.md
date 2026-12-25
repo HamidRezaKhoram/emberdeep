@@ -70,11 +70,19 @@ lands in share-alike. Do not use sources under non-commercial licenses (Principi
 full Ironsworn rulebooks), and do not use works that are public domain only in the US (for
 example Lord Dunsany, died 1957, or Hope Mirrlees, died 1978) as sources of text.
 
+## Fonts
+
+`game/ui/fonts/`: IM FELL English (Roman, Italic) and IM FELL English SC by Igino Marini,
+from Google Fonts, under the SIL Open Font License 1.1 (`game/ui/fonts/OFL.txt`, shipped with
+the font files). Unmodified, so the Reserved Font Name stays. Listed in `CREDITS.md`. Everything
+else uses Godot's built-in default font (MIT, part of the engine).
+
 ## AI-generated text
 
 GM narration is generated at play time, on the host's chosen provider. With the Claude provider,
 game state and player text are sent to Anthropic's API under the host's own API key and terms.
-With Local LLM or Offline, nothing leaves the host's machine. Say this in the settings screen.
+With Local LLM or Offline, nothing leaves the host's machine. The Settings screen says this for
+each provider (`SettingsScreen.PROVIDERS`), and warns when the local model's URL is another machine.
 
 ## Code license
 

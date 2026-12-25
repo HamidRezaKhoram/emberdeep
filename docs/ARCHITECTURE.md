@@ -58,7 +58,16 @@
 | `game/scripts/net/network.gd` | Autoload `Net`: ENet host/join, address parsing, version handshake and party cap, intents, snapshots, LAN beacon, timeouts and disconnects. See [NETWORKING.md](NETWORKING.md). |
 | `game/scripts/gm/game_master.gd` | `GameMaster`: event queue, prompt + history, schema, provider fallback. |
 | `game/scripts/gm/*_provider.gd` | `GMProvider` base + Anthropic, local OpenAI-compatible, offline. |
-| `game/scripts/main.gd` | Menu and HUD, built in code; input actions → intents. |
+| `game/scripts/main.gd` | The coordinator: builds the screens below, menu choices → new game / host / join, input actions → intents, game state → HUD. Keeps the old menu field names (`name_edit`, `heroes_spin`, `seed_edit`, `provider_option`, `ip_edit`, `lan_list`, `menu_status`, class/species/background options) pointing into the title screen. |
+| `game/scripts/ui/ui_theme.gd` | `UiTheme`: the one `Theme` for every screen, built in code from the UI scale (fonts, colours, panels, focus rings); screens pick looks by type variation (`Title`, `Heading`, `Note`, `Card`, `Banner`, `Primary`…). |
+| `game/scripts/ui/ui_screen.gd` | `UiScreen`: base of the screens (full rect, sizes that follow the UI scale, label/button/card builders, `focus_first`, Esc/B as back). |
+| `game/scripts/ui/title_screen.gd` | `TitleScreen`: name, tagline, Continue / Play here / Host / Join / Settings / Quit; the hero card shared by Play, Host and Join; "The table" (`game_options`: new-game options go here) and "Find a table" cards. |
+| `game/scripts/ui/settings_screen.gd` | `SettingsScreen`: GM provider and per-provider privacy notes, Claude model and effort, local URL and model, where the key comes from (a stored key is never shown), volumes, UI scale, hints, move repeat, bindings list, port. Writes `cfg` live, emits `changed`. |
+| `game/scripts/ui/pause_menu.gd` | `PauseMenu`: Esc in a game: Resume, Settings, Leave game (asks first when hosting or in a local game). Stops only this player's input; the shared game goes on. |
+| `game/scripts/ui/hud.gd` | `Hud`: side panel (hosting line and party rows in a capped `ScrollContainer`, log that always keeps its room, text box, key help), the current-turn banner and the hint box over the map area. Never takes focus but in the text box. |
+| `game/scripts/ui/hints.gd` | `Hints`: first-run hints (move, attack, end turn, potion, talk, switch hero): which one applies now, done once per profile (`[hints]` in `settings.cfg`). Pure logic, tested headless. |
+| `game/scripts/debug/ui_shots.gd` | `UiShots` (debug builds): `--ui-shots=DIR` saves a picture of every screen. See [DEBUG.md](DEBUG.md). |
+| `game/ui/fonts/` | IM FELL English (SIL Open Font License, `OFL.txt`): titles, headings, GM narration. |
 | `game/scripts/input/` | `InputBindings` (actions from `data/input/bindings.json` + player overrides), `MoveRepeater` (held-move repeat on the game clock). See [INPUT.md](INPUT.md). |
 | `game/data/rules/*.json` | Balance, dungeon generation, hero classes, items. |
 | `game/data/srd/monsters.json` | Stat blocks from SRD 5.2.1, simplified to one attack each ([DATA.md](DATA.md#monsters)). |
@@ -99,5 +108,8 @@ GM event: `{kind: "room_revealed"|"player_action"|"check_result"|"combat_over", 
 ## Known shortcuts (fine for a skeleton, fix as we grow)
 
 - Snapshots send the whole state; the map only when it changed. Switch to deltas when rooms number in the hundreds.
-- UI is built in code. Move to scenes and a Theme once the layout settles.
+- UI is built in code, one file per screen under `game/scripts/ui/`, with one Theme built in code
+  (`UiTheme`) so the UI scale can rebuild it live. Move screens to `.tscn` scenes (and the Theme to
+  a `.tres`) if the editor's layout tools start to pay for themselves; the tests in `_test_ui_screens`
+  and `_test_hud_layout` check sizes either way.
 - The map view redraws every revealed tile on each change; move to `TileMapLayer` (chunked, cached).

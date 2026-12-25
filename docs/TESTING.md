@@ -2,11 +2,12 @@
 
 | Command | What it checks | Time |
 |---|---|---|
-| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers: ~680 checks in one headless scene (`game/tests/test_main.gd`) | ~5 s |
+| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0): ~1760 checks in one headless scene (`game/tests/test_main.gd`) | ~6 s |
 | `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
 | `scripts/smoke.sh` | a bot plays through real key events in a window; screenshot | ~30 s |
 | `scripts/net-test.sh` | headless host + 2 bot friends on 127.0.0.1 agree over 2 delves; wrong version refused; friends back in the menu when the host quits | ~25 s |
 | `scripts/net-scenarios.sh` | party of 6, a friend crashing on their turn and coming back, joining mid-fight, a cheating client; host replays reproduce | ~95 s |
+| `--ui-shots=DIR` ([DEBUG.md](DEBUG.md)) | not a test: a picture of every screen at a window size and UI scale, to look at by eye | ~10 s |
 | `scripts/net-soak.sh` | net-test and the scenarios again with the game port's packets delayed, dropped and reordered | ~2 min |
 
 All of them run in CI (`.github/workflows/ci.yml`); the soak runs in its own job.

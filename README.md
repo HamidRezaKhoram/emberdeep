@@ -48,23 +48,35 @@ Any build accepts `-- --smoke [--shot=out.png] [--steps=N]` for the bot run.
 
 Or open `game/` in the Godot 4.6 editor.
 
+## Menus
+
+The title screen has **Play here** (alone, or up to four heroes taking turns on one screen),
+**Host for friends**, **Join a friend**, **Continue** (when you have a quick save), **Settings** and
+**Quit**. In a game, **Esc** (controller: Back) opens a menu with Resume, Settings and Leave game.
+Settings covers the game master (and what each one sends off your computer), sound volumes, text
+and HUD size, first-run hints, held-move repeat and the network port. Everything works with a
+keyboard or a controller alone.
+
 ## Your hero
 
 Pick a class (Fighter, Rogue, Cleric, Wizard), species (Dwarf, Elf, Halfling, Human) and
-background (Acolyte, Criminal, Sage, Soldier) on the menu; the line under them shows the
+background (Acolyte, Criminal, Sage, Soldier) on the title screen's hero card; the line under them shows the
 level-1 hero you get (SRD 5.2.1 rules, standard array). Your choice is remembered. Hot-seat
 companions take the other classes; friends who join bring their own. Spells come later, so for
 now the Cleric and the Wizard fight with a mace and a dagger.
 
 ## Choosing a game master
 
-| Menu option | Needs | Data leaves your machine? |
+Pick one under Settings (or on the Play / Host card). Settings shows the same notes as this table.
+
+| Game master | Needs | Data leaves your machine? |
 |---|---|---|
 | Offline storyteller | nothing | no |
-| Local LLM | [Ollama](https://ollama.com) (`ollama pull llama3.1:8b`), llama.cpp `llama-server`, or LM Studio, on the host | no |
+| Local LLM | [Ollama](https://ollama.com) (`ollama pull llama3.1:8b`), llama.cpp `llama-server`, or LM Studio, on the host | no (unless you point its URL at another machine) |
 | Claude API | `export ANTHROPIC_API_KEY=...` on the host | yes, to Anthropic |
 
-Only the host needs a model or a key. Settings live in
+Only the host needs a model or a key. The model, effort, local URL and model name are under
+Settings; they are stored in
 `~/.local/share/godot/app_userdata/Emberdeep/settings.cfg` (`local_url`, `local_model`,
 `claude_model`, `claude_effort`).
 
@@ -73,7 +85,7 @@ Only the host needs a model or a key. Settings live in
 Arrows / WASD or D-pad / stick move · walk into a monster to attack, or into a dying ally to help ·
 Space (A) ends your combat turn · Q (RB) drinks a potion, or gives it to a dying ally next to you ·
 Tab (X) switches hero (hot-seat) · Enter (Y) talks to the GM ·
-Esc (B) leaves the text box · F5 / F9 quick save / load · F12 saves a replay for bug reports.
+Esc opens the menu (Back on a controller), or leaves the text box (B) · F5 / F9 quick save / load · F12 saves a replay for bug reports.
 All rebindable: [docs/INPUT.md](docs/INPUT.md). Saves and replays: [docs/SAVES.md](docs/SAVES.md). Adding art and sound: [docs/ASSETS.md](docs/ASSETS.md).
 Gold squares are unexplored doors.
 
