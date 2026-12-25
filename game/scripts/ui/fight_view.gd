@@ -70,13 +70,14 @@ func refresh() -> void:
 		func(i: int): return Palette.hero(i))
 	for e in list:
 		if e["hero"]:
-			e["tint"] = map_view.hero_texture(str(e["cls"]))[1]
+			e["tint"] = map_view.hero_token(GameState.players.get(e["id"], {})) == null and map_view.hero_texture(str(e["cls"]))[1]
 	hud.turn_bar.show_entries(list, GameState.round_num)
 
 
 func _texture_for(e: Dictionary) -> Texture2D:
 	if e["hero"]:
-		return map_view.hero_texture(str(e["cls"]))[0]
+		var doll: Texture2D = map_view.hero_token(GameState.players.get(e["id"], {}))   # 0.9.0: the paper doll
+		return doll if doll != null else map_view.hero_texture(str(e["cls"]))[0]
 	return map_view.monster_texture(str(e["key"]), str(e["id"])) if str(e["key"]) != "" else null
 
 

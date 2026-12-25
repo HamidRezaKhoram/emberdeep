@@ -399,12 +399,14 @@ static func take_damage(gs: Node, target: Dictionary, amount: int, type: String 
 	if hero and gs.dev.has("god"):
 		amount = 0   # dev mode: god mode
 	var was_up := int(target["hp"]) > 0
+	var before := int(target["hp"])
 	if hero:
 		target["hp"] = maxi(0, int(target["hp"]) - amount)
 	else:
 		target["hp"] = int(target["hp"]) - amount
 	if Hooks.any("damaged"):
-		Hooks.run("damaged", gs, {"target": target, "amount": amount, "type": type, "source": source, "crit": crit, "hero": hero, "was_up": was_up})
+		Hooks.run("damaged", gs, {"target": target, "amount": amount, "type": type, "source": source, "crit": crit, "hero": hero, "was_up": was_up,
+			"hp_before": before})
 	if hero and was_up and int(target["hp"]) == 0:
 		gs._emit("hero_down", {"actor": target["id"]})
 		target["death_successes"] = 0

@@ -438,5 +438,15 @@
       "{name} asks the dice again, very politely, and the hill allows it.",
       "Once more, says {name}, and a candle somewhere flares in approval."
     ]
+  },
+  "_folk_note": "How this world sees each species (0.9.0): one line each, for the GM and the hero creator. Original text.",
+  "folk": {
+    "dwarf": "Lowmoss calls dwarves iron-folk and sets an extra nail beside their bread; the Court's doorwardens bow to a dwarf and will not say why.",
+    "elf": "The village whispers that an elf is half of the Court already, and the feast's servants watch an elf's plate to see whether they will eat.",
+    "halfling": "Halflings were the Court's favourite guests in the old tales, and the hill still lays a small chair at every table, just in case.",
+    "human": "Humans are what the Court remembers best and trusts least: a hundred years of promises made at its doors and broken at home.",
+    "gnome": "Gnomes are the moor's tinkers, mending kettles and clocks; the Court is fond of anything that ticks and keeps the time it has forgotten.",
+    "goliath": "Goliaths come down from the high tors and must stoop at every door of the hill; the Court calls them the guests who bring their own weather.",
+    "orc": "Orcs are the drovers of the old moor roads, and Lowmoss knows them as the folk who walk the hill-paths at night and still come home."
   }
 }

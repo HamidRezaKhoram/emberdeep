@@ -1,7 +1,8 @@
 extends Node
 ## Balance playtest: bots play many seeded games and print a table (roadmap G3).
 ## Run: scripts/playtest.sh [--seeds=N] [--first-seed=S] [--sizes=2,3,4] [--bot=sensible|naive]
-##      [--no-rest] [--rooms=12] [--survive=8] [--games] [--log] [--set=encounters.monster_chance=0.4 ...]
+##      [--no-rest] [--rooms=12] [--survive=8] [--games] [--log] [--species=suggested] [--set=encounters.monster_chance=0.4 ...]
+## The bots' heroes rotate over every species (Playtest.bot_choice()); --species=suggested plays each class's own.
 ## --set tries a balance.json value without editing the file (dotted path = JSON value).
 ## Deterministic: the same flags and data give the same table. See docs/TESTING.md.
 
@@ -35,6 +36,8 @@ func _ready() -> void:
 			per_game = true
 		elif a == "--log":
 			show_log = true
+		elif a == "--species=suggested":
+			bot.species_mix = false   # each class's suggested species (0.8.0's bots)
 	var overrides: Array = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--set="):
@@ -54,8 +57,8 @@ func _ready() -> void:
 				if show_log:
 					for e in GameState.log_entries:
 						print("  [%s] %s" % [e["kind"], e["text"]])
-	print("PLAYTEST bot=%s rest=%s seeds=%d..%d sizes=%s goal=%d rooms data=%s%s (%.1f s)" % [
-		bot.style, bot.rest, first, first + seeds - 1, sizes, bot.room_goal, GameData.fingerprint.left(12),
+	print("PLAYTEST bot=%s rest=%s species=%s seeds=%d..%d sizes=%s goal=%d rooms data=%s%s (%.1f s)" % [
+		bot.style, bot.rest, "mix" if bot.species_mix else "suggested", first, first + seeds - 1, sizes, bot.room_goal, GameData.fingerprint.left(12),
 		"" if overrides.is_empty() else " set=" + " ".join(overrides), (Time.get_ticks_msec() - t) / 1000.0])
 	print(Playtest.table(games, survive))
 	get_tree().quit(0)

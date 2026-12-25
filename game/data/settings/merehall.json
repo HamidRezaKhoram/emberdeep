@@ -438,5 +438,15 @@
       "{name} will not have this end the saga, and the dice roll again.",
       "Fame or nothing, says {name}, and tries once more."
     ]
+  },
+  "_folk_note": "How this world sees each species (0.9.0): one line each, for the GM and the hero creator. Original text.",
+  "folk": {
+    "dwarf": "Dwarves forged the drowned kings' rings, the harper says, and the dead in the barrows still know a dwarf's step on their gold.",
+    "elf": "Elves come seldom to so cold a coast; the hall gives them the bench nearest the fire and asks them for songs nobody else remembers.",
+    "halfling": "Half the hall's cooks are halflings, and a halfling at the mead-benches is never short of a cup or of an opinion.",
+    "human": "Most of the hall's folk are human: fishers, thanes and sleepers on the benches, every one of them counting the nights since the last was taken.",
+    "gnome": "Gnomes keep the hall's lamps and its great water-clock; the jarl says a gnome is the only guest who notices when the mere is rising.",
+    "goliath": "Goliaths row the long ships of the north coast, and the skalds sing of one who wrestled a whale; the benches make room for them gladly.",
+    "orc": "Orcs held the cliff-forts before the hall was raised, and some still keep the old oath-stones; the jarl counts an orc's word as good as her own."
   }
 }

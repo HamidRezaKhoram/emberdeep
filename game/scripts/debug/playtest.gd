@@ -40,6 +40,7 @@ var room_goal := 12            # stop once this many rooms past the entrance are
 var descend_after := 6         # rooms opened on a level before the party takes known stairs
 var search_rooms := true       # the best Perception searches each new room once
 var max_steps := 20000
+var species_mix := true        # heroes' species rotate over every species (bot_choice()); false: each class's suggestion
 var start_level := 1           # > 1: every hero starts at this level (recorded dev-mode set_level inputs;
                                # needs GameState.debug_enabled, as the replay fixtures use it)
 
@@ -53,6 +54,18 @@ var _seen: Dictionary = {}          # party positions seen since the last door
 var _gather_off := false            # the party went round in circles: no gathering until the next door
 
 
+## The hero a bot plays: the class's suggested build, with its species from the species
+## mix (0.9.0): hero `index` of the game with seed `seed_value` is the species at
+## (seed + index) in heroes.json's order, so every species (the Gnome, Goliath and Orc too)
+## plays every class across the seeds; with species_mix off, the class's suggested species.
+func bot_choice(class_id: String, seed_value: int, index: int) -> Dictionary:
+	var ch := Character.suggested(class_id)
+	if species_mix:
+		var ids: Array = GameData.species.keys()
+		ch["species"] = str(ids[posmod(seed_value + index, ids.size())])
+	return Character.choice(ch)
+
+
 ## Plays one seeded game. `classes`: one class id per hero, in party order.
 ## Returns {seed, size, mix, rooms, wiped, wipe_depth, stuck, fights: [{rounds, damage,
 ## downs, kinds, foes, xp}], potions, rests, hit_dice, downs, deaths: [monster key], wipe_kinds, steps}.
@@ -61,15 +74,15 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 	var choices: Array = []
 	for i in classes.size():
 		names.append("Bot %d" % (i + 1))
-		choices.append(Character.suggested(str(classes[i])))
-	_stats = {"seed": seed_value, "size": classes.size(), "mix": "+".join(classes), "rooms": 0, "wiped": false,
+		choices.append(bot_choice(str(classes[i]), seed_value, i))
+	_stats = {"seed": seed_value, "size": classes.size(), "mix": "+".join(classes), "species": choices.map(func(c): return str(c["species"])), "rooms": 0, "wiped": false,
 		"wipe_depth": -1, "stuck": false, "fights": [], "potions": 0, "rests": 0, "hit_dice": 0, "downs": 0,
 		"deaths": [], "wipe_kinds": [], "steps": 0, "max_depth": 0,
 		"shots": 0, "cantrips": 0, "second_winds": 0, "disengages": 0, "oa_by_heroes": 0, "oa_by_creatures": 0, "creature_shots": 0,
 		"level_ups": 0, "levels_at_room": [], "xp": 0, "action_surges": 0, "divine_sparks": 0, "steady_aims": 0, "uncanny_dodges": 0, "final_level": 1,
 		"dungeon_levels": 1, "searches": 0, "secrets": 0, "traps_found": 0, "traps_hit": 0, "trap_damage": 0, "disarmed": 0,
 		"locks_picked": 0, "doors_forced": 0, "lock_fails": 0, "noise_fights": 0,
-		"traits": 0, "trait_kinds": {}, "masteries": 0, "mastery_kinds": {}, "helps": 0, "shoves": 0, "turn_undeads": 0, "preserve_lives": 0,
+		"traits": 0, "trait_kinds": {}, "species_kinds": {}, "masteries": 0, "mastery_kinds": {}, "helps": 0, "shoves": 0, "turn_undeads": 0, "preserve_lives": 0,
 		"escapes": 0, "surprised": 0, "hero_conditions": 0,
 		"spells": 0, "casters": classes.filter(func(c): return GameData.caster(str(c)) != null).size(), "long_rests": 0, "long_rests_broken": 0, "spell_kinds": {}}
 	_fight = {}
@@ -767,6 +780,8 @@ func _on_event(ev: Dictionary) -> void:
 			_stats["traits"] = int(_stats["traits"]) + 1
 			var tk := "%s %s" % [ev["key"], ev["trait"]]
 			_stats["trait_kinds"][tk] = int(_stats["trait_kinds"].get(tk, 0)) + 1
+		"species_trait":   # 0.9.0: Giant Ancestry, Adrenaline Rush, Relentless Endurance at work
+			_stats["species_kinds"][str(ev["trait"])] = int(_stats["species_kinds"].get(str(ev["trait"]), 0)) + 1
 		"mastery":
 			_stats["masteries"] = int(_stats["masteries"]) + 1
 			_stats["mastery_kinds"][str(ev["mastery"])] = int(_stats["mastery_kinds"].get(str(ev["mastery"]), 0)) + 1
@@ -948,6 +963,14 @@ static func table(games: Array, survive_rooms: int = 8) -> String:
 		choice.call("traits"), choice.call("masteries"), choice.call("helps"), choice.call("shoves"), choice.call("turn_undeads"), choice.call("preserve_lives"),
 		choice.call("escapes"), choice.call("surprised"), choice.call("hero_conditions")])
 	lines.append("Traits seen: " + _top(kinds) + "; masteries: " + _top(mkinds))
+	var sp_kinds := {}
+	var sp_heroes := {}
+	for g in games:
+		for k in g.get("species_kinds", {}):
+			sp_kinds[k] = int(sp_kinds.get(k, 0)) + int(g["species_kinds"][k])
+		for sid in g.get("species", []):
+			sp_heroes[sid] = int(sp_heroes.get(sid, 0)) + 1
+	lines.append("Species (0.9.0): heroes %s; traits at work: %s" % [_top(sp_heroes), _top(sp_kinds) if not sp_kinds.is_empty() else "none"])
 	var casters := games.filter(func(g): return int(g.get("casters", 0)) > 0)
 	var per_caster: Array = casters.map(func(g): return float(g.get("spells", 0)) / float(g["casters"]))
 	var skinds := {}

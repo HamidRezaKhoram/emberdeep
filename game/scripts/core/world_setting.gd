@@ -43,6 +43,9 @@ var door_lines: Dictionary = {}        # "locked" | "trapped" | "secret" | "stai
 ## line key ("cast", "cast.evocation", "condition_on.prone") -> Array[String]; the families and
 ## placeholders are data/rules/storyteller.json's (Storyteller.read_lines checks them).
 var event_lines: Dictionary = {}
+## How this world sees each species (0.9.0): species id -> one line, for the GM's STATE and the
+## hero creator (optional; every shipped world has a line for every species: tests/test_species.gd).
+var folk: Dictionary = {}
 
 
 ## Reads one setting file's JSON. Returns null when it can't be a setting at all;
@@ -82,6 +85,8 @@ static func from_data(data: Variant, path: String, file_id: String, errors: Arra
 		s._read_door_lines(r.child("door_lines"))
 	if data.has("event_lines"):
 		s.event_lines = Storyteller.read_lines(r.child("event_lines"))
+	if data.has("folk"):
+		s._read_folk(r.child("folk"))
 	s._check_forbidden(data, r)
 	return s
 
@@ -239,6 +244,15 @@ func _read_door_lines(r: GameData._Reader) -> void:
 				r.fail(kind, "a line is %d characters, at most %d" % [line.length(), MAX_LINE])
 			lines.append(line.left(MAX_LINE).strip_edges())
 		door_lines[kind] = lines
+
+
+## folk: {species id: a line} (needs GameData's species loaded: heroes.json is read first).
+func _read_folk(r: GameData._Reader) -> void:
+	for key in r.keys():
+		if not GameData.species.has(key):
+			r.fail(key, "is not a species (%s)" % ", ".join(GameData.species.keys()))
+			continue
+		folk[key] = _text(r, key, "", MAX_LINE)
 
 
 ## Scans every text value (keys starting with "_" are notes and skipped).

@@ -36,6 +36,7 @@ var species_option: OptionButton
 var background_option: OptionButton
 var build_label: Label
 var customize_button: Button
+var looks: Dictionary = {}   # 0.9.0: how the hero looks (Looks), remembered in settings ([player] looks); {}: the hero's defaults
 var quick_build_button: Button
 var creator: HeroCreator
 ## The hand-picked parts of the hero (Character.CUSTOM_KEYS), or {} for the quick
@@ -211,6 +212,8 @@ func _build_hero_card(flow: Control) -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	build_label = note(box, "")
 	sized(build_label, Vector2(0, 52))
+	var saved_looks = cfg.get_value("player", "looks", {})
+	looks = saved_looks if typeof(saved_looks) == TYPE_DICTIONARY and Looks.problem(saved_looks) == "" else {}
 	var saved = cfg.get_value("player", "build", {})
 	select_choice(Character.choice((saved if typeof(saved) == TYPE_DICTIONARY else {}).merged({"class": cfg.get_value("player", "class", ""),
 		"species": cfg.get_value("player", "species", ""), "background": cfg.get_value("player", "background", "")}, true)))
@@ -397,6 +400,8 @@ func select_choice(choice: Dictionary) -> void:
 	for k in Character.CUSTOM_KEYS:
 		if ch.has(k):
 			custom[k] = ch[k]
+	if ch.has("looks"):
+		looks = ch["looks"]
 	update_build_label()
 
 
@@ -410,6 +415,12 @@ func my_choice() -> Dictionary:
 	}, true))
 
 
+## The hero to play (0.9.0): my_choice() and the looks picked ({}: the hero's defaults), as
+## a game, a host and a hello take it (Character.choice keeps looks whose ids are all known).
+func my_hero() -> Dictionary:
+	return Character.choice(my_choice().merged({"looks": looks}, true)) if not looks.is_empty() else my_choice()
+
+
 func update_build_label() -> void:
 	var ch := my_choice()
 	build_label.text = ("Your build: " if Character.is_custom(ch) else "Quick build: ") + Character.describe(ch)
@@ -421,7 +432,7 @@ func open_creator() -> void:
 	margin.visible = false
 	creator.theme = theme
 	creator.set_ui_scale(ui_scale)
-	creator.open(my_choice())
+	creator.open(my_hero())
 
 
 func _on_creator_done(ch: Dictionary) -> void:

@@ -194,6 +194,148 @@ def hero():
     return im
 
 
+# --- hero layers (0.9.0: the paper doll, HeroLooks; docs/ASSETS.md "Hero layers") ---------
+# Greyscale parts are tinted in the game (skin, hair, mark, cloak colour); coloured pixels
+# (eyes, tusks, the outfits) are drawn as they are. Same layout as HeroLooks.stand_in().
+
+G1, G2, G3 = "ececec", "b8b8b8", "8a8a8a"   # light, mid, shade (all grey: tinted)
+
+
+def layer_body(species):
+    im = Img()
+    wide = 1 if species in ("dwarf", "goliath", "orc") else 0
+    im.rect(14, 15, 4, 2, rgb(G2))                       # neck
+    im.rect(7 - wide, 17, 3, 7, rgb(G1))                 # hands and forearms
+    im.rect(22 + wide, 17, 3, 7, rgb(G1))
+    big = 8 if species == "gnome" else 7
+    im.oval(16, 10, big, 7, rgb(G1))                     # head
+    im.oval(16, 13, 4, 2, rgb(G2))                       # jaw shade
+    if species == "elf":
+        im.rect(7, 6, 2, 4, rgb(G1))
+        im.rect(23, 6, 2, 4, rgb(G1))
+    if species == "gnome":
+        im.rect(15, 10, 2, 3, rgb(G2))                   # a round nose
+    if species == "goliath":
+        im.rect(10, 7, 12, 1, rgb(G2))                   # a heavy brow
+    eyes(im, 13, 17, 9, "201418")
+    if species == "orc":
+        im.rect(13, 14, 1, 2, rgb("f0e6c8"))             # tusks: kept white
+        im.rect(18, 14, 1, 2, rgb("f0e6c8"))
+    im.outline()
+    return im
+
+
+def layer_outfit(cls):
+    colors = {"fighter": ("9aa0aa", "6c717a", "d8d8e0"), "rogue": ("5c4634", "3e2f24", "a08060"),
+              "cleric": ("ded4ae", "a8a07e", "e8c048"), "wizard": ("4a5296", "323866", "c8b070")}
+    main, dark, extra = colors.get(cls, ("7a6a55", "5a4a3a", "c0a080"))
+    im = Img()
+    im.rect(10, 16, 12, 10, rgb(main))                   # torso
+    im.rect(10, 22, 12, 2, rgb(dark))                    # belt
+    im.rect(11, 26, 4, 5, rgb(dark))                     # legs
+    im.rect(17, 26, 4, 5, rgb(dark))
+    if cls == "fighter":
+        im.rect(9, 16, 14, 3, rgb(extra))                # pauldrons
+        im.rect(26, 6, 2, 19, rgb("e4e4ea"))             # sword
+        im.rect(24, 20, 6, 2, rgb("7a5a2a"))
+    elif cls == "rogue":
+        im.rect(9, 15, 14, 2, rgb(dark))                 # hood's collar
+        im.rect(25, 18, 1, 7, rgb("c8c8d0"))             # dagger
+        im.rect(24, 22, 3, 1, rgb(extra))
+    elif cls == "cleric":
+        im.rect(14, 17, 4, 5, rgb(extra))                # the holy symbol on the tabard
+        im.rect(25, 15, 3, 4, rgb("8a8a92"))             # mace
+        im.rect(26, 19, 1, 7, rgb("6a4a2a"))
+    elif cls == "wizard":
+        im.rect(9, 24, 14, 6, rgb(main))                 # the robe to the ankles
+        im.rect(26, 4, 2, 26, rgb("7a5a3a"))             # staff
+        im.oval(27, 4, 2, 2, rgb("8ad0ff"))
+    im.outline()
+    return im
+
+
+def layer_cloak():
+    im = Img()
+    im.rect(8, 15, 16, 14, rgb(G2))
+    im.rect(7, 24, 18, 6, rgb(G2))
+    im.rect(8, 15, 2, 15, rgb(G3))                       # folds
+    im.rect(22, 15, 2, 15, rgb(G3))
+    im.outline()
+    return im
+
+
+def layer_hair(style):
+    im = Img()
+    if style == "cropped":
+        im.oval(16, 6, 7, 3, rgb(G1))
+    elif style == "long":
+        im.oval(16, 6, 8, 4, rgb(G1))
+        im.rect(8, 6, 3, 12, rgb(G1))
+        im.rect(21, 6, 3, 12, rgb(G1))
+    elif style == "braid":
+        im.oval(16, 6, 7, 3, rgb(G1))
+        im.rect(22, 7, 2, 13, rgb(G2))
+        for y in range(9, 20, 3):
+            im.rect(22, y, 2, 1, rgb(G3))
+    elif style == "bun":
+        im.oval(16, 6, 7, 3, rgb(G1))
+        im.oval(16, 2, 3, 2, rgb(G2))
+    elif style == "topknot":
+        im.oval(16, 5, 5, 2, rgb(G1))
+        im.rect(15, 0, 2, 4, rgb(G2))
+    im.outline()
+    return im
+
+
+def layer_beard(beard):
+    im = Img()
+    if beard == "stubble":
+        for x in range(12, 21, 2):
+            im.rect(x, 14, 1, 2, rgb(G3))
+        return im
+    im.oval(16, 15, 5, 3, rgb(G1))
+    if beard == "long_braid":
+        im.rect(15, 17, 3, 8, rgb(G1))
+        for y in range(19, 25, 2):
+            im.rect(15, y, 3, 1, rgb(G3))
+    im.outline()
+    return im
+
+
+def layer_mark(mark):
+    im = Img()
+    if mark == "freckles":
+        for x, y in ((12, 12), (13, 13), (14, 12), (18, 12), (19, 13), (20, 12)):
+            im.rect(x, y, 1, 1, rgb(G3))
+    elif mark == "scar":
+        for i in range(6):
+            im.rect(18 + i // 2, 6 + i, 1, 1, rgb(G2))
+    elif mark == "woad":
+        im.rect(10, 11, 4, 1, rgb(G2))
+        im.rect(18, 11, 4, 1, rgb(G2))
+        im.rect(15, 4, 2, 3, rgb(G2))
+    elif mark == "tattoo":
+        im.rect(15, 4, 2, 4, rgb(G2))
+        im.rect(14, 5, 4, 2, rgb(G2))
+    return im
+
+
+def hero_layers():
+    out = {}
+    for sp in ("dwarf", "elf", "halfling", "human", "gnome", "goliath", "orc"):
+        out["tokens/layers/body/" + sp] = layer_body(sp)
+    for cls in ("fighter", "rogue", "cleric", "wizard"):
+        out["tokens/layers/outfit/" + cls] = layer_outfit(cls)
+    out["tokens/layers/cloak/cloak"] = layer_cloak()
+    for st in ("cropped", "long", "braid", "bun", "topknot"):
+        out["tokens/layers/hair/" + st] = layer_hair(st)
+    for b in ("stubble", "short", "long_braid"):
+        out["tokens/layers/beard/" + b] = layer_beard(b)
+    for m in ("freckles", "scar", "woad", "tattoo"):
+        out["tokens/layers/mark/" + m] = layer_mark(m)
+    return out
+
+
 def beast(fur, belly, eye, ear):
     im = Img()
     im.oval(14, 20, 11, 7, rgb(fur))
@@ -452,6 +594,7 @@ def art():
     files.update({"monsters/" + k: v for k, v in monsters().items()})
     files.update({"items/" + k: v for k, v in items().items()})
     files.update(status_icons())
+    files.update(hero_layers())
     return {"art/%s.png" % k: v.png() for k, v in files.items()}
 
 

@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 12
+const FORMAT := 13
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -137,7 +137,9 @@ static func load_slot(slot: String) -> Dictionary:
 ##   heroes' `choice` may carry `style` and `order` (absent: the class's default); 12 adds
 ##   spells (0.8.0 T2: per Cleric and Wizard: cantrips, prepared, spellbook, slots,
 ##   concentration, arcane_recovery, can_prepare; Spellcasting.upgrade_hero()): an older
-##   caster gets the spells its class picks and full slots for its level
+##   caster gets the spells its class picks and full slots for its level; 13 adds looks
+##   (0.9.0 T5: every hero's `looks`, Looks.default_for() its name and species for an older one)
+##   and the Gnome, Goliath and Orc (their keys: ancestry_used, rush_used, relentless_used, temp_hp)
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -246,6 +248,17 @@ static func _migrate(data: Dictionary) -> Dictionary:
 						if typeof(state["players"][id]) == TYPE_DICTIONARY:
 							Spellcasting.upgrade_hero(state["players"][id])   # a caster's spells, full slots
 				data["format"] = 12
+			12:
+				# Looks (0.9.0 T5): each hero gets the looks its name and species pick (Looks.default_for(),
+				# as a hero of an older replay gets them); the Gnome, Goliath and Orc came with this format.
+				GameData.ensure_loaded()
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY and typeof(state.get("players")) == TYPE_DICTIONARY:
+					for id in state["players"]:
+						var h = state["players"][id]
+						if typeof(h) == TYPE_DICTIONARY and not h.has("looks"):
+							h["looks"] = Looks.default_for(str(h.get("name", "")), str(h.get("species", "")))
+				data["format"] = 13
 			_:
 				break
 	return data

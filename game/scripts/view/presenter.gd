@@ -61,6 +61,7 @@ const DURATIONS := {
 	"condition_save": 0.25,
 	"condition_immune": 0.1,
 	"trait": 0.12,          # 0.8.0 T3: creature traits, Weapon Mastery, the new actions
+	"species_trait": 0.12,  # 0.9.0: Giant Ancestry, Adrenaline Rush, Relentless Endurance
 	"mastery": 0.1,
 	"help": 0.12,
 	"shove": 0.1,
@@ -192,7 +193,7 @@ static func actor_of(ev: Dictionary) -> String:
 			return str(ev.get("actor", ""))
 		"save", "rider_save":
 			return str(ev.get("by", ""))
-		"moved", "turn_start", "woke", "lost_track", "dash", "disengage", "trait", "mastery", "help", "shove", "turn_undead", "preserve_life", "escape":
+		"moved", "turn_start", "woke", "lost_track", "dash", "disengage", "trait", "species_trait", "mastery", "help", "shove", "turn_undead", "preserve_life", "escape":
 			return str(ev.get("actor", ""))
 	return ""
 
@@ -452,6 +453,10 @@ func _finish(ev: Dictionary) -> void:
 			if ev.get("first", false) and visual.has(ev["actor"]):
 				_ring(visual[ev["actor"]], OPPORTUNITY_COLOR, 0.3, 1.0, 2.0)
 				_float({"pos": visual[ev["actor"]], "text": str(ev["name"]), "color": OPPORTUNITY_COLOR, "t": TITLE_SECONDS, "size": 15})
+		"species_trait":
+			# a hero's species trait at work (Stone's Endurance, Relentless Endurance ...): its name over the hero
+			if visual.has(ev["actor"]):
+				_float({"pos": visual[ev["actor"]], "text": str(ev["name"]), "color": RADIANT_COLOR, "t": FLOATER_SECONDS})
 		"mastery":
 			var where := str(ev.get("target", ev["actor"]))
 			if visual.has(where):

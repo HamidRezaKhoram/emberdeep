@@ -431,5 +431,15 @@
       "Again, says {name}, again and once more, and the dice roll as a song turns round.",
       "{name} will not let that be the last verse, and tries again."
     ]
+  },
+  "_folk_note": "How this world sees each species (0.9.0): one line each, for the GM and the hero creator. Original text.",
+  "folk": {
+    "dwarf": "The Birchlands say dwarves cut the first of the nine locks for the Northwife and have been sorry ever since; they are asked for the stone songs.",
+    "elf": "Elves walk the birch woods in the long night and remember when the mill ground for everyone; the old singers bow to them as to elders.",
+    "halfling": "Halflings keep the grain-stores of the hungry villages, and they know to the last sack how much the mill's absence costs.",
+    "human": "The humans of the Birchlands are fishers and reindeer-folk, and every child knows the mill's song, if only its first verse.",
+    "gnome": "Gnomes of the Birchlands are millwrights by trade; to them the Saltmill is no wonder but a great machine that wants mending.",
+    "goliath": "Goliaths come from the snow-mountains beyond Copperfell and call the Northwife a cousin of their grandmothers; nobody argues.",
+    "orc": "Orcs are the salt-carriers of the north road, singing to keep the cold off; they say the mill's salt was always theirs to carry."
   }
 }

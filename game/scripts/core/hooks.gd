@@ -31,7 +31,7 @@ const POINTS := {
 	"damage_in": "pure. Damage about to be dealt, after resistance, vulnerability and immunity from the target's data. "
 		+ "in: target, type, raw, amount, adjust, source. out: amount (never below 0), adjust (a word for the floater).",
 	"damaged": "After a creature lost HP (before a hero drops or a creature falls). in: target, amount, type, source, crit, "
-		+ "hero, was_up. May change state (a concentration save, Undead Fortitude's 1 HP).",
+		+ "hero, was_up, hp_before. May change state (a concentration save, Undead Fortitude's 1 HP).",
 	"attack_hit": "An attack hit, its damage dice rolled (Sneak Attack included). in: attacker, target, attack, crit, mode, "
 		+ "with. out: append to extra ({dice, type, why}); rolled in order, doubled on a crit. May mark a once-a-turn use.",
 	"attack_after": "An attack was resolved and its damage applied (a felled creature is gone: check gs.monsters). in: "
@@ -203,4 +203,7 @@ static func install() -> void:
 	#
 	# T5 Heroic Inspiration, the armed reroll of a failed d20 (the GM's inspire):
 	Inspiration.install()
+	#
+	# 0.9.0 T5 species traits (Gnomish Cunning, Giant Ancestry, Powerful Build, Adrenaline Rush, Relentless Endurance):
+	SpeciesTraits.install()
 	#

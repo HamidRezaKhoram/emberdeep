@@ -92,6 +92,7 @@ static func event_samples() -> Array:
 	add.call("Features", "Divine Spark (divine_spark)", {"type": "divine_spark", "actor": "@hero", "target": "@ally", "heal": 6, "from": "@h", "to": "@h", "uses": 0, "of": 1},
 		[], )
 	add.call("Features", "Uncanny Dodge (uncanny_dodge)", {"type": "uncanny_dodge", "actor": "@hero", "attacker": "@foe", "before": 8, "damage": 4})
+	add.call("Features", "A species trait at work (species_trait)", {"type": "species_trait", "actor": "@hero", "trait": "relentless_endurance", "name": "Relentless Endurance", "hp": 1})
 	add.call("Features", "A use back after a rest (feature_back)", {"type": "feature_back", "actor": "@hero", "feature": "action_surge", "uses": 1})
 	# 0.8.0 T3: creature traits, Weapon Mastery, the Cleric's Channel Divinity, actions for everyone
 	add.call("Tricks", "A creature's trait, the first time (trait)", {"type": "trait", "actor": "@foe", "key": FOE_KEY, "trait": "pack_tactics", "name": "Pack Tactics", "first": true, "target": "@hero"})

@@ -45,7 +45,8 @@ const MODULE_PROVIDERS := ["conditions",   # T1: conditions (scripts/core/condit
 	"spells",                              # T2: spells, Concentration, long rests (scripts/core/spellcasting.gd)
 	"traits", "traits_flee",               # T3: creature traits, class features (scripts/core/traits.gd)
 	"cover",                               # T4: cover (scripts/core/cover.gd)
-	"inspiration"]                         # T5: Heroic Inspiration (scripts/core/inspiration.gd)
+	"inspiration",                         # T5: Heroic Inspiration (scripts/core/inspiration.gd)
+	"species"]                             # 0.9.0 T5: species traits (scripts/core/species_traits.gd)
 
 
 static func _only_modules(listing: Dictionary) -> bool:
