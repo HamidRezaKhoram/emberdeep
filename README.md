@@ -16,6 +16,7 @@ scripts/run-tests.sh              # headless test suite
 .tools/godot --path game          # play from source
 scripts/smoke.sh                  # bot plays a seeded game in a window, saves build/smoke.png
 scripts/bench.sh                  # performance budgets on a 300-room dungeon
+scripts/net-test.sh               # headless host + 2 friends play online on 127.0.0.1 and must agree
 ```
 
 Build the executable:

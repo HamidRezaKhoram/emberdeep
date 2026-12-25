@@ -17,6 +17,8 @@ jobs:
           key: godot-editor-4.6.3
       - run: scripts/fetch-godot.sh
       - run: scripts/run-tests.sh
+      - name: Online play (host + 2 friends on 127.0.0.1)
+        run: scripts/net-test.sh
       - name: Performance budgets
         run: scripts/bench.sh
 

@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Online play end to end on this machine: a headless host (2 hot-seat heroes) and two
+# headless friends on 127.0.0.1, each played by the smoke bot (main.gd --bot; docs/DEBUG.md).
+# Checks that
+#   - every peer ends each round with the same party (names, owners), map and view hash;
+#   - the host's new delve (as R after a wipe) reaches both friends, who keep a hero each;
+#   - a friend with another version is turned away with a readable reason;
+#   - friends land back in the menu, saying why, when the host quits.
+#   scripts/net-test.sh [port]        (default 24565; uses UDP port and port+1 for discovery)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GODOT="${GODOT:-}"
+if [[ -z "$GODOT" ]]; then
+  if [[ -x "$ROOT/.tools/godot" ]]; then GODOT="$ROOT/.tools/godot"; else GODOT="godot"; fi
+fi
+PORT="${1:-24565}"
+STEPS=120
+# GNU timeout is `gtimeout` on macOS with Homebrew coreutils; run uncapped if neither exists.
+TIMEOUT=()
+if command -v timeout >/dev/null; then TIMEOUT=(timeout 120)
+elif command -v gtimeout >/dev/null; then TIMEOUT=(gtimeout 120); fi
+
+"$GODOT" --headless --path "$ROOT/game" --import >/dev/null 2>&1 || true
+
+DIR="$(mktemp -d)"
+PIDS=""
+cleanup() {
+  for p in $PIDS; do kill "$p" 2>/dev/null || true; done
+  rm -rf "$DIR"
+}
+trap cleanup EXIT
+
+# run NAME ARGS...: one headless copy of the game in the background, output in $DIR/NAME.log
+run() {
+  local name="$1"; shift
+  ${TIMEOUT[@]+"${TIMEOUT[@]}"} "$GODOT" --headless --path "$ROOT/game" -- "$@" >"$DIR/$name.log" 2>&1 &
+  PIDS="$PIDS $!"
+  eval "PID_$name=$!"
+}
+
+run host --host --port="$PORT" --seed=42 --heroes=2 --name=Host --bot="$STEPS" --wait-friends=2 --restart --hold=4
+sleep 2
+run ann --join="127.0.0.1:$PORT" --name=Ann --bot="$STEPS" --restart
+run bob --join="localhost:$PORT" --name=Bob --bot="$STEPS" --restart
+run old --join="127.0.0.1:$PORT" --name=Old --bot --fake-version=0.0.0-old
+
+FAILS=0
+fail() { echo "FAIL: $*" >&2; FAILS=$((FAILS + 1)); }
+
+for name in host ann bob old; do
+  eval "pid=\$PID_$name"
+  set +e
+  wait "$pid"
+  code=$?
+  set -e
+  [[ $code -eq 0 ]] || fail "$name exited with $code$([[ $code -eq 124 ]] && echo ' (timed out)')"
+  if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" "$DIR/$name.log"; then
+    fail "$name reported script errors"
+  fi
+done
+
+# field LINE KEY: the value of KEY=... in a NETBOT/NETMENU line (no spaces in the value)
+field() { echo "$1" | sed -n "s/.* $2=\([^ ]*\).*/\1/p"; }
+party() { echo "$1" | sed -n 's/.* party=\[\(.*\)\]$/\1/p'; }
+line() { grep -E "^$2" "$DIR/$1.log" | head -n 1 || true; }
+
+ann_peer=""
+bob_peer=""
+for round in 1 2; do
+  h="$(line host "NETBOT round=$round ")"
+  a="$(line ann "NETBOT round=$round ")"
+  b="$(line bob "NETBOT round=$round ")"
+  for pair in "host:$h" "ann:$a" "bob:$b"; do
+    who="${pair%%:*}"; l="${pair#*:}"
+    if [[ -z "$l" ]]; then fail "round $round: no NETBOT line from $who"; continue; fi
+    echo "$who: $l"
+    [[ "$(field "$l" in_game)" == "true" ]] || fail "round $round: $who is not in the game"
+    [[ "$(field "$l" controls_own)" == "true" ]] || fail "round $round: $who does not control a hero of its own"
+  done
+  [[ -n "$h" && -n "$a" && -n "$b" ]] || continue
+  [[ "$(field "$h" authority)" == "true" && "$(field "$a" authority)" == "false" ]] || fail "round $round: wrong authority"
+  ann_peer="$(field "$a" peer)"
+  bob_peer="$(field "$b" peer)"
+  for key in rooms mode game_over view; do
+    hv="$(field "$h" $key)"
+    [[ "$hv" == "$(field "$a" $key)" && "$hv" == "$(field "$b" $key)" ]] || fail "round $round: peers disagree on $key"
+  done
+  hp="$(party "$h")"
+  [[ "$hp" == "$(party "$a")" && "$hp" == "$(party "$b")" ]] || fail "round $round: peers disagree on the party"
+  # Host's two heroes first, then one hero per friend, owned by that friend; Old never joins.
+  [[ "$(echo "$hp" | tr '|' '\n' | sort | tr '\n' '|')" == "$(printf 'Ann/%s\nBob/%s\nCompanion 2/1\nHost/1\n' "$ann_peer" "$bob_peer" | sort | tr '\n' '|')" ]] \
+    || fail "round $round: unexpected party [$hp]"
+  [[ "$hp" == "Host/1|Companion 2/1|"* ]] || fail "round $round: host's heroes should come first [$hp]"
+done
+
+# The host's HUD tells friends where to join.
+hud="$(line host "NETHUD round=1 ")"
+echo "host: $hud"
+[[ "$hud" == "NETHUD round=1 Hosting on port $PORT · "*"(2 friends connected)" ]] || fail "the host's HUD doesn't show the port and friends"
+
+# The restart: one more delve seen by everyone between rounds 1 and 2.
+for who in host ann bob; do
+  d1="$(field "$(line $who "NETBOT round=1 ")" delves)"
+  d2="$(field "$(line $who "NETBOT round=2 ")" delves)"
+  if [[ -z "$d1" || -z "$d2" || $((d2 - d1)) -ne 1 ]]; then fail "$who did not see exactly one new delve (delves $d1 -> $d2)"; fi
+done
+
+# Host quit: both friends back in the menu with the reason.
+for who in ann bob; do
+  m="$(line $who "NETMENU ")"
+  echo "$who: $m"
+  [[ "$m" == "NETMENU in_game=false menu=true hud=false map=false reason=The host closed the game (or the connection dropped)." ]] \
+    || fail "$who did not return to the menu when the host quit"
+done
+
+# Wrong version: turned away with a readable reason, never in the game.
+m="$(line old "NETMENU ")"
+echo "old: $m"
+[[ "$m" == *"menu=true"*"reason=Version mismatch: the host has Emberdeep "*", you have 0.0.0-old."* ]] || fail "a different version was not turned away with a reason"
+[[ -z "$(line old "NETBOT ")" ]] || fail "the different version got into the game"
+
+if [[ $FAILS -gt 0 ]]; then
+  for name in host ann bob old; do echo "----- $name.log"; tail -n 30 "$DIR/$name.log"; done >&2
+  echo "net-test: $FAILS failure(s)" >&2
+  exit 1
+fi
+echo "net-test: ok (host + 2 friends agree over 2 delves; wrong version refused; friends back in menu when host quits)"
