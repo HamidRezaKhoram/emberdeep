@@ -9,7 +9,9 @@ var failures := 0
 func _ready() -> void:
 	_test_game_data()
 	_test_monster_stat_blocks()
+	_test_encounter_budget()
 	_test_encounter_sampling()
+	_test_encounters_scale_with_party()
 	_test_input_bindings()
 	_test_move_repeater()
 	_test_dice()
@@ -1227,53 +1229,202 @@ func _test_monster_stat_blocks() -> void:
 	check(og != null and og.ac == 11 and og.hp == "8d10+24" and og.speed == 8 and og.attack_bonus == 6 and og.damage == "2d8+4" and og.cr == 2.0, "Ogre matches SRD 5.2.1 p. 312")
 
 
-## Samples many rooms at several depths through the real encounter roll and checks
-## that groups fit the CR budget, grow with depth and draw on the whole list.
+## The SRD 5.2.1 numbers the encounter roll is built on (balance.json encounters): the
+## XP Budget per Character table (Gameplay Toolbox, Combat Encounter Difficulty, Step 2),
+## Experience Points by Challenge Rating (Monsters), the budget sum, and validation.
+func _test_encounter_budget() -> void:
+	var b := GameData.balance
+	check(b.xp_budget.size() == 20, "XP Budget per Character covers levels 1-20")
+	check(b.xp_budget_per_character(1, "low") == 50 and b.xp_budget_per_character(1, "moderate") == 75 and b.xp_budget_per_character(1, "high") == 100, "level 1: 50 / 75 / 100 XP (SRD 5.2.1)")
+	check(b.xp_budget_per_character(3, "high") == 400 and b.xp_budget_per_character(5, "low") == 500 and b.xp_budget_per_character(5, "high") == 1100, "levels 3 and 5 match the SRD table")
+	check(b.xp_budget_per_character(12, "moderate") == 3700 and b.xp_budget_per_character(20, "low") == 6400 and b.xp_budget_per_character(20, "moderate") == 13200 and b.xp_budget_per_character(20, "high") == 22000, "levels 12 and 20 match the SRD table")
+	check(b.xp_budget_per_character(25, "high") == 22000 and b.xp_budget_per_character(0, "low") == 50, "levels outside 1-20 use the nearest row")
+	var srd_xp := {0.125: 25, 0.25: 50, 0.5: 100, 1.0: 200, 2.0: 450, 3.0: 700, 5.0: 1800, 10.0: 5900, 30.0: 155000}
+	var wrong: Array = []
+	for cr in srd_xp:
+		if b.xp_for_cr(cr) != srd_xp[cr]:
+			wrong.append("CR %s: %d" % [cr, b.xp_for_cr(cr)])
+	check(wrong.is_empty(), "XP by CR matches the SRD's Experience Points by Challenge Rating %s" % str(wrong))
+	var off: Array = GameData.monsters.values().filter(func(m): return m.xp != b.xp_for_cr(m.cr) or m.xp <= 0).map(func(m): return m.key)
+	check(off.is_empty(), "every creature is worth the XP for its CR %s" % str(off))
+	check(GameData.monster("goblin").xp == 50 and GameData.monster("hobgoblin_warrior").xp == 100 and GameData.monster("ogre").xp == 450, "Goblin Warrior 50 XP, Hobgoblin Warrior 100, Ogre 450")
+	check(GameData.parse_cr("1/8") == 0.125 and GameData.parse_cr("1/2") == 0.5 and GameData.parse_cr("3") == 3.0 and GameData.parse_cr("x") < 0.0 and GameData.parse_cr("1/0") < 0.0, "Challenge Ratings parse as the SRD writes them")
+	# The budget is the XP Budget per Character summed over the party, times the band's share.
+	var keep: Array = b.difficulty_bands
+	b.difficulty_bands = [{"from_depth": 0, "difficulty": "moderate", "share": 1.0}, {"from_depth": 5, "difficulty": "high", "share": 0.5}]
+	check(GameState.encounter_budget(0, [1, 1, 1, 1]) == 300.0, "four level-1 heroes, Moderate: 4 x 75 = 300 XP")
+	check(GameState.encounter_budget(0, [1, 1]) == 150.0 and GameState.encounter_budget(0, [1]) == 75.0, "the budget scales with the number of heroes")
+	check(GameState.encounter_budget(0, [1, 3]) == 300.0, "mixed levels: each hero counts for its own level (75 + 225)")
+	check(GameState.encounter_budget(7, [1, 1, 1]) == 150.0, "a deeper band's difficulty and share apply (3 x 100 x 0.5)")
+	check(GameState.encounter_budget(0, [1, 1], true) == 150.0 * b.breather_share, "a breather spends breather_share of the budget")
+	check(GameState.encounter_budget(0, []) == 0.0, "no heroes, no budget")
+	b.difficulty_bands = keep
+	check(b.band_for(0) == b.difficulty_bands[0] and b.band_for(100000) == b.difficulty_bands[-1], "depth bands cover every depth")
+	# validation of the encounter keys
+	var bad: Array[String] = []
+	var raw := {"encounters": {"xp_by_cr": {"1/8": 25, "1/4": 10, "lots": 3, "1": "x"},
+		"xp_budget_per_character": {"1": [50, 75, 100], "2": [100, 50, 200], "4": [1, 2, 3]},
+		"difficulty_by_depth": [{"from_depth": 2, "difficulty": "deadly", "share": 1.0}, {"from_depth": 0, "difficulty": "low", "share": 1.0}]}}
+	var vb := GameData.Balance.new(GameData._Reader.new(raw, "t.json", bad))
+	var joined := "\n".join(bad)
+	check("xp_by_cr: lots: is not a Challenge Rating" in joined and "xp_by_cr: 1: expected whole XP" in joined, "reports a bad CR or XP")
+	check("XP must not drop as CR rises" in joined, "reports XP that drops as CR rises")
+	check("xp_budget_per_character: 2: expected [low, moderate, high]" in joined and "xp_budget_per_character: 4: is not a level in an unbroken run from 1" in joined, "reports a bad or stray budget row")
+	check("difficulty: 'deadly' is not one of low, moderate, high" in joined and "the first band must start at depth 0" in joined and "does not come after the band before" in joined, "reports bad difficulty bands")
+	check(vb.xp_budget.size() == 2 and vb.xp_budget[1] == [50, 75, 100] and vb.difficulty_bands.size() == 1 and vb.band_for(9)["difficulty"] == "low", "bad rows fall back to safe values")
+	var empty := GameData.Balance.new(GameData._Reader.new({}, "e.json", bad))
+	check(empty.xp_budget.size() == 1 and empty.difficulty_bands.size() == 1 and empty.xp_for_cr(1.0) == -1, "missing tables fall back without crashing")
+	# A creature whose CR the table lacks is reported (and still gets some XP).
+	var errs_before := GameData.errors.size()
+	GameData._load_monsters(GameData._Reader.new({"monsters": [{"key": "odd", "name": "Odd", "cr": 0.3, "ac": 10, "hp": "1d6", "speed": 6, "dex": 10, "attack_bonus": 0, "damage": "1d4"}]}, "m.json", GameData.errors))
+	check(GameData.errors.size() == errs_before + 1 and "cr: 0.3 has no XP" in GameData.errors[-1] and GameData.monster("odd").xp > 0, "a CR missing from xp_by_cr is reported")
+	GameData.load_all()
+
+
+## Samples many rooms at several depths and party sizes through the real encounter roll:
+## groups stay within the XP budget, the CR cap and the group limits, grow with the party
+## and with depth, and draw on the whole list. Prints the table in docs/DATA.md.
 func _test_encounter_sampling() -> void:
 	var b := GameData.balance
-	var report: Array[String] = []
+	var report: Array[String] = ["| depth | difficulty | max CR | party | budget XP | kinds | largest group | mean group XP | mean creatures | breathers |", "|---|---|---|---|---|---|---|---|---|---|"]
 	var bad: Array[String] = []
 	var kinds_at := {}
+	var mean_xp := {}
 	for depth: int in [0, 2, 4, 6, 8, 14]:
-		var budget: float = b.cr_budget_base + b.cr_budget_per_depth * depth
-		var rooms := 0
-		var kinds := {}
-		var most := 0
-		var total_cr := 0.0
-		for i in 3000:
-			var rng := RandomNumberGenerator.new()
-			rng.seed = hash("sample:%d:%d" % [depth, i])
-			var g := GameState.roll_monster_group(rng, depth)
-			if g.is_empty():
-				continue
-			rooms += 1
-			var spec := GameData.monster(g["key"])
-			var n := int(g["count"])
-			kinds[g["key"]] = true
-			most = maxi(most, n)
-			total_cr += spec.cr * n
-			if spec.cr > budget:
-				bad.append("depth %d: %s CR %s over budget %s" % [depth, g["key"], spec.cr, budget])
-			if n < 1 or n > b.max_group or n > 1 + (depth >> 1):
-				bad.append("depth %d: group of %d" % [depth, n])
-			if n > 1 and spec.cr * n > b.group_cr_factor * budget + 0.0001:
-				bad.append("depth %d: %d x %s totals CR %s, over %s x budget" % [depth, n, g["key"], spec.cr * n, b.group_cr_factor])
-		kinds_at[depth] = kinds.size()
-		report.append("depth %d (CR budget %s): %d%% of rooms, %d kinds, up to %d, mean group CR %.2f" % [depth, budget, rooms * 100 / 3000, kinds.size(), most, total_cr / maxf(1.0, rooms)])
-		var share := float(rooms) / 3000.0
-		if absf(share - b.monster_chance) > 0.05:
-			bad.append("depth %d: %.0f%% of rooms have monsters, expected about %.0f%%" % [depth, share * 100.0, b.monster_chance * 100.0])
-	print("  encounter sampling:\n    " + "\n    ".join(report))
-	check(bad.is_empty(), "sampled encounters fit the CR budget and group limits %s" % str(bad.slice(0, 5)))
+		var max_cr: float = b.max_cr_base + b.max_cr_per_depth * depth
+		var allowed: Array = GameData.monsters.values().filter(func(m): return m.cr <= max_cr + 0.0001)
+		var cheapest: int = allowed.map(func(m): return m.xp).min()
+		for size: int in [1, 2, 3, 4, 6]:
+			var levels: Array = []
+			levels.resize(size)
+			levels.fill(1)
+			var budget := GameState.encounter_budget(depth, levels)
+			var rooms := 0
+			var kinds := {}
+			var most := 0
+			var total_xp := 0
+			var creatures := 0
+			var breathers := 0
+			for i in 3000:
+				var rng := RandomNumberGenerator.new()
+				rng.seed = hash("sample:%d:%d" % [depth, i])
+				var g := GameState.roll_monster_group(rng, depth, levels)
+				if g.is_empty():
+					continue
+				rooms += 1
+				var spec := GameData.monster(g["key"])
+				var n := int(g["count"])
+				kinds[g["key"]] = true
+				most = maxi(most, n)
+				total_xp += spec.xp * n
+				creatures += n
+				if g["breather"]:
+					breathers += 1
+				if spec.cr > max_cr + 0.0001:
+					bad.append("depth %d: %s CR %s over the cap %s" % [depth, g["key"], spec.cr, max_cr])
+				if n < 1 or n > b.max_group or n > b.max_per_character * size:
+					bad.append("depth %d, party %d: group of %d" % [depth, size, n])
+				if spec.xp * n > float(g["budget"]) + 0.0001 and not (n == 1 and spec.xp == cheapest):
+					bad.append("depth %d, party %d: %d x %s = %d XP over the budget %s" % [depth, size, n, g["key"], spec.xp * n, g["budget"]])
+				if n < b.max_per_character * size and n < b.max_group and spec.xp * (n + 1) <= float(g["budget"]) + 0.0001:
+					bad.append("depth %d, party %d: %d x %s leaves room for one more" % [depth, size, n, g["key"]])
+				if int(g["xp"]) != spec.xp * n:
+					bad.append("depth %d: the group's xp field is wrong" % depth)
+			if size == 4:
+				kinds_at[depth] = kinds.size()
+			mean_xp[Vector2i(depth, size)] = float(total_xp) / maxf(1.0, rooms)
+			report.append("| %d | %s | %s | %d | %s | %d | %d | %.0f | %.1f | %d%% |" % [depth, b.band_for(depth)["difficulty"], _cr_text(max_cr), size, str(budget), kinds.size(), most,
+				mean_xp[Vector2i(depth, size)], float(creatures) / maxf(1.0, rooms), roundi(100.0 * breathers / maxf(1.0, rooms))])
+			var share := float(rooms) / 3000.0
+			if absf(share - b.monster_chance) > 0.05:
+				bad.append("depth %d: %.0f%% of rooms have monsters, expected about %.0f%%" % [depth, share * 100.0, b.monster_chance * 100.0])
+			if rooms > 0 and absf(float(breathers) / rooms - b.breather_chance) > 0.05:
+				bad.append("depth %d: %.0f%% breathers, expected about %.0f%%" % [depth, 100.0 * breathers / rooms, b.breather_chance * 100.0])
+	print("  encounter sampling (3000 rooms per row, level-1 heroes):\n    " + "\n    ".join(report))
+	check(bad.is_empty(), "sampled encounters fit the XP budget, the CR cap and the group limits %s" % str(bad.slice(0, 5)))
+	var grows := true
+	for depth: int in [2, 4, 6, 8, 14]:
+		grows = grows and mean_xp[Vector2i(depth, 2)] < mean_xp[Vector2i(depth, 3)] and mean_xp[Vector2i(depth, 3)] < mean_xp[Vector2i(depth, 4)]
+	check(grows, "from depth 2 a bigger party meets more XP of creatures (2 < 3 < 4 heroes)")
+	check(mean_xp[Vector2i(0, 3)] <= mean_xp[Vector2i(4, 3)] and mean_xp[Vector2i(4, 3)] <= mean_xp[Vector2i(14, 3)], "deeper rooms hold more XP of creatures")
 	var options := func(d: int) -> int:
-		return GameData.monsters.values().filter(func(m): return m.cr <= b.cr_budget_base + b.cr_budget_per_depth * d).size()
-	check(kinds_at[0] == options.call(0) and kinds_at[14] == options.call(14), "every creature within the budget turns up (%d at depth 0, %d at depth 14)" % [kinds_at[0], kinds_at[14]])
+		return GameData.monsters.values().filter(func(m): return m.cr <= b.max_cr_base + b.max_cr_per_depth * d + 0.0001).size()
+	check(kinds_at[0] == options.call(0) and kinds_at[14] == options.call(14), "every creature within the CR cap turns up for four heroes (%d at depth 0, %d at depth 14)" % [kinds_at[0], kinds_at[14]])
 	check(kinds_at[0] < kinds_at[6] and kinds_at[6] <= kinds_at[14], "deeper rooms draw on more kinds of creature")
-	var r1 := RandomNumberGenerator.new()
-	r1.seed = 99
-	var r2 := RandomNumberGenerator.new()
-	r2.seed = 99
-	check(GameState.roll_monster_group(r1, 6) == GameState.roll_monster_group(r2, 6), "the encounter roll is deterministic per seed")
+	for size: int in [1, 4]:
+		var levels: Array = []
+		levels.resize(size)
+		levels.fill(1)
+		var r1 := RandomNumberGenerator.new()
+		r1.seed = 99
+		var r2 := RandomNumberGenerator.new()
+		r2.seed = 99
+		check(GameState.roll_monster_group(r1, 6, levels) == GameState.roll_monster_group(r2, 6, levels), "the encounter roll is deterministic per seed (%d heroes)" % size)
+	# Three draws when a group comes, one when the room stays empty (as before the XP
+	# budget: chance, kind, count), so the spawn and item rolls start at the same point.
+	var draws_ok := true
+	for i in 200:
+		var r := RandomNumberGenerator.new()
+		r.seed = hash("draws:%d" % i)
+		var g := GameState.roll_monster_group(r, 4, [1, 1, 1])
+		var expect := RandomNumberGenerator.new()
+		expect.seed = r.seed
+		expect.randf()   # monster_chance
+		if not g.is_empty():
+			expect.randf()   # breather
+			expect.randi()   # kind
+		draws_ok = draws_ok and r.state == expect.state
+	check(draws_ok, "the encounter roll takes 3 RNG draws for a group (chance, breather, kind), 1 for an empty room")
+
+
+## A room is built for the party standing when its door opens: _populate_room reads the
+## heroes in the game (not dead), and a hero who joins later changes no room already open.
+func _test_encounters_scale_with_party() -> void:
+	var bigger := 0
+	var smaller := 0
+	for s in range(1, 300):
+		var counts: Array = []
+		for size in [2, 4]:
+			var names: Array = []
+			for i in size:
+				names.append("H%d" % i)
+			GameState.new_game(s, names, 1)
+			var before := GameState.monsters.size()
+			GameState._populate_room(GameState.dungeon.rooms[0])
+			counts.append(GameState.monsters.size() - before)
+		if counts[1] > counts[0]:
+			bigger += 1
+		elif counts[1] < counts[0]:
+			smaller += 1
+	check(bigger > 0 and smaller == 0, "the same room holds more creatures for 4 heroes than for 2 (%d seeds more, %d fewer)" % [bigger, smaller])
+	GameState.new_game(4242, ["A", "B"], 1)
+	check(GameState.party_levels() == [1, 1], "party_levels: one entry per hero")
+	_bot_continue(150)
+	var seen := GameState.monsters.duplicate(true)
+	var rooms_open := GameState.dungeon.rooms.size()
+	GameState.add_player("Late", 3)
+	check(GameState.monsters == seen and GameState.dungeon.rooms.size() == rooms_open, "a hero joining mid-delve changes no room already open")
+	check(GameState.party_levels().size() == 3, "the next room is built for three")
+	GameState.players[GameState.player_order[0]]["dead"] = true
+	check(GameState.party_levels().size() == 2, "a dead hero no longer counts")
+	GameState.players[GameState.player_order[0]]["dead"] = false
+	_bot_continue(150)
+	var rec := GameState.recording.duplicate(true)
+	rec["final_hash"] = GameState.state_hash()
+	var r := Replay.run(rec)
+	check(r["error"] == "" and r["matches"], "a delve whose party grew mid-way replays exactly (%s)" % r["error"])
+
+
+static func _cr_text(cr: float) -> String:
+	var whole := int(floor(cr + 0.0001))
+	var frac := cr - whole
+	if frac < 0.0001:
+		return str(whole)
+	for d: int in [2, 4, 8, 16, 32]:
+		var n := roundi(frac * d)
+		if absf(frac * d - n) < 0.0001:
+			return ("%d " % whole if whole > 0 else "") + "%d/%d" % [n, d]
+	return str(snappedf(cr, 0.01))
 
 
 # --- input ---------------------------------------------------------------------------

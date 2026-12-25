@@ -6,7 +6,7 @@ To tune the game, edit a file; no code changes needed.
 
 | File | What | Notes |
 |---|---|---|
-| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, CR budget by depth and group CR cap (`group_cr_factor`), items every new hero carries (`starting_items`), when a short rest is safe (`rest.safe_tiles`) | safe to tune freely; check with `scripts/playtest.sh` ([below](#balance-and-pacing)) |
+| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, how rooms build encounters (SRD 5.2.1 XP budget per character, XP by CR, difficulty and share by depth, breathers, CR cap by depth, group caps), items every new hero carries (`starting_items`), when a short rest is safe (`rest.safe_tiles`) | safe to tune freely; check with `scripts/playtest.sh` ([below](#balance-and-pacing)) |
 | `data/rules/dungeon.json` | room and corridor sizes, exit odds, room kinds, start room | **changes the map a seed makes**: bump `generator_version` |
 | `data/rules/heroes.json` | character creation: classes, species, backgrounds, Origin feats, weapons, armor, the standard array ([below](#character-creation)) | SRD 5.2.1 derived |
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
@@ -40,21 +40,49 @@ every field, a page between 258 and 364 (the SRD's creature chapters), and numbe
 SRD creatures of CR 0-2 (AC 5-19, attack +0 to +7, average damage 1-20 …); raise those ranges when
 stronger creatures arrive.
 
-**Encounters** (`GameState.roll_monster_group`): 40% of new rooms (`monster_chance`) get a group
-of one kind of creature, picked evenly among those with CR at most `cr_budget_base +
-cr_budget_per_depth × depth` (1/8 at the start, 1/4 from depth 2, 1/2 from depth 4, 1 from depth
-10, 2 from depth 20). The group has 1 to `1 + depth / 2` creatures (at most `max_group`), and its
-total CR stays within `group_cr_factor × budget` (1.5; one creature always fits). With the shipped
-numbers, sampled over 3000 rooms per depth (printed by the tests):
+**Encounters** (`GameState.roll_monster_group`) follow the SRD 5.2.1 encounter-building method
+(Gameplay Toolbox, *Combat Encounter Difficulty*), with the numbers in `balance.json` `encounters`:
 
-| Depth | CR budget | Kinds | Largest group | Mean group CR |
-|---|---|---|---|---|
-| 0 | 1/8 | 5 | 1 | 0.12 |
-| 2 | 5/16 | 12 | 2 | 0.22 |
-| 4 | 1/2 | 16 | 3 | 0.42 |
-| 6 | 11/16 | 16 | 4 | 0.57 |
-| 8 | 7/8 | 16 | 4 | 0.55 |
-| 14 | 1 7/16 | 20 | 4 | 0.87 |
+1. 40% of new rooms (`monster_chance`) get creatures. The room's **difficulty** comes from its
+   depth band (`difficulty_by_depth`): Low, Moderate from depth 5, High from depth 9.
+2. **XP budget:** each hero's *XP Budget per Character* for their level at that difficulty
+   (`xp_budget_per_character`, the SRD table for levels 1-20: level 1 is 50 / 75 / 100), summed
+   over the party, times the band's `share`: 1/4 in the first two depths, 2/3 after. The party is
+   every hero in the game who isn't dead (a dying hero counts) when the door opens; a hero who joins
+   later changes no room already open. One monster room in five (`breather_chance`) is a breather
+   and spends half (`breather_share`).
+3. **Spend it:** one kind of creature, picked evenly among those with CR at most `max_cr_base +
+   max_cr_per_depth × depth` (1/8 at the start, 1/4 from depth 2, 1/2 from depth 4, 1 from depth 10,
+   2 from depth 20) whose XP (`xp_by_cr`, the SRD's *Experience Points by Challenge Rating*: CR 1/8 =
+   25, 1/4 = 50, 1/2 = 100, 1 = 200, 2 = 450) fits the budget; then as many as the budget buys
+   without going over, at most `max_per_character` (2) per hero and `max_group` (6) in all. If the
+   budget buys none, one of the cheapest creatures under the cap.
+
+The SRD 5.2.1 has no encounter multiplier for groups (the 5.1 one is gone); its *Troubleshooting*
+advice (more than two creatures per character calls for fragile ones; a creature of CR above the
+party's level can fell a character in one action) is what `max_per_character` and the CR cap follow.
+The `share` and the depth bands are Emberdeep's: heroes don't gain levels yet, so depth stands in for
+a party growing stronger, and level-1 heroes here lack most class features (until G7) and a long rest.
+Every creature's XP comes from its CR (`MonsterSpec.xp`); a CR missing from `xp_by_cr` is a load error.
+The roll takes three RNG draws for a group (chance, breather, kind) and one for an empty room.
+
+Sampled over 3000 rooms per row for level-1 heroes (the tests print this table, with parties of 1
+and 6 as well); each cell is budget XP / mean group XP / mean creatures (largest group):
+
+| Depth | Difficulty | Max CR | Kinds (2 / 4 heroes) | 2 heroes | 3 heroes | 4 heroes |
+|---|---|---|---|---|---|---|
+| 0 | Low × 1/4 | 1/8 | 5 / 5 | 25 / 25 / 1.0 (1) | 37.5 / 25 / 1.0 (1) | 50 / 45 / 1.8 (2) |
+| 2 | Low × 2/3 | 5/16 | 12 / 12 | 67 / 45 / 1.3 (2) | 100.5 / 90 / 2.6 (4) | 134 / 99 / 2.9 (5) |
+| 4 | Low × 2/3 | 1/2 | 12 / 16 | 67 / 45 / 1.3 (2) | 100.5 / 90 / 2.2 (4) | 134 / 97 / 2.4 (5) |
+| 6 | Moderate × 2/3 | 11/16 | 16 / 16 | 100.5 / 90 / 2.2 (4) | 150.75 / 120 / 3.1 (6) | 201 / 167 / 3.7 (6) |
+| 8 | Moderate × 2/3 | 7/8 | 16 / 16 | 100.5 / 90 / 2.2 (4) | 150.75 / 121 / 3.1 (6) | 201 / 167 / 3.8 (6) |
+| 14 | High × 2/3 | 1 7/16 | 16 / 20 | 134 / 90 / 2.2 (4) | 201 / 170 / 3.3 (6) | 268 / 186 / 3.6 (6) |
+
+A party of two meets a lone creature or a pair until depth 5 and no CR 1/2 creature (100 XP) until
+then; a party of four meets twice the XP, and the Hobgoblin Warrior, Shadow and Gray Ooze from
+depth 4. About a fifth of groups are breathers in every row. Creatures cost 25 XP and up, so the
+budget only changes a group at multiples of 25: a small change to a `share` can do nothing, or move
+a party size across a threshold (0.6 or 0.75 instead of 2/3 moved survival by 3-15 points).
 
 These numbers were tuned with `scripts/playtest.sh` (bots, parties of 2-4); every change and why
 is in the `_note`s of `balance.json`, and the before/after tables are in
@@ -76,6 +104,18 @@ res://data/srd/monsters.json: monsters[3]: hp: 'lots' is not a dice expression l
 
 A bad value falls back to a safe default (or is clamped into range), so the game still runs,
 and the error is printed. The test suite fails if the shipped files have any error.
+
+The encounter tables in `balance.json` are checked as tables: `xp_by_cr` keys must be CRs as the
+SRD writes them (`1/8`, `1/2`, `3`) with whole XP that never drops as CR rises, and every CR in
+`monsters.json` must have a row; `xp_budget_per_character` must run unbroken from level 1, each row
+`[low, moderate, high]` with low ≤ moderate ≤ high and no column below the level before;
+`difficulty_by_depth` must start at depth 0, rise, and name `low`, `moderate` or `high`:
+
+```
+res://data/rules/balance.json.encounters.xp_budget_per_character: 2: expected [low, moderate, high]: ...
+res://data/rules/balance.json.encounters.difficulty_by_depth[0]: difficulty: 'deadly' is not one of low, moderate, high
+res://data/srd/monsters.json: monsters[23]: cr: 3 has no XP in res://data/rules/balance.json encounters.xp_by_cr
+```
 
 Settings are checked against the engine (`WorldSetting.from_data()`): every room kind covered
 with 2+ lines, monster keys that exist, no article in creature names (the engine writes "The

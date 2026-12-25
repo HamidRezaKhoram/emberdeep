@@ -61,6 +61,15 @@ the machine that did the check); recheck against the PDF before release. The SRD
 Orc stat block, so the earlier placeholder `orc` was removed. The engine simplifies each creature
 to its main melee attack; that is our adaptation, not SRD text.
 
+`game/data/rules/balance.json` (`encounters`) holds two SRD 5.2.1 tables as numbers: *XP Budget
+per Character* (Gameplay Toolbox, Combat Encounter Difficulty, Step 2: levels 1-20, Low /
+Moderate / High) as `xp_budget_per_character`, and *Experience Points by Challenge Rating*
+(Monsters, Parts of a Stat Block, Challenge Rating) as `xp_by_cr`; their `_note`s say so. The
+numbers were checked in December 2026 against the SRD 5.2.1 text as converted at
+rules.omnisgm.com (the SRD PDF could not be read from the machine that did the check); recheck
+against the PDF before release. How Emberdeep spends that budget (depth bands, the share, breather
+rooms, group caps) is our own, not SRD text.
+
 ## Settings and design references
 
 `game/data/settings/*.json` and `docs/settings/` are original text written for Emberdeep. They

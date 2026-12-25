@@ -27,12 +27,32 @@
     "_monster_chance_note": "Share of new rooms with creatures. 0.40 (was 0.45): about one fight every three or four rooms, the 'a few rooms of poking around, a fight, then a breath' of DESIGN_NOTES.md (Pacing); fewer fights per room also gives the single Hit Point Die and the potions time to matter.",
     "monster_chance": 0.4,
     "item_chance": 0.3,
-    "_cr_budget_note": "The CR budget at a room's depth (doors from the entrance) is cr_budget_base + cr_budget_per_depth x depth. 1/8 + 3/32 per depth (was 1/4 + 1/8): the first rooms hold only CR 1/8 creatures, CR 1/4 from depth 2, CR 1/2 (Hobgoblin Warrior, Shadow, Gray Ooze) from depth 4 instead of 2, CR 1 from depth 10 and CR 2 from depth 20. Before, a Hobgoblin's 2d10+1 at depth 2 felled a level-1 hero in one hit and caused a third of early wipes.",
-    "cr_budget_base": 0.125,
-    "cr_budget_per_depth": 0.09375,
-    "max_group": 4,
-    "_group_cr_factor_note": "A room's group of one kind of monster has total CR at most this x the depth's CR budget, and at least one creature. 1.5 (was 2): a group is at most one and a half budgets, so a second creature of the depth's top CR waits a few depths; packs of the weakest creatures still come. Tuned with scripts/playtest.sh for parties of 2-4 (docs/DESIGN_NOTES.md, Pacing).",
-    "group_cr_factor": 1.5
+    "_note": "How a room's creatures are chosen (GameState.roll_monster_group, docs/DATA.md Monsters): the SRD 5.2.1 encounter-building method, Gameplay Toolbox > Combat Encounter Difficulty (Step 1 choose a difficulty, Step 2 determine your XP budget: the XP Budget per Character for each hero's level, summed over the party; Step 3 spend the budget on creatures, each worth the XP for its CR, as much as fits without going over). The SRD 5.2.1 has no encounter multiplier for groups (the 5.1 one is gone); its Troubleshooting advice is followed with max_per_character. Emberdeep's own parts: the difficulty and share by depth, the breather rooms, the CR cap by depth and the group caps.",
+    "_xp_by_cr_note": "SRD 5.2.1, Monsters > Parts of a Stat Block > Challenge Rating > Experience Points (table: Experience Points by Challenge Rating). The SRD gives CR 0 as '0 or 10'; 10 here so a CR 0 creature still costs something. Every CR in monsters.json needs a row (checked when the data loads).",
+    "xp_by_cr": {"0": 10, "1/8": 25, "1/4": 50, "1/2": 100, "1": 200, "2": 450, "3": 700, "4": 1100, "5": 1800, "6": 2300, "7": 2900, "8": 3900, "9": 5000, "10": 5900, "11": 7200, "12": 8400, "13": 10000, "14": 11500, "15": 13000, "16": 15000, "17": 18000, "18": 20000, "19": 22000, "20": 25000, "21": 33000, "22": 41000, "23": 50000, "24": 62000, "25": 75000, "26": 90000, "27": 105000, "28": 120000, "29": 135000, "30": 155000},
+    "_xp_budget_per_character_note": "SRD 5.2.1, Gameplay Toolbox > Combat Encounter Difficulty > Step 2: Determine Your XP Budget (table: XP Budget per Character). Hero level -> [Low, Moderate, High]. A room's budget is the sum over the heroes in the party (not dead) when its door opens, so a hero of each level counts for its own level.",
+    "xp_budget_per_character": {
+      "1": [50, 75, 100], "2": [100, 150, 200], "3": [150, 225, 400], "4": [250, 375, 500], "5": [500, 750, 1100],
+      "6": [600, 1000, 1400], "7": [750, 1300, 1700], "8": [1000, 1700, 2100], "9": [1300, 2000, 2600], "10": [1600, 2300, 3100],
+      "11": [1900, 2900, 4100], "12": [2200, 3700, 4700], "13": [2600, 4200, 5400], "14": [2900, 4900, 6200], "15": [3300, 5400, 7800],
+      "16": [3800, 6100, 9800], "17": [4500, 7200, 11700], "18": [5000, 8700, 14200], "19": [5500, 10700, 17200], "20": [6400, 13200, 22000]
+    },
+    "_difficulty_by_depth_note": "Step 1 (choose a difficulty) by depth (doors from the entrance), and the share of that budget a room spends. Heroes don't gain levels yet, so depth stands in for the party growing stronger: Low, Moderate from depth 5, High from depth 9. The share stands in for what level-1 heroes in this engine lack (most class features and spells until G7, no long rest in a delve): two thirds of the SRD budget, a quarter in the first two depths (one creature for 2-3 heroes, two for 4: the first rooms teach). Creatures cost 25 XP and up, so a budget only changes a group at multiples of 25 for the party: 0.6 and 0.75 moved survival by 5-15 points. Tuned with scripts/playtest.sh, 50 seeds, parties of 2-4 (docs/DESIGN_NOTES.md, Balance playtests).",
+    "difficulty_by_depth": [
+      {"from_depth": 0, "difficulty": "low", "share": 0.25},
+      {"from_depth": 2, "difficulty": "low", "share": 0.67},
+      {"from_depth": 5, "difficulty": "moderate", "share": 0.67},
+      {"from_depth": 9, "difficulty": "high", "share": 0.67}
+    ],
+    "_breather_note": "A breather: this share of monster rooms spends only breather_share of the budget (fewer creatures, or weaker ones), so tension rises and falls instead of only rising (DESIGN_NOTES.md, Pacing).",
+    "breather_chance": 0.2,
+    "breather_share": 0.5,
+    "_max_cr_note": "The strongest creature a room at depth d may hold: CR at most max_cr_base + max_cr_per_depth x d (1/8 at the start, 1/4 from depth 2, 1/2 from depth 4, 1 from depth 10, 2 from depth 20). The SRD's Troubleshooting warns that a creature of CR above the party's level can fell a character in one action; early on this is stricter: a Hobgoblin Warrior's 2d10+1 at depth 2 felled a level-1 hero in one hit and caused a third of early wipes (0.3.0 playtests).",
+    "max_cr_base": 0.125,
+    "max_cr_per_depth": 0.09375,
+    "_group_note": "A room holds one kind of creature, as many as the budget buys, at least one, at most max_per_character per hero (SRD 5.2.1 Troubleshooting: more than two creatures per character calls for fragile ones) and at most max_group in all.",
+    "max_per_character": 2,
+    "max_group": 6
   },
   "rest": {
     "_note": "Short rests (SRD 5.2.1 Rules Glossary, Short Rest: spend Hit Point Dice, each rolled + Constitution modifier, at least 1 HP; you need at least 1 HP to start). How many dice a hero has is in heroes.json (hit_dice_per_level). Emberdeep's own limits: no rest during a fight, while an ally is dying, or with a creature (asleep or awake) within safe_tiles grid steps of a standing hero.",
