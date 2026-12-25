@@ -56,4 +56,6 @@ the host forwards UDP 24565 on their router and friends join by the host's publi
 `scripts/net-test.sh` starts a headless host with two hot-seat heroes and two bot friends on this
 machine, plays two delves, and checks that every copy sees the same party, map and state; that a
 wrong version is refused; and that friends return to the menu when the host quits. It runs in CI.
-See [NETWORKING.md](NETWORKING.md) for the protocol.
+`scripts/net-scenarios.sh` adds a full party of six, a friend whose game crashes on their turn and
+who comes back, a friend joining mid-fight and a cheating friend; `scripts/net-soak.sh` runs it all
+with lag and packet loss ([TESTING.md](TESTING.md)). See [NETWORKING.md](NETWORKING.md) for the protocol.

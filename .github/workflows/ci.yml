@@ -10,6 +10,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -20,8 +21,32 @@ jobs:
       - run: scripts/run-tests.sh
       - name: Online play (host + 2 friends on 127.0.0.1)
         run: scripts/net-test.sh
+      - name: Online scenarios (party of 6, crash and rejoin, join mid-fight, cheating client, replays)
+        run: scripts/net-scenarios.sh
       - name: Performance budgets
         run: scripts/bench.sh
+
+  net-soak:
+    # The online tests on a bad network: tc netem delays, drops and reorders the game port's
+    # packets on the loopback (docs/TESTING.md). GitHub-hosted runners have sudo. Kept out of
+    # the required checks until it has a record of passing there.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .tools
+          key: godot-editor-4.6.3
+      - run: scripts/fetch-godot.sh
+      - name: Load the netem kernel module
+        run: |
+          sudo modprobe sch_netem \
+            || { sudo apt-get update -q && sudo apt-get install -yq "linux-modules-extra-$(uname -r)" && sudo modprobe sch_netem; } \
+            || echo "sch_netem is not available on this runner"
+      - name: Online play and scenarios under 80 ms +-20 ms, 2% loss, 0.5% reordering
+        run: scripts/net-soak.sh --require-netem
 
   build:
     # Builds Linux, Windows and macOS executables (all from Linux; see docs/RELEASING.md).

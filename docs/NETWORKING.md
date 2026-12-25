@@ -38,8 +38,10 @@ no relay or NAT punching of our own.
   with the reason under the menu buttons (`Net.disconnected(reason)`). Closing the game hangs
   up at once (`Net.leave()` on the window's close request and when `Net` leaves the tree), so
   friends see "The host closed the game (or the connection dropped)." straight away; if the host crashes or the cable goes,
-  friends notice within ~12 s (ENet peer timeout). A friend who leaves loses their hero; the
-  others play on.
+  friends notice within ~12 s (ENet peer timeout, `Net.PEER_TIMEOUT_MS`). The host drops a
+  friend whose game crashed within the same ~12 s (ENet's own maximum is 30 s, which would
+  stall a fight on that friend's turn). A friend who leaves loses their hero; if it was their
+  turn, it passes on; the others play on. A friend who comes back gets a fresh hero.
 - **Party wipe:** only the host can start again. The host presses R (as offline) and
   `GameState.new_game_with_party()` starts a new delve with the host's heroes plus one fresh hero
   for each friend still connected (`party_for_restart()`), same names and owners. That is a
@@ -98,6 +100,13 @@ room count and view hash, that each friend got the class and species it asked fo
 that the host's new delve reaches both friends, that a friend with `--fake-version` is refused
 with a readable reason and never gets a hero, and that both friends return to the menu when the
 host quits. The flags it uses are in [DEBUG.md](DEBUG.md).
+
+`scripts/net-scenarios.sh` (also in CI) adds a party of 6 over three delves, a friend whose game
+dies on their turn in a fight and who comes back, a friend joining mid-fight, and a cheating
+friend; each ends with every peer agreeing and the host's recording replaying to its exact
+state hash. `scripts/net-soak.sh` runs them all with delayed, lost and reordered packets
+(`tc netem`). How this follows industry practice, and Clumsy / Network Link Conditioner for
+Windows and macOS: [TESTING.md](TESTING.md).
 
 ## Steam integration plan
 
