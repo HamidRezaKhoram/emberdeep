@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25 - Combat choices, a GM that remembers, ready to hand out
+
 ### Added
 - A Credits screen (title screen > Credits, beside Settings; Esc > Credits in a game): the SRD
   5.2.1 attribution, "not affiliated with or endorsed by Wizards of the Coast", the IM FELL and
