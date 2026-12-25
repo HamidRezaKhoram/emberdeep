@@ -26,7 +26,12 @@ game/art/
   ui/die_d20.png  ui/die_heal.png               optional: the dice roller's die (any square size, e.g.
                                                 64x64; the number is drawn on top); else a drawn d20
 game/audio/
-  sfx/<sound>.wav|ogg                           names: CONTENT_PLAN.md "Integration contract: audio"
+  sfx/<sound>.wav|ogg                           names: CONTENT_PLAN.md "Integration contract: audio";
+                                                every name: AudioDirector.sound_names() (below)
+  sfx/ui_hover  ui_click  ui_confirm  ui_back   menu sounds (below); ui_toggle and ui_slide are
+  sfx/ui_open  ui_close  ui_error  ui_ping      optional (they fall back to ui_click and ui_hover)
+  sfx/your_turn                                 your own hero's turn (others' turns: turn_start)
+  STANDINS.json                                 the sound manifest: where each file came from (below)
   music/explore.ogg  combat.ogg  defeat.ogg
   ambience/<room kind>.ogg                      spaces as _ ("well_room.ogg")
   music/<setting>/explore.ogg  ambience/<setting>/<room kind>.ogg   a world's own, found first
@@ -59,9 +64,121 @@ tumbling, for the heroes' rolls) and `attack_fumble` (a hero's natural 1; falls 
 ## Placeholders
 
 `scripts/make-placeholders.py` writes a full set of stand-in art and sound so there is something
-to see and hear while developing. It never overwrites a file, and `--list` shows which files are
-still placeholders. Replace one by saving your file over it; if yours is `.ogg`, delete the
-placeholder `.wav` of the same name, or the `.wav` keeps winning.
+to see and hear while developing. It never overwrites a file, skips a sound that already has a
+file in any format (a `step.ogg` keeps `step.wav` from being written), never tops up a stand-in's
+or your set of variants with generated ones, and refreshes the sound manifest (below). `--list`
+says for every file whether it is **generated** (still a placeholder), a **stand-in** (an
+open-licence file, with its pack and licence) or **the owner's**.
+
+### Replacing a sound (for the owner)
+
+1. Save your file as `game/audio/sfx/<name>.ogg` (or `.wav`); variants as `<name>_2.ogg`,
+   `<name>_3.ogg` … The names are in the table of [EVENTS.md](EVENTS.md) and in
+   `AudioDirector.sound_names()`; the dev gallery (F10 > Gallery, debug builds) lists each with
+   Play and its status.
+2. If yours is `.ogg` and a `.wav` of the same name is there, delete the `.wav` (it is looked up
+   first), and any leftover variants you don't want (`step_3.wav`).
+3. Run `scripts/make-placeholders.py`: it records your files in the manifest as `owner`, `own`
+   licence. (Skipping this only makes `scripts/run-tests.sh` remind you; the game plays your file
+   either way, and a file whose bytes changed already counts as yours.)
+
+No script ever overwrites or deletes a file the manifest calls the owner's.
+
+## The sound manifest
+
+`game/audio/STANDINS.json` says where every file under `game/audio/` came from. The game reads it
+through `SoundManifest` (`scripts/view/sound_manifest.gd`, read-only, debug builds: the dev
+gallery); `make-placeholders.py` and `fetch-standins.py` write it (`scripts/audio_levels.py`).
+One entry per line, so a diff shows which files changed:
+
+```json
+{
+ "_note": "…",
+ "schema": 1,
+ "sources": {
+  "generated": {"title": "scripts/make-placeholders.py", "author": "Emberdeep (generated stand-ins, to be replaced)", "license": "own", "url": ""},
+  "kenney_rpg_audio": {"title": "RPG Audio", "author": "Kenney (kenney.nl)", "license": "CC0", "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+                       "url": "https://kenney.nl/assets/rpg-audio", "download": "https://kenney.nl/…/kenney_rpg-audio.zip", "license_checked": "2026-…: the page and the pack's License.txt state CC0"},
+  "owner": {"title": "the owner's own work", "author": "the owner", "license": "own", "url": ""}
+ },
+ "files": {
+  "sfx/step.wav": {"status": "generated", "source": "generated", "license": "own", "sha256": "…", "peak_db": -12.8, "loudness_db": -26.0},
+  "sfx/door_open.ogg": {"status": "standin", "source": "kenney_rpg_audio", "original": "doorOpen_1.ogg", "license": "CC0", "sha256": "…", "peak_db": -4.0, "loudness_db": -18.0, "fetched": "2026-…"},
+  "sfx/hero_down.ogg": {"status": "owner", "source": "owner", "license": "own", "sha256": "…"}
+ }
+}
+```
+
+- `files` keys are paths under `game/audio/`. `status`: `generated`, `standin` or `owner`.
+  `license`: one of `CC0`, `CC-BY-3.0`, `CC-BY-4.0`, `OFL`, `own` (never NC, SA or GPL:
+  [DESIGN_NOTES 8.5](DESIGN_NOTES.md#85-assets-open-licences-stand-ins-the-owner-swaps)). A file
+  from a source with per-file authors (Freesound) adds `"author"` and `"url"` to its entry.
+- **Status as readers see it** (`SoundManifest.status_of()`, `make-placeholders.py --list`): a
+  file with no entry, or whose SHA-256 differs from its `generated`/`standin` entry, is the
+  owner's; a sound name with no file is `missing` (silent, or its fallback plays);
+  `SoundManifest.sound(name)` gives a name's variants, each with status, source, author and
+  licence, and the name's overall status (`mixed` if the variants differ).
+- Tests (`tests/test_sound.gd`) keep it true: every audio file listed with an allowed licence,
+  no entry for a file that is gone, recorded levels equal to the files', every stand-in with its
+  source page, author and original name, and every stand-in source and CC-BY author named in
+  `CREDITS.md` and on the Credits screen (`data/credits.json`).
+
+## Stand-in sounds
+
+The owner makes the final audio; until then the most-heard sounds get open-licence stand-ins.
+
+- **Which ones:** `scripts/sound-census.sh` lets the balance bots play seeded games and counts
+  which sound each event would play. Seeds 1-5, parties of 2-4 (60 games, 33,833 sounds): step
+  52.9 %, turn_start 7.5 %, dice_roll 7.2 %, attack_hit 3.5 %, monster_hit 2.7 %, woke 2.5 %,
+  monster_miss 2.4 %, launch_spell 2.3 %, launch_shot 2.3 %, door_open 1.9 % (then monster_die,
+  attack_miss, healed). These ten got generated variants (2-3 each, so a sound heard hundreds of
+  times an evening doesn't repeat exactly) and are the first in the fetch plan.
+- **Fetching:** `scripts/fetch-standins.py` takes them from Kenney's CC0 packs (Interface
+  Sounds, Impact Sounds, RPG Audio, Casino Audio), reproducibly: it reads each pack's page and its
+  `License.txt` and refuses a pack that doesn't state CC0, downloads into a new empty directory,
+  takes only the files its `PLAN` names (checked as Ogg or WAV by their bytes; nothing in a pack
+  is run), converts with ffmpeg (mono, silence trimmed, levelled as below, Ogg Vorbis), checks
+  the peak of the result, installs `sfx/<name>.ogg` and its variants, deletes the generated
+  `.wav` files of that sound, records each file in the manifest, and prints the credit lines to
+  add. `--dry-run` shows the plan, `--only=step,ui_click` fetches some, `--self-test` runs the
+  whole pipeline on fake packs with no network. It refuses a sound any of whose files is the
+  owner's.
+- **Status (0.7.0):** the fetch could not run on the machine that built 0.7.0 (kenney.nl,
+  its itch.io page and OpenGameArt were not reachable from it), so every sound is still
+  generated; run `scripts/fetch-standins.py` on a machine that can reach kenney.nl, listen, then
+  add the printed credits to `CREDITS.md` and `data/credits.json` (the tests insist).
+
+## Menu sounds
+
+`UiSounds` (`scripts/view/ui_sounds.gd`, a child of `AudioDirector`, no autoload) wires every
+control in the tree as it enters, so screens need no code:
+
+| What | Sound (falls back to) |
+|---|---|
+| focus (keyboard or pad) or the pointer on a button or slider | `ui_hover` (dropped if closer than 45 ms to the last) |
+| press | `ui_click`; a `Primary` button `ui_confirm`; Back/Close/Cancel/Resume/Done `ui_back` |
+| check box, toggle | `ui_toggle` (`ui_click`) |
+| a slider the player moves (focused or under the pointer, not one set by code) | `ui_slide` (`ui_hover`) |
+| a screen (any `UiScreen` but the HUD and the title) shows / hides | `ui_open` / `ui_close` (`ui_back`) |
+| a refusal in the log ("has already used their action", "can't reach") | `ui_error` |
+| news in the log (a friend joins or leaves, saved, loaded) | `ui_ping` |
+| your own hero's turn (hot-seat: every hero; LAN: yours) | `your_turn` (`turn_start`); a friend's turn: `turn_start` |
+
+A control picks its own sound with `set_meta("ui_sound", "ui_confirm")` or none with
+`set_meta("ui_sound", "")`; a screen opts out of open/close with `set_meta("ui_panel", false)`.
+They play on the **UI** bus (Settings > Sound > Menu sounds, `[audio] ui`, default 0.8).
+
+## Loudness and variation
+
+- Every sound effect is levelled to its group's loudness (the loudest 50 ms window's RMS):
+  quiet, frequent sounds (step, dice_roll, search, gm_speak, the misses, turn_start, ui_hover)
+  -26 dB; menu sounds -22 dB; most effects -18 dB; big moments (a crit, a hero down or dead, a
+  forced or blocked door, a trap) -15 dB; the peak never above -1 dBFS. The targets live in
+  `scripts/audio_levels.py`, used by both scripts; the tests check that no file peaks above
+  -1 dBFS and that every effect sits between -34 and -10 dB, so an owner's file far out of line
+  is caught (aim for the same targets; music and ambience are not levelled).
+- Each play gets a little pitch jitter (`AudioDirector.pitch_jitter()`: steps ±9 %, blows ±6 %,
+  most ±2 %, the turn cues none) from a view-only RNG, on top of a random variant.
 
 ## Wall autotiles
 
@@ -107,6 +224,10 @@ Variants work here too (`wall_autotile_2.png`). Draw doors as whole tiles: they 
   neighbours are repainted (`DungeonGenerator.take_changes()`), so the cost doesn't grow with the
   map. Tokens are drawn with the same library, falling back to shapes.
 - `AudioDirector` loads sounds through its own `AssetLibrary` rooted at `res://audio/`.
+  `sound_names()` lists every name it can play (sorted), `sound_patterns()` the templated ones
+  (`monster_hit_<key>`, `launch_<with>` …), `OPTIONAL` the names that may have no file;
+  `played` keeps the last 64 names played (tests, the dev gallery). Buses: Music, SFX, Ambience
+  and UI, made at start if the project has none (`ensure_buses()`).
 - `DiceRoller` looks for `ui/die_d20` and `ui/die_heal` under `res://art/`.
 - `LightOverlay` shades the camera's window of tiles: one pixel per tile in an `ImageTexture`,
   scaled up with linear filtering, repainted only when a hero changes tile, the map changes or the

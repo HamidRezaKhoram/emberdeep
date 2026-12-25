@@ -18,6 +18,7 @@ const DEFAULTS := {
 		"music": 0.8,
 		"sfx": 1.0,
 		"ambience": 0.7,
+		"ui": 0.8,                       # menu and HUD sounds (the UI bus)
 	},
 	"ui": {
 		"scale": 1.0,                   # text and HUD size, 0.75 to 2.0 (e.g. 1.25 on a Steam Deck)

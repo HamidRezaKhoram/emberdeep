@@ -38,5 +38,10 @@ are public domain, and the open game-master guides the design notes credit: [doc
 ## Art and sound
 
 The art and sound in `game/art/` and `game/audio/` are stand-ins made by
-`scripts/make-placeholders.py` (including the `dice_roll` and `attack_fumble` sounds), to be
-replaced by the owner's own work ([docs/ASSETS.md](docs/ASSETS.md)).
+`scripts/make-placeholders.py` (including the `dice_roll` and `attack_fumble` sounds, the menu
+sounds and the variants of the most-heard sounds), to be replaced by the owner's own work
+([docs/ASSETS.md](docs/ASSETS.md)).
+
+Where each sound file came from, under which licence, is recorded in
+`game/audio/STANDINS.json`. Open-licence stand-in sounds fetched by `scripts/fetch-standins.py`
+(Kenney's CC0 packs) are credited here, pack by pack, when they are added; none is in the game yet.

@@ -28,7 +28,7 @@ const PROVIDERS := [
 ## Offered in the model list; another model typed into settings.cfg is kept and shown too.
 const CLAUDE_MODELS := ["claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2"]
 const EFFORTS := ["low", "medium", "high", "xhigh", "max"]
-const VOLUMES := [["master", "Master"], ["music", "Music"], ["sfx", "Sound effects"], ["ambience", "Ambience"]]
+const VOLUMES := [["master", "Master"], ["music", "Music"], ["sfx", "Sound effects"], ["ambience", "Ambience"], ["ui", "Menu sounds"]]
 
 var cfg: ConfigFile
 var _bg_dim: ColorRect

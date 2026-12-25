@@ -17,6 +17,8 @@ host-authoritative multiplayer (hot-seat, LAN, later Steam). Read `docs/ARCHITEC
   on a bad network (`tc netem`, needs sudo). See `docs/TESTING.md`
 - `scripts/playtest.sh`: balance: bots play seeded games for parties of 2-4 and print rooms reached,
   rounds per fight, wipes; run after touching combat, rests or `balance.json` (`docs/TESTING.md`)
+- `scripts/sound-census.sh`: ranks the sounds the bots hear most; `scripts/fetch-standins.py`: CC0 stand-in sounds
+  from Kenney's packs into `game/audio/` with the manifest `STANDINS.json` (`--self-test` offline; `docs/ASSETS.md`)
 - `scripts/smoke.sh`: a bot plays a seeded 2-hero game through real key events in a window,
   saves `build/smoke.png` and prints a summary; use it to check UI/gameplay changes for real
 - `.tools/godot --path game -- --play --seed=42 --overlay`: straight into a game with the debug overlay

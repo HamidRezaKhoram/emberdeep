@@ -10,11 +10,32 @@ extends Node
 ##   audio/ambience/<room kind>.ogg   follows the room the focused hero is in
 ##   A world ("setting") may have its own: music/<setting>/explore.ogg,
 ##   ambience/<setting>/<room kind>.ogg; missing files fall back to the plain ones.
+##   audio/sfx/ui_*.wav|ogg           menu sounds, played by a UiSounds child on the "UI" bus
+##
+## Which file is the owner's, a stand-in or generated: audio/STANDINS.json, read through
+## SoundManifest (docs/ASSETS.md). Every name this class can play: sound_names().
+## Each play gets a little pitch jitter (pitch_jitter()) from a view-only RNG, so a sound
+## heard a hundred times an evening doesn't repeat exactly.
 
 const AUDIO_DIR := "res://audio/"
 const VOICES := 8                 # sound effects that can overlap
 const CROSSFADE := 1.0            # seconds
-const BUSES := ["Music", "SFX", "Ambience"]
+const BUSES := ["Music", "SFX", "Ambience", "UI"]
+## Settings [audio] key -> bus, and the default volume (Settings.DEFAULTS has the same).
+const VOLUME_KEYS := {"master": "Master", "music": "Music", "sfx": "SFX", "ambience": "Ambience", "ui": "UI"}
+## Pitch jitter (a share of 1.0, either way) for the most-heard sounds; the rest get DEFAULT_JITTER.
+## Turn and UI cues stay nearly steady, so they keep meaning the same thing.
+const JITTER := {"step": 0.09, "dice_roll": 0.06, "attack_hit": 0.06, "monster_hit": 0.06, "monster_miss": 0.07,
+	"attack_miss": 0.07, "woke": 0.05, "door_open": 0.05, "launch_shot": 0.05, "launch_spell": 0.04,
+	"monster_die": 0.05, "gm_speak": 0.04, "search": 0.05, "pickup": 0.03,
+	"turn_start": 0.0, "your_turn": 0.0, "ui_hover": 0.03, "ui_slide": 0.05}
+const DEFAULT_JITTER := 0.02
+## Names that may have no file on purpose: each falls back to the next name sound_for() gives,
+## or is silent. The test keeps every other name in sound_names() backed by a file.
+const OPTIONAL := ["attack_fumble", "launch_spell", "launch_shot", "level_up", "second_wind_back", "short_rest",
+	"opportunity_attack", "second_wind", "disengage", "action_surge", "dash", "steady_aim", "divine_spark",
+	"uncanny_dodge", "secret_revealed", "trap_found", "trap_disarmed", "trap_triggered",
+	"ui_toggle", "ui_slide"]
 
 var assets := AssetLibrary.new(AUDIO_DIR)
 var focus_id := ""                # the hero whose room sets the ambience
@@ -25,14 +46,16 @@ var _music_track := ""
 var _music_key := ""              # track and world: a new world's delve restarts the music
 var _ambience: Array[AudioStreamPlayer] = []
 var _ambience_track := ""
-var _rng := RandomNumberGenerator.new()   # picks variants; view-only, never the game's dice
+var _rng := RandomNumberGenerator.new()   # picks variants and jitter; view-only, never the game's dice
+var ui: UiSounds                  # menu sounds for every control in the tree
+## The last sound names played (newest last, capped), for tests and the dev gallery.
+var played: Array[String] = []
 
 
 func _ready() -> void:
-	for bus in BUSES:
-		if AudioServer.get_bus_index(bus) < 0:
-			AudioServer.add_bus()
-			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	ensure_buses()
+	ui = UiSounds.new(assets)
+	add_child(ui)
 	for i in VOICES:
 		_voices.append(_player("SFX"))
 	for i in 2:
@@ -41,16 +64,30 @@ func _ready() -> void:
 	_rng.randomize()
 
 
+## The Music, SFX, Ambience and UI buses (sending to Master), made once if the project has none.
+static func ensure_buses() -> void:
+	for bus in BUSES:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+
+
 func apply_volumes(cfg: ConfigFile) -> void:
-	_set_volume("Master", float(cfg.get_value("audio", "master", 1.0)))
-	_set_volume("Music", float(cfg.get_value("audio", "music", 0.8)))
-	_set_volume("SFX", float(cfg.get_value("audio", "sfx", 1.0)))
-	_set_volume("Ambience", float(cfg.get_value("audio", "ambience", 0.7)))
+	for key in VOLUME_KEYS:
+		_set_volume(VOLUME_KEYS[key], float(cfg.get_value("audio", key, Settings.DEFAULTS["audio"].get(key, 1.0))))
+
+
+## How much a sound's pitch may wander each time it plays (0.05 = up to 5 % either way).
+static func pitch_jitter(sound_name: String) -> float:
+	return float(JITTER.get(sound_name, DEFAULT_JITTER))
 
 
 ## Connect to Presenter.played.
 func on_played(ev: Dictionary) -> void:
-	play_sfx(sound_for(ev, GameState.players.has(str(ev.get("actor", ev.get("attacker", ""))))))
+	var names := sound_for(ev, GameState.players.has(str(ev.get("actor", ev.get("attacker", "")))))
+	if ev.get("type") == "turn_start" and _is_mine(str(ev.get("actor", ""))):
+		names.push_front("your_turn")   # a hero whose hands are on these controls (hot-seat: all)
+	play_sfx(names)
 	match ev.get("type"):
 		"reset", "combat_end", "descend":
 			_play_music("explore")
@@ -97,8 +134,46 @@ func reload_sounds() -> void:
 
 ## GM narration arriving (connect to GameState.log_added).
 func on_log(entry: Dictionary) -> void:
-	if entry.get("kind") == "gm":
-		play_sfx(["gm_speak"])
+	var names := log_sound_for(entry)
+	if names.is_empty():
+		return
+	if names[0].begins_with("ui_"):
+		ui.play(names)
+	else:
+		play_sfx(names)
+
+
+## Refusals in the log ("… has already used their action", "can't reach") sound `ui_error`.
+const REFUSALS := ["has already", "can't", "cannot", "has no ", "is not hurt", "too late", "there is no",
+	"no one within", "could not", "is for a fight", "is for the heat", "needs a still start", "nothing to save"]
+## News in the log (a friend joins or leaves, a save) sounds `ui_ping`.
+const NEWS := ["joins the party", "leaves the party", "saved", "loaded."]
+
+
+## Which sound a log line plays: the GM's words a quill, a refusal `ui_error`, news `ui_ping`.
+## Debug lines are quiet. Pure, tested.
+static func log_sound_for(entry: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var text := str(entry.get("text", "")).to_lower()
+	match entry.get("kind"):
+		"gm":
+			out.append("gm_speak")
+		"system":
+			if text.begins_with("[debug]"):
+				return out
+			for w in REFUSALS:
+				if text.contains(w):
+					out.append("ui_error")
+					return out
+			for w in NEWS:
+				if text.contains(w):
+					out.append("ui_ping")
+					return out
+	return out
+
+
+func _is_mine(hero_id: String) -> bool:
+	return GameState.players.has(hero_id) and int(GameState.players[hero_id].get("owner", -1)) == Net.local_peer_id()
 
 
 ## Which sound files an event may play, most specific first. `by_hero`: the actor (or
@@ -173,9 +248,37 @@ func play_sfx(names: Array[String]) -> String:
 		var p := _voices[_next_voice]
 		_next_voice = (_next_voice + 1) % _voices.size()
 		p.stream = streams[_rng.randi() % streams.size()]
+		p.pitch_scale = 1.0 + _rng.randf_range(-1.0, 1.0) * pitch_jitter(n)
 		p.play()
+		played.append(n)
+		if played.size() > 64:
+			played.pop_front()
 		return n
 	return ""
+
+
+## Every sound name this class can play, generic ones and fallbacks (not the per-creature,
+## per-weapon or per-level names: those are in sound_patterns()). For the dev gallery, the
+## manifest test and the census. Sorted.
+static func sound_names() -> Array[String]:
+	var out: Array[String] = ["step", "attack_hit", "attack_miss", "attack_crit", "attack_fumble", "monster_hit",
+		"monster_miss", "monster_die", "death_save_success", "death_save_fail", "healed", "turn_start", "your_turn",
+		"door_open", "door_blocked", "combat_start", "combat_end", "hero_down", "hero_die", "check_success",
+		"check_fail", "pickup", "woke", "lost_track", "stabilized", "revived", "secret_revealed", "short_rest",
+		"door_locked", "lock_picked", "door_forced", "trap_found", "trap_disarmed", "secret_found", "search",
+		"descend", "trap_triggered", "level_up", "second_wind_back", "opportunity_attack", "second_wind",
+		"disengage", "action_surge", "dash", "steady_aim", "divine_spark", "uncanny_dodge", "dice_roll",
+		"launch_spell", "launch_shot", "gm_speak", "ui_hover", "ui_click", "ui_confirm", "ui_back", "ui_toggle",
+		"ui_slide", "ui_open", "ui_close", "ui_error", "ui_ping"]
+	out.sort()
+	return out
+
+
+## The templated names, most specific first in sound_for(): <key> is a creature key, <with> a
+## weapon or spell id, <item> an item id, <n> a level, <feature> a feature id, <trap> a trap kind.
+static func sound_patterns() -> Array[String]:
+	return ["monster_hit_<key>", "monster_miss_<key>", "monster_die_<key>", "healed_<item>", "level_up_<n>",
+		"<with>_hit", "<with>_miss", "<with>_success", "<with>_fail", "launch_<with>", "<feature>_back", "trap_<trap>"]
 
 
 func _play_music(track: String) -> void:

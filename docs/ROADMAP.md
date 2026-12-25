@@ -137,6 +137,17 @@ numbers must not move.
   turn) replaced by CC0 stand-ins (Kenney RPG Audio, Interface Sounds, Impact Sounds), credited;
   `make-placeholders.py --list` says which files are generated, which are stand-ins and which are
   the owner's.
+  *T5 status:* done: menu sounds wired to every control by `UiSounds` (hover, click, confirm,
+  back, toggle, slide, screens open and close, refusals `ui_error`, news `ui_ping`, `your_turn`
+  for your own hero) on a new UI bus with a Menu sounds volume; the ten most heard measured by
+  `scripts/sound-census.sh` (step, turn_start, dice_roll, attack_hit, monster_hit, woke,
+  monster_miss, launch_spell, launch_shot, door_open: not quite the list above) and given 2-3
+  variants plus pitch jitter; every effect levelled (no peak above -1 dBFS); the manifest
+  `game/audio/STANDINS.json` (owner / stand-in / generated / missing, read by the dev gallery
+  through `SoundManifest`); `--list` per file; `scripts/fetch-standins.py` (licence checked on
+  each page and in each pack, ffmpeg conversion and levelling, manifest, `--self-test`).
+  **Open:** the CC0 files themselves: kenney.nl could not be reached from the build machine, so
+  `fetch-standins.py` still has to be run where it can (then credit the packs; the tests insist).
 
 **Pass criteria**
 
