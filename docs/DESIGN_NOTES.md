@@ -152,14 +152,57 @@ Reading the checks:
 - **A wipe feels earned:** early wipes (depth 1-2) fell from 29 to 8 in 300 games; most now
   come after the party has fought several times and spent its potions.
 
+#### Encounters that scale with the party (XP budget, after 0.4.0)
+
+0.4.0 rolled the same group for 2 heroes as for 4, so tuning for pairs left a party of four nearly
+safe. Rooms now spend the SRD 5.2.1 encounter budget (Gameplay Toolbox, Combat Encounter
+Difficulty: XP Budget per Character by level and difficulty, summed over the party; creatures cost
+the XP for their CR; no group multiplier in 5.2.1), with Emberdeep's depth bands, share, breathers
+and group caps ([DATA.md](DATA.md#monsters)). Same bot, seeds 1-25:
+
+| party | survive 8 rooms | rooms (median) | wipes by room 12 | fights/game | rounds median, p90 | fights in 2-6 rounds | foes/fight median, max | foe XP/fight median, p90 | potions/game | rests/game | deaths/game |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2 (before) | 80% | 12 | 40 | 2.6 | 3, 7 | 71% (1: 17%, 7+: 11%) | | | 1.59 | 0.33 | 0.07 |
+| 3 (before) | 97% | 12 | 11 | 2.9 | 3, 6 | 67% (1: 23%, 7+: 10%) | | | 1.94 | 0.42 | 0.07 |
+| 4 (before) | 99% | 12 | 3 | 3.0 | 3, 8 | 65% (1: 21%, 7+: 14%) | | | 2.52 | 0.56 | 0.11 |
+| **2** | **87%** | 12 | 32 | 2.5 | 3, 6 | 64% (1: 27%, 7+: 9%) | 1, 4 | 50, 100 | 1.37 | 0.40 | 0.06 |
+| **3** | **89%** | 12 | 30 | 3.0 | 3, 8 | 66% (1: 19%, 7+: 15%) | 1, 6 | 50, 100 | 2.86 | 0.46 | 0.15 |
+| **4** | **89%** | 12 | 24 | 3.8 | 4, 9 | 66% (1: 14%, 7+: 20%) | 2, 6 | 50, 125 | 4.03 | 0.72 | 0.39 |
+
+Wipes by depth: 2: 8, 3: 18, 4: 14, 5: 30, 6: 14, 7+: 2 (before: 1: 1, 2: 7, 3: 10, 4: 12, 5: 12,
+6: 10, 7+: 2). On seeds 1-50 the same data gives 85 / 87 / 92% (before: 79 / 97 / 100%), fights
+2-6 rounds 66 / 68 / 66% (before 72 / 69 / 70%). Cleric + Wizard pairs survive 8 rooms 17/25
+(before 13/25). The data fingerprint changed, so 0.4.0 saves load with a warning and its replays
+report the mismatch.
+
+How the numbers were found (25 or 50 seeds a try; every value is in `balance.json`): the budget moves a
+group only at multiples of 25 XP for the party, so the share works in steps. A share of 1/2 left
+parties of three at 94-97%; 0.6 gave 88 / 94 / 96%; 0.75 in the Low band dropped pairs and fours to
+77 / 74% (25 seeds); 2/3 with 1/4 in the first two depths is the even point. Moderate from depth 4
+and High from depth 8 instead of 5 and 9 dropped every size to 80-82%. A breather in 20% of monster
+rooms (10-25% tried) barely moves survival and keeps lone easy rooms coming at every depth.
+
+Reading the checks:
+
+- **Similar survival for 2, 3 and 4 heroes:** met (87 / 89 / 89%; 85 / 87 / 92% on 50 seeds). A
+  party of four now loses one game in ten by room 8, a pair no longer one in five.
+- **Fights of 2-6 rounds:** two thirds of fights for every size, median 3 rounds for 2 and 3
+  heroes but **4 for 4 heroes** (p90 9, a fifth run 7+ rounds): the way to threaten four level-1
+  heroes with CR 1/8-1/2 creatures is packs of 5-6 (Bandits, Giant Bats, rats, Cultists), and packs
+  take longer. `max_group` 4 gives a 3-round median and 69% in 2-6 rounds, but four heroes survive
+  96% again; a kind filter that drops groups spending under 3/4 of the budget gave 87% but only 59%
+  of fights in 2-6 rounds. Shorter fights for big parties wait for G7 (opportunity attacks, ranged
+  attacks, class features), not for data. Pairs have the most one-round fights (a quarter): until
+  depth 5 their budget buys one CR 1/4 creature or two CR 1/8 ones.
+- **A wipe feels earned:** early wipes (depth 1-2) are 8 in 300 games, as before; wipes now
+  cluster at depth 3-5, after the first fights, for every party size.
+
 What data alone can't fix, and the next levers (not done here):
 
-1. **Party size doesn't change the encounter.** A room rolls the same group for 2 heroes as for
-   4, so tuning for pairs leaves a party of four nearly safe (3 wipes in 100 by room 12). The
-   SRD's own encounter rules (Gameplay Toolbox, Combat Encounter Difficulty) scale the XP
-   budget with the number of characters (level 1: Low 50, Moderate 75, High 100 XP each).
-   Rolling groups against an XP budget per hero is the next lever for a party of 3-4.
-2. **Cleric + Wizard pairs** survive 8 rooms about half the time (13/25): both fight with a
+1. **Fights for four heroes run long** (above): G7's opportunity attacks and class features, or
+   letting deeper rooms mix kinds (the SRD's "mixed monster groups"), would make fewer, stronger
+   creatures the threat instead of packs.
+2. **Cleric + Wizard pairs** survive 8 rooms two times in three (17/25, was 13/25): both fight with a
    mace or dagger until spells and class features land (G7, M4). Data can't give them one.
 3. **No way out of a bad fight.** The bot never retreats, and the rules give it no reason to:
    there is no Disengage or opportunity attack yet (G7), and a creature that loses the party

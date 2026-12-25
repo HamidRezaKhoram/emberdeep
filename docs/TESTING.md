@@ -5,7 +5,7 @@
 | `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, short rests, the playtest bot, worlds, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0), light, dice and narration: ~2000 checks in one headless scene (`game/tests/test_main.gd`, which also runs `test_worlds.gd`) | ~10 s |
 | `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
 | `scripts/smoke.sh` | a bot plays through real key events in a window; screenshot | ~30 s |
-| `scripts/playtest.sh` | balance: bots play 25 seeds x every class mix for parties of 2, 3 and 4 and print rooms reached, rounds per fight, damage, potions, rests, wipes by depth, causes of death ([below](#balance-playtests)) | ~35 s |
+| `scripts/playtest.sh` | balance: bots play 25 seeds x every class mix for parties of 2, 3 and 4 and print rooms reached, rounds per fight, foes and foe XP per fight, damage, potions, rests, wipes by depth, causes of death ([below](#balance-playtests)) | ~35 s |
 | `scripts/net-test.sh` | headless host + 2 bot friends on 127.0.0.1 agree over 2 delves; wrong version refused; friends back in the menu when the host quits | ~25 s |
 | `scripts/net-scenarios.sh` | party of 6, a friend crashing on their turn and coming back, joining mid-fight, a cheating client; host replays reproduce | ~95 s |
 | `--ui-shots=DIR` ([DEBUG.md](DEBUG.md)) | not a test: a picture of every screen at a window size and UI scale, to look at by eye | ~10 s |
@@ -44,6 +44,11 @@ game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, 
   hero explores, potion below half HP, no rests.
 - "Survive 8 rooms": still standing when the goal is reached, or wiped only after opening the
   9th room past the entrance. No GM is attached, so the GM never spawns anything.
+- "Foes/fight": the creatures that were awake in a fight (at its start or woken during it), and
+  "foe XP/fight" their XP by CR: what the encounter budget bought ([DATA.md](DATA.md#monsters)).
+  `--set=encounters.difficulty_by_depth='[...]'` tries other depth bands and shares.
+- The tests print the encounter sampling table (budget, mean group XP and size by depth and party
+  size) that DATA.md shows; re-copy it after changing the encounter data.
 - `_test_playtest_tool` checks that the bot is deterministic; `_test_short_rest_saves_and_replays`
   replays one of its games with rests.
 
