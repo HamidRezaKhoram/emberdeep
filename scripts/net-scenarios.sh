@@ -192,7 +192,10 @@ rejoined() { lines host "NETPEER joined peer=" | grep ' name=Ann ' | grep -v "pe
 
 scenario_drop() {
   # shellcheck disable=SC2046
-  run host $(HOST_ARGS) --seed=42 --heroes=2 --bot=200 --wait-friends=1 --rounds=2 --gate="$DIR/gate"
+  # --await-drop: the host's bot doesn't spend its 200 steps while the friend's turn is up, so
+  # however long the host takes to notice the crash (ENet: 5-12 s, longer under load) it has
+  # steps left to play on with (it used to run out first: "the game did not go on").
+  run host $(HOST_ARGS) --seed=42 --heroes=2 --bot=200 --wait-friends=1 --rounds=2 --gate="$DIR/gate" --await-drop
   sleep 2
   run ann1 --join="$JOIN" --name=Ann --bot=200 --drop-on-turn=crash
   local t0 t1
@@ -209,6 +212,7 @@ scenario_drop() {
   local left
   left="$(line host "NETPEER left peer=$p ")"
   echo "  host: $left (after $((t1 - t0)) s)"
+  [[ "$(field "$left" bot_steps_left)" -ge 50 ]] 2>/dev/null || fail "the host's bot had too few steps left to play on ($(field "$left" bot_steps_left))"
   [[ $((t1 - t0)) -le $((15 * SCALE)) ]] || fail "the host took $((t1 - t0)) s to notice a dead friend (at most 15 s)"
   [[ "$(field "$left" heroes_left)" == "0" ]] || fail "the dead friend's hero is still in the party"
   [[ "$(field "$left" turn_owner)" != "$p" ]] || fail "the turn did not pass on from the dead friend"

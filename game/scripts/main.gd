@@ -1006,7 +1006,7 @@ func _quick_play(args: PackedStringArray) -> void:
 ##   `--hold=S` (host): stay S seconds after the last NETBOT, then leave and quit;
 ##   `--shot=file.png`: save file-<round>.png at each NETBOT (in a window only).
 ## Test scenarios (debug builds; scripts/net-scenarios.sh): `--rounds=N`, `--gate=PATH`,
-## `--record=PATH`, `--drop-on-turn[=crash]`, `--hold-combat-for=N`, `--spam`;
+## `--record=PATH`, `--drop-on-turn[=crash]`, `--await-drop`, `--hold-combat-for=N`, `--spam`;
 ## `--soak=DIR [--soak-from=K]` for the long soak (SoakBot, scripts/soak.sh).
 ## A bot that lands back in the menu (host left, refused, unreachable) prints NETMENU
 ## and quits.
@@ -1032,6 +1032,8 @@ func _quick_net(args: PackedStringArray) -> void:
 				_bot_hold_for = a.trim_prefix("--hold-combat-for=").to_int()
 			elif a == "--spam":
 				_bot_spam = true
+			elif a == "--await-drop":
+				_bot_await_drop = true
 	for a in args:
 		if a.begins_with("--name="):
 			name_edit.text = a.trim_prefix("--name=")
@@ -1071,7 +1073,9 @@ func _quick_net(args: PackedStringArray) -> void:
 			GameState.game_event.connect(func(ev: Dictionary):
 				if ev["type"] == "spawned":
 					_bot_print_peer.call_deferred("joined", str(ev.get("actor", "")), 0))
-			multiplayer.peer_disconnected.connect(func(id: int): _bot_print_peer.call_deferred("left", "", id))
+			multiplayer.peer_disconnected.connect(func(id: int):
+				_bot_seen_drop = true
+				_bot_print_peer.call_deferred("left", "", id))
 	else:
 		_join(join)
 		if not Net.is_online():
@@ -1125,6 +1129,9 @@ var _bot_dropped := false
 var _bot_hold_for := 0   # `--hold-combat-for=N`: host stops acting in its first fight until N friends are in
 var _bot_held := false
 var _bot_spam := false   # `--spam`: friend also sends bursts of intents it must not get away with
+var _bot_steps_left := 0 # steps the bot still has this round (printed when a friend leaves)
+var _bot_await_drop := false  # `--await-drop` (host): wait out a friend's turn until a friend has left
+var _bot_seen_drop := false
 
 
 func _bot_count_delves(ev: Dictionary) -> void:
@@ -1134,9 +1141,24 @@ func _bot_count_delves(ev: Dictionary) -> void:
 
 func _bot_play(steps: int) -> void:
 	var keys := {Vector2i.UP: KEY_W, Vector2i.DOWN: KEY_S, Vector2i.LEFT: KEY_A, Vector2i.RIGHT: KEY_D}
-	for i in steps:
+	var waited_turn := ""
+	var i := 0
+	while i < steps:
+		_bot_steps_left = steps - i
 		if not in_game:
 			return
+		# `--await-drop` (host): until a friend has left, a friend's turn in a fight spends
+		# none of the bot's steps. The friend may be gone (a crash is noticed only after
+		# ENet's timeout, up to Net.PEER_TIMEOUT_MS) and key presses out of turn do nothing,
+		# so a fixed step budget could run out before the host notices. It waits for the
+		# turn to pass instead, once per turn and at most a few seconds past that timeout.
+		if _bot_await_drop and not _bot_seen_drop and Net.is_authority() and _bot_friend_holds_turn():
+			var turn := "%d/%s" % [GameState.round_num, GameState.current_actor()]
+			if turn != waited_turn:
+				waited_turn = turn
+				await _bot_wait_turn_passes(Net.PEER_TIMEOUT_MS + 5000)
+				continue
+		i += 1
 		if _bot_hold_for > 0 and not _bot_held and GameState.mode == "combat":
 			await _bot_hold_combat()
 		if _bot_drop != "" and _bot_my_turn():
@@ -1160,6 +1182,23 @@ func _bot_play(steps: int) -> void:
 		await get_tree().create_timer(0.03).timeout
 	if _bot_drop != "":
 		print("NETDROP none: no turn in a fight came up")
+
+
+## A fight is on and the hero whose turn it is belongs to another machine.
+func _bot_friend_holds_turn() -> bool:
+	var cur := GameState.current_actor()
+	return GameState.mode == "combat" and not GameState.game_over and GameState.players.has(cur) \
+		and int(GameState.players[cur]["owner"]) != Net.local_peer_id()
+
+
+## Waits until the turn that is up now passes (or the fight or the game ends), at most `ms`.
+func _bot_wait_turn_passes(ms: int) -> void:
+	var cur := GameState.current_actor()
+	var round_now := GameState.round_num
+	var until := Time.get_ticks_msec() + ms
+	while in_game and _bot_friend_holds_turn() and GameState.current_actor() == cur and GameState.round_num == round_now \
+			and Time.get_ticks_msec() < until:
+		await get_tree().create_timer(0.1).timeout
 
 
 ## It is one of our heroes' turn in a fight.
@@ -1219,8 +1258,8 @@ func _bot_print_peer(what: String, hero_id: String, peer: int) -> void:
 		for id in GameState.player_order:
 			if int(GameState.players[id]["owner"]) == peer:
 				left += 1
-		print("NETPEER left peer=%d heroes_left=%d mode=%s turn=%s turn_owner=%d round=%d party=%d view=%s" % [
-			peer, left, GameState.mode, cur if cur != "" else "-", turn_owner, GameState.round_num, GameState.player_order.size(), GameState.view_hash()])
+		print("NETPEER left peer=%d heroes_left=%d mode=%s turn=%s turn_owner=%d round=%d party=%d bot_steps_left=%d view=%s" % [
+			peer, left, GameState.mode, cur if cur != "" else "-", turn_owner, GameState.round_num, GameState.player_order.size(), _bot_steps_left, GameState.view_hash()])
 
 
 ## Waits until no state change for 2 s (every bot has stopped and the last snapshot
