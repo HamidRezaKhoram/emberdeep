@@ -51,7 +51,7 @@ static func _sample_args() -> Dictionary:
 		"arena": {}, "item": {"item": "a potion of healing"}, "door": {"door": 0, "feature": "lock"}, "stairs": {},
 		"rebuild": {"target": h1, "class": "wizard"}, "weapon": {"target": h1, "weapon": "maul"}, "set_level": {"target": h1, "level": 4}, "set_hp": {"target": h1, "hp": 3},
 		"set_xp": {"target": h1, "xp": 900}, "give": {"target": h1, "item": "a silver key"}, "take": {"target": h1, "index": 0},
-		"down": {"target": h1}, "kill": {"target": h1}, "revive": {"target": h1}, "god": {"on": true}, "free": {"on": true},
+		"down": {"target": h1}, "kill": {"target": h1}, "revive": {"target": h1}, "spells": {"target": h1}, "god": {"on": true}, "free": {"on": true},
 		"reveal": {"rooms": 2}, "teleport": {"room": 0}, "gm_event": {"kind": "player_action"}, "threat_next": {},
 		"reveal_secret": {}, "remember": {"kind": "npc", "name": "Old Wenna", "note": "keeps the stair lamp"},
 		"condition": {"target": h1, "id": "poisoned", "on": true},
@@ -202,6 +202,17 @@ static func _test_every_op(t: Node) -> void:
 	check.call("down", int(gs.players[r]["hp"]) == 0 and gs.is_dying(gs.players[r]), "down and dying")
 	_op("revive", {"target": r})
 	check.call("revive", int(gs.players[r]["hp"]) == int(gs.players[r]["max_hp"]) and not gs.players[r].get("dead", false), "back up at full HP")
+	var caster := ""
+	for id in gs.player_order:
+		if Spellcasting.is_caster(gs.players[id]):
+			caster = id
+			break
+	var ch: Dictionary = gs.players[caster]
+	ch["slots"][0] = 0
+	ch["long_rest_level"] = gs.dungeon_level
+	ch["can_prepare"] = false
+	_op("spells", {"target": caster})
+	check.call("spells", int(ch["slots"][0]) == Spellcasting.slots_max(ch)[0] and not ch.has("long_rest_level") and ch["can_prepare"], "slots full, a long rest and a new choice of spells free")
 	_op("kill", {"target": r})
 	check.call("kill", gs.players[r].get("dead", false) and int(gs.players[r]["hp"]) == 0, "dead")
 	_op("revive", {"target": r})

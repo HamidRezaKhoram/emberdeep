@@ -123,6 +123,14 @@ rest of the party (Use only for your own heroes). The arrow keys or D-pad move b
 buttons, Enter / A presses, Esc / B or I again closes. The numbers come from `CharSheet.model()`,
 which reads the hero and `Character` / `Rules`; a test checks them for every class.
 
+A caster's sheet also has a **Spells** card (0.8.0 T2): the spell attack bonus and save DC, the
+slots left per level, Concentration, and every cantrip and prepared spell with its level, range
+and what it does (`Spellcasting.describe()`). Under it, **Long rest** (the `long_rest` intent,
+once per level of the deep, the party at the landing or by the stairs down, out of a fight); a
+disabled button says why. Until T4's spell bar lands, **G** (a debug key, [DEBUG.md](DEBUG.md#keys))
+opens the aim with the acting hero's spells: G again picks the next spell, the move keys or Tab
+the target, F, Enter or Space casts (`{type: "cast", actor, spell, level, target | targets | point}`).
+
 ## Menus
 
 Every screen works with the keyboard or a controller alone: the arrow keys, D-pad or stick move

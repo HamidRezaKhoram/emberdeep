@@ -70,6 +70,7 @@ func _ready() -> void:
 	ResolveTests.run(self)   # the rules' resolution and its hook points (0.8.0 T0): tests/test_resolve.gd
 	ConditionTests.run(self)   # conditions, saving-throw proficiencies, damage types (0.8.0 T1): tests/test_conditions.gd
 	TraitTests.run(self)   # creature traits, Weapon Mastery, styles, orders, Turn Undead, Help, Shove (0.8.0 T3): tests/test_traits.gd
+	SpellTests.run(self)   # spells, slots, Concentration, long rests, Arcane Recovery (0.8.0 T2): tests/test_spells.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd
 	_test_hints()
@@ -2314,7 +2315,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 11, "save format 11 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10) and the creature traits seen (11)")
+	check(SaveGame.FORMAT == 12, "save format 12 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11) and spells (12)")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

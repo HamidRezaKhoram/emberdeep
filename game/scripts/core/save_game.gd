@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 11
+const FORMAT := 12
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -134,7 +134,10 @@ static func load_slot(slot: String) -> Dictionary:
 ##   seen creatures do: none in an older save) and the traits' and features' keys on heroes
 ##   and creatures (`vex`, `help_check`, `helped`, `sapped`, `slowed`, `surprised`,
 ##   `turned_by`, `grappling`, `stench_safe`; all optional, absent until used), and the
-##   heroes' `choice` may carry `style` and `order` (absent: the class's default)
+##   heroes' `choice` may carry `style` and `order` (absent: the class's default); 12 adds
+##   spells (0.8.0 T2: per Cleric and Wizard: cantrips, prepared, spellbook, slots,
+##   concentration, arcane_recovery, can_prepare; Spellcasting.upgrade_hero()): an older
+##   caster gets the spells its class picks and full slots for its level
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -234,6 +237,15 @@ static func _migrate(data: Dictionary) -> Dictionary:
 				if typeof(state) == TYPE_DICTIONARY and not state.has("traits_seen"):
 					state["traits_seen"] = {}
 				data["format"] = 11
+			11:
+				# Spells (0.8.0 T2): each Cleric and Wizard gets the spells its class picks and full slots.
+				GameData.ensure_loaded()
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY and typeof(state.get("players")) == TYPE_DICTIONARY:
+					for id in state["players"]:
+						if typeof(state["players"][id]) == TYPE_DICTIONARY:
+							Spellcasting.upgrade_hero(state["players"][id])   # a caster's spells, full slots
+				data["format"] = 12
 			_:
 				break
 	return data

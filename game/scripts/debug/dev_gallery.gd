@@ -112,6 +112,21 @@ static func event_samples() -> Array:
 	add.call("Features", "A Second Wind back (second_wind_back)", {"type": "second_wind_back", "actor": "@hero", "uses": 2})
 	add.call("Features", "XP shared (xp)", {"type": "xp", "actor": "@foe", "key": FOE_KEY, "xp": 50, "shares": {}})
 	add.call("Features", "A level up: the flourish (level_up)", {"type": "level_up", "actor": "@hero", "level": 2, "hp_gain": 7, "max_hp": 19, "hit_dice": 2, "proficiency": 2, "asi": {}, "features": ["Action Surge"], "later": [], "expertise": [], "xp": 300, "next": 900})
+	# spells (0.8.0 T2)
+	add.call("Spells", "Magic Missile: a spell cast (spell_cast)", {"type": "spell_cast", "actor": "@hero", "spell": "magic_missile", "name": "Magic Missile", "level": 1, "slot": 1, "slots": [1], "targets": ["@foe"], "from": "@h"})
+	add.call("Spells", "A dart strikes (spell_hit)", {"type": "spell_hit", "attacker": "@hero", "target": "@foe", "from": "@h", "to": "@f", "damage": 3, "with": "magic_missile", "damage_type": "force"},
+		[{"type": "spell_cast", "actor": "@hero", "spell": "magic_missile", "name": "Magic Missile", "level": 1, "slot": 1, "slots": [1], "targets": ["@foe"], "from": "@h"}])
+	add.call("Spells", "Bless takes hold (spell_effect)", {"type": "spell_effect", "actor": "@ally", "spell": "bless", "by": "@hero", "on": true})
+	add.call("Spells", "Concentration begins (concentration)", {"type": "concentration", "actor": "@hero", "spell": "bless", "on": true})
+	add.call("Spells", "A Concentration save, lost (concentration_save)", {"type": "concentration_save", "actor": "@hero", "spell": "bless", "dc": 10, "natural": 4, "modifier": 1, "total": 5, "success": false, "damage": 7},
+		[{"type": "attack", "attacker": "@foe", "attacker_key": FOE_KEY, "target": "@hero", "hit": true, "crit": false, "damage": 7, "natural": 16, "bonus": 4, "total": 20, "ac": 15}])
+	add.call("Spells", "Misty Step (teleported)", {"type": "teleported", "actor": "@hero", "from": "@h", "to": Vector2i(-3, 0), "with": "misty_step"})
+	add.call("Spells", "Spiritual Weapon moves (spirit_weapon)", {"type": "spirit_weapon", "actor": "@hero", "from": "@h", "to": "@f"})
+	add.call("Spells", "Thunderwave pushes (moved, pushed)", {"type": "moved", "actor": "@foe", "from": "@f", "to": Vector2i(3, 0), "pushed": true})
+	add.call("Spells", "Spells prepared (prepared)", {"type": "prepared", "actor": "@hero", "spells": ["bless", "cure_wounds"]})
+	add.call("Spells", "Arcane Recovery (arcane_recovery)", {"type": "arcane_recovery", "actor": "@hero", "levels": [1], "slots": [2]})
+	add.call("Spells", "A long rest (long_rest)", {"type": "long_rest", "actor": "@hero", "interrupted": false, "roll": 64})
+	add.call("Spells", "A long rest broken (long_rest)", {"type": "long_rest", "actor": "@hero", "interrupted": true, "roll": 7})
 	# life and death
 	add.call("Life and death", "A creature falls (monster_die)", {"type": "monster_die", "actor": "@foe", "key": FOE_KEY, "name": "Goblin", "pos": "@f"})
 	add.call("Life and death", "A hero drops (hero_down)", {"type": "hero_down", "actor": "@hero"})

@@ -12,6 +12,8 @@ extends UiScreen
 ## Next hero, Close, each Use), Enter / A presses, Esc / B or the sheet key again closes.
 
 signal use_requested(hero_id: String, item_index: int, target: String)
+## The Rest card's Long rest button (main.gd sends the long_rest intent).
+signal long_rest_requested(hero_id: String)
 signal closed
 
 const WIDTH := 980.0       # the panel at UI scale 1, at most (a margin all round)
@@ -162,8 +164,10 @@ func refresh() -> void:
 	_defence_card(m)
 	_attacks_card(m)
 	_features_card(m)
+	_spells_card(m)
 	_inventory_card(m)
 	_skills_card(m)
+	_rest_card(m)
 	_fit()
 	if focus_index >= 0:
 		var usable := use_buttons.filter(func(b): return not b.disabled)
@@ -221,6 +225,33 @@ func _features_card(m: Dictionary) -> void:
 	var box := _card("Features")
 	for f in m["features"]:
 		note(box, f, "Label").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+## A caster's spells (0.8.0): slots, Concentration, cantrips and prepared spells with their numbers.
+func _spells_card(m: Dictionary) -> void:
+	if m["spells"].is_empty():
+		return
+	var sp: Dictionary = m["spells"]
+	var box := _card("Spells")
+	_pair(box, "Spell slots", sp["slots"])
+	_pair(box, "Save DC, attack", "%d, %+d" % [sp["dc"], sp["attack"]])
+	if sp["concentration"] != "":
+		note(box, "Concentrating on %s" % sp["concentration"], "Label")
+	for e in sp["list"]:
+		note(box, e, "Note").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+## A long rest for the party (once per level of the deep, at the landing or the stairs down).
+func _rest_card(m: Dictionary) -> void:
+	var box := _card("Rest")
+	note(box, "A long rest brings back all HP, Hit Point Dice and spell slots: once per level of the deep, at the landing or by the stairs down; something may come out of the dark.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if m["mine"]:
+		var b := button(box, "Long rest", func(): long_rest_requested.emit(hero_id), "Small")
+		b.disabled = m["long_rest"] != ""
+		b.tooltip_text = m["long_rest"]
+		use_buttons.append(b)
+		if m["long_rest"] != "":
+			note(box, m["long_rest"]).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func _skills_card(m: Dictionary) -> void:
@@ -366,6 +397,14 @@ func model(h: Dictionary) -> Dictionary:
 		if int(entry["count"]) > 1:
 			entry["name"] += "  ×%d" % int(entry["count"])
 	out["inventory"] = inventory
+	out["spells"] = {}
+	if Spellcasting.is_caster(h):
+		var sum := Spellcasting.summary(h)
+		var list: Array = []
+		for id in Spellcasting.known(h):
+			list.append(Spellcasting.describe(h, id))
+		out["spells"] = {"slots": sum["slots"], "concentration": sum["concentration"], "dc": Spellcasting.save_dc(h), "attack": Spellcasting.attack_bonus(h), "list": list}
+	out["long_rest"] = Spellcasting.long_rest_problem(GameState) if GameState.dungeon != null else "No delve yet."
 	return out
 
 

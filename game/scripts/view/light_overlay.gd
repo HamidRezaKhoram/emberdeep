@@ -58,15 +58,19 @@ func mark_dirty() -> void:
 
 ## `d`: the map. `lights`: {hero id: Vector2 tile position (fractional while moving)} for
 ## every hero who can see. `area`: the camera's window in tiles. Cheap when nothing changed.
-func update(d: DungeonGenerator, lights: Dictionary, area: Rect2i, sight: int, delta: float) -> void:
+## `glow`: {hero id: torch radius in tiles} for a hero whose light is larger than a torch's
+## (the Light cantrip: 40 ft; Spellcasting.light_feet()); others carry a torch.
+func update(d: DungeonGenerator, lights: Dictionary, area: Rect2i, sight: int, delta: float, glow: Dictionary = {}) -> void:
 	_clock += delta
 	var eyes: Array = []
 	var points: Array = []
+	var radii: Array = []
 	for id in lights:
 		var at: Vector2 = lights[id]
 		points.append(at)
+		radii.append(float(glow.get(id, TORCH_RADIUS_TILES)))
 		eyes.append(Vector2i(at.round()))
-	_place_torches(points)
+	_place_torches(points, radii)
 	if d != _dungeon:
 		_dungeon = d
 		_dirty = true
@@ -95,7 +99,7 @@ func _repaint(d: DungeonGenerator, points: Array, sight: int) -> void:
 	_sprite.position = Vector2(_area.position * TILE)
 
 
-func _place_torches(points: Array) -> void:
+func _place_torches(points: Array, radii: Array = []) -> void:
 	while _torches.size() < points.size():
 		var l := PointLight2D.new()
 		l.texture = _torch_texture
@@ -110,6 +114,8 @@ func _place_torches(points: Array) -> void:
 		if not l.visible:
 			continue
 		l.position = Vector2(points[i]) * TILE + Vector2(TILE, TILE) / 2
+		var r := float(radii[i]) if i < radii.size() else TORCH_RADIUS_TILES
+		l.texture_scale = r * TILE * 2.0 / _torch_texture.width
 		var flicker := 0.0
 		if not reduce_motion:
 			# view-only wobble from the clock, never from the game's dice

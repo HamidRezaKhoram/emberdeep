@@ -70,7 +70,8 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 		"dungeon_levels": 1, "searches": 0, "secrets": 0, "traps_found": 0, "traps_hit": 0, "trap_damage": 0, "disarmed": 0,
 		"locks_picked": 0, "doors_forced": 0, "lock_fails": 0, "noise_fights": 0,
 		"traits": 0, "trait_kinds": {}, "masteries": 0, "mastery_kinds": {}, "helps": 0, "shoves": 0, "turn_undeads": 0, "preserve_lives": 0,
-		"escapes": 0, "surprised": 0, "hero_conditions": 0}
+		"escapes": 0, "surprised": 0, "hero_conditions": 0,
+		"spells": 0, "casters": classes.filter(func(c): return GameData.caster(str(c)) != null).size(), "long_rests": 0, "long_rests_broken": 0, "spell_kinds": {}}
 	_fight = {}
 	_last_hit_by = {}
 	_no_gather = {}
@@ -160,6 +161,9 @@ func _combat_intent(h: Dictionary) -> Dictionary:
 			return {"type": "use_item", "actor": id}
 		if int(h.get("second_wind", 0)) > 0 and hp < max_hp * second_wind_below:
 			return {"type": "second_wind", "actor": id}
+		var bonus_spell := SpellBot.bonus_cast(GameState, h)   # Healing Word, Spiritual Weapon (scripts/debug/spell_bot.gd)
+		if not bonus_spell.is_empty():
+			return bonus_spell
 	var trick := _trick_intent(h)   # 0.8.0 T3: Preserve Life, Turn Undead, escaping a grapple, Shove, Help
 	if not trick.is_empty():
 		return trick
@@ -168,6 +172,12 @@ func _combat_intent(h: Dictionary) -> Dictionary:
 		var t := GameState.divine_spark_target(h)
 		if t != "" and (GameState.is_dying(GameState.players[t]) or int(GameState.players[t]["hp"]) < int(GameState.players[t]["max_hp"]) * potion_below_combat):
 			return {"type": "divine_spark", "actor": id, "target": t}
+	if h["has_action"]:
+		_best_value = 0.0
+		var plain := _best_attack(h)
+		var spell := SpellBot.action_cast(GameState, h, _best_value if not plain.is_empty() else 0.0)
+		if not spell.is_empty():
+			return spell
 	if GameState.can_attack(h):
 		var best := _best_attack(h)
 		if not best.is_empty():
@@ -245,6 +255,7 @@ func _best_attack(h: Dictionary, any_action: bool = false) -> Dictionary:
 	var action_free: bool = h["has_action"] or any_action
 	var best := {}
 	var best_value := 0.0
+	_best_value = 0.0
 	for dir in DIRS:
 		var mid := GameState.monster_at(h["pos"] + dir)
 		if mid.is_empty() or not GameState.monsters[mid]["awake"]:
@@ -278,7 +289,11 @@ func _best_attack(h: Dictionary, any_action: bool = false) -> Dictionary:
 			if v > best_value:
 				best_value = v
 				best = {"type": "ranged", "actor": id, "target": mid}
+	_best_value = best_value
 	return best
+
+
+var _best_value := 0.0   # what the last _best_attack() was worth (SpellBot weighs a slot against it)
 
 
 ## Expected damage capped at the foe's HP, plus half a point per likely kill.
@@ -382,6 +397,11 @@ func _explore_sensible() -> Dictionary:
 		var h: Dictionary = GameState.players[id]
 		if GameState.potion_count(h) > 0 and int(h["hp"]) < int(h["max_hp"]) * potion_below_explore:
 			return {"type": "use_item", "actor": id}
+	# 3b. spells out of a fight (Mage Armor once a long rest)
+	for id in alive:
+		var cast := SpellBot.explore_cast(GameState, GameState.players[id])
+		if not cast.is_empty():
+			return cast
 	# 4. pick up what lies in the room a hero stands in (a potion may be among it)
 	var best := ""
 	var best_r: Array = [Vector2i.ZERO, 0]
@@ -485,6 +505,9 @@ func _stairs_intent(alive: Array) -> Dictionary:
 			if step != Vector2i.ZERO:
 				return {"type": "move", "dir": step, "actor": id}
 	if on != "":
+		var camp := SpellBot.long_rest_intent(GameState, alive)   # a long rest by the stairs first, when it helps
+		if not camp.is_empty():
+			return camp
 		return {"type": "descend", "actor": on, "confirm": true}   # all here, or the rest can't come: the host leads
 	for id in alive:   # someone steps on the stairs
 		if d.room_at(GameState.players[id]["pos"]) == rid:
@@ -717,12 +740,18 @@ func _on_event(ev: Dictionary) -> void:
 		"healed":
 			if str(ev.get("item_id", "")) == "hit_dice":
 				_stats["hit_dice"] = int(_stats["hit_dice"]) + int(ev.get("dice", 1))
-			elif str(ev.get("item_id", "")) == "second_wind":
+			elif str(ev.get("item_id", "")) == "second_wind" or ev.get("spell", false):
 				pass   # counted by its own event
 			else:
 				_stats["potions"] = int(_stats["potions"]) + 1
 		"short_rest":
 			_stats["rests"] = int(_stats["rests"]) + 1
+		"spell_cast":
+			if int(ev.get("slot", 0)) > 0:
+				_stats["spells"] = int(_stats["spells"]) + 1
+				_stats["spell_kinds"][str(ev["spell"])] = int(_stats["spell_kinds"].get(str(ev["spell"]), 0)) + 1
+		"long_rest":
+			_stats["long_rests_broken" if ev.get("interrupted", false) else "long_rests"] = int(_stats["long_rests_broken" if ev.get("interrupted", false) else "long_rests"]) + 1
 		"level_up":
 			_stats["level_ups"] = int(_stats["level_ups"]) + 1
 		"xp":
@@ -805,13 +834,16 @@ func _tally_choice(ev: Dictionary) -> void:
 	match str(ev["type"]):
 		"ranged_attack":
 			if GameState.players.has(str(ev["attacker"])):
+				if ev.get("spell", false) and GameData.spell(str(ev.get("with", ""))) != null and GameData.spell(str(ev["with"])).level > 0:
+					return   # a levelled spell: counted by spell_cast
 				var key := "cantrips" if ev.get("spell", false) else "shots"
 				_stats[key] = int(_stats[key]) + 1
 			else:
 				_stats["creature_shots"] = int(_stats["creature_shots"]) + 1
 		"save":
 			# a hero's saving-throw cantrip (or Divine Spark), not a creature's save against a trait or a shove
-			if GameData.spells.has(str(ev.get("with", ""))) or str(ev.get("with", "")) == "divine_spark":
+			var sp := GameData.spell(str(ev.get("with", "")))
+			if (sp != null and sp.level == 0 and not ev.get("repeat", false)) or str(ev.get("with", "")) == "divine_spark":
 				_stats["cantrips"] = int(_stats["cantrips"]) + 1
 		"second_wind":
 			_stats["second_winds"] = int(_stats["second_winds"]) + 1
@@ -914,6 +946,15 @@ static func table(games: Array, survive_rooms: int = 8) -> String:
 		choice.call("traits"), choice.call("masteries"), choice.call("helps"), choice.call("shoves"), choice.call("turn_undeads"), choice.call("preserve_lives"),
 		choice.call("escapes"), choice.call("surprised"), choice.call("hero_conditions")])
 	lines.append("Traits seen: " + _top(kinds) + "; masteries: " + _top(mkinds))
+	var casters := games.filter(func(g): return int(g.get("casters", 0)) > 0)
+	var per_caster: Array = casters.map(func(g): return float(g.get("spells", 0)) / float(g["casters"]))
+	var skinds := {}
+	for g in casters:
+		for k in g.get("spell_kinds", {}):
+			skinds[k] = int(skinds.get(k, 0)) + int(g["spell_kinds"][k])
+	lines.append("Spells: levelled spells per caster per game %s (median %s; %d of %d caster games at 3 or more), long rests per game %.2f (broken %.2f); most cast: %s" % [
+		"%.1f" % (per_caster.reduce(func(a, x): return a + x, 0.0) / maxf(1.0, per_caster.size())), _median(per_caster),
+		per_caster.filter(func(x): return x >= 3.0).size(), per_caster.size(), choice.call("long_rests"), choice.call("long_rests_broken"), _top(skinds)])
 	lines.append(levels_table(games, survive_rooms))
 	lines.append(fights_by_level(games))
 	var deeper := games.filter(func(g): return int(g.get("dungeon_levels", 1)) > 1).size()

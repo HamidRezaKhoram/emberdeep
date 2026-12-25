@@ -209,6 +209,7 @@ func _build_overlays(ui: CanvasLayer) -> void:
 	ui.add_child(sheet)
 	sheet.is_mine = func(id: String) -> bool: return GameState.players.has(id) and int(GameState.players[id]["owner"]) == Net.local_peer_id()
 	sheet.use_requested.connect(_on_sheet_use)
+	sheet.long_rest_requested.connect(func(id: String): Net.send_intent({"type": "long_rest", "actor": id}))
 	sheet.closed.connect(_refresh_mouse)
 	# the sheet took the stick's events while open: whether it is still pushed decides
 	# whether the next push opens it again (_just)
@@ -747,6 +748,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_note_action(action)
 	if event.is_action_pressed("fire"):
 		_start_aim()
+	elif event.is_action_pressed("debug_cast"):
+		_start_cast()   # the stopgap cast key (CastKeys) until the spell bar
 	elif event.is_action_pressed("sheet"):
 		_open_sheet(_acting_id())
 	elif event.is_action_pressed("class_action"):
@@ -859,6 +862,8 @@ func _aim_input(event: InputEvent) -> void:
 	var handled := true
 	if _just(event, "cancel") or _just(event, "pause"):
 		_end_aim()
+	elif _aim.has("spell") and _just(event, "debug_cast"):
+		_start_cast()
 	elif _just(event, "fire") or _just(event, "end_turn") or _just(event, "talk"):
 		_aim_fire()
 	elif _just(event, "switch_hero") or _just(event, "move_right") or _just(event, "move_down"):
@@ -885,7 +890,7 @@ func _just(event: InputEvent, action: String) -> bool:
 
 
 func _aim_step(by: int) -> void:
-	var targets: Array = _aim.get("targets", [])
+	var targets: Array = _aim.get("options", _aim.get("targets", []))
 	if targets.is_empty():
 		return
 	_aim["index"] = posmod(int(_aim["index"]) + by, targets.size())
@@ -893,6 +898,13 @@ func _aim_step(by: int) -> void:
 
 
 func _aim_fire() -> void:
+	if _aim.has("spell"):
+		var opts: Array = _aim.get("options", [])
+		var pick: Dictionary = opts[clampi(int(_aim["index"]), 0, opts.size() - 1)] if not opts.is_empty() else {}
+		_end_aim()
+		if not pick.is_empty():
+			Net.send_intent(pick)
+		return
 	var target := aim_target()
 	var actor := str(_aim.get("actor", ""))
 	_end_aim()
@@ -905,6 +917,20 @@ func _end_aim() -> void:
 	_aim = {}
 	map_view.targeting = {}
 	_on_state_changed()
+
+
+## The debug key G: the aim with the hero's next spell (CastKeys; the spell bar replaces it).
+func _start_cast() -> void:
+	var id := _acting_id()
+	if not GameState.players.has(id) or int(GameState.players[id]["hp"]) <= 0:
+		return
+	var spell := CastKeys.next_spell(GameState.players[id], str(_aim.get("spell", "")) if _aim.get("actor", "") == id else "")
+	if spell == "":
+		hud.show_banner("%s knows no spells." % GameState.players[id]["name"], false)
+		return
+	_new_repeater()
+	_aim = {"actor": id, "spell": spell, "options": [], "index": 0}
+	_update_aim()
 
 
 ## The creature being aimed at, or "".
@@ -933,6 +959,13 @@ func _update_aim() -> void:
 		map_view.targeting = {}
 		return
 	var hero: Dictionary = GameState.players[id]
+	if _aim.has("spell"):
+		var opts := Spellcasting.options(GameState, hero, str(_aim["spell"]))
+		_aim["options"] = opts
+		_aim["index"] = clampi(int(_aim.get("index", 0)), 0, maxi(0, opts.size() - 1))
+		map_view.targeting = CastKeys.overlay(hero, str(_aim["spell"]), opts, int(_aim["index"]))
+		hud.show_banner(CastKeys.banner(hero, str(_aim["spell"]), opts, int(_aim["index"])), GameState.mode == "combat")
+		return
 	var keep := aim_target()
 	var targets := GameState.ranged_targets(hero)
 	_aim["targets"] = targets

@@ -97,6 +97,15 @@ save starts with none seen, which is what it had. Its migration is its own step 
 `surprised`, and a hero's `stench_safe`. A save made before conditions stores none, so nothing
 is Prone or Grappled on load.
 
+Format 12 (spells, 0.8.0 T2) adds each Cleric's and Wizard's `cantrips`, `prepared`, `spellbook`
+(Wizard), `slots` (left per spell level), `concentration`, `arcane_recovery` and `can_prepare`
+(`Spellcasting.upgrade_hero()`, its own `11:` step in `_migrate()`): an older caster gets the
+spells its class picks for a hero whose player didn't choose ([DATA.md](DATA.md#spells)) and full
+slots for its level, its HP and everything else unchanged; heroes of other classes are untouched.
+Creatures and heroes gain `spell_effects`, and heroes `long_rest_level`, `slot_turn`,
+`auto_shield`, `revivable`, `death_round` and `spell_targets`, only once a spell or a long rest
+touches them, so an older save simply has none. An old replay reports `data_changed`: the bot's
+casters now cast.
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety

@@ -92,7 +92,17 @@ no relay or NAT punching of our own.
     the hero fields `vex`, `help_check` and `stench_safe`, the creature fields `helped`, `sapped`,
     `slowed`, `surprised`, `turned_by` and `grappling`; the snapshot's `traits_seen`; and the
     events `trait`, `mastery`, `help`, `shove`, `turn_undead`, `preserve_life`, `escape`,
-    `rider_save` and `surprised`. Protocol `emberdeep/6` added three things. Hand-picked heroes: the hello's
+    `rider_save` and `surprised`.
+    The same protocol added spells (0.8.0 T2): the intents `cast`
+    (`spell`, `level`, `target` / `targets` / `point`), `long_rest`, `prepare`,
+    `end_concentration`, `break_free` and `spell_options` (a question only: the host logs the
+    options and changes nothing); the hello's `hero` may carry `cantrips`, `spellbook` and `spells`
+    (clamped by `Spellcasting.clamp_choice()`: only spells of the class's list, at most as many as
+    its level allows); casters carry `cantrips`, `prepared`, `spellbook`, `slots`,
+    `concentration`, `arcane_recovery` and `can_prepare`, and any creature `spell_effects`; the events `spell_cast`, `spell_hit`, `spell_effect`, `concentration`,
+    `concentration_save`, `arcane_recovery`, `long_rest`, `teleported`, `prepared` and
+    `spirit_weapon`. A friend casts only for their own hero,
+    on its turn, like every intent. Protocol `emberdeep/6` added three things. Hand-picked heroes: the hello's
     `hero` carries the hand-picked parts and, on heroes built from one, `choice` (the clamped
     choice: its kit and Versatile feat are read from it in play). Hero levels: each hero's `xp`,
     `action_surge` and `channel_divinity` uses and its turn's `attacks_left` and `steady_aim`; the

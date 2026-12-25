@@ -281,6 +281,8 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 			Traits.intent(self, hero, intent)   # creature traits and class features (0.8.0 T3): scripts/core/traits.gd
 		"rest":
 			_intent_rest(hero)
+		"cast", "long_rest", "prepare", "end_concentration", "break_free", "spell_options":
+			Spellcasting.intent(self, hero, kind, intent)   # spells, long rests (scripts/core/spellcasting.gd)
 		"search":
 			_intent_search(hero)
 		"descend":
@@ -1013,7 +1015,8 @@ func rest_problem() -> String:
 				if not mid.is_empty() and _manhattan(hp, Vector2i(x, y)) <= near:
 					return "It isn't safe to rest with the %s so close." % monsters[mid]["name"]
 	for hid in living_players():
-		if _hit_dice_to_spend(players[hid]) > 0 or int(players[hid].get("second_wind", 0)) < Character.second_wind_max(players[hid]) or _feature_uses_spent(players[hid]):
+		if _hit_dice_to_spend(players[hid]) > 0 or int(players[hid].get("second_wind", 0)) < Character.second_wind_max(players[hid]) or _feature_uses_spent(players[hid]) \
+				or Spellcasting.short_rest_useful(players[hid]):
 			return ""
 	return "No one is hurt enough to spend a Hit Point Die (or none are left)."
 
@@ -1372,7 +1375,8 @@ func bonus_action_useful(hero: Dictionary) -> bool:
 		return false
 	var potion := potion_count(hero) > 0
 	var hurt := int(hero["hp"]) < int(hero["max_hp"])
-	return (hurt and (potion or int(hero.get("second_wind", 0)) > 0)) or (potion and dying_ally_next_to(hero["pos"]) != "")
+	return (hurt and (potion or int(hero.get("second_wind", 0)) > 0)) or (potion and dying_ally_next_to(hero["pos"]) != "") \
+		or Spellcasting.bonus_spell_useful(self, hero)
 
 
 ## Initiative: d20 + Dexterity modifier. Ties go to the higher Dexterity score,
@@ -1545,7 +1549,8 @@ func _monster_turn(m: Dictionary) -> void:
 	m["lost_turns"] = 0
 	var target: Dictionary = players[chase["target"]]
 	var path: Array = chase["path"]
-	var steps := Traits.creature_speed(self, m)   # Conditions.steps_for_turn (Speed 0, standing up) less Slow
+	# its Speed: Conditions.steps_for_turn (Speed 0, standing up) less Slow (Traits), less what spells take (Ray of Frost, Spirit Guardians)
+	var steps := Spellcasting.monster_steps(self, m, Traits.creature_speed(self, m))
 	var i := 0
 	while steps > 0 and _manhattan(m["pos"], target["pos"]) > 1 and i < path.size() - 1:
 		var next: Vector2i = path[i]
@@ -2831,6 +2836,8 @@ func _descend(hero: Dictionary) -> void:
 		h["has_bonus_action"] = true
 		h["has_reaction"] = true
 		h["disengaged"] = false
+		if h.has("revivable"):
+			h["revivable"] = false   # Revivify's minute is long past
 		_emit("spawned", {"actor": id, "pos": h["pos"]})
 	add_log("system", "%s leads the party down the stairs to level %d of the deep." % [hero["name"], dungeon_level + 1])
 	var facts := _room_facts(start)

@@ -1,13 +1,219 @@
 {
-  "_note": "Cantrips from the System Reference Document 5.2.1 (SRD 5.2.1) by Wizards of the Coast LLC, CC-BY-4.0 (attribution: docs/LEGAL.md), section Spells. Only what the engine plays: range in feet, and either a ranged spell attack (kind attack: d20 + spellcasting ability modifier + Proficiency Bonus against Armor Class) or a saving throw (kind save: the target rolls d20 + its ability modifier against the spell save DC, 8 + spellcasting ability modifier + Proficiency Bonus; SRD 5.2.1 Spells, Effects). damage is the level-1 damage; upgrade is the Cantrip Upgrade: from each character level listed, the damage dice become these (levels 11 and 17 are listed but not reached yet: the game stops at level 5). A class casts the cantrip named by its 'ranged' in heroes.json with its 'spellcasting' ability. A cantrip is cast without a spell slot, so it can be cast every turn. docs/DATA.md, Combat choices.",
+  "_note": "Spells from the System Reference Document 5.2.1 (SRD 5.2.1) by Wizards of the Coast LLC, CC-BY-4.0 (attribution: docs/LEGAL.md), section Spells (Gaining Spells, Casting Spells, Spell Descriptions) and the Cleric and Wizard class features. Numbers read from the SRD 5.2.1 conversion at rules.omnisgm.com (its source: github.com/OmnisGM-App/OmnisGM-Rules, src/dnd/srd-5.2/en/07_Spells.md, 03_Classes/03_Cleric.md and 12_Wizard.md) on 2026-12-25; each spell's _srd says what is played and what is left out. Keys (docs/DATA.md, Spells): level (0 = cantrip), classes (whose list it is on), casting (action, bonus, reaction, or minutes: out of a fight only), range in feet (0 = self; touch spells say touch and have 5), target (foe, ally, self, point, self_area, dying, dead, space), count and count_per_level (creatures, darts or rays; +1 per slot level above the spell's), area ({shape: sphere, cube, cone, line or emanation; size in feet; width for a line}), kind (attack: a spell attack, 'attack' ranged or melee: d20 + spellcasting modifier + Proficiency Bonus against AC; save: the target rolls against the spell save DC, 8 + spellcasting modifier + Proficiency Bonus, half damage on a success when half is true; auto: no roll (Magic Missile); heal; effect: neither damage nor healing), damage and damage_type (damage_mod: plus the spellcasting modifier), heal (heal_mod: plus the spellcasting modifier), upcast (what each slot level above the spell's adds: damage, heal), upgrade (a cantrip's dice from a character level: Cantrip Upgrade), concentration, duration in rounds (a round is 6 seconds: 1 minute = 10, 10 minutes = 100, 1 hour = 600, 8 hours = 4800; 0 = instantaneous) and effect (what the spell does besides damage and healing, with its numbers; played by scripts/core/spellcasting.gd). A cantrip is cast without a spell slot; a level 1+ spell expends a slot of its level or higher (Spell Slots; Using a Higher-Level Spell Slot); only one spell slot can be expended on a turn (One Spell with a Spell Slot per Turn). A class's default ranged option (heroes.json 'ranged') names one of these cantrips.",
+  "casters": {
+    "_note": "SRD 5.2.1 Cleric Features table and Wizard Features table, levels 1-5 (one entry per level): cantrips known 3, 3, 3, 4, 4; prepared spells 4, 5, 6, 7, 9; spell slots per spell level [level 1, level 2, level 3]: 2; 3; 4, 2; 4, 3; 4, 3, 2 (both classes alike). cantrip_picks and spell_picks are the order Emberdeep picks spells for a hero whose player doesn't choose (the SRD's recommendations first, then the curated list; docs/DATA.md, Spells). A Cleric prepares from the whole Cleric list; a Wizard from its spellbook, which starts with six level 1 spells and gains two of a level it has slots for at each Wizard level after 1 (Spellbook). Prepared spells may be changed after a Long Rest (Changing Your Prepared Spells; Emberdeep: also before the delve's first fight).",
+    "cleric": {
+      "cantrips": [3, 3, 3, 4, 4],
+      "prepared": [4, 5, 6, 7, 9],
+      "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2]],
+      "cantrip_picks": ["sacred_flame", "guidance", "light", "spare_the_dying"],
+      "spell_picks": ["bless", "cure_wounds", "guiding_bolt", "healing_word", "shield_of_faith", "inflict_wounds", "spiritual_weapon", "aid", "hold_person", "spirit_guardians", "mass_healing_word", "lesser_restoration", "prayer_of_healing", "revivify"],
+      "_srd": "SRD 5.2.1 Cleric, Spellcasting: Cantrips (three; Guidance, Sacred Flame and Thaumaturgy recommended: Thaumaturgy is not curated, Light takes its place; a fourth at level 4), Spell Slots (all back on a Long Rest), Prepared Spells of Level 1+ (four level 1 spells to start; Bless, Cure Wounds, Guiding Bolt and Shield of Faith recommended; the list grows with the Prepared Spells column, of levels you have slots for), Changing Your Prepared Spells (after a Long Rest), Spellcasting Ability: Wisdom"
+    },
+    "wizard": {
+      "cantrips": [3, 3, 3, 4, 4],
+      "prepared": [4, 5, 6, 7, 9],
+      "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2]],
+      "spellbook": 6,
+      "spellbook_per_level": 2,
+      "cantrip_picks": ["fire_bolt", "ray_of_frost", "light", "shocking_grasp"],
+      "spell_picks": ["magic_missile", "sleep", "shield", "mage_armor", "burning_hands", "thunderwave", "ray_of_sickness", "scorching_ray", "misty_step", "hold_person", "shatter", "web", "fireball", "lightning_bolt"],
+      "arcane_recovery": {"share": 0.5, "max_slot_level": 5},
+      "_srd": "SRD 5.2.1 Wizard, Spellcasting: Cantrips (three; Light, Mage Hand and Ray of Frost recommended: Mage Hand is not curated, Fire Bolt takes its place; a fourth at level 4), Spellbook (six level 1 Wizard spells to start; Detect Magic, Feather Fall, Mage Armor, Magic Missile, Sleep and Thunderwave recommended: the curated four of them first; two more of a level you have slots for at each Wizard level after 1), Prepared Spells of Level 1+ (four from the spellbook, growing with the Prepared Spells column), Spellcasting Ability: Intelligence. Arcane Recovery (level 1): when you finish a Short Rest, recover expended spell slots with a combined level of no more than half your Wizard level (round up), none of level 6 or higher; once per Long Rest (Emberdeep recovers for the player: the highest slots that fit first). Ritual Adept is left out (no Ritual spell is curated)."
+    }
+  },
   "spells": {
     "fire_bolt": {
-      "name": "Fire Bolt", "level": 0, "range": 120, "kind": "attack", "save": "", "damage": "1d10", "damage_type": "fire", "upgrade": {"5": "2d10", "11": "3d10", "17": "4d10"},
+      "name": "Fire Bolt", "level": 0, "school": "evocation", "classes": ["wizard"], "casting": "action", "range": 120, "target": "foe",
+      "kind": "attack", "attack": "ranged", "save": "", "damage": "1d10", "damage_type": "fire", "upgrade": {"5": "2d10", "11": "3d10", "17": "4d10"},
       "_srd": "SRD 5.2.1 Spells, Fire Bolt: Evocation cantrip (Sorcerer, Wizard), casting time Action, range 120 feet, V S, instantaneous; a ranged spell attack against a creature or object, 1d10 Fire damage on a hit; Cantrip Upgrade: +1d10 at levels 5 (2d10), 11 (3d10) and 17 (4d10). Not played: flammable objects catching fire."
     },
     "sacred_flame": {
-      "name": "Sacred Flame", "level": 0, "range": 60, "kind": "save", "save": "dex", "damage": "1d8", "damage_type": "radiant", "upgrade": {"5": "2d8", "11": "3d8", "17": "4d8"},
-      "_srd": "SRD 5.2.1 Spells, Sacred Flame: Evocation cantrip (Cleric), casting time Action, range 60 feet, V S, instantaneous; a creature you can see within range makes a Dexterity saving throw or takes 1d8 Radiant damage (none on a success); Cantrip Upgrade: +1d8 at levels 5 (2d8), 11 (3d8) and 17 (4d8); it gains no benefit from Half Cover or Three-Quarters Cover (Emberdeep has no cover)."
+      "name": "Sacred Flame", "level": 0, "school": "evocation", "classes": ["cleric"], "casting": "action", "range": 60, "target": "foe",
+      "kind": "save", "save": "dex", "damage": "1d8", "damage_type": "radiant", "upgrade": {"5": "2d8", "11": "3d8", "17": "4d8"},
+      "_srd": "SRD 5.2.1 Spells, Sacred Flame: Evocation cantrip (Cleric), casting time Action, range 60 feet, V S, instantaneous; a creature you can see within range makes a Dexterity saving throw or takes 1d8 Radiant damage (none on a success); Cantrip Upgrade: +1d8 at levels 5 (2d8), 11 (3d8) and 17 (4d8); it gains no benefit from Half Cover or Three-Quarters Cover."
+    },
+    "guidance": {
+      "name": "Guidance", "level": 0, "school": "divination", "classes": ["cleric"], "casting": "action", "range": 5, "touch": true, "target": "ally",
+      "kind": "effect", "concentration": true, "duration": 10,
+      "effect": {"kind": "d20_bonus", "dice": "1d4", "on": ["check"], "skill": true},
+      "_srd": "SRD 5.2.1 Spells, Guidance: Divination cantrip (Cleric, Druid), casting time Action, range Touch, V S, Concentration up to 1 minute; you touch a willing creature and choose a skill; until the spell ends, the creature adds 1d4 to any ability check using the chosen skill. Emberdeep: the skill is the cast's 'skill' (Perception if none is given)."
+    },
+    "spare_the_dying": {
+      "name": "Spare the Dying", "level": 0, "school": "necromancy", "classes": ["cleric"], "casting": "action", "range": 15, "target": "dying",
+      "kind": "effect", "upgrade_range": {"5": 30, "11": 60, "17": 120},
+      "effect": {"kind": "stabilize"},
+      "_srd": "SRD 5.2.1 Spells, Spare the Dying: Necromancy cantrip (Cleric, Druid), casting time Action, range 15 feet, V S, instantaneous; a creature within range that has 0 Hit Points and isn't dead becomes Stable; Cantrip Upgrade: the range doubles at levels 5 (30 feet), 11 (60 feet) and 17 (120 feet)."
+    },
+    "light": {
+      "name": "Light", "level": 0, "school": "evocation", "classes": ["cleric", "wizard"], "casting": "action", "range": 5, "touch": true, "target": "self",
+      "kind": "effect", "duration": 600,
+      "effect": {"kind": "light", "bright": 20, "dim": 20},
+      "_srd": "SRD 5.2.1 Spells, Light: Evocation cantrip (Bard, Cleric, Sorcerer, Wizard), casting time Action, range Touch, V M, 1 hour; one Large or smaller object that isn't worn or carried by someone else sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet; the spell ends if you cast it again. Emberdeep: the caster's own staff or holy symbol, so the light goes with them; it widens their light on screen (the light and obscurement rules are cut to after 1.0: DESIGN_NOTES 8.4)."
+    },
+    "ray_of_frost": {
+      "name": "Ray of Frost", "level": 0, "school": "evocation", "classes": ["wizard"], "casting": "action", "range": 60, "target": "foe",
+      "kind": "attack", "attack": "ranged", "damage": "1d8", "damage_type": "cold", "upgrade": {"5": "2d8", "11": "3d8", "17": "4d8"},
+      "effect": {"kind": "slow", "feet": 10, "until": "caster_turn_start"},
+      "_srd": "SRD 5.2.1 Spells, Ray of Frost: Evocation cantrip (Sorcerer, Wizard), casting time Action, range 60 feet, V S, instantaneous; a ranged spell attack; on a hit 1d8 Cold damage and the target's Speed is reduced by 10 feet until the start of your next turn; Cantrip Upgrade: +1d8 at levels 5 (2d8), 11 (3d8) and 17 (4d8)."
+    },
+    "shocking_grasp": {
+      "name": "Shocking Grasp", "level": 0, "school": "evocation", "classes": ["wizard"], "casting": "action", "range": 5, "touch": true, "target": "foe",
+      "kind": "attack", "attack": "melee", "damage": "1d8", "damage_type": "lightning", "upgrade": {"5": "2d8", "11": "3d8", "17": "4d8"},
+      "effect": {"kind": "no_reactions", "until": "own_turn_start"},
+      "_srd": "SRD 5.2.1 Spells, Shocking Grasp: Evocation cantrip (Sorcerer, Wizard), casting time Action, range Touch, V S, instantaneous; a melee spell attack; on a hit 1d8 Lightning damage and the target can't make Opportunity Attacks until the start of its next turn; Cantrip Upgrade: +1d8 at levels 5 (2d8), 11 (3d8) and 17 (4d8). Emberdeep: its Reaction is spent (creatures here use Reactions only for Opportunity Attacks)."
+    },
+    "bless": {
+      "name": "Bless", "level": 1, "school": "enchantment", "classes": ["cleric"], "casting": "action", "range": 30, "target": "ally", "count": 3, "count_per_level": 1,
+      "kind": "effect", "concentration": true, "duration": 10,
+      "effect": {"kind": "d20_bonus", "dice": "1d4", "on": ["attack", "save"]},
+      "_srd": "SRD 5.2.1 Spells, Bless: level 1 Enchantment (Cleric, Paladin), casting time Action, range 30 feet, V S M (a Holy Symbol worth 5+ GP), Concentration up to 1 minute; up to three creatures within range add 1d4 to their attack rolls and saving throws until the spell ends; Using a Higher-Level Spell Slot: one additional creature per slot level above 1."
+    },
+    "cure_wounds": {
+      "name": "Cure Wounds", "level": 1, "school": "abjuration", "classes": ["cleric"], "casting": "action", "range": 5, "touch": true, "target": "ally",
+      "kind": "heal", "heal": "2d8", "heal_mod": true, "upcast": {"heal": "2d8"},
+      "_srd": "SRD 5.2.1 Spells, Cure Wounds: level 1 Abjuration (Bard, Cleric, Druid, Paladin, Ranger), casting time Action, range Touch, V S, instantaneous; a creature you touch regains 2d8 + your spellcasting ability modifier Hit Points; Using a Higher-Level Spell Slot: +2d8 per slot level above 1."
+    },
+    "guiding_bolt": {
+      "name": "Guiding Bolt", "level": 1, "school": "evocation", "classes": ["cleric"], "casting": "action", "range": 120, "target": "foe",
+      "kind": "attack", "attack": "ranged", "damage": "4d6", "damage_type": "radiant", "upcast": {"damage": "1d6"}, "duration": 1,
+      "effect": {"kind": "advantage_against", "until": "caster_turn_end"},
+      "_srd": "SRD 5.2.1 Spells, Guiding Bolt: level 1 Evocation (Cleric), casting time Action, range 120 feet, V S, duration 1 round; a ranged spell attack; on a hit 4d6 Radiant damage, and the next attack roll made against the target before the end of your next turn has Advantage; Using a Higher-Level Spell Slot: +1d6 per slot level above 1."
+    },
+    "healing_word": {
+      "name": "Healing Word", "level": 1, "school": "abjuration", "classes": ["cleric"], "casting": "bonus", "range": 60, "target": "ally",
+      "kind": "heal", "heal": "2d4", "heal_mod": true, "upcast": {"heal": "2d4"},
+      "_srd": "SRD 5.2.1 Spells, Healing Word: level 1 Abjuration (Bard, Cleric, Druid), casting time Bonus Action, range 60 feet, V, instantaneous; a creature you can see within range regains 2d4 + your spellcasting ability modifier Hit Points; Using a Higher-Level Spell Slot: +2d4 per slot level above 1."
+    },
+    "shield_of_faith": {
+      "name": "Shield of Faith", "level": 1, "school": "abjuration", "classes": ["cleric"], "casting": "bonus", "range": 60, "target": "ally",
+      "kind": "effect", "concentration": true, "duration": 100,
+      "effect": {"kind": "ac_bonus", "amount": 2},
+      "_srd": "SRD 5.2.1 Spells, Shield of Faith: level 1 Abjuration (Cleric, Paladin), casting time Bonus Action, range 60 feet, V S M (a prayer scroll), Concentration up to 10 minutes; a creature of your choice within range has a +2 bonus to AC for the duration."
+    },
+    "inflict_wounds": {
+      "name": "Inflict Wounds", "level": 1, "school": "necromancy", "classes": ["cleric"], "casting": "action", "range": 5, "touch": true, "target": "foe",
+      "kind": "save", "save": "con", "half": true, "damage": "2d10", "damage_type": "necrotic", "upcast": {"damage": "1d10"},
+      "_srd": "SRD 5.2.1 Spells, Inflict Wounds: level 1 Necromancy (Cleric), casting time Action, range Touch, V S, instantaneous; a creature you touch makes a Constitution saving throw, 2d10 Necrotic damage on a failure, half on a success; Using a Higher-Level Spell Slot: +1d10 per slot level above 1."
+    },
+    "aid": {
+      "name": "Aid", "level": 2, "school": "abjuration", "classes": ["cleric"], "casting": "action", "range": 30, "target": "ally", "count": 3,
+      "kind": "effect", "duration": 4800,
+      "effect": {"kind": "hp_bonus", "amount": 5, "per_level": 5},
+      "_srd": "SRD 5.2.1 Spells, Aid: level 2 Abjuration (Bard, Cleric, Druid, Paladin, Ranger), casting time Action, range 30 feet, V S M (a strip of white cloth), 8 hours; up to three creatures within range: each one's Hit Point maximum and current Hit Points increase by 5 for the duration; Using a Higher-Level Spell Slot: +5 per slot level above 2. Cast again on the same creature it doesn't combine (Combining Spell Effects): the higher bonus stays."
+    },
+    "hold_person": {
+      "name": "Hold Person", "level": 2, "school": "enchantment", "classes": ["cleric", "wizard"], "casting": "action", "range": 60, "target": "foe", "count": 1, "count_per_level": 1,
+      "kind": "save", "save": "wis", "concentration": true, "duration": 10, "creature_type": "humanoid",
+      "effect": {"kind": "condition", "condition": "paralyzed", "repeat": "turn_end"},
+      "_srd": "SRD 5.2.1 Spells, Hold Person: level 2 Enchantment (Bard, Cleric, Druid, Sorcerer, Warlock, Wizard), casting time Action, range 60 feet, V S M (a straight piece of iron), Concentration up to 1 minute; a Humanoid you can see within range makes a Wisdom saving throw or has the Paralyzed condition for the duration; at the end of each of its turns it repeats the save, ending the spell on itself on a success; Using a Higher-Level Spell Slot: one additional Humanoid per slot level above 2. Emberdeep: a creature with no type in its data counts as a Humanoid until creature types land (0.8.0 T3)."
+    },
+    "lesser_restoration": {
+      "name": "Lesser Restoration", "level": 2, "school": "abjuration", "classes": ["cleric"], "casting": "bonus", "range": 5, "touch": true, "target": "ally",
+      "kind": "effect",
+      "effect": {"kind": "end_condition", "conditions": ["paralyzed", "poisoned", "blinded", "deafened"]},
+      "_srd": "SRD 5.2.1 Spells, Lesser Restoration: level 2 Abjuration (Bard, Cleric, Druid, Paladin, Ranger), casting time Bonus Action, range Touch, V S, instantaneous; you touch a creature and end one condition on it: Blinded, Deafened, Paralyzed or Poisoned. Emberdeep ends the first it has in the order listed here (the most dangerous first)."
+    },
+    "prayer_of_healing": {
+      "name": "Prayer of Healing", "level": 2, "school": "abjuration", "classes": ["cleric"], "casting": "minutes", "range": 30, "target": "ally", "count": 5,
+      "kind": "heal", "heal": "2d8", "heal_mod": false, "upcast": {"heal": "1d8"},
+      "effect": {"kind": "once_per_long_rest"},
+      "_srd": "SRD 5.2.1 Spells, Prayer of Healing: level 2 Abjuration (Cleric, Paladin), casting time 10 minutes, range 30 feet, V, instantaneous; up to five creatures who stay within range for the whole casting gain the benefits of a Short Rest and regain 2d8 Hit Points; a creature can't be affected again until it finishes a Long Rest; Using a Higher-Level Spell Slot: +1d8 per slot level above 2. Emberdeep: cast out of a fight only (10 minutes); the Short Rest's benefits are left out (the party's own short rest gives them)."
+    },
+    "spiritual_weapon": {
+      "name": "Spiritual Weapon", "level": 2, "school": "evocation", "classes": ["cleric"], "casting": "bonus", "range": 60, "target": "foe",
+      "kind": "attack", "attack": "melee", "damage": "1d8", "damage_mod": true, "damage_type": "force", "upcast": {"damage": "1d8"}, "concentration": true, "duration": 10,
+      "effect": {"kind": "spiritual_weapon", "move": 20},
+      "_srd": "SRD 5.2.1 Spells, Spiritual Weapon: level 2 Evocation (Cleric), casting time Bonus Action, range 60 feet, V S, Concentration up to 1 minute; a spectral force appears in a space within range, and you make one melee spell attack against a creature within 5 feet of it: Force damage 1d8 + your spellcasting ability modifier on a hit; as a Bonus Action on your later turns you can move the force up to 20 feet and repeat the attack against a creature within 5 feet of it; Using a Higher-Level Spell Slot: +1d8 per slot level above 2. Emberdeep: the force appears beside the creature you aim at (within 60 feet and sight); on a later turn, casting it again (no slot, a Bonus Action) moves it up to 20 feet to a creature and attacks."
+    },
+    "spirit_guardians": {
+      "name": "Spirit Guardians", "level": 3, "school": "conjuration", "classes": ["cleric"], "casting": "action", "range": 0, "target": "self", "area": {"shape": "emanation", "size": 15},
+      "kind": "save", "save": "wis", "half": true, "damage": "3d8", "damage_type": "radiant", "upcast": {"damage": "1d8"}, "concentration": true, "duration": 100, "foes_only": true,
+      "effect": {"kind": "spirit_guardians", "speed": 0.5},
+      "_srd": "SRD 5.2.1 Spells, Spirit Guardians: level 3 Conjuration (Cleric), casting time Action, range Self, V S M (a prayer scroll), Concentration up to 10 minutes; spirits fill a 15-foot Emanation; creatures you designate are unaffected (Emberdeep: the heroes); any other creature's Speed is halved in it, and whenever the Emanation enters a creature's space and whenever a creature enters it or ends its turn there, the creature makes a Wisdom saving throw: 3d8 Radiant damage on a failure (good or neutral casters; Emberdeep's are), half on a success, once per turn; Using a Higher-Level Spell Slot: +1d8 per slot level above 3. Emberdeep plays the cast (the Emanation enters their spaces), the end of a creature's turn in it (a creature that walked in saves then), and half Speed for a creature that starts its turn in it; the Emanation entering a space as the caster walks is left out."
+    },
+    "mass_healing_word": {
+      "name": "Mass Healing Word", "level": 3, "school": "abjuration", "classes": ["cleric"], "casting": "bonus", "range": 60, "target": "ally", "count": 6,
+      "kind": "heal", "heal": "2d4", "heal_mod": true, "upcast": {"heal": "1d4"},
+      "_srd": "SRD 5.2.1 Spells, Mass Healing Word: level 3 Abjuration (Bard, Cleric), casting time Bonus Action, range 60 feet, V, instantaneous; up to six creatures you can see within range regain 2d4 + your spellcasting ability modifier Hit Points; Using a Higher-Level Spell Slot: +1d4 per slot level above 3."
+    },
+    "revivify": {
+      "name": "Revivify", "level": 3, "school": "necromancy", "classes": ["cleric"], "casting": "action", "range": 5, "touch": true, "target": "dead",
+      "kind": "effect",
+      "effect": {"kind": "revive", "hp": 1, "within": 10},
+      "_srd": "SRD 5.2.1 Spells, Revivify: level 3 Necromancy (Cleric, Druid, Paladin, Ranger), casting time Action, range Touch, V S M (a diamond worth 300+ GP, which the spell consumes), instantaneous; a creature that died within the last minute revives with 1 Hit Point. Emberdeep: within 10 rounds of the death in a fight, or after that fight until the party fights again, rests or takes the stairs; the diamond isn't asked for until gold arrives (0.9.0)."
+    },
+    "magic_missile": {
+      "name": "Magic Missile", "level": 1, "school": "evocation", "classes": ["wizard"], "casting": "action", "range": 120, "target": "foe", "count": 3, "count_per_level": 1,
+      "kind": "auto", "damage": "1d4+1", "damage_type": "force",
+      "_srd": "SRD 5.2.1 Spells, Magic Missile: level 1 Evocation (Sorcerer, Wizard), casting time Action, range 120 feet, V S, instantaneous; three darts, each striking a creature of your choice you can see within range for 1d4 + 1 Force damage, all at once, at one creature or several; Using a Higher-Level Spell Slot: one more dart per slot level above 1. Each dart's damage is rolled on its own."
+    },
+    "shield": {
+      "name": "Shield", "level": 1, "school": "abjuration", "classes": ["wizard"], "casting": "reaction", "range": 0, "target": "self",
+      "kind": "effect", "duration": 1,
+      "effect": {"kind": "ac_bonus", "amount": 5, "until": "own_turn_start"},
+      "_srd": "SRD 5.2.1 Spells, Shield: level 1 Abjuration (Sorcerer, Wizard), casting time Reaction, which you take when you are hit by an attack roll or targeted by Magic Missile; range Self, V S, 1 round; until the start of your next turn you have +5 AC, including against the triggering attack, and you take no damage from Magic Missile (no creature here casts it). Emberdeep casts it for you (as with Uncanny Dodge, so online play never waits on a prompt) when an attack roll would hit you and +5 AC turns it into a miss, while your Reaction and a slot are free; a hero can turn this off (intent spell_options)."
+    },
+    "sleep": {
+      "name": "Sleep", "level": 1, "school": "enchantment", "classes": ["wizard"], "casting": "action", "range": 60, "target": "point", "area": {"shape": "sphere", "size": 5},
+      "kind": "save", "save": "wis", "concentration": true, "duration": 10, "foes_only": true,
+      "effect": {"kind": "sleep", "first": "incapacitated", "then": "unconscious", "immune_condition": "exhaustion"},
+      "_srd": "SRD 5.2.1 Spells, Sleep: level 1 Enchantment (Bard, Sorcerer, Wizard), casting time Action, range 60 feet, V S M (a pinch of sand or rose petals), Concentration up to 1 minute; each creature of your choice (Emberdeep: the foes) in a 5-foot-radius Sphere centered on a point within range makes a Wisdom saving throw or has the Incapacitated condition until the end of its next turn, when it repeats the save: on a second failure it has the Unconscious condition for the duration; the spell ends on a target that takes damage or that someone within 5 feet shakes awake with an action (Emberdeep: creatures don't wake each other); creatures that don't sleep, such as elves, or with Immunity to the Exhaustion condition succeed automatically."
+    },
+    "burning_hands": {
+      "name": "Burning Hands", "level": 1, "school": "evocation", "classes": ["wizard"], "casting": "action", "range": 0, "target": "self_area", "area": {"shape": "cone", "size": 15},
+      "kind": "save", "save": "dex", "half": true, "damage": "3d6", "damage_type": "fire", "upcast": {"damage": "1d6"},
+      "_srd": "SRD 5.2.1 Spells, Burning Hands: level 1 Evocation (Sorcerer, Wizard), casting time Action, range Self, V S, instantaneous; each creature in a 15-foot Cone (allies too) makes a Dexterity saving throw, 3d6 Fire damage on a failure, half on a success; Using a Higher-Level Spell Slot: +1d6 per slot level above 1. Not played: flammable objects."
+    },
+    "thunderwave": {
+      "name": "Thunderwave", "level": 1, "school": "evocation", "classes": ["wizard"], "casting": "action", "range": 0, "target": "self_area", "area": {"shape": "cube", "size": 15},
+      "kind": "save", "save": "con", "half": true, "damage": "2d8", "damage_type": "thunder", "upcast": {"damage": "1d8"},
+      "effect": {"kind": "push", "feet": 10},
+      "_srd": "SRD 5.2.1 Spells, Thunderwave: level 1 Evocation (Bard, Druid, Sorcerer, Wizard), casting time Action, range Self, V S, instantaneous; each creature in a 15-foot Cube originating from you (allies too) makes a Constitution saving throw: on a failure 2d8 Thunder damage and pushed 10 feet away from you, on a success half the damage only; a thunderous boom audible within 300 feet; Using a Higher-Level Spell Slot: +1d8 per slot level above 1. Emberdeep: a push stops at a wall or another creature; objects and the boom are left out."
+    },
+    "mage_armor": {
+      "name": "Mage Armor", "level": 1, "school": "abjuration", "classes": ["wizard"], "casting": "action", "range": 5, "touch": true, "target": "ally", "unarmored": true,
+      "kind": "effect", "duration": 4800,
+      "effect": {"kind": "base_ac", "base": 13},
+      "_srd": "SRD 5.2.1 Spells, Mage Armor: level 1 Abjuration (Sorcerer, Wizard), casting time Action, range Touch, V S M (a piece of cured leather), 8 hours; a willing creature who isn't wearing armor has a base AC of 13 + its Dexterity modifier until the spell ends (it ends early if the target dons armor: no one changes armor in Emberdeep)."
+    },
+    "ray_of_sickness": {
+      "name": "Ray of Sickness", "level": 1, "school": "necromancy", "classes": ["wizard"], "casting": "action", "range": 60, "target": "foe",
+      "kind": "attack", "attack": "ranged", "damage": "2d8", "damage_type": "poison", "upcast": {"damage": "1d8"},
+      "effect": {"kind": "condition", "condition": "poisoned", "until": "caster_turn_end"},
+      "_srd": "SRD 5.2.1 Spells, Ray of Sickness: level 1 Necromancy (Sorcerer, Wizard), casting time Action, range 60 feet, V S, instantaneous; a ranged spell attack; on a hit 2d8 Poison damage and the Poisoned condition until the end of your next turn; Using a Higher-Level Spell Slot: +1d8 per slot level above 1."
+    },
+    "misty_step": {
+      "name": "Misty Step", "level": 2, "school": "conjuration", "classes": ["wizard"], "casting": "bonus", "range": 30, "target": "space",
+      "kind": "effect",
+      "effect": {"kind": "teleport"},
+      "_srd": "SRD 5.2.1 Spells, Misty Step: level 2 Conjuration (Sorcerer, Warlock, Wizard), casting time Bonus Action, range Self, V, instantaneous; you teleport up to 30 feet to an unoccupied space you can see (Rules Glossary, Teleportation: no Opportunity Attacks, no movement spent)."
+    },
+    "scorching_ray": {
+      "name": "Scorching Ray", "level": 2, "school": "evocation", "classes": ["wizard"], "casting": "action", "range": 120, "target": "foe", "count": 3, "count_per_level": 1,
+      "kind": "attack", "attack": "ranged", "damage": "2d6", "damage_type": "fire",
+      "_srd": "SRD 5.2.1 Spells, Scorching Ray: level 2 Evocation (Sorcerer, Wizard), casting time Action, range 120 feet, V S, instantaneous; three rays at one target or several within range, a ranged spell attack for each, 2d6 Fire damage on a hit; Using a Higher-Level Spell Slot: one additional ray per slot level above 2."
+    },
+    "web": {
+      "name": "Web", "level": 2, "school": "conjuration", "classes": ["wizard"], "casting": "action", "range": 60, "target": "point", "area": {"shape": "cube", "size": 20},
+      "kind": "save", "save": "dex", "concentration": true, "duration": 600,
+      "effect": {"kind": "web", "condition": "restrained", "escape": "str", "escape_skill": "athletics"},
+      "_srd": "SRD 5.2.1 Spells, Web: level 2 Conjuration (Sorcerer, Wizard), casting time Action, range 60 feet, V S M (a bit of spiderweb), Concentration up to 1 hour; webs fill a 20-foot Cube at a point within range; the first time a creature enters the webs on a turn or starts its turn there it makes a Dexterity saving throw or has the Restrained condition while in the webs or until it breaks free; a creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save DC, and on a success it is no longer Restrained. Emberdeep plays the cast (each creature in the Cube saves, allies too), the save at the start of a turn there, and breaking free (a creature tries with its action when no hero is in its reach; a hero sends break_free); left out: Difficult Terrain, Lightly Obscured, burning webs, a walk into the webs mid-turn, unanchored webs collapsing (the dungeon's walls anchor them)."
+    },
+    "shatter": {
+      "name": "Shatter", "level": 2, "school": "evocation", "classes": ["wizard"], "casting": "action", "range": 60, "target": "point", "area": {"shape": "sphere", "size": 10},
+      "kind": "save", "save": "con", "half": true, "damage": "3d8", "damage_type": "thunder", "upcast": {"damage": "1d8"}, "disadvantage_types": ["construct"],
+      "_srd": "SRD 5.2.1 Spells, Shatter: level 2 Evocation (Bard, Sorcerer, Wizard), casting time Action, range 60 feet, V S M (a chip of mica), instantaneous; each creature in a 10-foot-radius Sphere centered on a point within range (allies too) makes a Constitution saving throw, 3d8 Thunder damage on a failure, half on a success; a Construct has Disadvantage on the save; Using a Higher-Level Spell Slot: +1d8 per slot level above 2. Not played: objects taking the damage."
+    },
+    "fireball": {
+      "name": "Fireball", "level": 3, "school": "evocation", "classes": ["wizard"], "casting": "action", "range": 150, "target": "point", "area": {"shape": "sphere", "size": 20},
+      "kind": "save", "save": "dex", "half": true, "damage": "8d6", "damage_type": "fire", "upcast": {"damage": "1d6"},
+      "_srd": "SRD 5.2.1 Spells, Fireball: level 3 Evocation (Sorcerer, Wizard), casting time Action, range 150 feet, V S M (a ball of bat guano and sulfur), instantaneous; each creature in a 20-foot-radius Sphere centered on a point within range (allies too) makes a Dexterity saving throw, 8d6 Fire damage on a failure, half on a success; Using a Higher-Level Spell Slot: +1d6 per slot level above 3. Not played: flammable objects."
+    },
+    "lightning_bolt": {
+      "name": "Lightning Bolt", "level": 3, "school": "evocation", "classes": ["wizard"], "casting": "action", "range": 0, "target": "self_area", "area": {"shape": "line", "size": 100, "width": 5},
+      "kind": "save", "save": "dex", "half": true, "damage": "8d6", "damage_type": "lightning", "upcast": {"damage": "1d6"},
+      "_srd": "SRD 5.2.1 Spells, Lightning Bolt: level 3 Evocation (Sorcerer, Wizard), casting time Action, range Self, V S M (a bit of fur and a crystal rod), instantaneous; a 100-foot-long, 5-foot-wide Line from you in a direction you choose; each creature in it (allies too) makes a Dexterity saving throw, 8d6 Lightning damage on a failure, half on a success; Using a Higher-Level Spell Slot: +1d6 per slot level above 3."
     }
   }
 }

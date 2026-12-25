@@ -513,6 +513,7 @@ func _build_heroes(p: VBoxContainer) -> void:
 	_btn(r, "Down", func(): send("down", {"target": _selected_hero()}))
 	_btn(r, "Kill", func(): send("kill", {"target": _selected_hero()}))
 	_btn(r, "Revive", func(): send("revive", {"target": _selected_hero()}))
+	_btn(r, "Refill spells", func(): send("spells", {"target": _selected_hero()}))
 	_section(p, "Conditions (on or off)")
 	r = _row(p)
 	var cond_pick := _pick(r, GameData.conditions.values().map(func(c): return c.name))

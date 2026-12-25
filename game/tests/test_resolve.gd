@@ -29,7 +29,8 @@ static func run(t: Node) -> void:
 	t.check(Hooks.listing().is_empty(), "hooks: clear leaves no provider")
 	Hooks.reset()
 	t.check(Hooks.listing() == _modules_only(), "hooks: reset leaves only the rules modules' own providers")
-	t.check(Hooks.listing().get("d20", []).has("traits"), "hooks: reset installs the rules modules' own providers again (0.8.0: Traits)")
+	t.check(Hooks.listing().get("d20", []).has("traits") and Hooks.listing().get("d20", []).has("spells"),
+		"hooks: reset installs the rules modules' own providers again (0.8.0: Traits, Spellcasting)")
 
 
 ## What Hooks.install() adds by itself (the rules modules: Conditions in 0.8.0 T1), for tests
@@ -68,6 +69,7 @@ static func _test_registry(t: Node) -> void:
 	var base := _modules_only()
 	t.check(base.get("d20", []).has("conditions") and base.get("turn_start", []).has("conditions") and base.get("turn_end", []).has("conditions")
 		and base.get("combat_end", []).has("conditions"), "hooks: the conditions module is installed by Hooks.install() (%s)" % str(base))
+	t.check(base.get("d20", []).has("spells"), "hooks: the rules modules install their providers (spells: 0.8.0 T2)")
 	var seen: Array = []
 	Hooks.add("turn_end", "b", func(_gs, _c): seen.append("b"), 10)
 	Hooks.add("turn_end", "a", func(_gs, _c): seen.append("a"), 10)
@@ -82,8 +84,9 @@ static func _test_registry(t: Node) -> void:
 	var mine: Array = Hooks.listing()["turn_end"].filter(func(id): return id in ["a", "b", "z"])
 	Hooks.remove("turn_end", "a")
 	Hooks.remove("turn_end", "b")
-	t.check(mine == ["a", "b"] and Hooks.any("turn_end") == base.has("turn_end") and not Hooks.any("short_rest"), "hooks: remove, listing, any")
-	for point in ["d20", "damage_in", "damaged", "attack_hit", "attack_after", "healing", "turn_start", "turn_end", "combat_end", "short_rest"]:
+	t.check(mine == ["a", "b"] and Hooks.any("turn_end") == base.has("turn_end") and Hooks.any("short_rest") == base.has("short_rest"), "hooks: remove, listing, any")
+	for point in ["d20", "damage_in", "damaged", "attack_hit", "attack_after", "healing", "turn_start", "turn_end", "combat_end", "short_rest",
+			"attack_rolled", "long_rest", "check_after"]:
 		t.check(Hooks.POINTS.has(point), "hooks: point %s is documented" % point)
 	Hooks.clear()
 

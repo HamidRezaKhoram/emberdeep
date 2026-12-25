@@ -32,7 +32,8 @@ static var weapons: Dictionary = {}        # weapon id -> WeaponSpec
 static var armor: Dictionary = {}          # armor id -> ArmorSpec
 static var heroes: HeroRules               # character-creation rules (standard array, ...)
 static var skills: Dictionary = {}         # skill id -> SkillSpec
-static var spells: Dictionary = {}         # spell id -> SpellSpec (cantrips the classes cast)
+static var spells: Dictionary = {}         # spell id -> SpellSpec (cantrips and the curated level 1-3 spells)
+static var casters: Dictionary = {}        # class id -> CasterSpec (spells.json casters: slots, prepared, picks)
 static var monsters: Dictionary = {}       # monster key -> MonsterSpec, in file order
 static var flavor_items: Array[String] = []
 static var consumables: Dictionary = {}    # consumable id -> ConsumableSpec, in file order
@@ -205,13 +206,35 @@ static func spell(id: String) -> SpellSpec:
 	return spells.get(id)
 
 
+## A class's spellcasting tables (spells.json casters), or null for a class without them.
+static func caster(class_id: String) -> CasterSpec:
+	ensure_loaded()
+	return casters.get(class_id)
+
+
 static func _load_spells(r: _Reader) -> void:
 	spells.clear()
+	casters.clear()
 	var section := r.child("spells")
 	for id in section.keys():
 		var sp := SpellSpec.new(section.child(id))
 		sp.id = id
 		spells[id] = sp
+	# The levels' max isn't read yet (heroes.json comes next): the tables cover levels 1-5.
+	var cs := r.child("casters")
+	for cid in cs.keys():
+		var c := CasterSpec.new(cs.child(cid), 5)
+		c.id = cid
+		for list in [c.cantrip_picks, c.spell_picks]:
+			for sid in list:
+				var sp: SpellSpec = spells.get(sid)
+				if sp == null:
+					cs.child(cid).fail("picks", "'%s' is not a spell in spells.json" % sid)
+				elif not (cid in sp.classes):
+					cs.child(cid).fail("picks", "'%s' is not on the %s list (its classes)" % [sid, cid])
+				elif (sp.level == 0) != is_same(list, c.cantrip_picks):
+					cs.child(cid).fail("picks", "'%s' is %s" % [sid, "a cantrip: it goes in cantrip_picks" if sp.level == 0 else "not a cantrip: it goes in spell_picks"])
+		casters[cid] = c
 
 
 static func _load_skills(r: _Reader) -> void:
@@ -509,6 +532,7 @@ class Balance:
 	var leader_chance: float     # share of such rooms (not breathers) led by a leader
 	var leader_share: float      # the leader costs at most this share of the budget
 	var rest_safe_tiles: int     # no short rest with a creature this close (grid steps) to a standing hero
+	var long_rest_interrupt_chance: float = 0.2   # a long rest's wandering-creature roll (long_rest)
 	var monsters_shoot: bool     # creatures with a ranged attack use it (combat.monsters_shoot)
 	var xp_multiplier: float     # a fallen creature's XP x this is shared by the party (advancement)
 
@@ -561,6 +585,8 @@ class Balance:
 		leader_share = lead.float_("share", 0.5, 0.05, 1.0)
 		var rest := r.child("rest")
 		rest_safe_tiles = rest.int_("safe_tiles", 8, 0, 100)
+		if r.data.has("long_rest"):
+			long_rest_interrupt_chance = r.child("long_rest").float_("interrupt_chance", 0.2, 0.0, 1.0)
 		var combat := r.child("combat")
 		monsters_shoot = combat.bool_("monsters_shoot", true)
 		xp_multiplier = r.child("advancement").float_("xp_multiplier", 1.0, 0.0, 100.0)
@@ -936,53 +962,279 @@ class SkillSpec:
 			ability = "str"
 
 
-## A cantrip a class casts (data/srd/spells.json). kind "attack": a ranged spell
-## attack; kind "save": the target makes a `save` saving throw or takes the damage.
+## A spell (data/srd/spells.json; docs/DATA.md, Spells): a cantrip or a level 1-3 spell of
+## the curated list, read and checked against the schema below. What each effect kind does is
+## scripts/core/spellcasting.gd's; here only the numbers are read and checked.
 class SpellSpec:
-	const KINDS := ["attack", "save"]
+	const KINDS := ["attack", "save", "auto", "heal", "effect"]
+	const CASTINGS := ["action", "bonus", "reaction", "minutes"]
+	const TARGETS := ["foe", "ally", "self", "point", "self_area", "dying", "dead", "space"]
+	const SHAPES := ["sphere", "cube", "cone", "line", "emanation"]
+	const ATTACKS := ["ranged", "melee"]
+	## Each effect kind and the keys it needs: "dice", "int" (a whole number >= 0), "num", "text",
+	## "list" (of text), "bool". Keys marked "?" are optional.
+	const EFFECTS := {
+		"d20_bonus": {"dice": "dice", "on": "list", "skill?": "bool"},
+		"ac_bonus": {"amount": "int", "until?": "text"},
+		"base_ac": {"base": "int"},
+		"hp_bonus": {"amount": "int", "per_level": "int"},
+		"advantage_against": {"until": "text"},
+		"slow": {"feet": "int", "until": "text"},
+		"no_reactions": {"until": "text"},
+		"condition": {"condition": "text", "until?": "text", "repeat?": "text"},
+		"end_condition": {"conditions": "list"},
+		"stabilize": {},
+		"revive": {"hp": "int", "within": "int"},
+		"light": {"bright": "int", "dim": "int"},
+		"teleport": {},
+		"push": {"feet": "int"},
+		"spiritual_weapon": {"move": "int"},
+		"spirit_guardians": {"speed": "num"},
+		"sleep": {"first": "text", "then": "text", "immune_condition?": "text"},
+		"web": {"condition": "text", "escape": "text", "escape_skill": "text"},
+		"once_per_long_rest": {},
+	}
+	const UNTILS := ["caster_turn_start", "caster_turn_end", "own_turn_start", "turn_end"]
 	var id: String
 	var name: String
-	var range: int           # feet
+	var level: int           # 0: a cantrip
+	var school: String
+	var classes: Array[String] = []
+	var casting: String      # action | bonus | reaction | minutes
+	var range: int           # feet: 0 self, 5 touch (or reach)
+	var touch: bool
+	var target: String
+	var count: int           # targets, darts or rays at the spell's own level
+	var count_per_level: int # more per slot level above
+	var area: Dictionary = {}   # {shape, size (ft), width (ft, a line)} or {}
 	var kind: String
-	var save: String         # ability of the saving throw, for kind "save"
-	var damage: String
+	var attack: String       # ranged | melee, for kind attack
+	var save: String         # ability of the saving throw, for kind save
+	var half: bool           # half damage on a successful save
+	var damage: String       # "" for none
+	var damage_mod: bool     # plus the spellcasting modifier
 	var damage_type: String
-	var upgrade: Array = []  # [[character level, dice], ...] rising: the Cantrip Upgrade ("upgrade" in spells.json, optional)
+	var heal: String
+	var heal_mod: bool
+	var upcast_damage: String
+	var upcast_heal: String
+	var concentration: bool
+	var duration: int        # rounds; 0 instantaneous
+	var effect: Dictionary = {}   # {kind, ...} or {}
+	var creature_type: String     # only creatures of this type (Hold Person: humanoid)
+	var disadvantage_types: Array[String] = []   # these creature types save with Disadvantage (Shatter)
+	var foes_only: bool      # an area that touches only foes (creatures of your choice)
+	var unarmored: bool      # only on a creature wearing no armor (Mage Armor)
+	var upgrade: Array = []  # [[character level, dice], ...] rising: the Cantrip Upgrade ("upgrade", optional)
+	var upgrade_range: Array = []  # [[character level, feet], ...] rising (Spare the Dying)
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "Spell")
-		var level := r.int_("level", 0, 0, 9)
-		if level != 0:
-			r.fail("level", "only cantrips (level 0) are played so far")
-		range = r.int_("range", 30, 5, 2000)
+		level = r.int_("level", 0, 0, 3)
+		school = r.str_("school", "evocation") if r.data.has("school") else ""
+		if r.data.has("classes"):
+			for c in r.array("classes"):
+				if typeof(c) == TYPE_STRING:
+					classes.append(str(c))
+		casting = r.str_("casting", "action") if r.data.has("casting") else "action"
+		if not (casting in CASTINGS):
+			r.fail("casting", "'%s' is not one of %s" % [casting, str(CASTINGS)])
+			casting = "action"
+		range = r.int_("range", 30, 0, 2000)
+		touch = r.bool_("touch", false) if r.data.has("touch") else false
+		target = r.str_("target", "foe") if r.data.has("target") else "foe"
+		if not (target in TARGETS):
+			r.fail("target", "'%s' is not one of %s" % [target, str(TARGETS)])
+			target = "foe"
+		count = r.int_("count", 1, 1, 12) if r.data.has("count") else 1
+		count_per_level = r.int_("count_per_level", 0, 0, 3) if r.data.has("count_per_level") else 0
+		if r.data.has("area"):
+			var a := r.child("area")
+			var shape := a.str_("shape", "sphere")
+			if not (shape in SHAPES):
+				a.fail("shape", "'%s' is not one of %s" % [shape, str(SHAPES)])
+				shape = "sphere"
+			area = {"shape": shape, "size": a.int_("size", 5, 5, 500)}
+			if shape == "line":
+				area["width"] = a.int_("width", 5, 5, 60) if a.data.has("width") else 5
+		if target in ["point", "self_area"] and area.is_empty():
+			r.fail("area", "a spell aimed at a %s needs an area" % target)
+			area = {"shape": "sphere", "size": 5}
 		kind = r.str_("kind", "attack")
 		if not (kind in KINDS):
 			r.fail("kind", "'%s' is not one of %s" % [kind, str(KINDS)])
 			kind = "attack"
-		save = r.str_("save", "")
+		attack = r.str_("attack", "ranged") if r.data.has("attack") else ("ranged" if kind == "attack" else "")
+		if kind == "attack" and not (attack in ATTACKS):
+			r.fail("attack", "a spell attack is ranged or melee, got '%s'" % attack)
+			attack = "ranged"
+		save = r.str_("save", "") if r.data.has("save") else ""
 		if kind == "save" and not (save in Rules.ABILITIES):
 			r.fail("save", "a save spell needs the ability of its saving throw, got '%s'" % save)
 			save = "dex"
-		damage = r.dice("damage", "1d6")
-		damage_type = r.str_("damage_type", "")
+		half = r.bool_("half", false) if r.data.has("half") else false
+		damage = r.dice("damage", "1d6") if r.data.has("damage") else ""
+		if kind in ["attack", "auto"] and damage == "":
+			r.fail("damage", "an attack or a dart needs its damage dice")
+			damage = "1d6"
+		damage_mod = r.bool_("damage_mod", false) if r.data.has("damage_mod") else false
+		damage_type = r.str_("damage_type", "") if r.data.has("damage_type") else ""
+		heal = r.dice("heal", "1d4") if r.data.has("heal") else ""
+		if kind == "heal" and heal == "":
+			r.fail("heal", "a healing spell needs its dice")
+			heal = "1d4"
+		heal_mod = r.bool_("heal_mod", false) if r.data.has("heal_mod") else false
+		if r.data.has("upcast"):
+			var u := r.child("upcast")
+			upcast_damage = u.dice("damage", "1d6") if u.data.has("damage") else ""
+			upcast_heal = u.dice("heal", "1d4") if u.data.has("heal") else ""
+		concentration = r.bool_("concentration", false) if r.data.has("concentration") else false
+		duration = r.int_("duration", 0, 0, 14400) if r.data.has("duration") else 0
+		if concentration and duration <= 0:
+			r.fail("duration", "a Concentration spell needs its duration in rounds")
+			duration = 10
+		creature_type = r.str_("creature_type", "") if r.data.has("creature_type") else ""
+		if r.data.has("disadvantage_types"):
+			for t in r.array("disadvantage_types"):
+				disadvantage_types.append(str(t))
+		foes_only = r.bool_("foes_only", false) if r.data.has("foes_only") else false
+		unarmored = r.bool_("unarmored", false) if r.data.has("unarmored") else false
+		if r.data.has("effect"):
+			_read_effect(r.child("effect"))
 		if r.data.has("upgrade"):
-			var up := r.child("upgrade")
-			for k in up.keys():
-				var lv := str(k).to_int()
-				var v = up.data[k]
-				if lv < 1 or lv > 20 or str(lv) != str(k) or typeof(v) != TYPE_STRING or Dice.parse(v).is_empty():
-					up.fail(str(k), "expected a character level (1-20) and a dice expression, got %s" % str(v))
-				else:
-					upgrade.append([lv, str(v)])
-			upgrade.sort_custom(func(a, b): return a[0] < b[0])
+			upgrade = _levels(r.child("upgrade"), true)
+		if r.data.has("upgrade_range"):
+			upgrade_range = _levels(r.child("upgrade_range"), false)
+
+	func _read_effect(e: _Reader) -> void:
+		var k := e.str_("kind", "")
+		if not EFFECTS.has(k):
+			e.fail("kind", "'%s' is not a known effect kind (%s)" % [k, ", ".join(EFFECTS.keys())])
+			return
+		effect = {"kind": k}
+		var spec: Dictionary = EFFECTS[k]
+		for key in spec:
+			var optional := str(key).ends_with("?")
+			var name_ := str(key).trim_suffix("?")
+			if optional and not e.data.has(name_):
+				continue
+			match str(spec[key]):
+				"dice": effect[name_] = e.dice(name_, "1d4")
+				"int": effect[name_] = e.int_(name_, 0, 0, 1000)
+				"num": effect[name_] = e.float_(name_, 1.0, 0.0, 10.0)
+				"text": effect[name_] = e.str_(name_, "")
+				"bool": effect[name_] = e.bool_(name_, false)
+				"list":
+					var l: Array = []
+					for v in e.array(name_):
+						l.append(str(v))
+					effect[name_] = l
+		if effect.has("until") and not (str(effect["until"]) in UNTILS):
+			e.fail("until", "'%s' is not one of %s" % [effect["until"], str(UNTILS)])
+			effect["until"] = "caster_turn_start"
+
+	## {"5": x, "11": y} -> [[5, x], [11, y]] rising; dice values or feet.
+	static func _levels(up: _Reader, dice_values: bool) -> Array:
+		var out: Array = []
+		for k in up.keys():
+			var lv := str(k).to_int()
+			var v = up.data[k]
+			var ok := lv >= 1 and lv <= 20 and str(lv) == str(k)
+			ok = ok and (typeof(v) == TYPE_STRING and not Dice.parse(v).is_empty() if dice_values else typeof(v) in [TYPE_INT, TYPE_FLOAT])
+			if not ok:
+				up.fail(str(k), "expected a character level (1-20) and %s, got %s" % ["a dice expression" if dice_values else "feet", str(v)])
+			else:
+				out.append([lv, str(v) if dice_values else int(v)])
+		out.sort_custom(func(a, b): return a[0] < b[0])
+		return out
 
 	## The damage dice for a caster of `level` (SRD 5.2.1 Cantrip Upgrade).
-	func damage_at(level: int) -> String:
+	func damage_at(char_level: int) -> String:
 		var out := damage
 		for row in upgrade:
-			if level >= int(row[0]):
+			if char_level >= int(row[0]):
 				out = str(row[1])
 		return out
+
+	## The range in feet for a caster of `level` (Spare the Dying's Cantrip Upgrade).
+	func range_at(char_level: int) -> int:
+		var out := range
+		for row in upgrade_range:
+			if char_level >= int(row[0]):
+				out = int(row[1])
+		return out
+
+	## How many targets, darts or rays with a slot of `slot_level`.
+	func count_at(slot_level: int) -> int:
+		return count + count_per_level * maxi(0, slot_level - level)
+
+
+## A spellcasting class's tables (spells.json casters; SRD 5.2.1 Cleric and Wizard Features
+## tables), one entry per level 1..max_level.
+class CasterSpec:
+	var id: String
+	var cantrips: Array[int] = []      # cantrips known
+	var prepared: Array[int] = []      # prepared level 1+ spells
+	var slots: Array = []              # per level: [slots of spell level 1, 2, 3]
+	var cantrip_picks: Array[String] = []
+	var spell_picks: Array[String] = []
+	var spellbook: int                 # 0: prepares from the class list (Cleric); else the book's first size
+	var spellbook_per_level: int
+	var arcane_recovery_share: float   # 0: none
+	var arcane_recovery_max: int
+
+	func _init(r: _Reader, max_level: int) -> void:
+		cantrips = r.ints("cantrips", [3], 0, 10)
+		prepared = r.ints("prepared", [4], 0, 30)
+		for row in r.array("slots"):
+			var ok: bool = typeof(row) == TYPE_ARRAY and row.size() <= 9
+			var out: Array[int] = []
+			if ok:
+				for v in row:
+					if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or int(v) < 0 or int(v) > 9:
+						ok = false
+					else:
+						out.append(int(v))
+			if not ok:
+				r.fail("slots", "every level is a list of slots per spell level (0-9 each), got %s" % str(row))
+			slots.append(out)
+		for key in ["cantrips", "prepared"]:
+			if (get(key) as Array).size() < max_level:
+				r.fail(key, "needs one entry per level up to %d" % max_level)
+		if slots.size() < max_level:
+			r.fail("slots", "needs one entry per level up to %d" % max_level)
+			while slots.size() < max_level:
+				slots.append([] as Array[int])
+		cantrip_picks = r.strings("cantrip_picks", [] as Array[String])
+		spell_picks = r.strings("spell_picks", [] as Array[String])
+		spellbook = r.int_("spellbook", 0, 0, 30) if r.data.has("spellbook") else 0
+		spellbook_per_level = r.int_("spellbook_per_level", 0, 0, 10) if r.data.has("spellbook_per_level") else 0
+		if r.data.has("arcane_recovery"):
+			var ar := r.child("arcane_recovery")
+			arcane_recovery_share = ar.float_("share", 0.5, 0.0, 1.0)
+			arcane_recovery_max = ar.int_("max_slot_level", 5, 1, 9)
+
+	## Spell slots per spell level at character level `lv` (1-based): [n1, n2, n3...].
+	func slots_at(lv: int) -> Array[int]:
+		var out: Array[int] = []
+		if slots.is_empty():
+			return out
+		out.assign(slots[clampi(lv, 1, slots.size()) - 1])
+		return out
+
+	func cantrips_at(lv: int) -> int:
+		return cantrips[clampi(lv, 1, cantrips.size()) - 1] if not cantrips.is_empty() else 0
+
+	func prepared_at(lv: int) -> int:
+		return prepared[clampi(lv, 1, prepared.size()) - 1] if not prepared.is_empty() else 0
+
+	## The highest spell level with slots at character level `lv` (0: none).
+	func max_spell_level(lv: int) -> int:
+		var s := slots_at(lv)
+		for i in range(s.size() - 1, -1, -1):
+			if s[i] > 0:
+				return i + 1
+		return 0
 
 
 ## Character-creation rules (heroes.json, top level).
