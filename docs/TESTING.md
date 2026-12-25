@@ -83,6 +83,15 @@ game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, 
   test bot: only the first hero explores, potion below half HP, no rests.
 - Under the table, "Combat choices per game" counts the heroes' shots and cantrips, Second Winds,
   Disengages, opportunity attacks each way and the creatures' shots.
+- Doors: the sensible bot walks into locked doors (the engine picks or forces them) and into
+  doors with a trap it found (the engine makes them safe); in each new room the hero with the best
+  Perception searches once; when no door is left to reach it searches the rooms nobody searched;
+  once 6 rooms are open on a level and the stairs are known, the party gathers and goes down
+  (`descend_after`; the host's confirm when someone can't get there). "Doors per game" counts
+  searches, secret doors and traps found, traps made safe and sprung (and their damage), locks
+  picked, doors forced, failed tries, and the games that took the stairs. `--rooms` counts rooms
+  on every level. `DoorTests._test_door_replay` replays one of its games with searches and locks;
+  `_test_stairs_and_levels` one that went down the stairs.
 - "Survive 8 rooms": still standing when the goal is reached, or wiped only after opening the
   9th room past the entrance. No GM is attached, so the GM never spawns anything.
 - "Foes/fight": the creatures that were awake in a fight (at its start or woken during it), and

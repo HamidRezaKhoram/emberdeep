@@ -24,6 +24,7 @@ Type these in the GM text box (Enter):
 |---|---|
 | `/spawn <monster> [count]` | e.g. `/spawn skeleton 3`, in your room (keys: `data/srd/monsters.json`) |
 | `/heal`, `/clear` | as F3, F4 |
+| `/doors` | dresses the doors of your room in every look (locked, a found trap, a found secret door) and puts stairs in it if the level has none: for screenshots (`--ui-shots` takes a `doors` picture). A save made after it won't load (the map no longer rebuilds) |
 | `/slowmo`, `/reload` | as F7, F8 |
 | `/hash` | print the state hash (compare two runs; host or local game only) and the view hash (the same on every peer of one online game) |
 | `/help` | list commands |

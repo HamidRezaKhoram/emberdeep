@@ -1329,8 +1329,8 @@ func _print_netbot(round_no: int) -> void:
 	var own := GameState.players.has(controlled_id) and int(GameState.players[controlled_id]["owner"]) == Net.local_peer_id()
 	var heroes: Array = GameState.player_order.map(func(id): return Character.title(GameState.players[id]).replace(" ", "-"))
 	var state := GameState.state_hash() if Net.is_authority() and GameState.dice else "-"
-	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s state=%s heroes=%s party=[%s]" % [
-		round_no, Net.local_peer_id(), Net.is_authority(), in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0,
+	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d level=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s state=%s heroes=%s party=[%s]" % [
+		round_no, Net.local_peer_id(), Net.is_authority(), in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0, GameState.dungeon_level + 1,
 		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), state, "|".join(heroes), "|".join(party)])
 	if _bot_record != "" and Net.is_authority():
 		var path := Replay.save("%s-%d.replay" % [_bot_record, round_no])

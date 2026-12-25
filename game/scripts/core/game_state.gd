@@ -261,7 +261,8 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 		"search":
 			_intent_search(hero)
 		"descend":
-			_intent_descend(hero, sender, intent.get("confirm", false) is bool and intent["confirm"])
+			var confirm = intent.get("confirm", false)
+			_intent_descend(hero, sender, confirm is bool and confirm)
 		"debug":
 			if debug_enabled and sender == 1:
 				_intent_debug(hero, intent)

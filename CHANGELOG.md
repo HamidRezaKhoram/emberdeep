@@ -5,6 +5,38 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- Doors with something behind them. A door can be locked (walk into it: a Rogue or a Criminal
+  picks it with Thieves' Tools, Dexterity DC 15, anyone else forces it with Strength (Athletics)
+  DC 15, and forcing, or failing, is loud enough to wake what sleeps nearby), trapped (one of five
+  SRD 5.2.1 traps: a poisoned needle in the lock, poisoned darts, a hidden or spiked pit, a
+  collapsing roof; it goes off on whoever opens the door unless someone spots it first, by passive
+  Perception or a search, and makes it safe) or secret (a wall until found; the room behind holds
+  something worth finding). Odds grow with depth; the entrance hall's doors are always plain, and
+  a way on that needs no search always remains.
+- Searching: E searches the room you stand in (each hero once; your action in a fight): one d20,
+  Wisdom (Perception) for hidden doors and most traps, Intelligence (Investigation) for pits.
+- Stairs down: one per level, found deeper in; gather the party in the stairs' room and press E
+  on them (the host may lead everyone down). The next level is a new map, deeper and harder; the
+  heroes keep everything, and only one level is loaded at a time.
+- The GM sees the room's doors in STATE and may lock or trap one (`secure_door`) or hint at a
+  hidden door (`hint_secret`: the room's searches get Advantage), each validated by the engine.
+- Every world has lines for locked, trapped and secret doors and the stairs, and names its stair
+  landing. New sounds and tiles by file name (`door_locked`, `trap_triggered`, `tiles/door_*.png`,
+  `stairs_down.png`), with stand-ins from `scripts/make-placeholders.py` and drawn fallbacks.
+- First-run hints for locks, found traps, the stairs and searching; the help line names E.
+- `/doors` (debug) dresses the room's doors in every look; `--ui-shots` saves a `doors` picture.
+- Bench budgets `search_ms` and `descend_ms`; the playtest bot searches, works locks and traps
+  and takes the stairs, and reports doors per game.
+
+### Changed
+- Dungeon generator v2. Save format 8: saves hold the level and the unopened doors' state; a
+  format-7 (generator v1) save migrates and keeps its own doors plain, so its map rebuilds tile
+  for tile. Protocol `emberdeep/6` (new intents, tiles and events; peers aren't sent hidden doors
+  or unfound traps). Replays recorded with generator v1 are refused.
+- The help line no longer repeats Escape for the menu, to fit E.
+- Dice roll d3s (the darts).
+
 ## [0.5.0] - 2026-12-25 - Combat choices, a GM that remembers, ready to hand out
 
 ### Added

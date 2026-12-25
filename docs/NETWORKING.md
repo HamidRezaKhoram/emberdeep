@@ -58,7 +58,7 @@ no relay or NAT punching of our own.
   beyond it can still connect and be told why it can't join. `SceneMultiplayer.server_relay`
   is off: friends talk only to the host and don't learn of each other.
 - Discovery: the host broadcasts
-  `{"proto":"emberdeep/5","version","name","port","players","max"}` once a second to
+  `{"proto":"emberdeep/6","version","name","port","players","max"}` once a second to
   `255.255.255.255:24566`; the menu listens on 24566 and lists games of the same protocol.
 - Handshake: on connecting, the client sends `_rpc_hello({name, proto, version, hero})` with
   `Net.PROTOCOL`, `application/config/version` and the hero picked in its menu,
@@ -72,7 +72,15 @@ no relay or NAT punching of our own.
 - Client → host RPCs (`any_peer`, reliable):
   - `_rpc_hello(info)`: as above; an accepted hello adds a hero of the chosen class owned by the
     sender (`GameState.add_player`, a recorded input with the clamped choice) and gets a full
-    snapshot back. Protocol `emberdeep/5` added the `ranged`, `second_wind` and `disengage`
+    snapshot back. Protocol `emberdeep/6` added the `search` and `descend` intents, the door and
+    stairs tiles (6 locked, 7 a found trap, 8 a found secret door, 9 the stairs down), the level
+    (`level` in snapshots and in the map, with the level's `stairs`), and the door events
+    (`door_locked`, `lock_picked`, `door_forced`, `noise`, `trap_triggered`, `trap_found`,
+    `trap_disarmed`, `secret_found`, `secret_hinted`, `search`, `descend`, `descend_wait`). The
+    map a peer gets leaves out what the party hasn't found: a hidden secret door is not in its
+    `doors` (its tile is wall anyway) and an unfound trap's `trap` is dropped, so a peer's game
+    holds no more than its screen; `view_hash()` covers tiles, so peers still agree with the
+    host. Protocol `emberdeep/5` added the `ranged`, `second_wind` and `disengage`
     intents, each hero's turn flags (`has_bonus_action`, `has_reaction`, `disengaged`,
     `sneak_used`) and `second_wind` uses, each creature's `has_reaction` and `ranged` attack, and
     the events `ranged_attack`, `opportunity_attack`, `save`, `second_wind`, `second_wind_back`
@@ -123,7 +131,7 @@ Windows and macOS: [TESTING.md](TESTING.md).
 1. Add **GodotSteam** (GDExtension build matching Godot 4.6; pin the version, since its
    networking APIs changed to Steam IDs in later releases).
 2. `SteamInit` at startup with the app id (480 "Spacewar" for development).
-3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/5` (`Net.PROTOCOL`). Clients: join from
+3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/6` (`Net.PROTOCOL`). Clients: join from
    the friend list / invite overlay.
 4. Create a Steam `MultiplayerPeer` (from GodotSteam) instead of ENet, and assign it to
    `multiplayer.multiplayer_peer`. Nothing else in `Net` or `GameState` changes, because all

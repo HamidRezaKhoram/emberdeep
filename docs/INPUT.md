@@ -18,12 +18,17 @@ Defaults live in `game/data/input/bindings.json`.
 | `fire` (aim the ranged weapon or cantrip: the targeting mode, below) | F | right trigger (`joy_axis:right_trigger+`) |
 | `class_action` (the class feature: a Fighter's Second Wind, a bonus action) | C | left trigger (`joy_axis:left_trigger+`) |
 | `disengage` (your action: step away from foes without opportunity attacks this turn) | X | right stick click (`right_stick`) |
+| `search` (search the room you stand in for hidden doors and traps, each hero once, your action in a fight; on the stairs: take the party down, and press again within 4 s to lead everyone down when someone is elsewhere: only the host's counts) | E | left stick click (`left_stick`) |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
 | `pause` (the in-game menu: Resume, Settings, Credits, Leave game) | Escape | Back / View |
 | `restart` (new delve after a loss) | R | Start |
 | `quick_save` / `quick_load` | F5 / F9 | |
 | `save_replay` (for bug reports, see [SAVES.md](SAVES.md)) | F12 | |
+
+Doors need no key of their own: walk into a locked door to pick or force its lock, and into a door
+with a trap you found to make it safe (see [MAP_GENERATION.md](MAP_GENERATION.md#doors)). The help
+line under the log names E; it no longer repeats Escape (the menu), to keep its two lines.
 
 Letters are bound by **physical position**, so WASD stays where it is on AZERTY or Dvorak keyboards.
 

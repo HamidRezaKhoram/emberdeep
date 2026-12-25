@@ -13,6 +13,11 @@ game/art/
   tiles/wall.png   wall_2.png                   plain walls (used if there is no autotile sheet)
   tiles/wall_autotile.png                       4x4 sheet of wall pieces (below); wins over wall.png
   tiles/door_closed.png  door_open.png  rubble.png
+  tiles/door_locked.png  door_trapped.png  door_secret.png  stairs_down.png
+                                                a locked door, a door with a trap the party found, a
+                                                secret door found in the wall, the stairs down; without
+                                                art each is drawn as a shape with its mark (a keyhole,
+                                                a red cross, a dotted outline, steps)
   regions/<region id>/tiles/...                 same names; overrides tiles/ in that region's rooms
   tokens/hero.png                               greyscale; tinted with each player's color
   tokens/hero_<class>.png                       e.g. hero_fighter.png; drawn as is, no tint
@@ -61,7 +66,7 @@ placeholder `.wav` of the same name, or the `.wav` keeps winning.
 ## Wall autotiles
 
 `tiles/wall_autotile.png` is **128×128**: 16 pieces of 32×32 in a 4×4 grid. Each wall picks
-the piece that matches which of its four neighbours are also wall-like (wall, door or rubble):
+the piece that matches which of its four neighbours are also wall-like (wall, any door or rubble):
 
 | bit | neighbour |
 |---|---|

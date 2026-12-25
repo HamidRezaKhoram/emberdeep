@@ -578,6 +578,11 @@ static func _test_stairs_and_levels(t: Node) -> void:
 	t.check(int(summary.get("level", 0)) == 2, "the GM's STATE says which level")
 	var snap := GameState.to_snapshot(true)
 	t.check(int(snap.get("level", 0)) == 1 and int(snap["map"].get("level", 0)) == 1, "snapshots carry the level")
+	var host_view := GameState.view_hash()
+	GameState.apply_snapshot(snap.duplicate(true), true)
+	t.check(GameState.dungeon_level == 1 and GameState.dungeon.level == 1 and GameState.view_hash() == host_view
+		and GameState.dungeon.stairs == snap["map"].get("stairs", DungeonGenerator.NO_STAIRS),
+		"a peer that gets the snapshot is on the same level and sees the same map")
 
 
 # --- the GM --------------------------------------------------------------------------------

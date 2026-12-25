@@ -152,6 +152,26 @@ Reading the checks:
 - **A wipe feels earned:** early wipes (depth 1-2) fell from 29 to 8 in 300 games; most now
   come after the party has fought several times and spent its potions.
 
+#### Doors and stairs (generator v2, after 0.5.0)
+
+Locked, trapped and secret doors and the stairs down, measured with the same bot (it now searches
+each new room once, works locks and found traps by walking into them, and takes known stairs
+once 6 rooms are open on a level), seeds 1-20 x 4 class mixes per size, goal 12 rooms on all
+levels:
+
+| party | survive 8 rooms (0.5.0) | survive 8 rooms (doors) | wipes (0.5.0 / doors) | fights/game | damage taken/fight median |
+|---|---|---|---|---|---|
+| 2 | 85% | 84% | 25 / 27 | 2.5 → 3.1 | 6 → 7 |
+| 3 | 89% | 90% | 22 / 19 | 2.8 → 3.1 | 8 → 7 |
+| 4 | 91% | 93% | 17 / 14 | 3.8 → 4.0 | 9 → 10 |
+
+Per game: 4.8 searches, 0.28 secret doors found, 0.36 traps found (0.26 made safe), 0.44 traps
+sprung for 2.0 damage in all, 0.28 locks picked, 0.96 doors forced, 1.05 failed tries; 117 of 240
+games took the stairs. No game got stuck. Doors add a little danger (noise wakes the next room's
+sleepers into a fight: fights per game rose by about 0.4; traps cost about 2 HP a game) without
+moving survival: traps are telegraphed (passive Perception, a search finds them, the GM must give
+a sign of its own) and the deadly ones wait for depth 4 and 5.
+
 #### Encounters that scale with the party (XP budget, after 0.4.0)
 
 0.4.0 rolled the same group for 2 heroes as for 4, so tuning for pairs left a party of four nearly
@@ -368,7 +388,7 @@ How each is wired: [settings/README.md](settings/README.md#wiring-done-in-04-exc
 | 12 | **Boasts and riddles**: let players "boast" before a deed (stored in world memory, mentioned on success or failure) and let some creatures accept a riddle contest (a check instead of combat). Strong fit for Hearthmere and the Saltmill. | P9 P13 | medium | medium | | engine + prompt |
 | 13 | **Door hints**: the GM can tag an unexplored door ("cold air and singing") that biases the room kind behind it (already on the MAP_GENERATION roadmap). | P8 P18 | medium | medium | | generator + schema |
 | 14 | **Eval fixtures for tone**: add checks to the planned eval harness: uses a hero's name, gives a non-visual sense, mentions every creature, no numbers, no gore words, at most 4 sentences. | all | medium | medium | | tests / tools |
-| 15 | **Traps done fairly**: when traps come, each has a visible sign and a Perception/Investigation reveal, per the SRD toolbox's advice to use them sparingly and never make them undetectable. | P3 | medium | large | | engine + data |
+| 15 | **Traps done fairly**: when traps come, each has a visible sign and a Perception/Investigation reveal, per the SRD toolbox's advice to use them sparingly and never make them undetectable. | P3 | medium | large | **done** (doors: passive Perception, a search, the GM gives a sign of a trap it sets) | engine + data |
 
 ---
 

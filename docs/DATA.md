@@ -7,12 +7,13 @@ To tune the game, edit a file; no code changes needed.
 | File | What | Notes |
 |---|---|---|
 | `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, how rooms build encounters (SRD 5.2.1 XP budget per character, XP by CR, difficulty and share by depth, breathers, CR cap by depth, group caps), items every new hero carries (`starting_items`), when a short rest is safe (`rest.safe_tiles`), whether creatures use their ranged attacks (`combat.monsters_shoot`) | safe to tune freely; check with `scripts/playtest.sh` ([below](#balance-and-pacing)) |
-| `data/rules/dungeon.json` | room and corridor sizes, exit odds, room kinds, start room | **changes the map a seed makes**: bump `generator_version` |
+| `data/rules/dungeon.json` | room and corridor sizes, exit odds, room kinds, start room; door kinds by depth, lock/force/secret DCs, noise reach, the GM's door limit (`doors`); stairs and levels ([below](#doors-and-traps)) | **changes the map a seed makes**: bump `generator_version` |
 | `data/rules/heroes.json` | character creation: classes, species, backgrounds, Origin feats, weapons, armor, the standard array ([below](#character-creation)) | SRD 5.2.1 derived |
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
 | `data/srd/skills.json` | skill ids, names and associated abilities | SRD 5.2.1 derived |
 | `data/srd/spells.json` | the cantrips the classes cast: range, spell attack or saving throw, damage ([below](#combat-choices)) | SRD 5.2.1 derived (Fire Bolt, Sacred Flame) |
 | `data/srd/monsters.json` | monster stat blocks (below) | SRD 5.2.1 derived, checked against the SRD; page per entry in `_srd` |
+| `data/srd/traps.json` | traps on doors (detect, disarm, save, damage by level tier, the depth they start at) and Thieves' Tools (who is proficient, the DCs) ([below](#doors-and-traps)) | SRD 5.2.1 derived (Gameplay Toolbox, Traps; Equipment, Tools); simplifications in each `_srd` |
 | `data/rules/instincts.json` | what each creature wants (`instincts`: monster key -> text), shown to the GM in STATE `creature_wants` | original text; a setting's `instinct` wins; words only |
 | `data/settings/<id>.json` | settings ("worlds"): room names and lines, creature and item names, potion name, GM tone, people, secrets, offline lines ([settings/README.md](settings/README.md)) | original text; re-skins only, never numbers; every `.json` here is offered in the menu |
 | `data/prompts/gm_system.md` | the AI game master's instructions | |
@@ -221,6 +222,40 @@ own choices, marked as such:
   (die / 2 + 0.5 + Con, at least 1), so no die goes to a scratch. The SRD leaves this to the player.
 - **No long rests yet:** spent dice come back only with a new delve. A long rest in the dungeon
   would refill everything, so it waits for a safe camp (M4).
+
+## Doors and traps
+
+`dungeon.json` `doors`:
+
+| key | meaning |
+|---|---|
+| `kinds_by_depth` | `[{from_depth, locked, trapped, secret}]`, rising; the odds for a door on a room at that depth (the last band at or below it). The three add up to at most 1; the rest are plain doors. The first band starts at 0. |
+| `lock_dc` / `force_dc` / `secret_dc` | 15 each: forcing a locked door with Strength (Athletics), finding a secret door with Wisdom (Perception) (SRD 5.2.1 Playing the Game: Medium DC 15). Picking takes `traps.json` `thieves_tools.pick_lock_dc`. |
+| `noise_tiles` | forcing a door, or failing to pick or force one, wakes sleeping creatures this many steps away |
+| `gm_max_per_room` | locks and traps the GM may add with `secure_door` in one room |
+| `secret_item` | a room behind a secret door always holds an item |
+
+`stairs`: `min_depth` (depth on the level), `chance`, `guarantee_after_rooms`. `levels`:
+`depth_per_level` (a level's start depth is its index times this), `landing_kind` (the start
+room's kind below the first level; every setting names it).
+
+`data/srd/traps.json` `traps`: one entry per trap, each from the SRD 5.2.1 Gameplay Toolbox:
+`severity`, `min_depth` (the shallowest room whose doors may carry it), `on_lock` (it sits in a
+lock, so its door is locked too), `detect` `{skill: perception | investigation, dc}` (Perception:
+the Search action and passive Perception; Investigation: the Study action, folded into the one
+search, never passive), `disarm` `{skill, dc, fail_triggers}` (`dc` 0: no check once found),
+`effect` `{save, dc, damage, extra_damage?, count?, damage_type, half_on_save}` and `by_level`
+(the SRD's higher-level versions, picked by the party's highest level). A hero proficient with
+Thieves' Tools may disarm any trap that needs a check with them instead (Dexterity, `disarm_dc`
+15). Shipped: poisoned needle, poisoned darts, hidden pit, spiked pit, collapsing roof. Left out:
+the Falling Net (it needs the Restrained condition), Fire-Casting Statue and Rolling Stone (area
+traps, not door traps); the needle's Poisoned condition (no conditions in the engine yet). Trap
+saving throws add the ability modifier only: heroes have no saving-throw proficiencies yet.
+
+`thieves_tools`: `ability` (dex), `skill` (proficiency in it too gives Advantage: SRD 5.2.1 Tool
+Proficiency; Sleight of Hand), `pick_lock_dc`, `disarm_dc` (15 each, the tool's Utilize DCs),
+and who is proficient: `classes` (the Rogue) and `backgrounds` (the Criminal). Checked against
+the class and background ids in `heroes.json`; a trap's skills against `skills.json`.
 
 ## Fingerprint
 

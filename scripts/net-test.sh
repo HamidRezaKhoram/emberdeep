@@ -82,7 +82,7 @@ for round in 1 2; do
   [[ "$(field "$h" authority)" == "true" && "$(field "$a" authority)" == "false" ]] || fail "round $round: wrong authority"
   ann_peer="$(field "$a" peer)"
   bob_peer="$(field "$b" peer)"
-  for key in rooms mode game_over view heroes; do
+  for key in rooms level mode game_over view heroes; do
     hv="$(field "$h" $key)"
     [[ "$hv" == "$(field "$a" $key)" && "$hv" == "$(field "$b" $key)" ]] || fail "round $round: peers disagree on $key"
   done

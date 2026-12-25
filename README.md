@@ -90,10 +90,12 @@ the Cleric's Sacred Flame) · C (left trigger) is the class feature: a Fighter's
 X (right stick) Disengages, so stepping away from a foe provokes no opportunity attack ·
 Q (RB) drinks a potion (a bonus action), or gives it to a dying ally next to you ·
 Z (LB) takes a short rest: everyone hurt spends Hit Point Dice (out of a fight, nothing near) ·
+E (left stick click) searches the room for hidden doors and traps, or on the stairs takes the party down ·
 Tab (X) switches hero (hot-seat) · Enter (Y) talks to the GM ·
 Esc opens the menu (Back on a controller), or leaves the text box (B) · F5 / F9 quick save / load · F12 saves a replay for bug reports.
 All rebindable: [docs/INPUT.md](docs/INPUT.md). Saves and replays: [docs/SAVES.md](docs/SAVES.md). Adding art and sound: [docs/ASSETS.md](docs/ASSETS.md).
-Gold squares are unexplored doors.
+Gold squares are unexplored doors. Walk into a locked one to pick or force its lock, and into
+one with a trap you found to make it safe; secret doors hide in the walls until someone spots them.
 
 ## How it fits together
 

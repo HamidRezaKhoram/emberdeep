@@ -48,7 +48,7 @@
 | `game/scripts/core/replay.gd` | `Replay`: write, read, run and verify recordings of every input. |
 | `game/scripts/core/settings.gd` | `Settings`: `user://settings.cfg`, API key from env. |
 | `game/scripts/core/world_setting.gd` | `WorldSetting`: one setting ("world") from `game/data/settings/`, checked against the engine; names rooms, creatures, items and the potion, and carries the GM's tone. `GameState.setting_id` says which one a delve uses. See [settings/README.md](settings/README.md). |
-| `game/scripts/world/dungeon_generator.gd` | `DungeonGenerator`: door-driven room accretion, fog of war, line of sight, O(1) `room_at()` through a tile → room index. |
+| `game/scripts/world/dungeon_generator.gd` | `DungeonGenerator`: door-driven room accretion, door kinds (locked, trapped, secret) and the stairs, one level per instance, fog of war, line of sight, O(1) `room_at()` through a tile → room index. |
 | `game/scripts/world/pathfinder.gd` | `Pathfinder`: A* on the tile grid with a cap on tiles expanded, so cost doesn't grow with the map. Deterministic tie-breaking. |
 | `game/scripts/world/map_view.gd` | Two layers: tiles in a `TileMapLayer` (only tiles a door opening changed are repainted, autotiled walls, art by file name) and tokens (sprites or shapes, animated, culled to the camera). Frame-rate-independent camera. See [ASSETS.md](ASSETS.md). |
 | `game/scripts/debug/debug_tools.gd` | `DebugTools` (debug builds only): F1 overlay, spawn/heal/clear as recorded debug intents, slow motion, data hot reload, `/commands`. See [DEBUG.md](DEBUG.md). |
@@ -102,9 +102,12 @@ The dungeon has no size limit, so per-action costs must not grow with it:
 - **Measured** at 300 rooms / 21k tiles / 300 creatures: opening a door 0.06 ms, `room_at` and
   `monster_at` 0.2 µs each.
 
-Room: `{id, rect: Rect2i, depth, kind, center, entry}`
+Room: `{id, rect: Rect2i, depth, kind, center, entry, stairs?: Vector2i, secret?: true}`
 
-Intent: `{type: "move"|"end_turn"|"say"|"use_item"|"rest"|"ranged"|"second_wind"|"disengage", actor: hero id,
+Unexplored door (`DungeonGenerator.doors`): `{room, dir, lock?, trap?: trap id, trap_found?, secret?, found?}`;
+the tile shows what the party knows (`door_tile()`). See [MAP_GENERATION.md](MAP_GENERATION.md#doors).
+
+Intent: `{type: "move"|"end_turn"|"say"|"use_item"|"rest"|"ranged"|"second_wind"|"disengage"|"search"|"descend", actor: hero id,
 dir?: Vector2i, text?: String, item?: inventory index | consumable id | item name (default: first consumable),
 target?: hero id (use_item: an adjacent ally) | creature id (ranged: who to shoot or cast at)}`. Every one
 checks that the sender owns the hero, and in a fight that it is that hero's turn.
