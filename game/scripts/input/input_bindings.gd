@@ -142,7 +142,8 @@ static func axis_name(value: String) -> String:
 	return "%s %s" % [stick, ways.get(value.right(2), value)]
 
 
-## Short help text for the HUD, keyboard bindings only (the first of each action).
+## Short help text for the HUD, keyboard bindings only (the first of each action), one
+## paragraph of "key: what" pairs two spaces apart.
 static func help_text() -> String:
 	var first := func(action: String) -> String:
 		for b in bindings.get(action, []):
@@ -150,8 +151,15 @@ static func help_text() -> String:
 				var k := str(b).trim_prefix("key:")
 				return "Esc" if k == "Escape" else k   # the short name keeps the line on two rows
 		return "?"
-	return "%s/%s/%s/%s: move (into a foe: attack)  %s: shoot/cast  %s/%s: class  %s: disengage\n%s: end turn  %s: hero  %s: potion  %s: short rest  %s: search  %s: sheet  %s: talk  %s: menu" % [
+	return "%s/%s/%s/%s: move or attack  %s: shoot/cast  %s/%s: class  %s: disengage  %s: end turn  %s: hero  %s: potion  %s: short rest  %s: search  %s: sheet  %s: talk  %s: menu" % [
 		first.call("move_up"), first.call("move_left"), first.call("move_down"), first.call("move_right"),
 		first.call("fire"), first.call("class_action"), first.call("class_action_2"), first.call("disengage"),
 		first.call("end_turn"), first.call("switch_hero"), first.call("use_item"), first.call("rest"), first.call("search"), first.call("sheet"),
 		first.call("talk"), first.call("pause")]
+
+
+## help_text() as the HUD shows it: the spaces inside each "key: what" pair don't break
+## (U+00A0), so the side panel wraps the line only between pairs, never "X:" from its word.
+static func help_text_wrapped() -> String:
+	var pairs := help_text().split("  ")
+	return "   ".join(Array(pairs).map(func(p: String): return p.replace(" ", "\u00a0")))

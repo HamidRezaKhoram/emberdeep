@@ -77,7 +77,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   (or Give to a dying ally next to you). Keyboard and controller navigable; ‹ Hero › shows the
   party. Fits 1280x720 at every UI scale.
 - First-run hints for the mouse, the sheet, locks, found traps, the stairs and searching. The help
-  line names every key in two rows: move, F, C/V, X, Space, Tab, Q, Z, E, I, Enter and Esc.
+  line names every key (move, F, C/V, X, Space, Tab, Q, Z, E, I, Enter, Esc) and wraps only between
+  "key: what" pairs, three rows at 1280x720.
 - `scripts/smoke.sh <shot> <steps> --mouse`: the smoke bot walks to doors and strikes foes by
   clicking, through real mouse events; `--bot-mouse` for net bots, and in `scripts/net-test.sh`
   Ann now plays by mouse (her walks cross the network a step at a time). `--ui-shots` adds

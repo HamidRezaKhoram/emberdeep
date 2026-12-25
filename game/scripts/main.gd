@@ -560,7 +560,7 @@ func _build_hud(ui: CanvasLayer) -> void:
 		if not on:
 			input_line.release_focus())
 	help_label = hud.help_label
-	help_label.text = InputBindings.help_text()
+	help_label.text = InputBindings.help_text_wrapped()
 	tooltip = MapTooltip.new()
 	ui.add_child(tooltip)
 	hud.side_width_changed.connect(func(w: float): map_view.hud_width = roundi(w))

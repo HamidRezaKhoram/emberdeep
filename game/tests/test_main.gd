@@ -1513,6 +1513,9 @@ func _test_input_bindings() -> void:
 		"the sheet, search and the second class feature have their own pad inputs (%s, %s, %s)" % [Hints.keys_for("sheet"), Hints.keys_for("search"), Hints.keys_for("class_action_2")])
 	check(InputBindings.axis_name("left_y-") == "left stick up" and InputBindings.axis_name("right_trigger+") == "pad right trigger", "stick and trigger names read as players say them")
 	var help := InputBindings.help_text()
+	var wrapped := InputBindings.help_text_wrapped()
+	check(wrapped.replace("\u00a0", " ").replace("   ", "  ") == help and not "X: disengage" in wrapped and "X:\u00a0disengage" in wrapped,
+		"the HUD's help line wraps only between pairs (non-breaking spaces inside each)")
 	for part in ["E: search", "I: sheet", "C/V: class", "Esc: menu"]:
 		check(part in help, "the help line names %s" % part)
 	check("Q: potion" in InputBindings.help_text(), "the help line names the potion key")
@@ -2627,7 +2630,7 @@ func _test_hud_layout() -> void:
 				hud.show_party(long_party.slice(0, party_size))
 				hud.show_banner("Round 12  ·  Your turn, Bartholomew Underhill: 6 moves, attack ready", true)
 				hud.show_hint("move", Hints.text("move"))
-				hud.help_label.text = InputBindings.help_text()
+				hud.help_label.text = InputBindings.help_text_wrapped()
 				for i in 60:
 					hud.log_label.append_text("Line %d of the story so far, long enough to wrap in the side panel.\n" % i)
 				await _settle()
