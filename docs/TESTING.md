@@ -138,7 +138,8 @@ version, view hash and party, and the party must have one hero per peer. At the 
 delve the host's recording (`host-K.replay`) must replay to its live state hash. At the end no
 log may hold a script error or crash, every process must exit 0, and the host's static memory
 must level off: after a warm-up (the first fifth of the checkpoints), the mean of the last fifth
-may be at most 25 % + 16 MB above the second fifth's (judged on runs of 10 minutes or more).
+may be at most 10 % + 4 MB above the second fifth's (judged on runs of 10 minutes or more; the
+leak below fails it within 5 minutes); the slope after the warm-up is printed too.
 `memory.csv` in the output folder has one row per checkpoint (host and Ann: static memory, RSS,
 object, node, orphan and resource counts); the script prints every 5 % of it.
 

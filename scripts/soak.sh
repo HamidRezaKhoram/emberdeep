@@ -261,15 +261,20 @@ for n in $ALL; do
 done
 
 finish_report
-# Memory must level off: after the first fifth (warm-up), the mean of the last fifth may not
-# be more than 25% + 16 MB above the mean of the second fifth. Judged on runs of 10 min or more.
+# Memory must level off: after the first fifth of the checkpoints (warm-up: caches, the log
+# filling up to its cap), the mean of the last fifth may be at most 10% + 4 MB above the mean of
+# the second fifth. The least-squares slope after the warm-up is printed too. Judged on runs of
+# 10 min or more (the leak the first hour-long run found, +1.3 MB a checkpoint, fails in 5 min).
 verdict="$(awk -F, 'NR > 1 { v[++n] = $4 } END {
     if (n < 10) { print "too few samples"; exit }
     a = int(n / 5); s1 = 0; c1 = 0; s2 = 0; c2 = 0
     for (i = a + 1; i <= 2 * a; i++) { s1 += v[i]; c1++ }
     for (i = n - a + 1; i <= n; i++) { s2 += v[i]; c2++ }
     m1 = s1 / c1; m2 = s2 / c2
-    printf "%s host static memory %.1f MB (second fifth) -> %.1f MB (last fifth), %+.1f%%\n", (m2 > m1 * 1.25 + 16 ? "GROWS" : "flat"), m1, m2, (m2 - m1) * 100 / m1 }' "$MEM")"
+    sx = 0; sy = 0; sxx = 0; sxy = 0; k = 0
+    for (i = a + 1; i <= n; i++) { sx += i; sy += v[i]; sxx += i * i; sxy += i * v[i]; k++ }
+    slope = (k * sxx - sx * sx) > 0 ? (k * sxy - sx * sy) / (k * sxx - sx * sx) : 0
+    printf "%s host static memory %.1f MB (second fifth) -> %.1f MB (last fifth), %+.1f%%; slope after warm-up %+.3f MB per checkpoint\n", (m2 > m1 * 1.10 + 4 ? "GROWS" : "flat"), m1, m2, (m2 - m1) * 100 / m1, slope }' "$MEM")"
 echo "  $verdict"
 if [[ "$verdict" == GROWS* && $MINUTES -ge 10 ]]; then fail "the host's memory keeps growing"; fi
 
