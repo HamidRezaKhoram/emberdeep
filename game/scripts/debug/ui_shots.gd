@@ -4,7 +4,8 @@ extends RefCounted
 ## in turn and saves a picture of each to DIR, then quits. For judging the layout at a
 ## window size (Godot's own `--resolution 1920x1080`) and UI scale without clicking
 ## through by hand. Nothing is saved to settings. docs/DEBUG.md.
-##   title, play, host, join, settings, settings-bottom, game (hint showing), combat,
+##   title, play, host, join, settings, settings-display (sound, display and hints),
+##   settings-bottom, game (hint showing), combat,
 ##   pause, pause-leave (the confirm), title-after-leave, hosting (4 heroes; on --port or
 ##   24860), hosting-leave
 
@@ -33,6 +34,8 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	main.title.show_main()
 	main._open_settings(false)
 	await shot.call("settings")
+	main.settings_screen.scroll.ensure_control_visible(main.settings_screen.reduce_motion_check)
+	await shot.call("settings-display")
 	main.settings_screen.scroll.scroll_vertical = 100000
 	await shot.call("settings-bottom")
 	main.settings_screen.close()

@@ -63,6 +63,7 @@ func _ready() -> void:
 	WorldTests.run(self)   # settings ("worlds"), secrets, story so far: tests/test_worlds.gd
 	_test_hints()
 	_test_hud_party_text()
+	_test_theme_check_icons()
 	_test_settings_roundtrip()
 	await _test_ui_screens()
 	await _test_hud_layout()
@@ -2241,6 +2242,18 @@ func _test_hud_party_text() -> void:
 	check(shown == GameData.setting("merehall").potion_name and Hud.potions_text(2, shown) == "2 × " + shown.trim_prefix("a "), "in a world the HUD counts potions by the world's name (%s)" % Hud.potions_text(2, shown))
 	var hero: Dictionary = GameState.players[GameState.player_order[0]]
 	check(int(hero.get("hit_dice", -1)) >= 1, "a new hero has Hit Point Dice to show")
+
+
+## Tick boxes read on the dark panels (Godot's default ones are dark grey on dark wood).
+func _test_theme_check_icons() -> void:
+	for scale in [0.75, 1.0, 2.0]:
+		var t := UiTheme.build(scale)
+		var off := t.get_icon("unchecked", "CheckBox").get_image()
+		var on := t.get_icon("checked", "CheckBox").get_image()
+		var edge := off.get_pixel(0, off.get_height() / 2)
+		var lum := func(c: Color) -> float: return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+		check(off.get_width() >= 13 and absf(lum.call(edge) - lum.call(UiTheme.WOOD)) > 0.3 and edge.a > 0.9, "an empty tick box has a light edge on the wood at scale %.2f" % scale)
+		check(on.get_pixel(on.get_width() / 2, 2).is_equal_approx(UiTheme.CANDLE) and on.get_pixel(off.get_width() / 2, on.get_height() * 7 / 10) != UiTheme.CANDLE, "a ticked box is candle-lit with a dark tick at scale %.2f" % scale)
 
 
 func _test_settings_roundtrip() -> void:

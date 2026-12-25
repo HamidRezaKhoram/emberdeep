@@ -172,6 +172,9 @@ static func build(s: float) -> Theme:
 		t.set_color("font_hover_color", type, Color("fff2d6"))
 		t.set_color("font_focus_color", type, Color("fff2d6"))
 		t.set_color("font_pressed_color", type, INK)
+	# Godot's own tick boxes are dark grey: invisible on these panels. Ours read on wood.
+	t.set_icon("unchecked", "CheckBox", check_icon(px(18, s), false))
+	t.set_icon("checked", "CheckBox", check_icon(px(18, s), true))
 
 	# fields
 	var field := box(Color("15110d"), EDGE, b, r, m)
@@ -244,6 +247,40 @@ static func build(s: float) -> Theme:
 
 
 ## A soft candle-lit vignette for full-screen backgrounds.
+## A tick box `n` pixels square: a parchment-edged box, filled with candle light and a
+## dark tick when `checked`. Drawn in code (no art file needed).
+static func check_icon(n: int, checked: bool) -> ImageTexture:
+	n = maxi(n, 8)
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var w := maxi(1, roundi(n / 9.0))   # border width
+	for y in n:
+		for x in n:
+			var edge := x < w or y < w or x >= n - w or y >= n - w
+			if edge:
+				img.set_pixel(x, y, CANDLE if checked else MUTED)
+			elif checked:
+				img.set_pixel(x, y, CANDLE)
+			else:
+				img.set_pixel(x, y, Color(WOOD, 0.9))
+	if checked:
+		# a tick from (0.22, 0.52) down to (0.42, 0.72), up to (0.78, 0.3), in dark ink
+		var pts := [Vector2(0.22, 0.52), Vector2(0.42, 0.72), Vector2(0.78, 0.30)]
+		var thick := maxf(1.0, n / 9.0)
+		for seg in 2:
+			var a: Vector2 = pts[seg] * n
+			var b: Vector2 = pts[seg + 1] * n
+			var steps := int(a.distance_to(b) * 2.0) + 1
+			for i in steps + 1:
+				var c := a.lerp(b, float(i) / steps)
+				for dy in range(-int(thick), int(thick) + 1):
+					for dx in range(-int(thick), int(thick) + 1):
+						var px_ := Vector2i(roundi(c.x) + dx, roundi(c.y) + dy)
+						if Vector2(dx, dy).length() <= thick and px_.x >= 0 and px_.y >= 0 and px_.x < n and px_.y < n:
+							img.set_pixelv(px_, Color("2a1f14"))
+	return ImageTexture.create_from_image(img)
+
+
 static func vignette() -> GradientTexture2D:
 	var g := Gradient.new()
 	g.set_color(0, Color("3a2414"))
