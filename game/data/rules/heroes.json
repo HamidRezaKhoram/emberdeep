@@ -9,6 +9,65 @@
   "max_ability_score": 20,
   "unarmored_ac": 10,
   "feet_per_square": 5,
+  "_levels_note": "Levels 1-5 (roadmap M4; docs/DATA.md, Levels). SRD 5.2.1 Character Creation > Level Advancement, table Character Advancement: xp_thresholds are the XP to reach levels 1-5 (level 6 needs 14,000; levels above max_level are not played yet); the Proficiency Bonus is +2 at levels 1-4 and +3 at 5 (Rules.proficiency_bonus). Gaining a Level: one more Hit Point Die (hit_dice_per_level), and the Hit Point maximum grows by the class's fixed value (Fixed Hit Points by Class: hp_per_level) + the Constitution modifier, at least 1 (Emberdeep uses the fixed value, never the roll, so a level-up needs no dice); Dwarven Toughness adds its 1 per level too. Current HP grow by the same amount (an Emberdeep choice; the SRD speaks only of the maximum), except for a hero at 0 HP. How XP is earned (balance.json advancement) is Emberdeep's: the SRD says only that XP is awarded for defeating a monster (Monsters > Challenge Rating). A new delve starts every hero at level 1 again (a roguelite run).",
+  "levels": {
+    "max_level": 5,
+    "xp_thresholds": [0, 300, 900, 2700, 6500],
+    "asi": {
+      "levels": [4],
+      "patterns": [[2], [1, 1]],
+      "_srd": "SRD 5.2.1 Feats, Ability Score Improvement (General feat, prerequisite Level 4+): increase one ability score by 2, or two by 1; none above 20 (max_ability_score). Every class here gains the feat at level 4 (each class's Ability Score Improvement feature). Emberdeep takes the feat (no other General feat) and applies it for the player: of the patterns, the one that raises the most modifiers, weighted by the class's ability_priority, wins, as with a background's increase (Character.asi_increase)."
+    },
+    "_features_note": "Each class feature of levels 2-5 by id: its name, whether the engine plays it (played false: listed in the log and the docs but without an effect yet), and the numbers it needs. Which class gains which feature at which level is under classes.<id>.features. SRD 5.2.1 Classes (each class's features table and text).",
+    "features": {
+      "action_surge": {"name": "Action Surge", "played": true, "_srd": "Fighter level 2: on your turn, take one additional action (not the Magic action); one use (action_surge table), back on a Short or Long Rest"},
+      "tactical_mind": {"name": "Tactical Mind", "played": false, "_srd": "Fighter level 2: spend a Second Wind to add 1d10 to a failed ability check (GM checks don't offer it yet)"},
+      "improved_critical": {"name": "Improved Critical", "played": true, "crit_on": 19, "_srd": "Fighter level 3, Champion: attack rolls with weapons and Unarmed Strikes score a Critical Hit on a 19 or 20"},
+      "remarkable_athlete": {"name": "Remarkable Athlete", "played": true, "_srd": "Fighter level 3, Champion: Advantage on Initiative rolls (played) and Strength (Athletics) checks (not played); moving after a crit is left out"},
+      "extra_attack": {"name": "Extra Attack", "played": true, "attacks": 2, "_srd": "Fighter level 5: attack twice instead of once whenever you take the Attack action on your turn; you may move between the attacks (Rules Glossary, Attack)"},
+      "tactical_shift": {"name": "Tactical Shift", "played": false, "_srd": "Fighter level 5: move half your Speed without provoking Opportunity Attacks when you use Second Wind"},
+      "cunning_action": {"name": "Cunning Action", "played": true, "_srd": "Rogue level 2: Dash, Disengage or Hide as a Bonus Action (Dash and Disengage are played; there is no Hide yet)"},
+      "steady_aim": {"name": "Steady Aim", "played": true, "_srd": "Rogue level 3: a Bonus Action to give yourself Advantage on your next attack roll this turn, only if you haven't moved this turn; afterwards your Speed is 0 until the end of the turn"},
+      "thief": {"name": "Thief (Fast Hands, Second-Story Work)", "played": false, "_srd": "Rogue level 3, Thief: locks, traps, climbing; no such checks yet"},
+      "cunning_strike": {"name": "Cunning Strike", "played": false, "_srd": "Rogue level 5: trade Sneak Attack dice for Poison, Trip or Withdraw (needs conditions, M4)"},
+      "uncanny_dodge": {"name": "Uncanny Dodge", "played": true, "_srd": "Rogue level 5: when an attacker you can see hits you with an attack roll, take your Reaction to halve the attack's damage (round down); taken for you whenever the Reaction is free"},
+      "divine_spark": {"name": "Channel Divinity: Divine Spark", "played": true, "dice": "1d8", "range": 30, "_srd": "Cleric level 2, Channel Divinity (two uses, channel_divinity table; one back on a Short Rest, all on a Long Rest): Divine Spark, a Magic action at a creature within 30 feet you can see: roll 1d8 + Wisdom modifier and restore that many Hit Points, or the creature makes a Constitution save against your spell save DC and takes that much Radiant damage on a failure, half on a success"},
+      "turn_undead": {"name": "Channel Divinity: Turn Undead", "played": false, "_srd": "Cleric level 2: Undead within 30 feet are Frightened and Incapacitated (conditions wait for M4)"},
+      "life_domain": {"name": "Life Domain", "played": false, "_srd": "Cleric level 3, Life Domain: its benefits need spell slots (M4 spells)"},
+      "sear_undead": {"name": "Sear Undead", "played": false, "_srd": "Cleric level 5: Turn Undead also deals Radiant damage"},
+      "scholar": {"name": "Scholar", "played": true, "expertise": 1, "skills": ["arcana", "history", "investigation", "medicine", "nature", "religion"], "_srd": "Wizard level 2: Expertise in one of these skills you are proficient in (the first by the class's skill_preference)"},
+      "potent_cantrip": {"name": "Potent Cantrip", "played": true, "_srd": "Wizard level 3, Evoker: a damaging cantrip that misses, or whose target succeeds on the save, still deals half its damage (round down); Evocation Savant is left out (no spellbook yet)"},
+      "memorize_spell": {"name": "Memorize Spell", "played": false, "_srd": "Wizard level 5: swap a prepared spell on a Short Rest (no spells beyond cantrips yet)"},
+      "asi": {"name": "Ability Score Improvement", "played": true, "_srd": "Every class, level 4: the Ability Score Improvement feat (asi above)"}
+    },
+    "_classes_note": "Per class: hp_per_level (SRD 5.2.1 Character Creation, Fixed Hit Points by Class: Fighter 6, Cleric and Rogue 5, Wizard 4, each + Con), features gained at each level (ids above), and the columns of its features table that change with level, one entry per level from 1: second_wind and action_surge (Fighter), sneak_attack dice (Rogue), channel_divinity uses (Cleric). A class with no such column keeps its level-1 value.",
+    "classes": {
+      "fighter": {
+        "hp_per_level": 6,
+        "features": {"2": ["action_surge", "tactical_mind"], "3": ["improved_critical", "remarkable_athlete"], "4": ["asi"], "5": ["extra_attack", "tactical_shift"]},
+        "second_wind": [2, 2, 2, 3, 3],
+        "action_surge": [0, 1, 1, 1, 1],
+        "_srd": "SRD 5.2.1 Fighter Features table (Second Wind 2, 2, 2, 3, 3; Action Surge one use from level 2) and the Champion subclass at level 3"
+      },
+      "rogue": {
+        "hp_per_level": 5,
+        "features": {"2": ["cunning_action"], "3": ["steady_aim", "thief"], "4": ["asi"], "5": ["cunning_strike", "uncanny_dodge"]},
+        "sneak_attack": ["1d6", "1d6", "2d6", "2d6", "3d6"],
+        "_srd": "SRD 5.2.1 Rogue Features table (Sneak Attack 1d6, 1d6, 2d6, 2d6, 3d6) and the Thief subclass at level 3"
+      },
+      "cleric": {
+        "hp_per_level": 5,
+        "features": {"2": ["divine_spark", "turn_undead"], "3": ["life_domain"], "4": ["asi"], "5": ["sear_undead"]},
+        "channel_divinity": [0, 2, 2, 2, 2],
+        "_srd": "SRD 5.2.1 Cleric Features table (Channel Divinity 2 uses from level 2; cantrips known 3, 3, 3, 4, 4: Emberdeep plays one) and the Life Domain at level 3"
+      },
+      "wizard": {
+        "hp_per_level": 4,
+        "features": {"2": ["scholar"], "3": ["potent_cantrip"], "4": ["asi"], "5": ["memorize_spell"]},
+        "_srd": "SRD 5.2.1 Wizard Features table and the Evoker subclass at level 3"
+      }
+    }
+  },
   "classes": {
     "fighter": {
       "name": "Fighter",

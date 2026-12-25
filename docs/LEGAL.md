@@ -51,8 +51,10 @@ next to the builds.
 `game/data/srd/` (monsters, skills, and in `spells.json` the cantrips Fire Bolt and Sacred Flame
 from the SRD 5.2.1 section Spells), `game/data/rules/heroes.json` (classes, species,
 backgrounds, Origin feats, weapons (the Shortbow's range too), armor, the standard array and its
-per-class assignment, Second Wind, from the SRD 5.2.1 sections Character Creation, Classes,
-Character Origins, Feats and Equipment) and the `consumables` in
+per-class assignment, Second Wind, and under `levels` the Character Advancement XP thresholds,
+Fixed Hit Points by Class, the Ability Score Improvement feat and the class features of levels 2-5
+with each features table's columns, from the SRD 5.2.1 sections Character Creation, Classes,
+Character Origins, Feats and Equipment; the cantrips' Cantrip Upgrade is in `spells.json`) and the `consumables` in
 `game/data/rules/items.json` hold rules data derived from the SRD. Each file says where it came from. `game/data/settings/` holds original setting text (see below), not SRD text.
 
 `game/data/srd/monsters.json` holds only creatures in the SRD 5.2.1's index of stat blocks, under

@@ -1,13 +1,13 @@
 {
-  "_note": "Cantrips from the System Reference Document 5.2.1 (SRD 5.2.1) by Wizards of the Coast LLC, CC-BY-4.0 (attribution: docs/LEGAL.md), section Spells. Only what the engine plays: range in feet, and either a ranged spell attack (kind attack: d20 + spellcasting ability modifier + Proficiency Bonus against Armor Class) or a saving throw (kind save: the target rolls d20 + its ability modifier against the spell save DC, 8 + spellcasting ability modifier + Proficiency Bonus; SRD 5.2.1 Spells, Effects). damage is the level-1 damage (the Cantrip Upgrade at levels 5, 11 and 17 waits for levels). A class casts the cantrip named by its 'ranged' in heroes.json with its 'spellcasting' ability. A cantrip is cast without a spell slot, so it can be cast every turn. docs/DATA.md, Combat choices.",
+  "_note": "Cantrips from the System Reference Document 5.2.1 (SRD 5.2.1) by Wizards of the Coast LLC, CC-BY-4.0 (attribution: docs/LEGAL.md), section Spells. Only what the engine plays: range in feet, and either a ranged spell attack (kind attack: d20 + spellcasting ability modifier + Proficiency Bonus against Armor Class) or a saving throw (kind save: the target rolls d20 + its ability modifier against the spell save DC, 8 + spellcasting ability modifier + Proficiency Bonus; SRD 5.2.1 Spells, Effects). damage is the level-1 damage; upgrade is the Cantrip Upgrade: from each character level listed, the damage dice become these (levels 11 and 17 are listed but not reached yet: the game stops at level 5). A class casts the cantrip named by its 'ranged' in heroes.json with its 'spellcasting' ability. A cantrip is cast without a spell slot, so it can be cast every turn. docs/DATA.md, Combat choices.",
   "spells": {
     "fire_bolt": {
-      "name": "Fire Bolt", "level": 0, "range": 120, "kind": "attack", "save": "", "damage": "1d10", "damage_type": "fire",
-      "_srd": "SRD 5.2.1 Spells, Fire Bolt: Evocation cantrip (Sorcerer, Wizard), casting time Action, range 120 feet, V S, instantaneous; a ranged spell attack against a creature or object, 1d10 Fire damage on a hit. Not played: flammable objects catching fire."
+      "name": "Fire Bolt", "level": 0, "range": 120, "kind": "attack", "save": "", "damage": "1d10", "damage_type": "fire", "upgrade": {"5": "2d10", "11": "3d10", "17": "4d10"},
+      "_srd": "SRD 5.2.1 Spells, Fire Bolt: Evocation cantrip (Sorcerer, Wizard), casting time Action, range 120 feet, V S, instantaneous; a ranged spell attack against a creature or object, 1d10 Fire damage on a hit; Cantrip Upgrade: +1d10 at levels 5 (2d10), 11 (3d10) and 17 (4d10). Not played: flammable objects catching fire."
     },
     "sacred_flame": {
-      "name": "Sacred Flame", "level": 0, "range": 60, "kind": "save", "save": "dex", "damage": "1d8", "damage_type": "radiant",
-      "_srd": "SRD 5.2.1 Spells, Sacred Flame: Evocation cantrip (Cleric), casting time Action, range 60 feet, V S, instantaneous; a creature you can see within range makes a Dexterity saving throw or takes 1d8 Radiant damage (none on a success); it gains no benefit from Half Cover or Three-Quarters Cover (Emberdeep has no cover)."
+      "name": "Sacred Flame", "level": 0, "range": 60, "kind": "save", "save": "dex", "damage": "1d8", "damage_type": "radiant", "upgrade": {"5": "2d8", "11": "3d8", "17": "4d8"},
+      "_srd": "SRD 5.2.1 Spells, Sacred Flame: Evocation cantrip (Cleric), casting time Action, range 60 feet, V S, instantaneous; a creature you can see within range makes a Dexterity saving throw or takes 1d8 Radiant damage (none on a success); Cantrip Upgrade: +1d8 at levels 5 (2d8), 11 (3d8) and 17 (4d8); it gains no benefit from Half Cover or Three-Quarters Cover (Emberdeep has no cover)."
     }
   }
 }

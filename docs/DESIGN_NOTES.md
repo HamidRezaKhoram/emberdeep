@@ -309,6 +309,71 @@ What the data can't do:
   games per size is a ±3 point measurement, so the 85-92% target is met on the tuning seeds and
   near it on the holdout.
 
+### Levels (M4)
+
+Roadmap M4 "XP and levels 1-5": SRD 5.2.1 thresholds, fixed Hit Points, the Proficiency Bonus and
+a class feature or two per level (docs/DATA.md, Levels). The question for balance: how fast should
+a party level, and are fights still fair at levels 2-5? Measured with
+`scripts/playtest.sh --rooms=20 --survive=16` (a delve twice as deep as G3's), seeds 1-25 for
+tuning (300 games per row), 101-125 to check. The only number tuned is `advancement.xp_multiplier`.
+
+**The SRD's own XP is a campaign's pace.** A party that shares each creature's XP (the SRD's
+numbers; the budget per character is built for exactly that) earns about 120 XP per hero in 20
+rooms: level 2 needs 300. One in a hundred games saw a level-up. A delve is one evening, so the
+award is scaled:
+
+| xp_multiplier | survive 16 rooms (2 / 3 / 4 heroes, all) | level at room 16: median, share at 3+ (all) | level-ups / game |
+|---|---|---|---|
+| 0 (no levels; the same games as before levels) | 46 / 41 / 55%, 47% | 1, 0% | 0 |
+| 6 | 50 / 49 / 76%, 58% | 2, 42% | 3.8 |
+| 8 | 54 / 51 / 77%, 61% | 3, 62% | 4.9 |
+| 10 | 55 / 58 / 81%, 65% | 3, 71% (3 heroes 69%, 4 heroes 78%) | 5.6 |
+| **12 (shipped)** | **61 / 67 / 87%, 72%** | **3, 81% (3 heroes 79%, 4 heroes 85%)** | 6.6 |
+| 12, holdout seeds 101-125 | 51 / 75 / 83%, 70% (no levels: 41 / 43 / 49%, 44%) | 4, 96% | 7.3 |
+
+At 12 a party is level 2 near room 6, 3 near room 11 and 4 near room 17 (a level every two fights
+or so); of the parties that open room 20, the median is level 4 and 97% are level 3 or more. Survival to room 16 rises from
+47% to 72% (holdout 44% → 70%): levels are the "way to get stronger" the deeper rooms assumed (their
+budgets already followed `party_levels()`), so the wall at depths 5-7 that ended most delves before
+is now where a party at level 2-3 meets it. The first 8 rooms change little: `scripts/playtest.sh`
+(12 rooms) gives 91 / 94 / 93% surviving 8 (0.5.0: 85 / 91 / 92%), because most parties are still
+level 1-2 there.
+
+**Fights by the party's level when they start** (seeds 1-25, multiplier 12):
+
+| party level | fights | rounds median | 1 round | 2-6 rounds | downs/fight | wiping fights |
+|---|---|---|---|---|---|---|
+| 1 | 457 | 3 | 23% | 68% | 0.85 | 24 |
+| 2 | 432 | 4 | 16% | 57% | 1.14 | 36 |
+| 3 | 556 | 3 | 24% | 61% | 0.43 | 21 |
+| 4 | 405 | 2 | 28% | 60% | 0.29 | 8 |
+| 5 | 136 | 2 | 41% | 58% | 0.06 | 0 |
+
+Levels 1-3 are fair (level 2 is the hardest: the Moderate band from depth 5 arrives with it).
+**From level 4 fights get easy**: the XP budget per character keeps growing (375 Moderate at 4,
+750 at 5), but a room's creatures are capped by depth (CR 1/2 until depth 10, CR 1 until 20) and
+by count (2 per hero, 6 in all), so the budget can't be spent. Data alone doesn't fix it; tried at
+multiplier 12 (seeds 1-25):
+
+| variant | survive 16 | downs/fight at level 2 / 4 / 5 |
+|---|---|---|
+| shipped | 72% | 1.14 / 0.29 / 0.06 |
+| `max_per_character` 3, `max_group` 8 | 55% | 1.41 / 0.38 / 0.26 |
+| `max_cr_per_depth` 0.125 (CR 1 from depth 7) | 69% | 1.02 / 0.27 / 0.17 |
+| both, CR per depth 0.11 | 55% | 1.42 / 0.37 / 0.17 |
+
+Bigger groups make level 2 the killer (the lowest level meets them first) long before they
+trouble level 4-5. The fix is in code (next steps, not done here): cap a room's CR by the party's
+level as the SRD's Troubleshooting advice reads (a creature above the party's level can fell a
+character in one action, so allow up to about the level), and let groups mix a leader with weaker
+creatures (the SRD's mixed groups) so a big budget buys a stronger foe instead of more of the same.
+Until then the deeper delve is gentler at levels 4-5, which also suits a first evening.
+
+The class features are used: per game, Action Surges 1.4, Divine Sparks 1.3 (the bot heals a
+dying or badly hurt ally in reach before attacking), Steady Aims 5.8 (the Rogue aims whenever it
+can shoot or strike from where it stands), Uncanny Dodges 0.2 (few Rogues reach level 5). The bot
+doesn't Dash or take Cunning Action's Disengage (it never steps away from a foe).
+
 ---
 
 ## 2. GM principles, and how each maps to Emberdeep

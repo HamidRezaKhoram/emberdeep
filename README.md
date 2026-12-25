@@ -63,8 +63,12 @@ keyboard or a controller alone.
 Pick a class (Fighter, Rogue, Cleric, Wizard), species (Dwarf, Elf, Halfling, Human) and
 background (Acolyte, Criminal, Sage, Soldier) on the title screen's hero card; the line under them shows the
 level-1 hero you get (SRD 5.2.1 rules, standard array). Your choice is remembered. Hot-seat
-companions take the other classes; friends who join bring their own. Spells come later, so for
-now the Cleric and the Wizard fight with a mace and a dagger.
+companions take the other classes; friends who join bring their own. Every hero starts a delve at
+level 1; the party shares each creature's XP and levels up after the fight, up to level 5, with the
+SRD's Hit Points, Proficiency Bonus, Ability Score Improvement and a class feature or two a level
+(Action Surge and Extra Attack, Cunning Action and Steady Aim, Divine Spark, Potent Cantrip...;
+[docs/DATA.md](docs/DATA.md#levels)). The HUD shows each hero's level and XP. Spells beyond
+cantrips come later.
 
 ## Choosing a game master
 
@@ -86,8 +90,10 @@ Settings; they are stored in
 Arrows / WASD or D-pad / stick move · walk into a monster to attack, or into a dying ally to help ·
 Space (A) ends your combat turn · F (right trigger) aims a shot or a cantrip: the move keys or Tab
 pick the foe, F again lets fly, Esc puts it away (the Rogue's shortbow, the Wizard's Fire Bolt,
-the Cleric's Sacred Flame) · C (left trigger) is the class feature: a Fighter's Second Wind ·
-X (right stick) Disengages, so stepping away from a foe provokes no opportunity attack ·
+the Cleric's Sacred Flame) · C (left trigger) is the class feature: a Fighter's Second Wind, a
+Rogue's Steady Aim, a Cleric's Divine Spark · V (left stick click) the second: a Fighter's Action
+Surge, Dash for everyone else ·
+X (right stick) Disengages, so stepping away from a foe provokes no opportunity attack (a Rogue's Cunning Action makes Dash and Disengage bonus actions) ·
 Q (RB) drinks a potion (a bonus action), or gives it to a dying ally next to you ·
 Z (LB) takes a short rest: everyone hurt spends Hit Point Dice (out of a fight, nothing near) ·
 Tab (X) switches hero (hot-seat) · Enter (Y) talks to the GM ·

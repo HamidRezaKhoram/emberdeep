@@ -19,7 +19,7 @@ const DISCOVERY_PORT := 24566
 ## ENet connection slots. More than the largest party (GameData.balance.max_party, at
 ## most 8) so a peer beyond it can still connect and be told why it can't join.
 const MAX_CONNECTIONS := 10
-const PROTOCOL := "emberdeep/5"   # 3: hello carries the hero choice; heroes have class, species, background. 4: short rests (intent rest, heroes carry hit_die and hit_dice); snapshots carry the world (setting, secrets_known). 5: combat choices (intents ranged, second_wind, disengage; heroes carry has_bonus_action, has_reaction, disengaged, sneak_used, second_wind; creatures has_reaction, ranged; events ranged_attack, opportunity_attack, save, second_wind, disengage)
+const PROTOCOL := "emberdeep/6"   # 3: hello carries the hero choice; heroes have class, species, background. 4: short rests (intent rest, heroes carry hit_die and hit_dice); snapshots carry the world (setting, secrets_known). 5: combat choices (intents ranged, second_wind, disengage; heroes carry has_bonus_action, has_reaction, disengaged, sneak_used, second_wind; creatures has_reaction, ranged; events ranged_attack, opportunity_attack, save, second_wind, disengage) 6: levels (heroes carry xp, action_surge, channel_divinity, attacks_left, steady_aim; intents action_surge, dash, steady_aim, divine_spark; events xp, level_up, action_surge, dash, steady_aim, divine_spark, uncanny_dodge, feature_back).
 const CONNECT_TIMEOUT_MS := 12000    # from join() to the first snapshot
 ## A peer that stops answering (crash, cable, sleep) is dropped after at most this
 ## long, on both sides: friends notice a dead host, and the host notices a dead friend

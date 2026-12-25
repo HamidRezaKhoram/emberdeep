@@ -59,6 +59,7 @@ Creature names are this world's (`monster_flavor`), so the GM says "hill-hound" 
 | `check_result` | the engine rolled a check the GM asked for | narrate the consequence |
 | `combat_over` | last awake monster fell | brief aftermath |
 | `short_rest` | the party took a short rest and spent Hit Point Dice | one or two quiet sentences, in the world's colors; no monsters |
+| `level_up` | after a fight, one or more heroes reached a new level (the text names who, which level, what they learned) | one sentence of earned change; no checks, monsters or items (offline: a line of its own) |
 
 `chain` counts follow-ups so a check → result → check loop stops after 2 (`MAX_GM_CHAIN`).
 When STATE shows a pending portent, `GameMaster` adds `portent` (its index) to the event it

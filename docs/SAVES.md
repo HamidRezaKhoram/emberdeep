@@ -50,6 +50,11 @@ Format 7 (combat choices) adds each hero's turn flags (`has_bonus_action`, `has_
 (`GameState.upgrade_monster()`), so an old game's archers shoot. Numbers are otherwise unchanged;
 the turn rules are not (potions are a bonus action now), so an old save plays on under the new
 rules, and an old replay reports `data_changed` (see below).
+Format 8 (levels) adds each hero's `xp` (what its level needs: 0, since every older hero is
+level 1), the uses of Action Surge and Channel Divinity (full; 0 for a level-1 hero, who has
+neither), and the turn's `attacks_left` (Extra Attack) and `steady_aim` (`Character.upgrade_hero_levels()`).
+Numbers are unchanged; the rules now award XP, so an old game levels up from its next fight on, and
+an old replay reports `data_changed`.
 Replays that start from an old save get the same treatment in `GameState.load_save()` (a missing
 world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field and
 `GameState.upgrade_monster()` every creature field).

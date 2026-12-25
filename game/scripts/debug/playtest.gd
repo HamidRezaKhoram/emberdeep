@@ -56,7 +56,8 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 	_stats = {"seed": seed_value, "size": classes.size(), "mix": "+".join(classes), "rooms": 0, "wiped": false,
 		"wipe_depth": -1, "stuck": false, "fights": [], "potions": 0, "rests": 0, "hit_dice": 0, "downs": 0,
 		"deaths": [], "wipe_kinds": [], "steps": 0, "max_depth": 0,
-		"shots": 0, "cantrips": 0, "second_winds": 0, "disengages": 0, "oa_by_heroes": 0, "oa_by_creatures": 0, "creature_shots": 0}
+		"shots": 0, "cantrips": 0, "second_winds": 0, "disengages": 0, "oa_by_heroes": 0, "oa_by_creatures": 0, "creature_shots": 0,
+		"level_ups": 0, "levels_at_room": [], "xp": 0, "action_surges": 0, "divine_sparks": 0, "steady_aims": 0, "uncanny_dodges": 0, "final_level": 1}
 	_fight = {}
 	_last_hit_by = {}
 	_no_gather = {}
@@ -89,6 +90,7 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 		else:
 			idle = 0
 	GameState.game_event.disconnect(_on_event)
+	_stats["final_level"] = _party_level()
 	if int(_stats["steps"]) >= max_steps - 1:
 		var tail: Array = GameState.recording["inputs"].slice(-12)
 		var where: Array = []
@@ -141,18 +143,29 @@ func _combat_intent(h: Dictionary) -> Dictionary:
 			return {"type": "use_item", "actor": id}
 		if int(h.get("second_wind", 0)) > 0 and hp < max_hp * second_wind_below:
 			return {"type": "second_wind", "actor": id}
-	if h["has_action"]:
+	# Divine Spark (Cleric level 2, the action): a dying ally in reach, or one below a third
+	if h["has_action"] and int(h.get("channel_divinity", 0)) > 0:
+		var t := GameState.divine_spark_target(h)
+		if t != "" and (GameState.is_dying(GameState.players[t]) or int(GameState.players[t]["hp"]) < int(GameState.players[t]["max_hp"]) * potion_below_combat):
+			return {"type": "divine_spark", "actor": id, "target": t}
+	if GameState.can_attack(h):
 		var best := _best_attack(h)
 		if not best.is_empty():
+			# Steady Aim (Rogue level 3): before the first attack, standing still, when nothing else needs the bonus action
+			if h["has_action"] and h.get("has_bonus_action", true) and Character.has_feature(h, "steady_aim") and not h.get("steady_aim", false) \
+					and int(h["moves_left"]) >= int(h["speed"]):
+				return {"type": "steady_aim", "actor": id}
 			return best
-		if not ally.is_empty():
+		if not ally.is_empty() and h["has_action"]:
 			return {"type": "move", "dir": GameState.players[ally]["pos"] - h["pos"], "actor": id}   # stabilize
+	elif int(h.get("action_surge", 0)) > 0 and not _best_attack(h, true).is_empty():
+		return {"type": "action_surge", "actor": id}   # Action Surge (Fighter level 2): another action, a foe in reach
 	if int(h["moves_left"]) <= 0 or _next_to_awake_foe(h["pos"]):
 		return end   # out of moves, or a step away would provoke an opportunity attack
 	var d := Vector2i.ZERO
 	if h.get("has_bonus_action", true) and potions > 0 and _anyone_dying():
 		d = _step(h["pos"], _around_dying(), false)   # a potion for them is a bonus action away
-	if d == Vector2i.ZERO and h["has_action"] and not Character.ranged_option(h).is_empty():
+	if d == Vector2i.ZERO and GameState.can_attack(h) and not Character.ranged_option(h).is_empty():
 		d = _step(h["pos"], _shooting_spots(h), false)
 	if d == Vector2i.ZERO:
 		d = _step(h["pos"], _around_monsters(true), false)
@@ -164,8 +177,11 @@ func _combat_intent(h: Dictionary) -> Dictionary:
 ## The best attack from where the hero stands, or {}: a blow on an awake foe next to it, or
 ## a shot or cantrip at one in sight and reach, by expected damage capped at the foe's HP
 ## (so a likely kill counts), plus a little for felling it outright.
-func _best_attack(h: Dictionary) -> Dictionary:
+## any_action: as if the action were free (to judge Action Surge). A cantrip needs the
+## action itself (the Magic action); Extra Attack's further attacks are blows or shots.
+func _best_attack(h: Dictionary, any_action: bool = false) -> Dictionary:
 	var id := str(h["id"])
+	var action_free: bool = h["has_action"] or any_action
 	var best := {}
 	var best_value := 0.0
 	for dir in DIRS:
@@ -181,7 +197,7 @@ func _best_attack(h: Dictionary) -> Dictionary:
 			best_value = v
 			best = {"type": "move", "dir": dir, "actor": id}
 	var opt := Character.ranged_option(h)
-	if not opt.is_empty():
+	if not opt.is_empty() and (action_free or str(opt["kind"]) == "weapon"):
 		for mid in GameState.ranged_targets(h):
 			var m: Dictionary = GameState.monsters[mid]
 			if not m["awake"]:
@@ -522,10 +538,11 @@ func _on_event(ev: Dictionary) -> void:
 			_seen.clear()
 			_gather_off = false
 			_stats["rooms"] = int(_stats["rooms"]) + 1
+			_stats["levels_at_room"].append(_party_level())
 			var room: Dictionary = GameState.dungeon.rooms[int(ev["room"])] if int(ev["room"]) < GameState.dungeon.rooms.size() else {}
 			_stats["max_depth"] = maxi(int(_stats["max_depth"]), int(room.get("depth", 0)))
 		"combat_start":
-			_fight = {"rounds": 1, "damage": 0, "downs": 0, "kinds": {}, "foes": {}}
+			_fight = {"rounds": 1, "damage": 0, "downs": 0, "kinds": {}, "foes": {}, "level": _party_level()}
 			for id in GameState.monsters:   # everyone awake when it starts (they woke before this event)
 				if GameState.monsters[id]["awake"]:
 					_note_foe(str(id))
@@ -569,6 +586,13 @@ func _on_event(ev: Dictionary) -> void:
 				_stats["potions"] = int(_stats["potions"]) + 1
 		"short_rest":
 			_stats["rests"] = int(_stats["rests"]) + 1
+		"level_up":
+			_stats["level_ups"] = int(_stats["level_ups"]) + 1
+		"xp":
+			_stats["xp"] = int(_stats["xp"]) + int(ev["xp"])
+		"action_surge", "divine_spark", "steady_aim", "uncanny_dodge":
+			var key := str(ev["type"]) + "s"
+			_stats[key] = int(_stats[key]) + 1
 		"combat_end":
 			_fight["rounds"] = maxi(int(_fight.get("rounds", 1)), GameState.round_num)
 			_close_fight()
@@ -579,6 +603,16 @@ func _on_event(ev: Dictionary) -> void:
 				_fight["rounds"] = maxi(int(_fight["rounds"]), GameState.round_num)
 				_stats["wipe_kinds"] = _fight["kinds"].keys()
 				_close_fight()
+
+
+## The party's level: the lowest level among its heroes who are not dead (1 if all are).
+func _party_level() -> int:
+	var out := 0
+	for id in GameState.player_order:
+		var h: Dictionary = GameState.players[id]
+		if not h.get("dead", false):
+			out = int(h.get("level", 1)) if out == 0 else mini(out, int(h.get("level", 1)))
+	return maxi(1, out)
 
 
 ## A creature that took part in the current fight: its kind, and its XP once (by id).
@@ -689,9 +723,76 @@ static func table(games: Array, survive_rooms: int = 8) -> String:
 	lines.append("Combat choices per game: shots %.1f, cantrips %.1f, Second Winds %.2f, Disengages %.2f, opportunity attacks by heroes %.2f / by creatures %.2f, creatures' shots %.1f" % [
 		choice.call("shots"), choice.call("cantrips"), choice.call("second_winds"), choice.call("disengages"),
 		choice.call("oa_by_heroes"), choice.call("oa_by_creatures"), choice.call("creature_shots")])
+	lines.append("Levels per game: level-ups %.1f, party XP %.0f; class features: Action Surges %.2f, Divine Sparks %.2f, Steady Aims %.2f, Uncanny Dodges %.2f" % [
+		choice.call("level_ups"), choice.call("xp"), choice.call("action_surges"), choice.call("divine_sparks"), choice.call("steady_aims"), choice.call("uncanny_dodges")])
+	lines.append(levels_table(games, survive_rooms))
+	lines.append(fights_by_level(games))
 	var stuck := games.filter(func(g): return g["stuck"] and not g["wiped"]).size()
 	if stuck > 0:
 		lines.append("Games that ran out of doors or got stuck before the goal: %d" % stuck)
+	return "\n".join(lines)
+
+
+## The party's level (its lowest hero's) when rooms 4, 8, 12, 16 and 20 opened, by party
+## size: the median, and the share at level 3 or more, of the games that got that far.
+static func levels_table(games: Array, survive_rooms: int) -> String:
+	var marks: Array = [4, 8, 12, 16, 20]
+	var lines: Array = ["| party | " + " | ".join(marks.map(func(r): return "level at room %d (median, >=3)" % r)) + " | final level (median, max) |",
+		"|---|" + "---|".repeat(marks.size() + 1)]
+	var by_size := {}
+	for g in games:
+		var k := str(g["size"])
+		if not by_size.has(k):
+			by_size[k] = []
+		by_size[k].append(g)
+	var keys: Array = by_size.keys()
+	keys.sort()
+	for k in keys + ["all"]:
+		var list: Array = games if k == "all" else by_size[k]
+		var cells: Array = []
+		for r in marks:
+			var at: Array = list.filter(func(g): return g["levels_at_room"].size() >= r).map(func(g): return int(g["levels_at_room"][r - 1]))
+			if at.is_empty():
+				cells.append("-")
+				continue
+			at.sort()
+			cells.append("%d (%d%%, n=%d)" % [at[at.size() / 2], roundi(100.0 * at.filter(func(v): return v >= 3).size() / at.size()), at.size()])
+		var fin: Array = list.map(func(g): return int(g["final_level"]))
+		fin.sort()
+		lines.append("| %s | %s | %d, %d |" % [k, " | ".join(cells), fin[fin.size() / 2], fin.max()])
+	return "\n".join(lines)
+
+
+## Fights by the party's level when they started (is the encounter budget fair at levels
+## 2-5?): how many, rounds (median), one-round fights, 2-6 rounds, downs per fight, wipes.
+static func fights_by_level(games: Array) -> String:
+	var lines: Array = ["| party level | fights | rounds median | 1 round | 2-6 rounds | foes median | foe XP median | downs/fight | wiping fights |", "|---|---|---|---|---|---|---|---|---|"]
+	var by := {}
+	for g in games:
+		for f in g["fights"]:
+			var lv := int(f.get("level", 1))
+			if not by.has(lv):
+				by[lv] = []
+			by[lv].append(f)
+	var wipes := {}
+	for g in games:
+		if g["wiped"] and not g["fights"].is_empty():
+			var lv := int(g["fights"][-1].get("level", 1))
+			wipes[lv] = int(wipes.get(lv, 0)) + 1
+	var keys: Array = by.keys()
+	keys.sort()
+	for lv in keys:
+		var fs: Array = by[lv]
+		var rounds: Array = fs.map(func(f): return int(f["rounds"]))
+		rounds.sort()
+		var foes: Array = fs.map(func(f): return int(f["foes"]))
+		foes.sort()
+		var xp: Array = fs.map(func(f): return int(f["xp"]))
+		xp.sort()
+		var n := float(fs.size())
+		lines.append("| %d | %d | %d | %d%% | %d%% | %d | %d | %.2f | %d |" % [lv, fs.size(), rounds[rounds.size() / 2],
+			roundi(100.0 * rounds.filter(func(r): return r == 1).size() / n), roundi(100.0 * rounds.filter(func(r): return r >= 2 and r <= 6).size() / n),
+			foes[foes.size() / 2], xp[xp.size() / 2], fs.reduce(func(a, f): return a + int(f["downs"]), 0) / n, int(wipes.get(lv, 0))])
 	return "\n".join(lines)
 
 

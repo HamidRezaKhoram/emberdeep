@@ -179,6 +179,7 @@ func add_player(hero_name: String, owner_peer: int, choice: Variant = {}) -> Str
 	for item_name in GameData.balance.starting_items:
 		inventory.append(item_name)
 	var hero := Character.build(pick)
+	hero.merge(Character.level_state(hero))   # xp, level feature uses, Extra Attack / Steady Aim turn keys
 	hero.merge({
 		"id": id, "name": hero_name.strip_edges().left(24), "owner": owner_peer,
 		"pos": Vector2i.ZERO, "moves_left": int(hero["speed"]), "has_action": true,
@@ -241,7 +242,15 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 		"second_wind":
 			_intent_second_wind(hero)
 		"disengage":
-			_intent_disengage(hero)
+			_intent_disengage(hero, intent)
+		"action_surge":
+			_intent_action_surge(hero)
+		"dash":
+			_intent_dash(hero, intent)
+		"steady_aim":
+			_intent_steady_aim(hero)
+		"divine_spark":
+			_intent_divine_spark(hero, intent)
 		"rest":
 			_intent_rest(hero)
 		"debug":
@@ -800,14 +809,14 @@ func _intent_move(hero: Dictionary, d: Vector2i) -> void:
 	var target: Vector2i = hero["pos"] + d
 	var mid := monster_at(target)
 	if not mid.is_empty():
-		if mode == "combat" and not hero["has_action"]:
+		if mode == "combat" and not can_attack(hero):
 			add_log("system", "%s has already attacked this turn (Space ends the turn)." % hero["name"])
 			return
 		_hero_attacks(hero, monsters[mid])
 		if monsters.has(mid):
 			_wake(mid, "is attacked")   # a sleeping creature you hit wakes up
 		if mode == "combat":
-			hero["has_action"] = false
+			_spend_attack(hero)
 		_update_awareness()
 		if mode == "combat":
 			_maybe_auto_end(hero)
@@ -946,7 +955,7 @@ func rest_problem() -> String:
 				if not mid.is_empty() and _manhattan(hp, Vector2i(x, y)) <= near:
 					return "It isn't safe to rest with the %s so close." % monsters[mid]["name"]
 	for hid in living_players():
-		if _hit_dice_to_spend(players[hid]) > 0 or int(players[hid].get("second_wind", 0)) < Character.second_wind_max(players[hid]):
+		if _hit_dice_to_spend(players[hid]) > 0 or int(players[hid].get("second_wind", 0)) < Character.second_wind_max(players[hid]) or _feature_uses_spent(players[hid]):
 			return ""
 	return "No one is hurt enough to spend a Hit Point Die (or none are left)."
 
@@ -975,6 +984,7 @@ func _intent_rest(hero: Dictionary) -> void:
 			add_log("system", "%s gets their breath back: Second Wind %d/%d." % [h["name"], h["second_wind"], Character.second_wind_max(h)])
 			_emit("second_wind_back", {"actor": id, "uses": int(h["second_wind"])})
 			told.append("%s has a Second Wind again" % h["name"])
+		told.append_array(_rest_feature_uses(h))
 		var n := _hit_dice_to_spend(h)
 		if n == 0:
 			continue
@@ -1022,13 +1032,16 @@ func _hit_dice_to_spend(h: Dictionary) -> int:
 ## (next to, diagonals too) of the target and the roll has no Disadvantage (melee rolls
 ## never have it here). opportunity: made with the hero's Reaction as the foe leaves.
 func _hero_attacks(hero: Dictionary, m: Dictionary, opportunity: bool = false) -> void:
-	var r := Rules.attack_roll(dice, int(hero["attack_bonus"]), int(m["ac"]), 0, Character.is_lucky(hero))
+	var roll_mode := 0 if opportunity else _take_steady_aim(hero)
+	var r := Rules.attack_roll(dice, int(hero["attack_bonus"]), int(m["ac"]), roll_mode, Character.is_lucky(hero), Character.crit_on(hero))
 	var dmg := 0
 	var sneak := 0
 	var luck_text := " after a lucky reroll" if r["rerolled"] else ""
+	if roll_mode > 0:
+		luck_text += " with Advantage from Steady Aim (%s)" % str(r["rolls"])
 	if r["hit"]:
 		dmg = _weapon_damage(hero, str(hero["damage"]), r["crit"])
-		sneak = _sneak_attack(hero, m, Character.sneak_attack_dice(hero), r["crit"], 0)
+		sneak = _sneak_attack(hero, m, Character.sneak_attack_dice(hero), r["crit"], roll_mode)
 		dmg += sneak
 		m["hp"] = int(m["hp"]) - dmg
 		add_log("combat", "%s %s the %s with a %s%s: %d damage%s (rolled %d%s, total %d vs AC %d)." % [
@@ -1039,6 +1052,9 @@ func _hero_attacks(hero: Dictionary, m: Dictionary, opportunity: bool = false) -
 	var ev := {"attacker": hero["id"], "target": m["id"], "hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"], "sneak_attack": sneak, "lucky": r["rerolled"]}
 	if opportunity:
 		ev["opportunity"] = true
+	if roll_mode > 0:
+		ev["mode"] = roll_mode
+		ev["rolls"] = r["rolls"]
 	_emit("attack", ev)
 	_monster_fell_check(m)
 
@@ -1055,7 +1071,8 @@ func _weapon_damage(hero: Dictionary, expr: String, crit: bool) -> int:
 ## weapon, it hasn't been used this turn, the roll had no Disadvantage (roll_mode -1), and
 ## another conscious hero is within 5 feet of the target. Marks it used.
 func _sneak_attack(hero: Dictionary, m: Dictionary, sneak_dice: String, crit: bool, roll_mode: int) -> int:
-	if sneak_dice == "" or hero.get("sneak_used", false) or roll_mode < 0 or not _ally_next_to(m["pos"], str(hero["id"])):
+	# SRD 5.2.1: Advantage on the roll, or an ally within 5 feet of the target and no Disadvantage
+	if sneak_dice == "" or hero.get("sneak_used", false) or roll_mode < 0 or (roll_mode == 0 and not _ally_next_to(m["pos"], str(hero["id"]))):
 		return 0
 	hero["sneak_used"] = true
 	return Rules.damage(dice, sneak_dice, crit)
@@ -1066,8 +1083,11 @@ func _monster_fell_check(m: Dictionary) -> void:
 	if int(m["hp"]) <= 0 and monsters.has(str(m["id"])):
 		add_log("combat", "The %s falls." % m["name"])
 		_emit("monster_die", {"actor": m["id"], "key": m["key"], "name": m["name"], "pos": m["pos"]})
+		_award_xp(m)
 		_remove_monster(str(m["id"]))
 		_check_combat_over()
+		if mode == "explore":
+			_check_level_ups()   # felled outside a fight (an opening blow): level up at once
 
 
 ## A creature's melee attack on a hero. opportunity: made with its Reaction as the hero leaves.
@@ -1075,7 +1095,7 @@ func _monster_attacks(m: Dictionary, hero: Dictionary, opportunity: bool = false
 	var r := Rules.attack_roll(dice, int(m["attack_bonus"]), int(hero["ac"]))
 	var dmg := 0
 	if r["hit"]:
-		dmg = Rules.damage(dice, str(m["damage"]), r["crit"])
+		dmg = _uncanny_dodge(hero, m, Rules.damage(dice, str(m["damage"]), r["crit"]))
 	var ev := {"attacker": m["id"], "attacker_key": m["key"], "target": hero["id"], "hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"]}
 	if opportunity:
 		ev["opportunity"] = true
@@ -1213,13 +1233,18 @@ func _intent_ranged(hero: Dictionary, intent: Dictionary) -> void:
 	if not chk["ok"]:
 		add_log("system", chk["why"])
 		return
+	var opt: Dictionary = chk["option"]
 	if mode == "combat":
-		if not hero["has_action"]:
+		# A weapon shot is an attack of the Attack action (Extra Attack); a cantrip is the Magic action.
+		if str(opt["kind"]) == "weapon" and can_attack(hero):
+			_spend_attack(hero)
+		elif str(opt["kind"]) != "weapon" and hero["has_action"]:
+			hero["has_action"] = false
+			hero["attacks_left"] = 0
+		else:
 			add_log("system", "%s has already used their action this turn (Space ends the turn)." % hero["name"])
 			return
-		hero["has_action"] = false
 	var m: Dictionary = monsters[mid]
-	var opt: Dictionary = chk["option"]
 	if str(opt["kind"]) == "save":
 		_hero_casts_save(hero, m, opt)
 	else:
@@ -1236,29 +1261,43 @@ func _intent_ranged(hero: Dictionary, intent: Dictionary) -> void:
 ## weapon; Savage Attacker, a weapon).
 func _hero_shoots(hero: Dictionary, m: Dictionary, opt: Dictionary, roll_mode: int, reasons: Array) -> void:
 	var weapon := str(opt["kind"]) == "weapon"
-	var r := Rules.attack_roll(dice, int(opt["bonus"]), int(m["ac"]), roll_mode, Character.is_lucky(hero))
+	var aim := _take_steady_aim(hero)
+	if aim > 0:
+		roll_mode = clampi(roll_mode + aim, -1, 1)   # SRD: Advantage and Disadvantage cancel out
+		reasons = reasons.duplicate()
+		reasons.append("Steady Aim")
+	var r := Rules.attack_roll(dice, int(opt["bonus"]), int(m["ac"]), roll_mode, Character.is_lucky(hero), Character.crit_on(hero) if weapon else 20)
 	var dmg := 0
 	var sneak := 0
+	var potent := false
 	if r["hit"]:
 		dmg = _weapon_damage(hero, str(opt["damage"]), r["crit"]) if weapon else Rules.damage(dice, str(opt["damage"]), r["crit"])
 		if weapon:
 			sneak = _sneak_attack(hero, m, Character.sneak_attack_dice(hero, true), r["crit"], roll_mode)
 		dmg += sneak
 		m["hp"] = int(m["hp"]) - dmg
+	elif not weapon and Character.has_feature(hero, "potent_cantrip"):
+		# SRD 5.2.1 Evoker, Potent Cantrip: a miss still deals half the cantrip's damage (round down)
+		dmg = Rules.damage(dice, str(opt["damage"])) / 2
+		potent = true
+		m["hp"] = int(m["hp"]) - dmg
 	var rolled := "rolled %s, keeping %d" % [str(r["rolls"]), r["natural"]] if roll_mode != 0 else "rolled %d" % r["natural"]
 	if r["rerolled"]:
 		rolled += " after a lucky reroll"
-	var how := (" with Disadvantage (%s)" % ", ".join(reasons)) if roll_mode < 0 else ""
+	var how := (" with Disadvantage (%s)" % ", ".join(reasons)) if roll_mode < 0 else (" with Advantage (Steady Aim)" if roll_mode > 0 else "")
 	var verb := ("shoots the %s with a %s" if weapon else "hurls %s at the %s") % ([m["name"], opt["name"]] if weapon else [opt["name"], m["name"]])
 	if r["hit"]:
 		add_log("combat", "%s %s%s: %s, %d %sdamage%s (%s, total %d vs AC %d)." % [hero["name"], verb, how, "CRIT" if r["crit"] else "a hit", dmg,
 			(str(opt["damage_type"]) + " ") if str(opt["damage_type"]) != "" else "", " including %d from a Sneak Attack" % sneak if sneak > 0 else "",
 			rolled, r["total"], m["ac"]])
+	elif potent:
+		add_log("combat", "%s %s%s and misses, but the spell still sears it: %d %sdamage (Potent Cantrip; %s, total %d vs AC %d)." % [hero["name"], verb, how, dmg,
+			(str(opt["damage_type"]) + " ") if str(opt["damage_type"]) != "" else "", rolled, r["total"], m["ac"]])
 	else:
 		add_log("combat", "%s %s%s and misses (%s, total %d vs AC %d)." % [hero["name"], verb, how, rolled, r["total"], m["ac"]])
 	_emit("ranged_attack", {"attacker": hero["id"], "target": m["id"], "from": hero["pos"], "to": m["pos"], "hit": r["hit"], "crit": r["crit"],
 		"damage": dmg, "natural": r["natural"], "rolls": r["rolls"], "mode": roll_mode, "reasons": reasons.duplicate(), "with": str(opt["id"]),
-		"spell": not weapon, "sneak_attack": sneak, "lucky": r["rerolled"]})
+		"spell": not weapon, "sneak_attack": sneak, "lucky": r["rerolled"], "potent": potent})
 	_monster_fell_check(m)
 
 
@@ -1275,8 +1314,13 @@ func _hero_casts_save(hero: Dictionary, m: Dictionary, opt: Dictionary) -> void:
 	if not r["success"]:
 		dmg = Rules.damage(dice, str(opt["damage"]))
 		m["hp"] = int(m["hp"]) - dmg
+	elif Character.has_feature(hero, "potent_cantrip"):
+		dmg = Rules.damage(dice, str(opt["damage"])) / 2   # Potent Cantrip: half on a successful save
+		m["hp"] = int(m["hp"]) - dmg
 	var save_name: String = Rules.ABILITY_NAMES.get(ability, ability)
-	if r["success"]:
+	if r["success"] and dmg > 0:
+		add_log("combat", "%s calls down %s on the %s: it half dodges, %d %s damage (Potent Cantrip; %s save %d%+d = %d vs DC %d)." % [hero["name"], opt["name"], m["name"], dmg, opt["damage_type"], save_name, r["natural"], mod, r["total"], dc])
+	elif r["success"]:
 		add_log("combat", "%s calls down %s on the %s: it dodges (%s save %d%+d = %d vs DC %d)." % [hero["name"], opt["name"], m["name"], save_name, r["natural"], mod, r["total"], dc])
 	else:
 		add_log("combat", "%s calls down %s on the %s: %d %s damage (%s save %d%+d = %d vs DC %d, failed)." % [hero["name"], opt["name"], m["name"], dmg, opt["damage_type"], save_name, r["natural"], mod, r["total"], dc])
@@ -1326,7 +1370,9 @@ func _intent_second_wind(hero: Dictionary) -> void:
 
 ## {type: "disengage", actor}: SRD 5.2.1 Disengage action: "Your movement doesn't provoke
 ## Opportunity Attacks for the rest of the turn." Takes the hero's action; only in a fight.
-func _intent_disengage(hero: Dictionary) -> void:
+## With Cunning Action (Rogue level 2) it is a Bonus Action instead, while one is left
+## (intent `with: "action"` uses the action anyway).
+func _intent_disengage(hero: Dictionary, intent: Dictionary = {}) -> void:
 	if int(hero["hp"]) <= 0:
 		return
 	if mode != "combat":
@@ -1334,13 +1380,21 @@ func _intent_disengage(hero: Dictionary) -> void:
 		return
 	if current_actor() != hero["id"]:
 		return
-	if not hero["has_action"]:
+	if hero.get("disengaged", false):
+		add_log("system", "%s has already disengaged this turn." % hero["name"])
+		return
+	var bonus := _cunning(hero, intent)
+	if not bonus and not hero["has_action"]:
 		add_log("system", "%s has already used their action this turn." % hero["name"])
 		return
-	hero["has_action"] = false
+	if bonus:
+		hero["has_bonus_action"] = false
+	else:
+		hero["has_action"] = false
+		hero["attacks_left"] = 0
 	hero["disengaged"] = true
-	_emit("disengage", {"actor": hero["id"]})
-	add_log("combat", "%s disengages: moving away provokes no opportunity attacks this turn." % hero["name"])
+	_emit("disengage", {"actor": hero["id"], "bonus": bonus})
+	add_log("combat", "%s disengages%s: moving away provokes no opportunity attacks this turn." % [hero["name"], " with a Cunning Action (a bonus action)" if bonus else ""])
 	_maybe_auto_end(hero)
 
 
@@ -1403,7 +1457,7 @@ func _monster_shoots(m: Dictionary, hero: Dictionary) -> void:
 	var r := Rules.attack_roll(dice, int(rg["attack_bonus"]), int(hero["ac"]))
 	var dmg := 0
 	if r["hit"]:
-		dmg = Rules.damage(dice, str(rg["damage"]), r["crit"])
+		dmg = _uncanny_dodge(hero, m, Rules.damage(dice, str(rg["damage"]), r["crit"]))
 	_emit("ranged_attack", {"attacker": m["id"], "attacker_key": m["key"], "target": hero["id"], "from": m["pos"], "to": hero["pos"],
 		"hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"], "rolls": r["rolls"], "mode": 0, "reasons": [],
 		"with": str(rg["name"]), "spell": false})
@@ -1458,7 +1512,9 @@ func _start_combat() -> void:
 func _roll_initiative(id: String) -> void:
 	if players.has(id):
 		var h: Dictionary = players[id]
-		_init_order[id] = [dice.roll_die(20) + Character.initiative_bonus(h), int(h["abilities"]["dex"])]
+		# Remarkable Athlete (Champion, Fighter level 3): Advantage on Initiative rolls
+		var d20 := int(dice.d20(1)["natural"]) if Character.has_feature(h, "remarkable_athlete") else dice.roll_die(20)
+		_init_order[id] = [d20 + Character.initiative_bonus(h), int(h["abilities"]["dex"])]
 	else:
 		var dex := int(monsters[id]["dex"])
 		_init_order[id] = [dice.roll_die(20) + Rules.ability_modifier(dex), dex]
@@ -1526,6 +1582,8 @@ func _advance_turn() -> void:
 			hero["has_bonus_action"] = true
 			hero["has_reaction"] = true   # SRD: a Reaction comes back at the start of your turn
 			hero["disengaged"] = false
+			hero["attacks_left"] = 0     # Extra Attack: a new turn, a new Attack action
+			hero["steady_aim"] = false
 			_emit("turn_start", {"actor": id, "round": round_num})
 			add_log("system", "Round %d: %s's turn (move %d, attack by walking into a foe, Space to end)." % [round_num, hero["name"], hero["moves_left"]])
 			return
@@ -1566,7 +1624,7 @@ func _remove_from_initiative(id: String) -> void:
 ## Ends the hero's turn by itself once nothing is left to do: no moves, no action, and no
 ## bonus action worth taking (bonus_action_useful()).
 func _maybe_auto_end(hero: Dictionary) -> void:
-	if int(hero["moves_left"]) <= 0 and not hero["has_action"] and not bonus_action_useful(hero) and current_actor() == hero["id"]:
+	if int(hero["moves_left"]) <= 0 and not hero["has_action"] and not bonus_action_useful(hero) and not _more_attacks_useful(hero) and current_actor() == hero["id"]:
 		_advance_turn()
 
 
@@ -1648,6 +1706,7 @@ func _check_combat_over() -> bool:
 		_emit("combat_end", {})
 		_recover_stable_heroes()
 		gm_event.emit({"kind": "combat_over", "text": "The party won the fight.", "actor": living_players()[0] if not living_players().is_empty() else "", "chain": 0})
+		_check_level_ups()   # levels come out of a fight: right after it ends
 		return true
 	return false
 
@@ -1798,6 +1857,360 @@ func _revive(hero: Dictionary, hp: int) -> void:
 	hero["death_successes"] = 0
 	hero["death_failures"] = 0
 	hero["stable"] = false
+
+
+# --- levels 1-5: XP, level-ups and the class features of levels 2-5 (SRD 5.2.1) ---------
+
+## The hero can make an attack of the Attack action now: its action is unused, or Extra
+## Attack has attacks left in this turn's Attack action.
+func can_attack(hero: Dictionary) -> bool:
+	return bool(hero["has_action"]) or int(hero.get("attacks_left", 0)) > 0
+
+
+## One attack of the Attack action: the first takes the action and leaves the rest of
+## Extra Attack's attacks (SRD 5.2.1 Fighter level 5: twice instead of once, moving between).
+func _spend_attack(hero: Dictionary) -> void:
+	if hero["has_action"]:
+		hero["has_action"] = false
+		hero["attacks_left"] = Character.attacks_per_action(hero) - 1
+	else:
+		hero["attacks_left"] = maxi(0, int(hero.get("attacks_left", 0)) - 1)
+
+
+## Steady Aim's Advantage, used up by this attack roll: 1, or 0 when it isn't up.
+func _take_steady_aim(hero: Dictionary) -> int:
+	if hero.get("steady_aim", false):
+		hero["steady_aim"] = false
+		return 1
+	return 0
+
+
+## Is it worth keeping the hero's turn open for another attack? Extra Attack left with a
+## foe in reach, or Action Surge ready (its action spent) with a foe it could attack.
+func _more_attacks_useful(hero: Dictionary) -> bool:
+	if mode != "combat" or int(hero["hp"]) <= 0:
+		return false
+	if int(hero.get("attacks_left", 0)) > 0 and _foe_in_reach(hero, true):
+		return true
+	return not hero["has_action"] and int(hero.get("action_surge", 0)) > 0 and Character.action_surge_max(hero) > 0 and _foe_in_reach(hero, false)
+
+
+## An awake creature next to the hero (four squares), or one its ranged option can hit
+## from here (weapons_only: only a ranged weapon, an attack of the Attack action).
+func _foe_in_reach(hero: Dictionary, weapons_only: bool) -> bool:
+	for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		var mid := monster_at(hero["pos"] + d)
+		if mid != "" and _awake_ids.has(mid):
+			return true
+	var opt := Character.ranged_option(hero)
+	if opt.is_empty() or (weapons_only and str(opt["kind"]) != "weapon"):
+		return false
+	for mid in ranged_targets(hero):
+		if _awake_ids.has(mid):
+			return true
+	return false
+
+
+## Cunning Action (Rogue level 2): Dash and Disengage are a Bonus Action while one is
+## left, unless the intent asks for the action (`with: "action"`).
+func _cunning(hero: Dictionary, intent: Dictionary) -> bool:
+	return Character.has_feature(hero, "cunning_action") and hero.get("has_bonus_action", true) and str(intent.get("with", "")) != "action"
+
+
+## Uncanny Dodge (Rogue level 5): when an attacker the hero can see hits it with an
+## attack roll, the hero's Reaction halves the damage (round down). Taken for the player
+## whenever the Reaction is free (as the heroes' opportunity attacks are). Returns the damage.
+func _uncanny_dodge(hero: Dictionary, m: Dictionary, dmg: int) -> int:
+	if dmg <= 0 or int(hero["hp"]) <= 0 or not hero.get("has_reaction", true) or not Character.has_feature(hero, "uncanny_dodge") \
+			or not can_see(hero["pos"], m["pos"]):
+		return dmg
+	hero["has_reaction"] = false
+	@warning_ignore("integer_division")
+	var halved := dmg / 2
+	_emit("uncanny_dodge", {"actor": hero["id"], "attacker": m["id"], "before": dmg, "damage": halved})
+	add_log("combat", "%s twists aside (Uncanny Dodge, a reaction): %d damage becomes %d." % [hero["name"], dmg, halved])
+	return halved
+
+
+## {type: "action_surge", actor}: SRD 5.2.1 Fighter level 2, Action Surge: on your turn,
+## one additional action (Emberdeep: once the action is spent; a Fighter has no Magic
+## action to take with it). One use (levels 2-5), back on a short rest.
+func _intent_action_surge(hero: Dictionary) -> void:
+	if int(hero["hp"]) <= 0:
+		return
+	if mode != "combat":
+		add_log("system", "Action Surge is for the heat of a fight.")
+		return
+	if current_actor() != hero["id"]:
+		return
+	if Character.action_surge_max(hero) <= 0:
+		add_log("system", "%s has no Action Surge (a Fighter's feature from level 2)." % hero["name"])
+		return
+	if int(hero.get("action_surge", 0)) <= 0:
+		add_log("system", "%s has no Action Surge left; a short rest brings it back." % hero["name"])
+		return
+	if hero["has_action"]:
+		add_log("system", "%s still has their action this turn; Action Surge gives another once it is spent." % hero["name"])
+		return
+	hero["action_surge"] = int(hero["action_surge"]) - 1
+	hero["has_action"] = true
+	_emit("action_surge", {"actor": hero["id"], "uses": int(hero["action_surge"]), "of": Character.action_surge_max(hero)})
+	add_log("combat", "%s surges with fresh strength: one more action this turn (Action Surge, %d of %d left)." % [
+		hero["name"], hero["action_surge"], Character.action_surge_max(hero)])
+
+
+## {type: "dash", actor, with?: "action"}: SRD 5.2.1 Dash: extra movement equal to your
+## Speed for the rest of the turn. The action, or a Bonus Action with Cunning Action.
+func _intent_dash(hero: Dictionary, intent: Dictionary) -> void:
+	if int(hero["hp"]) <= 0:
+		return
+	if mode != "combat":
+		add_log("system", "There is no need to dash outside a fight.")
+		return
+	if current_actor() != hero["id"]:
+		return
+	var bonus := _cunning(hero, intent)
+	if not bonus and not hero["has_action"]:
+		add_log("system", "%s has already used their action this turn." % hero["name"])
+		return
+	if bonus:
+		hero["has_bonus_action"] = false
+	else:
+		hero["has_action"] = false
+		hero["attacks_left"] = 0
+	hero["moves_left"] = int(hero["moves_left"]) + int(hero.get("speed", GameData.balance.speed_tiles))
+	_emit("dash", {"actor": hero["id"], "bonus": bonus, "moves": int(hero["moves_left"])})
+	add_log("combat", "%s dashes%s: %d moves left." % [hero["name"], " with a Cunning Action (a bonus action)" if bonus else "", hero["moves_left"]])
+	_maybe_auto_end(hero)
+
+
+## {type: "steady_aim", actor}: SRD 5.2.1 Rogue level 3, Steady Aim: a Bonus Action for
+## Advantage on the next attack roll this turn, only if the hero hasn't moved this turn;
+## its Speed is then 0 until the turn ends.
+func _intent_steady_aim(hero: Dictionary) -> void:
+	if int(hero["hp"]) <= 0:
+		return
+	if mode != "combat":
+		add_log("system", "Steady Aim is for a fight.")
+		return
+	if current_actor() != hero["id"]:
+		return
+	if not Character.has_feature(hero, "steady_aim"):
+		add_log("system", "%s has no Steady Aim (a Rogue's feature from level 3)." % hero["name"])
+		return
+	if not hero.get("has_bonus_action", true):
+		add_log("system", "%s has already used their bonus action this turn." % hero["name"])
+		return
+	if int(hero["moves_left"]) < int(hero.get("speed", GameData.balance.speed_tiles)) or hero.get("steady_aim", false):
+		add_log("system", "%s has already moved this turn; Steady Aim needs a still start." % hero["name"])
+		return
+	hero["has_bonus_action"] = false
+	hero["steady_aim"] = true
+	hero["moves_left"] = 0
+	_emit("steady_aim", {"actor": hero["id"]})
+	add_log("combat", "%s goes still and takes careful aim: Advantage on the next attack this turn." % hero["name"])
+
+
+## Who Divine Spark would heal for the class key: the hero itself or an ally in range and
+## sight who is not dead and is hurt, the dying first, then the most hurt (by share of HP
+## missing), then party order. "" when no one is.
+func divine_spark_target(hero: Dictionary) -> String:
+	var best := ""
+	var best_need := 0.0
+	for id in player_order:
+		var h: Dictionary = players[id]
+		if h.get("dead", false) or int(h["hp"]) >= int(h["max_hp"]) or not _divine_spark_reaches(hero, h["pos"]):
+			continue
+		var need := 2.0 if int(h["hp"]) <= 0 else 1.0 - float(h["hp"]) / float(maxi(1, int(h["max_hp"])))
+		if need > best_need:
+			best = id
+			best_need = need
+	return best
+
+
+func _divine_spark_reaches(hero: Dictionary, p: Vector2i) -> bool:
+	if p == hero["pos"]:
+		return true
+	var squares := Character.feature("divine_spark").range / GameData.heroes.feet_per_square
+	return Rules.squares_between(hero["pos"], p) <= squares and can_see(hero["pos"], p)
+
+
+## {type: "divine_spark", actor, target?: hero or creature id}: SRD 5.2.1 Cleric level 2,
+## Channel Divinity: Divine Spark, a Magic action at a creature within 30 feet the Cleric
+## can see: 1d8 + Wisdom modifier Hit Points back (a dying hero is back on their feet), or
+## a Constitution save against the spell save DC for that much Radiant damage, half on a
+## success. Two uses (levels 2-5), one back on a short rest. Without a target, the one
+## divine_spark_target() picks. In combat: the hero's action, on their turn.
+func _intent_divine_spark(hero: Dictionary, intent: Dictionary) -> void:
+	if int(hero["hp"]) <= 0:
+		return
+	if mode == "combat" and current_actor() != hero["id"]:
+		return
+	var max_uses := Character.channel_divinity_max(hero)
+	if max_uses <= 0:
+		add_log("system", "%s has no Channel Divinity (a Cleric's feature from level 2)." % hero["name"])
+		return
+	if int(hero.get("channel_divinity", 0)) <= 0:
+		add_log("system", "%s has no Channel Divinity left; a short rest gives one back." % hero["name"])
+		return
+	if intent.has("target") and (typeof(intent["target"]) != TYPE_STRING or (not players.has(intent["target"]) and not monsters.has(intent["target"]))):
+		return   # a malformed or unknown target: nothing happens (as for a ranged attack)
+	var tid := str(intent.get("target", divine_spark_target(hero)))
+	if tid == "":
+		add_log("system", "No one within %d feet needs %s's Divine Spark." % [Character.feature("divine_spark").range, hero["name"]])
+		return
+	var heal := players.has(tid)
+	var target: Dictionary = players[tid] if heal else monsters[tid]
+	if not _divine_spark_reaches(hero, target["pos"]):
+		add_log("system", "%s can't reach %s with Divine Spark from here (%d feet, in sight)." % [hero["name"], _actor_name(tid), Character.feature("divine_spark").range])
+		return
+	if heal and target.get("dead", false):
+		add_log("system", "It is too late for %s." % target["name"])
+		return
+	if heal and int(target["hp"]) >= int(target["max_hp"]):
+		add_log("system", "%s is not hurt." % target["name"])
+		return
+	if mode == "combat":
+		if not hero["has_action"]:
+			add_log("system", "%s has already used their action this turn." % hero["name"])
+			return
+		hero["has_action"] = false
+		hero["attacks_left"] = 0
+	hero["channel_divinity"] = int(hero["channel_divinity"]) - 1
+	var f := Character.feature("divine_spark")
+	var wis := Rules.ability_modifier(int(hero["abilities"]["wis"]))
+	var rolled := maxi(0, int(dice.roll(f.dice)["total"]) + wis)
+	_emit("divine_spark", {"actor": hero["id"], "target": tid, "heal": heal, "from": hero["pos"], "to": target["pos"],
+		"uses": int(hero["channel_divinity"]), "of": max_uses})
+	if heal:
+		var before := int(target["hp"])
+		if before <= 0:
+			_revive(target, rolled)
+		else:
+			target["hp"] = mini(int(target["max_hp"]), before + rolled)
+		var gained := int(target["hp"]) - maxi(0, before)
+		_emit("healed", {"actor": tid, "by": hero["id"], "item": "Divine Spark", "item_id": "divine_spark", "amount": gained, "rolled": rolled, "hp": int(target["hp"])})
+		add_log("roll", "%s calls on the divine: a spark of light gives %s %d HP (rolled %s %+d = %d)%s." % [
+			hero["name"], "themself" if tid == hero["id"] else target["name"], gained, f.dice, wis, rolled, " and they are back on their feet" if before <= 0 else ""])
+	else:
+		var dc := 8 + Rules.proficiency_bonus(int(hero.get("level", 1))) + wis
+		var r := Rules.ability_check(dice, 0, dc)   # creatures' Constitution isn't stored: +0, as for Sacred Flame's other saves
+		@warning_ignore("integer_division")
+		var dmg := rolled / 2 if r["success"] else rolled
+		target["hp"] = int(target["hp"]) - dmg
+		_emit("save", {"actor": tid, "actor_key": target["key"], "by": hero["id"], "from": hero["pos"], "to": target["pos"], "ability": "con", "dc": dc,
+			"natural": r["natural"], "modifier": 0, "total": r["total"], "success": r["success"], "damage": dmg, "with": "divine_spark"})
+		add_log("combat", "%s hurls a divine spark at the %s: %d radiant damage (Constitution save %d vs DC %d, %s)." % [
+			hero["name"], target["name"], dmg, r["total"], dc, "half on a success" if r["success"] else "failed"])
+		_monster_fell_check(target)
+		if monsters.has(tid):
+			_wake(tid, "is attacked")
+		_update_awareness()
+	if mode == "combat":
+		_maybe_auto_end(hero)
+
+
+## What the class keys ask for (main.gd sends it as the intent): slot 1 (class_action, C):
+## a Fighter's Second Wind, a Rogue's Steady Aim (level 3), a Cleric's Divine Spark (level 2,
+## at divine_spark_target()); slot 2 (class_action_2, V): a Fighter's Action Surge (level 2),
+## anyone else's Dash (a Rogue's with Cunning Action, a bonus action). A class without the
+## feature yet gets the intent anyway, and the rules say why it can't.
+func class_action_intent(hero: Dictionary, slot: int) -> Dictionary:
+	var id := str(hero["id"])
+	var cls := str(hero.get("class_id", ""))
+	if slot == 2:
+		if Character.action_surge_max(hero) > 0 or cls == "fighter":
+			return {"type": "action_surge", "actor": id}
+		return {"type": "dash", "actor": id}
+	if Character.second_wind_max(hero) > 0:
+		return {"type": "second_wind", "actor": id}
+	if Character.has_feature(hero, "steady_aim") or cls == "rogue":
+		return {"type": "steady_aim", "actor": id}
+	if Character.channel_divinity_max(hero) > 0 or cls == "cleric":
+		var t := divine_spark_target(hero)
+		return {"type": "divine_spark", "actor": id, "target": t} if t != "" else {"type": "divine_spark", "actor": id}
+	return {"type": "second_wind", "actor": id}
+
+
+## Short rest: Action Surge comes back (SRD: after a Short or Long Rest), and one use of
+## Channel Divinity (SRD: one expended use on a Short Rest). Returns lines for the GM.
+func _rest_feature_uses(h: Dictionary) -> Array:
+	var told: Array = []
+	var surge := Character.action_surge_max(h)
+	if int(h.get("action_surge", 0)) < surge:
+		h["action_surge"] = surge
+		_emit("feature_back", {"actor": h["id"], "feature": "action_surge", "uses": surge})
+		add_log("system", "%s is ready to surge again: Action Surge %d/%d." % [h["name"], surge, surge])
+		told.append("%s can Action Surge again" % h["name"])
+	var cd := Character.channel_divinity_max(h)
+	if int(h.get("channel_divinity", 0)) < cd:
+		h["channel_divinity"] = int(h.get("channel_divinity", 0)) + 1
+		_emit("feature_back", {"actor": h["id"], "feature": "channel_divinity", "uses": int(h["channel_divinity"])})
+		add_log("system", "%s prays and is answered: Channel Divinity %d/%d." % [h["name"], h["channel_divinity"], cd])
+		told.append("%s's Channel Divinity returns" % h["name"])
+	return told
+
+
+func _feature_uses_spent(h: Dictionary) -> bool:
+	return int(h.get("action_surge", 0)) < Character.action_surge_max(h) or int(h.get("channel_divinity", 0)) < Character.channel_divinity_max(h)
+
+
+## A creature fell: its XP (balance.json encounters.xp_by_cr, by CR) x advancement.xp_multiplier
+## is shared evenly by every hero who is not dead, whoever struck the blow; a remainder goes
+## one point each to the first heroes in party order. SRD 5.2.1 (Monsters, Challenge Rating):
+## "XP is awarded for defeating the monster in combat or otherwise neutralizing it."
+func _award_xp(m: Dictionary) -> void:
+	var spec := GameData.monster(str(m.get("key", "")))
+	if spec == null:
+		return
+	var total := int(round(float(spec.xp) * GameData.balance.xp_multiplier))
+	var sharers: Array = player_order.filter(func(id): return not players[id].get("dead", false))
+	if total <= 0 or sharers.is_empty():
+		return
+	@warning_ignore("integer_division")
+	var each := total / sharers.size()
+	var rest := total % sharers.size()
+	var shares := {}
+	for i in sharers.size():
+		var n := each + (1 if i < rest else 0)
+		players[sharers[i]]["xp"] = int(players[sharers[i]].get("xp", 0)) + n
+		shares[sharers[i]] = n
+	_emit("xp", {"actor": m["id"], "key": m["key"], "xp": total, "shares": shares})
+	add_log("system", "+%d XP for the %s (%s)." % [total, m["name"], "%d each" % each if rest == 0 else "%d-%d each" % [each, each + 1]] if sharers.size() > 1 else "+%d XP for the %s." % [total, m["name"]])
+
+
+## Out of a fight, every hero who is not dead and has the XP for the next level gains it,
+## one level at a time (Character.level_up(); an event, a log line and one GM event for all).
+func _check_level_ups() -> void:
+	if game_over or mode != "explore":
+		return
+	var told: Array = []
+	var actor := ""
+	for id in player_order:
+		var h: Dictionary = players[id]
+		while not h.get("dead", false) and Character.can_level_up(h):
+			var r := Character.level_up(h)
+			var ev := r.duplicate(true)
+			ev["actor"] = id
+			ev["xp"] = int(h["xp"])
+			ev["next"] = Character.next_level_xp(h)
+			_emit("level_up", ev)
+			var parts: Array = ["+%d HP (max %d)" % [int(r["hp_gain"]), int(r["max_hp"])], "a Hit Point Die (%d)" % int(r["hit_dice"])]
+			for a in r["asi"]:
+				parts.append("%s +%d" % [Rules.ABILITY_NAMES[a], int(r["asi"][a])])
+			if int(r["proficiency"]) > Rules.proficiency_bonus(int(r["level"]) - 1):
+				parts.append("Proficiency Bonus +%d" % int(r["proficiency"]))
+			for sk in r["expertise"]:
+				parts.append("Expertise in %s" % GameData.skill(sk).name)
+			if not r["features"].is_empty():
+				parts.append("new: " + ", ".join(r["features"]))
+			add_log("system", "%s reaches level %d! %s." % [h["name"], int(r["level"]), "; ".join(parts)])
+			told.append("%s the %s reaches level %d%s" % [h["name"], Character.title(h), int(r["level"]),
+				(" and learns " + ", ".join(r["features"])) if not r["features"].is_empty() else ""])
+			if actor == "":
+				actor = id
+	if not told.is_empty():
+		gm_event.emit({"kind": "level_up", "text": "; ".join(told) + ".", "actor": actor, "chain": 0})
 
 
 # --- room contents ---------------------------------------------------------------

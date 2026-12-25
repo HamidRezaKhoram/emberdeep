@@ -64,6 +64,7 @@ func _ready() -> void:
 	_test_intent_spam()
 	WorldTests.run(self)   # settings ("worlds"), secrets, story so far: tests/test_worlds.gd
 	CombatTests.run(self)  # ranged attacks, opportunity attacks, Disengage, Second Wind: tests/test_combat.gd
+	LevelTests.run(self)   # XP, levels 1-5 and the class features of levels 2-5: tests/test_levels.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	_test_hints()
 	_test_hud_party_text()
@@ -1926,7 +1927,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0"}
-	check(Net.PROTOCOL == "emberdeep/5", "protocol is emberdeep/5 (combat choices: ranged, second_wind and disengage intents; turn flags on heroes)")
+	check(Net.PROTOCOL == "emberdeep/6", "protocol is emberdeep/6 (levels: xp and feature uses on heroes; action_surge, dash, steady_aim, divine_spark intents)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2246,7 +2247,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 7, "save format 7 holds character creation, the world, Hit Point Dice, the GM's memory and the combat choices")
+	check(SaveGame.FORMAT == 8, "save format 8 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices and levels")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

@@ -54,6 +54,10 @@
     "max_per_character": 2,
     "max_group": 6
   },
+  "advancement": {
+    "_note": "How heroes earn XP (heroes.json levels holds the SRD's thresholds and features). The SRD 5.2.1 says only that a monster's XP (by its CR, encounters.xp_by_cr) is awarded for defeating it (Monsters > Challenge Rating); the rest is Emberdeep's: when a creature falls, its XP x xp_multiplier is shared evenly by the party's heroes who are not dead (the dying and the stable too), whoever struck the blow; a remainder goes one point each to the first heroes in party order. Level-ups come right after the fight ends (or at once out of a fight). xp_multiplier: a delve is one evening, not a campaign of many sessions per level, so the SRD's numbers are scaled up; tuned with scripts/playtest.sh --rooms=20 --survive=16 on seeds 1-25 (900 games at 6, 8, 10 and 12), checked on 101-125: at 12 a party of 3-4 is level 3 or more when room 16 opens in about 8 games of 10 (a level every two fights or so: level 2 near room 6, 3 near room 11, 4 near room 17), and 72% survive 16 rooms (47% without levels); at the SRD's own 1 they barely reach level 2 in 20 rooms (docs/DESIGN_NOTES.md, Levels). 0 turns levelling off.",
+    "xp_multiplier": 12.0
+  },
   "rest": {
     "_note": "Short rests (SRD 5.2.1 Rules Glossary, Short Rest: spend Hit Point Dice, each rolled + Constitution modifier, at least 1 HP; you need at least 1 HP to start). How many dice a hero has is in heroes.json (hit_dice_per_level). Emberdeep's own limits: no rest during a fight, while an ally is dying, or with a creature (asleep or awake) within safe_tiles grid steps of a standing hero.",
     "safe_tiles": 8

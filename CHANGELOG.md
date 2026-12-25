@@ -5,6 +5,36 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- Levels 1-5 (roadmap M4): when a creature falls the party shares its XP (the SRD 5.2.1 XP by CR,
+  x 12: `balance.json` `advancement.xp_multiplier`; the dead get none, the dying do) and heroes
+  level up right after the fight: the SRD's Character Advancement thresholds (300 / 900 / 2,700 /
+  6,500), the fixed Hit Points per level (Fighter 6, Cleric and Rogue 5, Wizard 4, + Con), a
+  Hit Point Die a level, the Proficiency Bonus +3 at level 5, and the Ability Score Improvement at
+  4 (applied for you: the increase that raises the most modifiers). A `level_up` event with a gold
+  flourish ("Level 2!") and a `level_up_<n>` / `level_up` sound, a log line, and a `level_up` GM
+  event (offline: a line of its own). The HUD shows each hero's level and XP toward the next.
+  A new delve starts at level 1 again. Data in `heroes.json` `levels` (docs/DATA.md, Levels).
+- Class features of levels 2-5: the Fighter's Action Surge (V; back on a short rest), the
+  Champion's Improved Critical (19-20) and Remarkable Athlete (Advantage on Initiative), Second
+  Wind x3 at level 4, Extra Attack at 5 (you may move between the attacks); the Rogue's Cunning
+  Action (Disengage and the new Dash as bonus actions), Steady Aim (C; Advantage, which also allows
+  Sneak Attack), Sneak Attack 2d6 at 3 and 3d6 at 5, Uncanny Dodge at 5 (your Reaction halves a
+  hit); the Cleric's Channel Divinity: Divine Spark (C; heal 1d8 + Wis within 30 feet, a dying ally
+  gets up, or a Con save for radiant damage; two uses, one back on a short rest); the Wizard's
+  Scholar (Expertise in Arcana) and Potent Cantrip (a miss still deals half); Fire Bolt 2d10 and
+  Sacred Flame 2d8 at level 5. Dash (V) for everyone, with the action.
+- `scripts/playtest.sh` reports the party's level at rooms 4-20, level-ups, XP and the new
+  features per game, and fights by the party's level (is the budget fair at levels 2-5?).
+
+### Changed
+- Saves are format 8 (each hero's XP and feature uses; older heroes are level 1 with 0 XP).
+  Protocol `emberdeep/6` (heroes carry XP and feature uses; the intents `action_surge`, `dash`,
+  `steady_aim`, `divine_spark`).
+- Balance (docs/DESIGN_NOTES.md, Levels): 72% of bot parties survive 16 rooms (47% before), 81%
+  are level 3 or more when room 16 opens; the first 8 rooms change little (91 / 94 / 93% survive).
+  Fights get easy from level 4 (a room's creatures are capped by depth); a CR cap by level is next.
+
 ## [0.5.0] - 2026-12-25 - Combat choices, a GM that remembers, ready to hand out
 
 ### Added

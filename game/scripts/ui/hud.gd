@@ -210,7 +210,7 @@ func show_banner(text: String, combat: bool) -> void:
 
 
 ## One row per hero: {name, title, hp, max_hp, ac, potions, potion_name, hit_dice, cond,
-## acting, mine, second_wind?, second_wind_max?}. potion_name is how this world shows a
+## acting, mine, second_wind?, second_wind_max?, level?, xp?, xp_next?, uses?}. potion_name is how this world shows a
 ## healing potion (GameState.item_display_name()); hit_dice is how many Hit Point Dice are
 ## left (-1: not shown); second_wind the Fighter's uses left (-1: not shown).
 func show_party(entries: Array) -> void:
@@ -224,7 +224,7 @@ func show_party(entries: Array) -> void:
 		var e: Dictionary = entries[i]
 		var acting: bool = e.get("acting", false)
 		row["marker"].text = "»" if acting else ""
-		row["name"].text = "%s, %s" % [e["name"], e["title"]]
+		row["name"].text = name_text(e)
 		row["name"].add_theme_color_override("font_color", UiTheme.CANDLE if acting else UiTheme.INK)
 		row["bar"].max_value = maxi(1, int(e["max_hp"]))
 		row["bar"].value = clampi(int(e["hp"]), 0, int(e["max_hp"]))
@@ -244,6 +244,14 @@ func _follow(row: Control) -> void:
 		party_scroll.ensure_control_visible(row)
 
 
+## A party row's name line: "Mara, Human Fighter  ·  level 2" (no level for an entry without one).
+static func name_text(e: Dictionary) -> String:
+	var text := "%s, %s" % [e["name"], e["title"]]
+	if e.has("level"):
+		text += "  ·  level %d" % int(e["level"])
+	return text
+
+
 ## A party row's first line, beside the HP bar: "HP 7/12  ·  AC 14  ·  Hit Dice 1".
 static func stats_text(e: Dictionary) -> String:
 	var parts := PackedStringArray(["HP %d/%d" % [int(e["hp"]), int(e["max_hp"])], "AC %d" % int(e["ac"])])
@@ -252,12 +260,24 @@ static func stats_text(e: Dictionary) -> String:
 	return "  ·  ".join(parts)
 
 
+## "XP 120/300" toward the next level, just "XP 6600" at the highest level played, "" for an
+## entry without XP. It leads the second line, which wraps (the first stays one line).
+static func xp_text(e: Dictionary) -> String:
+	if not e.has("xp"):
+		return ""
+	return ("XP %d/%d" % [int(e["xp"]), int(e["xp_next"])]) if int(e.get("xp_next", -1)) >= 0 else "XP %d" % int(e["xp"])
+
+
 ## A party row's second line: "2 × potion of healing  ·  Second Wind 2/2  ·  dying (0
 ## successes, 1 failures)". second_wind: uses left (-1 or absent: the class has none).
 static func gear_text(e: Dictionary) -> String:
 	var parts := PackedStringArray([potions_text(int(e.get("potions", 0)), str(e.get("potion_name", "")))])
+	if xp_text(e) != "":
+		parts.insert(0, xp_text(e))
 	if int(e.get("second_wind", -1)) >= 0:
 		parts.append("Second Wind %d/%d" % [int(e["second_wind"]), int(e.get("second_wind_max", e["second_wind"]))])
+	for u in e.get("uses", []):   # Action Surge, Channel Divinity (levels)
+		parts.append(str(u))
 	var cond := str(e.get("cond", "ok"))
 	if cond != "ok":
 		parts.append(cond)

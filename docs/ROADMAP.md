@@ -126,7 +126,8 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 - [ ] Spells (curated SRD subset), conditions, monster special abilities
 - [ ] Regions and themes by depth, stairs between levels, locked/trapped/secret doors
 - [ ] GM plot hooks on doors; NPCs with memory and dialogue mode; quests
-- [ ] XP and levels 1-5; loot tables; shops at a surface camp
+- [x] XP and levels 1-5: SRD 5.2.1 thresholds, fixed Hit Points, Proficiency Bonus, the Ability Score Improvement, cantrip upgrades and the class features the engine can play (Action Surge, Improved Critical, Remarkable Athlete, Extra Attack; Cunning Action, Steady Aim, Sneak Attack dice, Uncanny Dodge; Divine Spark; Scholar, Potent Cantrip); XP shared when a creature falls, level-ups after the fight; a new delve starts at level 1 ([DATA.md](DATA.md#levels), [DESIGN_NOTES.md](DESIGN_NOTES.md#levels-m4)). Open: a room's CR cap by the party's level, so levels 4-5 meet fair fights
+- [ ] Loot tables; shops at a surface camp
 - [x] GM eval harness (recorded fixtures + checks per provider/model): `scripts/gm-eval.sh --provider=offline|local|claude` ([AI_GAME_MASTER.md](AI_GAME_MASTER.md#eval-harness))
 - [ ] In-engine local inference option (llama.cpp GDExtension, model shipped beside the binary)
 
