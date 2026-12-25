@@ -2,11 +2,14 @@
 """Writes PLACEHOLDER art and sound so the game can be developed before the real
 content exists. Standard library only; the output is the same on every run.
 
-    scripts/make-placeholders.py          write missing files (never overwrites)
-    scripts/make-placeholders.py --list   show which files are still placeholders
+    scripts/make-placeholders.py          write missing files (never overwrites) and
+                                          refresh game/audio/STANDINS.json
+    scripts/make-placeholders.py --list   each file: generated, stand-in or the owner's
 
-To replace one, save your own file over it (docs/ASSETS.md). To use .ogg for a
-sound, delete the placeholder .wav too: .wav is looked up first.
+To replace one, save your own file over it (docs/ASSETS.md). A sound is skipped if a
+file of that name exists in any format (step.ogg keeps step.wav from being written);
+to use .ogg over an existing .wav, delete the .wav too: .wav is looked up first.
+Sound effects are levelled to the loudness targets in scripts/audio_levels.py.
 """
 import io
 import math
@@ -16,6 +19,8 @@ import sys
 import wave
 import zlib
 from pathlib import Path
+
+import audio_levels
 
 GAME = Path(__file__).resolve().parent.parent / "game"
 S = 32          # tile size, px
@@ -486,14 +491,40 @@ def sfx():
         "gm_speak": noise("quill", 0.25, 0.25, 0.1),
         "dice_roll": clatter(),
         "attack_fumble": seq(noise("fumble", 0.12, 0.35, 0.3), tone(196, 0.3, 0.3, 0.55, "square")),
+        # variants of the most-heard sounds (scripts/sound-census.sh), so they don't repeat exactly
+        "step_2": noise("step2", 0.075, 0.5, 0.88),
+        "step_3": noise("step3", 0.065, 0.5, 0.82),
+        "attack_hit_2": mix(noise("hit2", 0.15, 0.8, 0.55), tone(135, 0.15, 0.4, 0.5)),
+        "attack_hit_3": mix(noise("hit3", 0.17, 0.8, 0.45), tone(165, 0.17, 0.4, 0.55)),
+        "monster_hit_2": mix(noise("mhit2", 0.21, 0.7, 0.8), tone(85, 0.22, 0.45, 0.6)),
+        "monster_hit_3": mix(noise("mhit3", 0.19, 0.7, 0.7), tone(105, 0.2, 0.45, 0.55)),
+        "monster_miss_2": noise("mmiss2", 0.2, 0.35, 0.55),
+        "dice_roll_2": clatter("dice2"),
+        "dice_roll_3": clatter("dice3"),
+        "door_open_2": mix(tone(98, 0.5, 0.25, 1.5, "square"), noise("door2", 0.5, 0.3, 0.9)),
+        "woke_2": tone(160, 0.32, 0.35, 2.4, "square"),
+        "your_turn": notes([784, 988, 1319], 0.08, vol=0.22),
+        "launch_shot": seq(noise("twang", 0.02, 0.6, 0.2), tone(240, 0.16, 0.3, 0.7, "square")),
+        "launch_spell": mix(noise("whoosh", 0.28, 0.3, 0.7), tone(330, 0.28, 0.15, 2.6)),
+        # menu sounds (UiSounds): soft wooden knocks and small chimes
+        "ui_hover": tone(1760, 0.03, 0.2),
+        "ui_click": mix(noise("knock", 0.03, 0.5, 0.5), tone(880, 0.05, 0.25)),
+        "ui_click_2": mix(noise("knock2", 0.03, 0.5, 0.5), tone(820, 0.05, 0.25)),
+        "ui_confirm": notes([660, 990], 0.07, vol=0.25),
+        "ui_back": notes([740, 554], 0.07, vol=0.25),
+        "ui_open": mix(tone(392, 0.18, 0.2, 1.8), noise("page", 0.18, 0.15, 0.6)),
+        "ui_close": mix(tone(698, 0.16, 0.2, 0.55), noise("page2", 0.16, 0.15, 0.6)),
+        "ui_error": seq(tone(185, 0.08, 0.3, 1.0, "square"), [0.0] * int(0.04 * RATE), tone(175, 0.1, 0.3, 1.0, "square")),
+        "ui_ping": mix(tone(1319, 0.4, 0.22), tone(2637, 0.25, 0.06)),
     }
 
 
-def clatter():
+def clatter(seed="dice"):
     """Bone dice tumbling: a handful of short knocks, closer together as they settle."""
-    rng, out, at = random.Random("dice"), [0.0] * int(0.5 * RATE), 0.0
+    rng, out, at = random.Random(seed), [0.0] * int(0.5 * RATE), 0.0
     for k in range(7):
-        knock = mix(noise("knock%d" % k, 0.025, 0.5, 0.35), tone(rng.uniform(1800, 2600), 0.03, 0.18))
+        knock = mix(noise("knock%d" % k if seed == "dice" else "%s%d" % (seed, k), 0.025, 0.5, 0.35),
+                    tone(rng.uniform(1800, 2600), 0.03, 0.18))
         i = int(at * RATE)
         for j, v in enumerate(knock):
             if i + j < len(out):
@@ -545,7 +576,7 @@ def ambience(kind, index):
 def audio():
     kinds = ["entrance_hall", "chamber", "hall", "shrine", "crypt", "storeroom", "cavern",
              "library", "barracks", "well_room", "kennel"]
-    files = {"sfx/" + k: v for k, v in sfx().items()}
+    files = {"sfx/" + k: audio_levels.level(v, RATE, k) for k, v in sfx().items()}
     files["music/explore"] = explore()
     files["music/combat"] = combat()
     files["music/defeat"] = seq(*[tone(semitone(n), 0.9, 0.25) for n in (0, -2, -4, -5)],
@@ -554,21 +585,98 @@ def audio():
     return {"audio/%s.wav" % k: wav(v) for k, v in files.items()}
 
 
+SOUND_EXTS = (".wav", ".ogg")
+
+
+def sound_taken(target, sounds):
+    """A sound file of this name already exists in some format (an .ogg stand-in or the owner's),
+    or this is a variant (step_2) of a sound whose first file isn't the generated one: a stand-in
+    or the owner's set of variants is not topped up with generated ones."""
+    if any(target.with_suffix(e).is_file() for e in SOUND_EXTS):
+        return True
+    base = audio_levels.base_name(target.stem)
+    if base == target.stem:
+        return False
+    first = target.with_name(base + ".wav")
+    gen = sounds.get(first.relative_to(GAME).as_posix())
+    return not (first.is_file() and gen is not None and first.read_bytes() == gen)
+
+
+def refresh_manifest(sounds):
+    """Records the generated sounds that are on disk, keeps stand-in entries whose file is
+    still there, and marks every other audio file as the owner's (docs/ASSETS.md)."""
+    audio_dir = GAME / "audio"
+    data = audio_levels.load_manifest()
+    data["sources"]["generated"] = {
+        "title": "scripts/make-placeholders.py", "author": "Emberdeep (generated stand-ins, to be replaced)",
+        "license": "own", "url": ""}
+    files = {}
+    for p in sorted(audio_dir.rglob("*")):
+        if p.suffix not in SOUND_EXTS or not p.is_file():
+            continue
+        rel = p.relative_to(audio_dir).as_posix()
+        old = data["files"].get(rel, {})
+        sha = audio_levels.sha256(p)
+        gen = sounds.get("audio/" + rel)
+        if gen is not None and p.read_bytes() == gen:
+            e = {"status": "generated", "source": "generated", "license": "own", "sha256": sha}
+            if rel.startswith("sfx/"):
+                e["peak_db"], e["loudness_db"] = [round(v, 1) for v in wav_levels(gen)]
+            files[rel] = e
+        elif old.get("status") == "standin" and old.get("sha256") == sha:
+            files[rel] = old
+        else:
+            files[rel] = {"status": "owner", "source": "owner", "license": "own", "sha256": sha}
+    data["sources"].setdefault("owner", {"title": "the owner's own work", "author": "the owner", "license": "own", "url": ""})
+    data["files"] = files
+    audio_levels.save_manifest(data)
+    return data
+
+
+def wav_levels(data):
+    with wave.open(io.BytesIO(data)) as w:
+        n = w.getnframes()
+        raw = w.readframes(n)
+        rate = w.getframerate()
+    samples = [v / 32768 for v in struct.unpack("<%dh" % n, raw)]
+    return audio_levels.measure(samples, rate)
+
+
 def main():
-    files = {**art(), **audio()}
+    sounds = audio()
+    files = {**art(), **sounds}
     if "--list" in sys.argv:
-        same = [p for p, data in files.items() if (GAME / p).is_file() and (GAME / p).read_bytes() == data]
-        print("\n".join(sorted(same)))
-        print("%d of %d files are still placeholders" % (len(same), len(files)))
+        same = [p for p, data in files.items() if not p.startswith("audio/") and (GAME / p).is_file()
+                and (GAME / p).read_bytes() == data]
+        art_files = sorted(p.relative_to(GAME).as_posix() for p in (GAME / "art").rglob("*.png"))
+        for p in art_files:
+            print("%-10s %s" % ("generated" if p in same else "owner", p))
+        data = audio_levels.load_manifest()
+        audio_dir = GAME / "audio"
+        counts = {"generated": len(same), "standin": 0, "owner": len(art_files) - len(same)}
+        for p in sorted(audio_dir.rglob("*")):
+            if p.suffix in SOUND_EXTS and p.is_file():
+                rel = p.relative_to(audio_dir).as_posix()
+                st = audio_levels.status_of(data, rel, audio_dir)
+                if st == "generated" and p.read_bytes() != sounds.get("audio/" + rel):
+                    st = "owner"
+                counts[st] = counts.get(st, 0) + 1
+                e = data["files"].get(rel, {})
+                src = data["sources"].get(e.get("source", ""), {})
+                extra = "  (%s, %s)" % (src.get("title", e.get("source", "")), e.get("license", "")) if st == "standin" else ""
+                print("%-10s audio/%s%s" % (st, rel, extra))
+        print("%d generated (still placeholders), %d stand-ins, %d the owner's" % (
+            counts["generated"], counts["standin"], counts["owner"]))
         return
     written = 0
     for path, data in files.items():
         target = GAME / path
-        if not target.exists():
+        if not target.exists() and not (path.startswith("audio/") and sound_taken(target, sounds)):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
             written += 1
-    print("wrote %d placeholder files, kept %d existing" % (written, len(files) - written))
+    refresh_manifest(sounds)
+    print("wrote %d placeholder files, kept %d existing; game/audio/STANDINS.json refreshed" % (written, len(files) - written))
 
 
 if __name__ == "__main__":

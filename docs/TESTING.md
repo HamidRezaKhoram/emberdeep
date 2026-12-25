@@ -7,6 +7,8 @@
 | `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
 | `scripts/smoke.sh` | a bot plays through real key events in a window; screenshot (`--mouse` as a third argument: it clicks instead) | ~30 s |
 | `scripts/playtest.sh` | balance: bots play 25 seeds x every class mix for parties of 2, 3 and 4 and print rooms reached, rounds per fight, foes and foe XP per fight, damage, potions, rests, wipes by depth, causes of death ([below](#balance-playtests)) | ~35 s |
+| `scripts/sound-census.sh` | bots play seeded games and rank the sounds each event would play, most heard first (`--seeds=5 --sizes=2,3,4 --top=10`; [ASSETS.md](ASSETS.md#stand-in-sounds)) | ~17 s |
+| `scripts/fetch-standins.py --self-test` | the stand-in sound pipeline (licence checks, ffmpeg conversion, levelling, manifest, the owner's files left alone) on fake packs, no network | ~6 s |
 | `scripts/net-test.sh` | headless host + 2 bot friends on 127.0.0.1 (Ann plays by mouse: click-to-move over the network) agree over 2 delves; wrong version refused; friends back in the menu when the host quits | ~25 s |
 | `scripts/net-scenarios.sh` | party of 6, a friend crashing on their turn and coming back, joining mid-fight, a cheating client; host replays reproduce | ~95 s |
 | `--ui-shots=DIR` ([DEBUG.md](DEBUG.md)) | not a test: a picture of every screen at a window size and UI scale, to look at by eye | ~10 s |

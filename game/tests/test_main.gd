@@ -83,6 +83,7 @@ func _ready() -> void:
 	_test_narration_log()
 	_test_reduce_motion_setting()
 	await ReadyTests.run(self)   # credits, long-session caps, soak: tests/test_ready.gd
+	await SoundTests.run(self)   # sound names, the manifest, levels, credits, menu sounds, buses: tests/test_sound.gd
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 

@@ -5,6 +5,31 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- Menu sounds (roadmap 0.7.0 T5): every button, check box and slider sounds on focus, pointer
+  and press (`ui_hover`, `ui_click`, `ui_confirm` for the main button, `ui_back` for Back and
+  Close), screens sound as they open and close, a refused action sounds `ui_error`, a friend
+  joining or a save `ui_ping`, and your own hero's turn has its own cue (`your_turn`; a friend's
+  turn keeps the quieter `turn_start`). Wired by `UiSounds` with no change to the screens; a new
+  UI bus with Settings > Sound > Menu sounds. Generated stand-ins for all of them.
+- The sound manifest `game/audio/STANDINS.json`: every audio file's source, licence and levels,
+  with owner / stand-in / generated / missing status (`SoundManifest`, for the dev gallery);
+  `make-placeholders.py --list` prints it per file. `AudioDirector.sound_names()` lists every
+  sound name.
+- `scripts/sound-census.sh`: bots play seeded games and rank the sounds heard most (step is
+  over half of them).
+- `scripts/fetch-standins.py`: fetches CC0 stand-ins from Kenney's packs reproducibly (licence
+  read on each page and in each pack, ffmpeg conversion, levelling, manifest, `--self-test`).
+  Not yet run: kenney.nl was not reachable from the machine that built this.
+
+### Changed
+- The ten most-heard sounds have 2-3 variants and every sound plays with a little pitch jitter
+  (steps ±9 %, turn cues none), from a view-only RNG.
+- Every sound effect is levelled to a loudness by group (quiet and frequent, menu, most, big
+  moments), peaks at most -1 dBFS; tests check no file clips.
+- `make-placeholders.py` no longer writes a `.wav` where an `.ogg` of that name exists, and
+  never tops up a stand-in's or the owner's variants.
+
 ## [0.6.0] - 2026-12-25 - Levels, doors, your own hero, mouse play
 
 ### Added

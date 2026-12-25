@@ -226,7 +226,8 @@ game/audio/
 | `healed` (or `healed_potion_of_healing`) | a hero drinks or is given a potion |
 | `secret_revealed` | the GM reveals one of the world's secrets |
 | `gm_speak` | GM narration arrives (a soft page-turn or quill sound) |
-| `ui_click` / `ui_confirm` | menus |
+| `ui_hover` / `ui_click` / `ui_confirm` / `ui_back` / `ui_open` / `ui_close` / `ui_error` / `ui_ping` | menus ([ASSETS.md](ASSETS.md#menu-sounds)) |
+| `your_turn` | your own hero's turn starts (a friend's: `turn_start`) |
 
 The full, current list is in [EVENTS.md](EVENTS.md); `AudioDirector.sound_for()` is the mapping.
 **This hook is built:** drop files in and they play.
@@ -234,7 +235,8 @@ The full, current list is in [EVENTS.md](EVENTS.md); `AudioDirector.sound_for()`
 Rules the code follows:
 
 - A missing file means silence, so you can add sounds one at a time.
-- Separate volume sliders for **Music**, **SFX** and **Ambience** (Godot audio buses).
+- Separate volume sliders for **Music**, **SFX**, **Ambience** and **Menu sounds** (Godot audio buses).
+- Variants (`step_2`, `step_3` …) play at random, each with a little pitch jitter; aim for the loudness targets in [ASSETS.md](ASSETS.md#loudness-and-variation).
 - Music crossfades over about one second when you switch between exploring and combat, or move to another region.
 - Monster-specific sounds are optional: `sfx/monster_hit_<monster key>.wav` wins over `monster_hit.wav` if it exists.
 

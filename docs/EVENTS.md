@@ -7,7 +7,7 @@ that happens is also emitted as an **event**, in order, on `GameState.game_event
 input → GameState (rules, instant) ──game_event──► Presenter (timing) ──began──► DiceRoller, AudioDirector (dice)
                                     │                                 └─played─► AudioDirector (and later: rumble)
                                     ├─changed────► HUD, MapView.refresh() (tiles, light)
-                                    └─log_added──► NarrationLog (GM lines typed out), AudioDirector (gm_speak)
+                                    └─log_added──► NarrationLog (GM lines typed out), AudioDirector (gm_speak; refusals ui_error, news ui_ping)
 ```
 
 - **Presenter** (`scripts/view/presenter.gd`) queues events and plays them back over time:
@@ -37,7 +37,7 @@ input → GameState (rules, instant) ──game_event──► Presenter (timing
   | `search` | a ring spreading from the hero, "nothing" when nothing turns up | `search` |
   | `descend` | the screen clears; "Level N" over the landing | `descend` (and the explore music) |
   | `descend_wait` | "gather first" over the hero | |
-  | `turn_start` | a pulse closing in on the hero whose turn it is | `turn_start` |
+  | `turn_start` | a pulse closing in on the hero whose turn it is | `your_turn` for your own hero (hot-seat: every hero), else `turn_start` |
   | `ranged_attack` | the shot flies from `from` to `to` (an arrow, or a fire bolt for a spell), then lands as an `attack` | `launch_<with>` → `launch_shot` / `launch_spell` as it leaves; then `<with>_hit` / `<with>_miss`, then as an `attack` |
   | `save` (a hero's spell) | a column of light falls on the creature; radiant flash, ring and damage, or "saved" | `launch_<with>` → `launch_spell`; then `<with>_fail` / `<with>_success` → `attack_hit` / `attack_miss` |
   | `opportunity_attack` | the attacker jabs, an orange ring and "opportunity!" over it; its `attack` follows | `opportunity_attack` |

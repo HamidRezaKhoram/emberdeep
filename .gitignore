@@ -10,3 +10,6 @@ build/
 *.gguf
 .env
 settings.cfg
+
+# Python caches (scripts/)
+__pycache__/
