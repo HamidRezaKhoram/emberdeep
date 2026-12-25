@@ -140,6 +140,13 @@ itself (when a creature uses which attack, that the masteries apply on their own
 Chain Mail, how Preserve Life divides its pool, all Undead in range being turned) is our own, not
 SRD text; DATA.md marks it "(ours)".
 
+`game/data/rules/storyteller.json` (`inspiration`) follows Heroic Inspiration from the SRD 5.2.1
+(Rules Glossary and Playing the Game: expend it to reroll a die immediately after rolling it and
+use the new roll; one at a time; with Advantage or Disadvantage, one of the d20s), checked in
+December 2026 against the SRD 5.2.1 text as converted at rules.omnisgm.com; recheck against the
+PDF before release. Arming the reroll ahead of time, the lowest d20, the GM's limits and the
+storyteller's lines are our own, not SRD text.
+
 ## Settings and design references
 
 `game/data/settings/*.json` and `docs/settings/` are original text written for Emberdeep. They

@@ -247,20 +247,20 @@ static func sound_for(ev: Dictionary, by_hero: bool) -> Array[String]:
 		"trap_triggered":
 			out.append("trap_%s" % str(ev.get("trap", "")))   # a trap's own sound ("trap_hidden_pit"), else the snap
 			out.append("trap_triggered")
-		"condition_on":   # a condition's own sting ("condition_prone"), else one for all; none for a hero dropping (hero_down has it)
-			if str(ev.get("source", "")) != Conditions.DYING["id"]:
-				out.append("condition_%s" % str(ev.get("condition", "")))
-				out.append("condition_on")
-		"condition_off":
-			if str(ev.get("source", "")) != Conditions.DYING["id"]:
-				out.append("condition_%s_off" % str(ev.get("condition", "")))
-				out.append("condition_off")
+		"condition_on", "condition_off":   # the storyteller's names below ("condition_on_prone"); none for a hero dropping (hero_down has it)
+			if str(ev.get("source", "")) == Conditions.DYING["id"]:
+				return out
 		"condition_save":
 			if ev.get("success", false):
 				out.append("condition_saved")
 		"condition_immune":
 			out.append("condition_immune")
 			out.append("attack_miss")
+	if out.is_empty():
+		# Conditions, spells, concentration, traits, Heroic Inspiration: the storyteller's table
+		# (data/rules/storyteller.json) names their sounds, most specific first ("cast_fireball",
+		# "cast_evocation", "cast"), so a track's event is matched by data.
+		out.append_array(Storyteller.sounds_for(ev))
 	return out
 
 
@@ -295,7 +295,10 @@ static func sound_names() -> Array[String]:
 		"disengage", "action_surge", "dash", "steady_aim", "divine_spark", "uncanny_dodge", "dice_roll",
 		"help", "shove", "turn_undead", "preserve_life", "escape", "trait", "mastery",
 		"launch_spell", "launch_shot", "gm_speak", "ui_hover", "ui_click", "ui_confirm", "ui_back", "ui_toggle",
-		"ui_slide", "ui_open", "ui_close", "ui_error", "ui_ping", "condition_on", "condition_off", "condition_saved", "condition_immune"]
+		"ui_slide", "ui_open", "ui_close", "ui_error", "ui_ping", "condition_saved", "condition_immune"]
+	for n in Storyteller.sound_bases():   # condition_on, cast, concentration_broken, inspired ...
+		if not n in out:
+			out.append(n)
 	out.sort()
 	return out
 
@@ -303,9 +306,10 @@ static func sound_names() -> Array[String]:
 ## The templated names, most specific first in sound_for(): <key> is a creature key, <with> a
 ## weapon or spell id, <item> an item id, <n> a level, <feature> a feature id, <trap> a trap kind.
 static func sound_patterns() -> Array[String]:
-	return ["monster_hit_<key>", "monster_miss_<key>", "monster_die_<key>", "healed_<item>", "level_up_<n>",
-		"<with>_hit", "<with>_miss", "<with>_success", "<with>_fail", "launch_<with>", "<feature>_back", "trap_<trap>",
-		"condition_<condition>", "condition_<condition>_off", "trait_<trait>", "mastery_<mastery>"]
+	var out: Array[String] = ["monster_hit_<key>", "monster_miss_<key>", "monster_die_<key>", "healed_<item>", "level_up_<n>",
+		"<with>_hit", "<with>_miss", "<with>_success", "<with>_fail", "launch_<with>", "<feature>_back", "trap_<trap>", "trait_<trait>", "mastery_<mastery>"]
+	out.append_array(Storyteller.sound_patterns())   # cast_<spell>, condition_on_<condition> ...
+	return out
 
 
 func _play_music(track: String) -> void:

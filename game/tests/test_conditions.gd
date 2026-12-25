@@ -880,11 +880,11 @@ static func _test_view(t: Node) -> void:
 	t.check(m["defence"].any(func(r): return r[0] == "Prone") and (m["conditions"] as Array).size() == 2, "view: the sheet lists the hero's conditions with their rules")
 	sheet.free()
 	# sounds by file name, with fallbacks; none for a hero dropping (hero_down has its own)
-	t.check(AudioDirector.sound_for({"type": "condition_on", "condition": "prone", "source": gob}, false) == ["condition_prone", "condition_on"]
+	t.check(AudioDirector.sound_for({"type": "condition_on", "condition": "prone", "source": gob}, false) == ["condition_on_prone", "condition_on"]
 		and AudioDirector.sound_for({"type": "condition_on", "condition": "unconscious", "source": "dying"}, true).is_empty()
-		and AudioDirector.sound_for({"type": "condition_off", "condition": "prone", "source": ""}, true) == ["condition_prone_off", "condition_off"]
+		and AudioDirector.sound_for({"type": "condition_off", "condition": "prone", "source": ""}, true) == ["condition_off_prone", "condition_off"]
 		and AudioDirector.sound_for({"type": "condition_immune", "condition": "poisoned"}, true)[-1] == "attack_miss",
-		"view: condition sounds: condition_<id> then condition_on; off; immune falls back to a miss")
+		"view: condition sounds (the storyteller's table): condition_on_<id> then condition_on; off; immune falls back to a miss")
 	# the Presenter: a floater with the condition's name, "resisted" beside a number
 	var pr := Presenter.new()
 	pr.visual[f["id"]] = Vector2(2, 2)

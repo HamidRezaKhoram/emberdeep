@@ -42,6 +42,7 @@ static func spam_intents(me: int, step: int) -> Array:
 		out.append({"type": "preserve_life", "actor": id})
 		out.append({"type": "escape", "actor": id})
 		out.append({"type": "help", "actor": id, "target": mine})
+		out.append({"type": "arm_inspiration", "actor": id, "on": true})   # never someone else's (0.8.0)
 		for mid in GameState.monsters.keys().slice(0, 2):
 			out.append({"type": "ranged", "actor": id, "target": mid})
 			out.append({"type": "shove", "actor": id, "target": mid})
@@ -73,6 +74,7 @@ static func spam_intents(me: int, step: int) -> Array:
 		out.append({"type": "help", "actor": mine, "target": 7})   # 0.8.0 T3: malformed targets
 		out.append({"type": "help", "actor": mine, "target": ["m1"]})
 		out.append({"type": "shove", "actor": mine, "target": "m99999", "how": {"x": 1}})
+		out.append({"type": "arm_inspiration", "actor": mine, "on": {"yes": 1}})   # malformed: reads as "keep it"
 		if GameState.mode == "combat" and GameState.current_actor() != mine:
 			out.append({"type": "move", "actor": mine, "dir": d})
 			out.append({"type": "end_turn", "actor": mine})
@@ -106,12 +108,14 @@ static func may_change(sender: int, intent: Dictionary) -> bool:
 	if kind == "debug":
 		return sender == 1 and GameState.debug_enabled
 	if not kind in ["move", "end_turn", "use_item", "say", "ranged", "second_wind", "disengage", "action_surge", "dash", "steady_aim", "divine_spark", "search", "descend",
-			"help", "shove", "turn_undead", "preserve_life", "escape"]:
+			"help", "shove", "turn_undead", "preserve_life", "escape", "arm_inspiration"]:
 		return false
 	if kind == "say":
 		return true
 	if GameState.game_over:
 		return false
+	if kind == "arm_inspiration":   # free, any time (Heroic Inspiration: online play never waits on it)
+		return true
 	if kind == "move":
 		var d = intent.get("dir")
 		if typeof(d) != TYPE_VECTOR2I or absi(d.x) + absi(d.y) != 1:

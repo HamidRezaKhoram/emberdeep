@@ -1,0 +1,45 @@
+{
+  "id": "concentration_saltmill",
+  "about": "A concentration spell in the fight just won (0.8.0 spells): STATE shows Ann concentrating and the slots left; the combat_over text tells the fight's moments. One or two sentences of aftermath, no monsters, no numbers.",
+  "game": {
+    "seed": 61,
+    "setting": "saltmill",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ],
+    "choices": [
+      {
+        "class": "cleric"
+      },
+      {
+        "class": "fighter"
+      }
+    ]
+  },
+  "patch": {
+    "heroes": {
+      "Ann": {
+        "concentration": {
+          "spell": "bless",
+          "rounds": 7
+        },
+        "slots": [
+          1
+        ],
+        "slots_max": [
+          2
+        ]
+      }
+    }
+  },
+  "event": {
+    "kind": "combat_over",
+    "text": "The party won the fight. In the fight: Ann cast Bless; Bob was Prone."
+  },
+  "expect": {
+    "avoid": [
+      "spawn_monster"
+    ]
+  }
+}

@@ -51,7 +51,7 @@ static func _sample_args() -> Dictionary:
 		"arena": {}, "item": {"item": "a potion of healing"}, "door": {"door": 0, "feature": "lock"}, "stairs": {},
 		"rebuild": {"target": h1, "class": "wizard"}, "weapon": {"target": h1, "weapon": "maul"}, "set_level": {"target": h1, "level": 4}, "set_hp": {"target": h1, "hp": 3},
 		"set_xp": {"target": h1, "xp": 900}, "give": {"target": h1, "item": "a silver key"}, "take": {"target": h1, "index": 0},
-		"down": {"target": h1}, "kill": {"target": h1}, "revive": {"target": h1}, "spells": {"target": h1}, "god": {"on": true}, "free": {"on": true},
+		"down": {"target": h1}, "kill": {"target": h1}, "revive": {"target": h1}, "spells": {"target": h1}, "inspire": {"target": h1}, "god": {"on": true}, "free": {"on": true},
 		"reveal": {"rooms": 2}, "teleport": {"room": 0}, "gm_event": {"kind": "player_action"}, "threat_next": {},
 		"reveal_secret": {}, "remember": {"kind": "npc", "name": "Old Wenna", "note": "keeps the stair lamp"},
 		"condition": {"target": h1, "id": "poisoned", "on": true},
@@ -216,6 +216,10 @@ static func _test_every_op(t: Node) -> void:
 	_op("kill", {"target": r})
 	check.call("kill", gs.players[r].get("dead", false) and int(gs.players[r]["hp"]) == 0, "dead")
 	_op("revive", {"target": r})
+	_op("inspire", {"target": r})
+	var inspired_ok: bool = Inspiration.armed(gs.players[r])
+	_op("inspire", {"target": r, "on": false})
+	check.call("inspire", inspired_ok and not gs.players[r].has("inspiration") and not gs.players[r].has("inspiration_armed"), "Heroic Inspiration given, armed, then taken")
 
 	_op("reveal", {"rooms": 2})
 	var near := DebugOps._rooms_within(0, 2)

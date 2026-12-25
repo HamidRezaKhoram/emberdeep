@@ -106,6 +106,13 @@ Creatures and heroes gain `spell_effects`, and heroes `long_rest_level`, `slot_t
 `auto_shield`, `revivable`, `death_round` and `spell_targets`, only once a spell or a long rest
 touches them, so an older save simply has none. An old replay reports `data_changed`: the bot's
 casters now cast.
+
+Heroic Inspiration (0.8.0 T5) needs no new format: a hero holds `inspiration: true` and
+`inspiration_armed: true` only while it has it (absent otherwise), and the save's
+`inspired_rooms` (the GM's awards, one `"<level>:<room>"` each) is there only once the GM has
+given one; a save without them (every older one) is a game with none, which is what it was, and
+the state hash of a game without them is the same as before. The fight's moments for the GM
+(`GameState.story_notes`) are narration only and never saved.
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety

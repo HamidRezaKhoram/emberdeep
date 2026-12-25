@@ -1,0 +1,48 @@
+{
+  "_note": "The storyteller's table (0.8.0 T5; docs/DATA.md#the-storyteller, docs/AI_GAME_MASTER.md). inspiration: Heroic Inspiration (SRD 5.2.1, CC-BY-4.0, Rules Glossary and Playing the Game, 'Heroic Inspiration', checked at rules.omnisgm.com: a player character who has it can expend it to reroll any die immediately after rolling it and must use the new roll; one at a time; with Advantage or Disadvantage only one of the d20s is rerolled). Emberdeep's adaptation for online play: the owner arms 'reroll my next failed d20' ahead of time (arm_inspiration), so the host never waits on a prompt; the lowest d20 is the one rolled again. gm: the limits on the GM's validated action `inspire`. state_fields: where the GM's STATE finds a hero's conditions, concentration and spell slots (the hero dictionary's keys, first found wins). events: one entry per game event type the storyteller voices; the key is the event type exactly as GameState emits it (rename here when a track's event is called something else). line: the family of world lines (data/settings/<world>.json event_lines; classic_lines below for the classic dungeon), refined by the event's fields in `refine` (most specific first: cast.fireball, then cast.evocation, then cast). who: the event fields that may hold the creature it is about. chance: the share of such events that get a line in the log (0 never, 1 always; picked by the dungeon's own RNG, never the dice). unless: {field: [values]} events that get no line; when: {field: [values]} the only events the entry speaks of at all, by line, sound or note (a concentration event only when the spell is lost, a trait the first time). sound: the base sound name (sfx/<sound>_<refined value>, then sfx/<sound>). note: how the event is told to the GM in the combat_over event text ('' for none). Placeholders in lines and notes: {name} (the creature), and {<field>} for any refine field (shown as its name: a spell's from spells.json, else the id in words).",
+  "schema": 1,
+  "inspiration": {
+    "auto_arm": true,
+    "rerolls": ["attack", "save", "check", "death_save"],
+    "gm": {
+      "per_room": 1,
+      "per_delve": 8,
+      "events": ["player_action", "check_result"],
+      "refuse_when_asked": ["inspir"],
+      "reason_chars": 80
+    }
+  },
+  "state_fields": {
+    "conditions": ["conditions"],
+    "concentration": ["concentration", "concentrating"],
+    "slots": ["slots", "spell_slots"],
+    "slots_max": ["slots_max", "max_slots"]
+  },
+  "_named_sounds_note": "Sounds made for 0.8.0 beyond each entry's base (stand-ins from scripts/make-placeholders.py): the schools of magic, some conditions, and the curated spells' launch_<spell> and <spell>_hit or <spell>_fail (AudioDirector.sound_for). Listed so the dev gallery and the sound tests know them; a name here needs no file.",
+  "named_sounds": ["burning_hands_fail", "cast_abjuration", "cast_conjuration", "cast_divination", "cast_enchantment", "cast_evocation", "cast_illusion", "cast_necromancy", "cast_transmutation", "condition_on_frightened", "condition_on_grappled", "condition_on_paralyzed", "condition_on_poisoned", "condition_on_prone", "condition_on_restrained", "fireball_fail", "guiding_bolt_hit", "inflict_wounds_hit", "launch_burning_hands", "launch_fireball", "launch_guiding_bolt", "launch_inflict_wounds", "launch_lightning_bolt", "launch_magic_missile", "launch_ray_of_frost", "launch_ray_of_sickness", "launch_scorching_ray", "launch_shatter", "launch_shocking_grasp", "launch_thunderwave", "lightning_bolt_fail", "magic_missile_hit", "ray_of_frost_hit", "ray_of_sickness_hit", "scorching_ray_hit", "shatter_fail", "shocking_grasp_hit", "thunderwave_fail"],
+  "fight_notes": 6,
+  "events": {
+    "condition_on": {"line": "condition_on", "refine": ["condition"], "who": ["actor"], "chance": 0.5, "unless": {"source": ["dying"]}, "sound": "condition_on", "note": "{name} was {condition}"},
+    "condition_off": {"line": "condition_off", "refine": ["condition"], "who": ["actor"], "chance": 0.25, "unless": {"source": ["dying"]}, "sound": "condition_off", "note": ""},
+    "spell_cast": {"line": "cast", "refine": ["spell", "school"], "who": ["actor"], "chance": 0.35, "unless": {}, "sound": "cast", "note": "{name} cast {spell}"},
+    "concentration": {"line": "concentration_broken", "refine": ["spell"], "who": ["actor"], "chance": 1.0, "unless": {},
+      "when": {"on": [false], "why": ["falls", "loses_their_focus", "is_incapacitated", "is_paralyzed", "is_unconscious"]}, "sound": "concentration_broken", "note": "{name} lost concentration on {spell}"},
+    "trait": {"line": "trait", "refine": ["trait"], "who": ["actor"], "chance": 0.5, "unless": {}, "when": {"first": [true]}, "sound": "trait", "note": "{name} showed its {trait}"},
+    "inspired": {"line": "inspired", "refine": ["by"], "who": ["actor"], "chance": 1.0, "unless": {"by": ["gm"]}, "sound": "inspired", "note": "{name} gained Heroic Inspiration"},
+    "inspiration_used": {"line": "inspiration_used", "refine": ["test"], "who": ["actor"], "chance": 1.0, "unless": {}, "sound": "inspiration_used", "note": "{name} spent Heroic Inspiration on a reroll"},
+    "inspiration_armed": {"line": "", "refine": [], "who": ["actor"], "chance": 0.0, "unless": {}, "sound": "inspiration_armed", "note": ""}
+  },
+  "classic_lines": {
+    "condition_on": ["The dungeon has a way of holding on to {name}.", "Something old in the stone seems to approve."],
+    "condition_on.prone": ["{name} hits the flagstones hard. Dust, and the smell of old damp."],
+    "condition_on.paralyzed": ["{name} stands rigid as a statue, eyes still moving."],
+    "condition_on.frightened": ["Fear finds {name} in the dark, as it finds everyone sooner or later."],
+    "condition_on.poisoned": ["{name} goes grey about the lips. The poison is working."],
+    "condition_off": ["{name} shakes it off."],
+    "cast": ["The torchlight bends toward {name} for a moment, then lets go.", "The air tastes of a struck flint as {name} casts {spell}."],
+    "concentration_broken": ["The spell slips out of {name}'s grasp like a dropped thread.", "{name}'s focus breaks, and {spell} with it."],
+    "trait": ["{name} has a trick or two. That was one of them.", "So that is what {name} can do. Worth remembering."],
+    "inspired": ["{name} wakes with a good feeling about today."],
+    "inspiration_used": ["{name} grits their teeth and tries again.", "Not yet, says {name}, and the dice roll again."]
+  }
+}

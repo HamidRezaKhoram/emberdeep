@@ -160,6 +160,10 @@ static func event_samples() -> Array:
 	add.call("Conditions", "A vulnerable foe: a mace on bone (attack, adjust)", {"type": "attack", "attacker": "@hero", "target": "@foe", "hit": true, "crit": false, "damage": 12, "natural": 16, "bonus": 4, "total": 20, "ac": 14, "adjust": "vulnerable", "damage_type": "bludgeoning", "sneak_attack": 0})
 	add.call("Conditions", "Hurt while down (death_save, damage)", {"type": "death_save", "actor": "@hero", "natural": 0, "success": false, "damage": true})
 	add.call("Checks and story", "The threat clock, a portent (threat)", {"type": "threat", "clock": 2, "of": 6, "why": "doors", "portent": 0, "text": "Somewhere below, a bell rings once."})
+	# Heroic Inspiration (0.8.0 T5)
+	add.call("Checks and story", "Heroic Inspiration from the GM (inspired)", {"type": "inspired", "actor": "@hero", "by": "gm", "reason": "sang the rhyme at the goblins", "armed": true})
+	add.call("Checks and story", "Heroic Inspiration kept for later (inspiration_armed)", {"type": "inspiration_armed", "actor": "@hero", "armed": false})
+	add.call("Checks and story", "A failed check rolled again (inspiration_used)", {"type": "inspiration_used", "actor": "@hero", "test": "check", "before": 4, "natural": 17, "success": true})
 	return out
 
 

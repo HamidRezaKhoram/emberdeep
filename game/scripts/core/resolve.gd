@@ -49,7 +49,7 @@ static func d20_test(gs: Node, test: Dictionary) -> Dictionary:
 		test["advantage"] = []
 	if not test.has("disadvantage"):
 		test["disadvantage"] = []
-	if not Hooks.any("d20"):
+	if not Hooks.any_for("d20", test.get("roller")):
 		test["bonuses"] = _NONE
 		test["ac_bonus"] = _NONE
 		test["auto_fail"] = ""
@@ -106,7 +106,7 @@ static func attack_test(gs: Node, attacker: Dictionary, target: Dictionary, atta
 			dis.append_array(extra["disadvantage"])
 	if aim and not opportunity and attacker.get("steady_aim", false) and gs.mode == "combat":
 		adv.append("Steady Aim")
-	if adv.is_empty() and dis.is_empty() and not Hooks.any("d20"):
+	if adv.is_empty() and dis.is_empty() and not Hooks.any_for("d20", attacker):
 		return _PLAIN_ATTACK   # nothing changes the roll (most creature attacks): no new dictionary
 	var test := {"test": "attack", "roller": attacker, "target": target, "attack": attack, "opportunity": opportunity,
 		"from": from, "preview": preview, "advantage": adv, "disadvantage": dis}
@@ -152,12 +152,21 @@ static func roll_attack(gs: Node, bonus: int, armor_class: int, test: Dictionary
 	var ac := armor_class + int(test["ac_plus"])
 	var r := Rules.attack_roll(gs.dice, bonus + int(test["flat"]), ac, int(test["mode"]), lucky, crit_on)
 	var bonus_dice: Array = test["bonus_dice"]
+	var add := 0
 	if not bonus_dice.is_empty():
-		var add := 0
 		for expr in bonus_dice:
 			add += int(gs.dice.roll(str(expr))["total"])
 		r["total"] = int(r["total"]) + add
 		r["hit"] = bool(r["crit"]) or (int(r["natural"]) != 1 and int(r["total"]) >= ac)
+	if not r["hit"] and _wants_reroll(test):
+		var rr := reroll_d20(gs, r["rolls"], int(test["mode"]))
+		r["rolls"] = rr[2]
+		r["natural"] = rr[1]
+		r["total"] = int(rr[1]) + bonus + int(test["flat"]) + add
+		r["crit"] = int(rr[1]) >= clampi(crit_on, 2, 20)
+		r["hit"] = bool(r["crit"]) or (int(rr[1]) != 1 and int(r["total"]) >= ac)
+		r["inspired"] = true
+		_rerolled(gs, test, int(rr[0]), int(rr[1]), bool(r["hit"]))
 	if r["hit"] and not r["crit"] and Hooks.any("attack_rolled") and not bool(test.get("preview", false)):
 		ac = attack_rolled(gs, test, r, ac)
 	if test["auto_crit"] != "" and r["hit"]:
@@ -193,17 +202,51 @@ static func roll_test(gs: Node, modifier: int, dc: int, test: Dictionary, lucky:
 		r = {"natural": 0, "rolls": [], "modifier": mod, "total": 0, "dc": dc, "success": false, "rerolled": false}
 	else:
 		r = Rules.ability_check(gs.dice, mod, dc, int(test["mode"]), lucky)
+		var add := 0
 		if not (test["bonus_dice"] as Array).is_empty():
-			var add := 0
 			for expr in test["bonus_dice"]:
 				add += int(gs.dice.roll(str(expr))["total"])
 			r["total"] = int(r["total"]) + add
 			r["success"] = int(r["total"]) >= dc
+		if not r["success"] and _wants_reroll(test):
+			var rr := reroll_d20(gs, r["rolls"], int(test["mode"]))
+			r["rolls"] = rr[2]
+			r["natural"] = rr[1]
+			r["total"] = int(rr[1]) + mod + add
+			r["success"] = int(r["total"]) >= dc
+			r["inspired"] = true
+			_rerolled(gs, test, int(rr[0]), int(rr[1]), bool(r["success"]))
 	r["mode"] = int(test["mode"])
 	r["advantage"] = test["advantage"]
 	r["disadvantage"] = test["disadvantage"]
 	r["auto_fail"] = test["auto_fail"]
 	return r
+
+
+## Whether a finished test asks for a reroll of a failure (a "d20" provider set `reroll`:
+## Heroic Inspiration). Never in a preview: previews roll nothing.
+static func _wants_reroll(test: Dictionary) -> bool:
+	return str(test.get("reroll", "")) != "" and not test.get("preview", false)
+
+
+## Rolls the lowest of a d20 Test's dice again (with Advantage the one worth rerolling, with
+## Disadvantage the one that counts; SRD 5.2.1: only one of the two is rerolled), one gs.dice
+## draw after every other die of the roll. Returns [the natural before, the natural now, rolls].
+static func reroll_d20(gs: Node, rolls: Array, mode: int) -> Array:
+	var after := rolls.duplicate()
+	var low := 0
+	for i in after.size():
+		if int(after[i]) < int(after[low]):
+			low = i
+	var before := Dice._keep(rolls, mode)
+	after[low] = gs.dice.roll_die(20)
+	return [before, Dice._keep(after, mode), after]
+
+
+## The "d20_rerolled" point, after a reroll was used.
+static func _rerolled(gs: Node, test: Dictionary, before: int, natural: int, success: bool) -> void:
+	if Hooks.any("d20_rerolled"):
+		Hooks.run("d20_rerolled", gs, {"test": test, "why": str(test.get("reroll", "")), "before": before, "natural": natural, "success": success})
 
 
 ## A saving throw: d20 + save_modifier() (+ the hook's bonuses) against dc. Heroes roll with
@@ -898,10 +941,17 @@ static func combat_end(gs: Node) -> void:
 ## successes: stable. Three failures: dead.
 static func death_save(gs: Node, hero: Dictionary) -> void:
 	var test := d20_test(gs, {"test": "death_save", "roller": hero, "target": {}, "preview": false})
-	var n := int(gs.dice.d20(int(test["mode"]), Character.is_lucky(hero))["natural"])
-	var total := n + int(test["flat"])
+	var roll: Dictionary = gs.dice.d20(int(test["mode"]), Character.is_lucky(hero))
+	var n := int(roll["natural"])
+	var add := int(test["flat"])
 	for expr in test["bonus_dice"]:
-		total += int(gs.dice.roll(str(expr))["total"])
+		add += int(gs.dice.roll(str(expr))["total"])
+	var total := n + add
+	if total < 10 and n != 20 and _wants_reroll(test):
+		var rr := reroll_d20(gs, roll["rolls"], int(test["mode"]))
+		n = int(rr[1])
+		total = n + add
+		_rerolled(gs, test, int(rr[0]), n, total >= 10)
 	gs._emit("death_save", {"actor": hero["id"], "natural": n, "success": total >= 10})
 	if n == 20:
 		gs._revive(hero, 1)

@@ -28,6 +28,7 @@ Defaults live in `game/data/input/bindings.json`.
 | `spell_menu` (the spell wheel: your spells on a ring; pick one, then aim) | B | right stick left (`joy_axis:right_x-`) |
 | `spell_level_down` / `spell_level_up` (while casting: a lower or higher spell slot, to upcast) | - / = | LB / RB (shared with `rest` / `use_item`, which never listen while casting: `SHAREABLE`) |
 | `examine` (look closer at a creature or hero: the examine panel, below; also a right-click on it) | L | right stick right (`joy_axis:right_x+`) |
+| `inspiration` (Heroic Inspiration: ready it for your next failed d20 roll, or keep it for later; free, any time; it is ready as soon as it is gained) | H | right stick right (`joy_axis:right_x+`) |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
 | `pause` (the in-game menu: Resume, Settings, Credits, Leave game) | Escape | Back / View |

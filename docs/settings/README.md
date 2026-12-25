@@ -49,6 +49,7 @@ File: `game/data/settings/<id>.json`. `<id>` is lowercase with underscores and m
 | `portents` | string[] | three steps of the setting's threat, in order (see DESIGN_NOTES, "fronts and clocks") |
 | `offline` | object | `{check_result: [], combat_over: [], short_rest: [], idle: []}` lines for the offline storyteller (each list non-empty) |
 | `door_lines` | object, optional | `{locked: [], trapped: [], secret: [], stairs: []}`: lines the engine adds to the log when a lock gives way, a trap goes off, a hidden door is found and stairs are found (one per door, picked by its position); a missing kind adds nothing. The shipped worlds have two of each |
+| `event_lines` | object, optional | 0.8.0: the storyteller's lines for conditions, spells, concentration, creature traits and Heroic Inspiration, keyed by a line family of `data/rules/storyteller.json` (`condition_on`, `condition_off`, `cast`, `concentration_broken`, `trait`, `inspired`, `inspiration_used`) or a family refined by one id (`condition_on.paralyzed`, `cast.evocation`, `cast.fireball`, `trait.pack_tactics`): lists of lines, the most specific key with lines wins. Placeholders: `{name}` (a hero's name, or "the" and a creature's name), and the family's own (`{condition}`, `{spell}`, `{trait}`) shown as words. Told now and then (each event's `chance`), never numbers. The shipped worlds have every family, the six common conditions and five schools |
 
 Rules for the data:
 
@@ -80,6 +81,8 @@ that differs from its file name is left out.
 - Creatures by the setting's names in the log, on the map and in narration; potions by
   `potion_name` when picked up or drunk; the setting's flavor items in rooms.
 - The offline storyteller reads the setting's room lines and `offline` lines.
+- Conditions, spells, a creature's trick and Heroic Inspiration now and then get a line of the
+  world's own (`event_lines`), with every provider (0.8.0).
 - With a Local LLM or Claude, the GM's prompt carries the setting (below) and STATE names rooms
   and creatures the setting's way, with each creature's want and three secrets to reveal.
 - Music and ambience: `audio/music/<id>/<track>.ogg` and `audio/ambience/<id>/<room kind>.ogg`

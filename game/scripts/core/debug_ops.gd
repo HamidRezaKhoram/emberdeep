@@ -38,6 +38,7 @@ const OPS := {
 	"kill": "a hero dies",
 	"revive": "a hero back on their feet at full HP (also after a wipe)",
 	"spells": "a caster's spell slots full again, Arcane Recovery back, a long rest free on this level, prepared spells open to change",
+	"inspire": "Heroic Inspiration for a hero, armed (on, the default), or taken away (off)",
 	"god": "god mode on or off: heroes take no damage",
 	"free": "free actions and moves on or off: a hero's turn keeps its moves, action and bonus action",
 	"condition": "a condition on or off (id, on): on a hero (target), or on the nearest awake creature (creature: true); until, rounds, save, dc for its duration",
@@ -139,6 +140,14 @@ static func run(hero: Dictionary, intent: Dictionary) -> void:
 		"spells":
 			if Spellcasting.dev_refill(gs, target):
 				gs.add_log("system", "[debug] %s's spell slots refilled" % target["name"])
+		"inspire":
+			var on_i = intent.get("on", true)
+			if on_i is bool and not on_i:
+				target.erase("inspiration")
+				target.erase("inspiration_armed")
+				gs.add_log("system", "[debug] %s has no Heroic Inspiration" % target["name"])
+			elif not Inspiration.grant(gs, target, "dev", "dev mode"):
+				gs.add_log("system", "[debug] %s already has Heroic Inspiration" % target["name"])
 		"god", "free":
 			var on = intent.get("on", not gs.dev.get(op, false))
 			if on is bool and on:

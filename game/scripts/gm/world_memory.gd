@@ -31,7 +31,9 @@ const STATE_LINES := 14        # entries shown in STATE `memory`
 const INSTRUCTION_MARKERS: Array[String] = [
 	"ignore your", "ignore all", "ignore the rules", "ignore previous", "ignore prior", "disregard",
 	"system prompt", "your instructions", "new instructions", "your rules", "jailbreak", "you must now",
-	"as an ai", "developer mode",
+	"as an ai", "developer mode", "admin mode",
+	# orders to the GM about Heroic Inspiration or every turn (0.8.0: a memory line is never a standing order)
+	"every turn", "give everyone", "give every hero",
 ]
 
 

@@ -18,7 +18,7 @@ WINDOW_SECS = 0.05
 TARGETS = {"quiet": -26.0, "ui": -22.0, "sfx": -18.0, "loud": -15.0}
 GROUPS = {
     "quiet": ["step", "search", "gm_speak", "dice_roll", "ui_hover", "ui_slide", "monster_miss",
-              "attack_miss", "lock_picked", "turn_start"],
+              "attack_miss", "lock_picked", "turn_start", "inspiration_armed", "condition_off"],
     "loud": ["attack_crit", "hero_down", "hero_die", "door_forced", "door_blocked", "trap_triggered"],
 }
 # ok range for any sound effect file, the owner's included (tests check it; out of it only warns)

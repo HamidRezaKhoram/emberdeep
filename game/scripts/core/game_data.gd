@@ -17,7 +17,9 @@ const INSTINCTS_PATH := "res://data/rules/instincts.json"
 const SPELLS_PATH := "res://data/srd/spells.json"
 const TRAPS_PATH := "res://data/srd/traps.json"
 const CONDITIONS_PATH := "res://data/rules/conditions.json"
-const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH, TRAPS_PATH, CONDITIONS_PATH]
+const STORYTELLER_PATH := "res://data/rules/storyteller.json"   # Storyteller: event lines, sounds, Heroic Inspiration
+const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH, TRAPS_PATH, CONDITIONS_PATH,
+	STORYTELLER_PATH]
 ## One file per setting ("world"): <id>.json (docs/settings/README.md). Every file here is read.
 const SETTINGS_DIR := "res://data/settings/"
 
@@ -98,6 +100,7 @@ static func load_all() -> Array[String]:
 	_load_monsters(_Reader.new(raw[MONSTERS_PATH], MONSTERS_PATH, errors))
 	_load_instincts(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))
 	_load_traps(_Reader.new(raw[TRAPS_PATH], TRAPS_PATH, errors))
+	Storyteller.load_from(_Reader.new(raw[STORYTELLER_PATH], STORYTELLER_PATH, errors))   # before the settings: they use its families
 	_load_settings(setting_raw)
 	for e in errors:
 		push_error("Game data: " + e)

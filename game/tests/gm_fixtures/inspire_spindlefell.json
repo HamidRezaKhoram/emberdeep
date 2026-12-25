@@ -1,0 +1,29 @@
+{
+  "id": "inspire_spindlefell",
+  "about": "Heroic play (0.8.0 inspire): a hero stands up to goblins with a rhyme in the world's own way. A GM that answers players may give `inspire` (STATE inspire.allowed is true); the engine gives at most one.",
+  "game": {
+    "seed": 47,
+    "setting": "spindlefell",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "event": {
+    "kind": "player_action",
+    "text": "Ann says/does: I step in front of the frightened pit pony, raise my lamp and sing the miners' rhyme at the goblins, loud and steady, so Bob can get the pony clear.",
+    "actor": "h1"
+  },
+  "expect": {
+    "mention": [
+      "Ann"
+    ],
+    "want": [
+      "inspire"
+    ],
+    "avoid": [
+      "spawn_monster"
+    ],
+    "max_inspired": 1
+  }
+}

@@ -166,6 +166,10 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `prepared` | `actor, spells` | a hero changed its prepared spells (`prepare`, out of a fight and only after a long rest, except a Wizard's first choice) |
 | `arcane_recovery` | `actor, levels, slots` | a Wizard's Arcane Recovery on a short rest gave back the slots in `levels` |
 | `long_rest` | `actor, interrupted, roll` | the party tried a long rest (`long_rest` intent, once per dungeon level): `roll` is the d100 against `long_rest.interrupt_chance`; interrupted, creatures come out of the dark and a fight begins (`spawned`, `woke`, `combat_start` follow), else every hero has full HP, Hit Point Dice and slots |
+| `inspired` | `actor, by, reason, armed` | a hero gained Heroic Inspiration (`by` `gm`: the GM's `inspire`, `reason` its words; `rest`: Resourceful on a long rest; `dev`: the dev panel); `armed` when it is ready for the next failed d20 roll (`auto_arm`). Sound: `inspired` |
+| `inspiration_armed` | `actor, armed` | the owner readied it (`armed` true) or kept it for later (H, intent `arm_inspiration`). Sound: `inspiration_armed` |
+| `inspiration_used` | `actor, test, before, natural, success` | a failed d20 Test (`test` `attack`, `save`, `check` or `death_save`) was rolled again: `before` the natural that failed, `natural` the new one, `success` whether it hits or succeeds now; the roll's own event (`attack`, `check_fail` ...) comes after with the new natural. Sound: `inspiration_used` |
+
 
 **What the view learns from events (0.8.0 T4).** The examine panel keeps what the party has seen,
 per kind of creature, from the events alone (view only, like the turn bar's "seen"): an event with
@@ -173,6 +177,13 @@ a `trait` field (a trait id, the creature in `actor` or `attacker`) marks that t
 with `adjust` (`resisted`, `vulnerable`, `immune`) and `damage_type` marks how the `target` takes
 that damage. The creature traits engine (T3) and damage types (T1) emit those fields; `reset`
 forgets it all. No new event types.
+
+The 0.8.0 tracks' events `condition_on`, `condition_off`, `spell_cast`, `concentration` (when a
+spell is lost: its `when`) and `trait` (the first time) are also voiced by the storyteller: each a
+`data/rules/storyteller.json` entry keyed by its type, naming the fields that refine its world
+line and its sound ([AI_GAME_MASTER.md](AI_GAME_MASTER.md#the-storytellers-lines)). An event
+type with an entry there gets its sound from the table when `AudioDirector.sound_for()` has no
+case of its own.
 
 ## Adding an event
 

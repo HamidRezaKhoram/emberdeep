@@ -39,6 +39,10 @@ var secrets: Array[String] = []
 var portents: Array[String] = []
 var offline: Dictionary = {}           # "check_result" | "combat_over" | "short_rest" | "idle" -> Array[String]
 var door_lines: Dictionary = {}        # "locked" | "trapped" | "secret" | "stairs" -> Array[String] (optional)
+## The storyteller's lines for conditions, spells, traits and Heroic Inspiration (optional):
+## line key ("cast", "cast.evocation", "condition_on.prone") -> Array[String]; the families and
+## placeholders are data/rules/storyteller.json's (Storyteller.read_lines checks them).
+var event_lines: Dictionary = {}
 
 
 ## Reads one setting file's JSON. Returns null when it can't be a setting at all;
@@ -76,6 +80,8 @@ static func from_data(data: Variant, path: String, file_id: String, errors: Arra
 	s._read_offline(r.child("offline"))
 	if data.has("door_lines"):
 		s._read_door_lines(r.child("door_lines"))
+	if data.has("event_lines"):
+		s.event_lines = Storyteller.read_lines(r.child("event_lines"))
 	s._check_forbidden(data, r)
 	return s
 

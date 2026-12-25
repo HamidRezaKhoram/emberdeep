@@ -28,7 +28,7 @@ static func run(t: Node) -> void:
 	Hooks.clear()
 	t.check(Hooks.listing().is_empty(), "hooks: clear leaves no provider")
 	Hooks.reset()
-	t.check(Hooks.listing() == _modules_only(), "hooks: reset leaves only the rules modules' own providers")
+	t.check(Hooks.listing() == _modules_only() and _only_modules(Hooks.listing()), "hooks: reset leaves only the rules modules' own providers (Hooks.install())")
 	t.check(Hooks.listing().get("d20", []).has("traits") and Hooks.listing().get("d20", []).has("spells") and Hooks.listing().get("d20", []).has("cover"),
 		"hooks: reset installs the rules modules' own providers again (0.8.0: Traits, Spellcasting, Cover)")
 
@@ -38,6 +38,22 @@ static func run(t: Node) -> void:
 static func _modules_only() -> Dictionary:
 	Hooks.reset()
 	return Hooks.listing()
+
+
+## Provider ids the 0.8.0 rules modules install (Hooks.install()); each track adds its own.
+const MODULE_PROVIDERS := ["conditions",   # T1: conditions (scripts/core/conditions.gd)
+	"spells",                              # T2: spells, Concentration, long rests (scripts/core/spellcasting.gd)
+	"traits", "traits_flee",               # T3: creature traits, class features (scripts/core/traits.gd)
+	"cover",                               # T4: cover (scripts/core/cover.gd)
+	"inspiration"]                         # T5: Heroic Inspiration (scripts/core/inspiration.gd)
+
+
+static func _only_modules(listing: Dictionary) -> bool:
+	for point in listing:
+		for id in listing[point]:
+			if not id in MODULE_PROVIDERS:
+				return false
+	return true
 
 
 static func _hero(i: int) -> Dictionary:
@@ -69,7 +85,8 @@ static func _test_registry(t: Node) -> void:
 	var base := _modules_only()
 	t.check(base.get("d20", []).has("conditions") and base.get("turn_start", []).has("conditions") and base.get("turn_end", []).has("conditions")
 		and base.get("combat_end", []).has("conditions"), "hooks: the conditions module is installed by Hooks.install() (%s)" % str(base))
-	t.check(base.get("d20", []).has("spells") and base.get("d20", []).has("cover"), "hooks: the rules modules install their providers (spells: 0.8.0 T2; cover: T4)")
+	t.check(base.get("d20", []).has("spells") and base.get("d20", []).has("cover") and base.get("d20", []).has("inspiration") and _only_modules(base),
+		"hooks: the rules modules install their providers and only theirs (spells: 0.8.0 T2; cover: T4; inspiration: T5)")
 	var seen: Array = []
 	Hooks.add("turn_end", "b", func(_gs, _c): seen.append("b"), 10)
 	Hooks.add("turn_end", "a", func(_gs, _c): seen.append("a"), 10)

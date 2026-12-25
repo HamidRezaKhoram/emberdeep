@@ -585,6 +585,34 @@ Proficiency; Sleight of Hand), `pick_lock_dc`, `disarm_dc` (15 each, the tool's 
 and who is proficient: `classes` (the Rogue) and `backgrounds` (the Criminal). Checked against
 the class and background ids in `heroes.json`; a trap's skills against `skills.json`.
 
+## The storyteller
+
+`data/rules/storyteller.json` (`Storyteller`, `scripts/gm/storyteller.gd`; 0.8.0 T5):
+
+- `inspiration`: Heroic Inspiration (SRD 5.2.1, Rules Glossary and Playing the Game, checked at
+  rules.omnisgm.com). `auto_arm` (true: a hero who gains it has the reroll of the next failed d20
+  ready at once), `rerolls` (the d20 Tests it rerolls: `attack`, `save`, `check`, `death_save`;
+  `initiative` is allowed but off). `gm`: the GM's `inspire`: `per_room` (1; each level's rooms
+  apart, a passage counts as one room), `per_delve` (8), `events` (only in reply to
+  `player_action` and `check_result`), `refuse_when_asked` (word stems: refused when the
+  player's own words contain one; "inspir"), `reason_chars` (80).
+- `state_fields`: the hero keys where the GM's STATE finds `conditions`, `concentration`,
+  `slots` and `slots_max` (the first key present wins).
+- `events`: one entry per event type, keyed by the type exactly as `GameState` emits it:
+  `line` (the line family a world writes in `event_lines`), `refine` (event fields that pick a
+  more specific line and sound, most specific first), `who` (the fields that may hold the
+  creature it is about), `chance` (0-1: the share told in the log), `unless` (`{field: [values]}`
+  told never), `sound` (the base name), `note` (how it is told to the GM after a fight; "" for
+  none). `fight_notes` caps the notes per fight (6). `named_sounds`: the concrete sound names
+  made for 0.8.0 (schools, conditions, the curated spells' `launch_<spell>`, `<spell>_hit`,
+  `<spell>_fail`), so the dev gallery and the sound tests know them.
+- `classic_lines`: the classic dungeon's lines, the same keys as a world's `event_lines`
+  ([settings/README.md](settings/README.md)).
+
+The loader checks every entry (ids, chances in 0-1, placeholders in notes) and every line
+(known family, one lowercase refinement such as `cast.fireball`, only `{name}` and the family's
+refine fields as placeholders, at most 300 characters); a bad line is dropped and reported.
+
 ## Fingerprint
 
 `GameData.fingerprint` is a SHA-256 of all data files, the settings included (their words are

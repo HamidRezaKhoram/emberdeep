@@ -31,6 +31,13 @@ game/audio/
   sfx/ui_hover  ui_click  ui_confirm  ui_back   menu sounds (below); ui_toggle and ui_slide are
   sfx/ui_open  ui_close  ui_error  ui_ping      optional (they fall back to ui_click and ui_hover)
   sfx/your_turn                                 your own hero's turn (others' turns: turn_start)
+  sfx/condition_on[_<condition>]  condition_off  0.8.0: conditions on and off (condition_on_prone ...)
+  sfx/cast[_<school>|_<spell>]                  a spell cast: its own, its school's (cast_evocation), any
+  sfx/launch_<spell>  <spell>_hit  <spell>_fail  a spell leaving the caster, landing, a failed save
+  sfx/concentration_broken  trait[_<trait>]     a spell slips; a creature's trick
+  sfx/inspired  inspiration_used  inspiration_armed   Heroic Inspiration gained, spent, readied
+                                                these names come from data/rules/storyteller.json
+                                                (its `sound` per event type; docs/DATA.md)
   STANDINS.json                                 the sound manifest: where each file came from (below)
   music/explore.ogg  combat.ogg  defeat.ogg
   ambience/<room kind>.ogg                      spaces as _ ("well_room.ogg")
@@ -69,6 +76,11 @@ file in any format (a `step.ogg` keeps `step.wav` from being written), never top
 or your set of variants with generated ones, and refreshes the sound manifest (below). `--list`
 says for every file whether it is **generated** (still a placeholder), a **stand-in** (an
 open-licence file, with its pack and licence) or **the owner's**.
+0.8.0 adds `spell_sfx()`: conditions on and off (six with their own), a cast and one per school
+of magic, concentration broken, a creature's trick, Heroic Inspiration gained, spent and readied,
+and the curated damage spells' `launch_<spell>` with `<spell>_hit` (attacks) or `<spell>_fail`
+(saves). They are generated, not fetched: open-licence packs can't be downloaded from the
+machine that made them; `fetch-standins.py` can replace any of them later.
 
 ### Replacing a sound (for the owner)
 

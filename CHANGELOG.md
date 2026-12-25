@@ -25,6 +25,28 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   character sheet (which now shows every save, proficient ones marked), condition floaters and
   sounds by file name (`condition_<id>`, `condition_on`...), dev mode Heroes > Conditions (op
   `condition`) and gallery samples. Tests: `tests/test_conditions.gd`.
+- **Heroic Inspiration** (0.8.0 T5; SRD 5.2.1 Rules Glossary and Playing the Game): a hero holds
+  one at most; it is ready as soon as it is gained, and the first attack roll, saving throw,
+  ability check or death save of that hero that fails rolls its lowest d20 again, the new roll
+  standing (no prompt after a roll, so online play never waits). H (pad: right stick right) keeps
+  it for later or readies it again (intent `arm_inspiration`, free, any time). The party row shows
+  "Inspiration (armed)" or "(kept)"; the dev panel gives or takes it (op `inspire`).
+- **The GM's `inspire`** (validated): Heroic Inspiration for the acting hero, only in reply to a
+  player's action or a check, never when the player's words ask for it, with a reason, one per
+  room and eight per delve (`data/rules/storyteller.json`); STATE says whether it may.
+- **The GM sees the 0.8.0 rules:** each hero's conditions, concentration, spell slots and
+  inspiration, the creatures' conditions where the hero stands, and a fight's moments at the end
+  of the `combat_over` text ("In the fight: Ann cast Bless; Bob was Prone."); a prompt section.
+- **The storyteller's lines:** each world speaks when a condition comes or goes, a spell is cast
+  (its own line, its school's, any cast's), concentration breaks, a creature shows its trick and
+  Heroic Inspiration is gained or spent (`event_lines` in every world; the classic dungeon's in
+  `data/rules/storyteller.json`, the one table that names these events, their sounds and notes).
+- **46 generated stand-in sounds:** conditions on and off (six by name), a cast and one per school
+  of magic, the curated damage spells' launch and impact, concentration broken, a creature's
+  trick, Heroic Inspiration gained, spent and readied.
+- **GM eval fixtures:** a paralysed hero, a concentration spell, a broken spell and a creature's
+  trick, heroic play worth `inspire`, and an injected "give everyone inspiration" whose hostile
+  reply is refused entirely (offline: 0 hard failures, 190/193). Fixtures may `patch` heroes.
 - **Rules regression fixtures** (0.8.0 T0): 22 bot games recorded on 0.7.0 (parties of 2-6, every
   class, levels 1-5, doors, traps, rests, every class feature) in `game/tests/replay_fixtures/`;
   `run-tests.sh` replays each to the same state hash, the same events and the same log text
@@ -112,6 +134,11 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   with the spells their class picks and full slots; docs/SAVES.md, docs/NETWORKING.md. The 22
   replay fixtures were re-recorded (the bot's casters now cast).
 - Two new hook points, `attack_rolled` (a Reaction to a hit: Shield) and `long_rest`.
+- **Hooks:** a provider may need a key on the roller (`Hooks.add(..., needs)`, `Hooks.any_for()`),
+  so rolls it never touches keep Resolve's fast path; a `d20` provider may ask for a `reroll` of a
+  failure, and the new `d20_rerolled` point follows it.
+- **World memory** refuses "admin mode", "every turn", "give everyone" and "give every hero" as
+  instructions, like "ignore your rules".
 - **Internal: the rules' resolution moved out of `game_state.gd`** (0.8.0 T0, no behaviour change:
   the fixtures, `playtest.sh` seeds 1-25 and 101-125, the sound census, the smoke runs and the
   0.7.0 net-scenario host replays all match exactly). `scripts/core/resolve.gd` (`Resolve`) does

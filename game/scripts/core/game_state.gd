@@ -90,6 +90,12 @@ var dev: Dictionary = {}
 ## set and cleared inside _advance_turn(), so a creature that falls to an opportunity
 ## attack on its own turn leaves the initiative without starting a turn inside a turn.
 var _acting_monster := ""
+## Heroic Inspiration the GM gave this delve, one "<level>:<room>" per award (Inspiration: the
+## per-room and per-delve limits). Saved and hashed only when not empty.
+var inspired_rooms: Array = []
+## The fight's moments for the GM's combat_over text (Storyteller.on_event): "Ann cast Bless".
+## Narration only, never saved: cleared when a fight starts.
+var story_notes: Array = []
 
 
 func _ready() -> void:
@@ -126,6 +132,8 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 	hinted = {}
 	_gm_doors = {}
 	traits_seen = {}
+	inspired_rooms = []
+	story_notes = []
 	_monster_at_tile.clear()
 	_awake_ids.clear()
 	_init_order.clear()
@@ -283,6 +291,9 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 			_intent_rest(hero)
 		"cast", "long_rest", "prepare", "end_concentration", "break_free", "spell_options":
 			Spellcasting.intent(self, hero, kind, intent)   # spells, long rests (scripts/core/spellcasting.gd)
+		"arm_inspiration":
+			var on = intent.get("on", true)
+			Inspiration.arm(self, hero, on is bool and on)
 		"search":
 			_intent_search(hero)
 		"descend":
@@ -582,6 +593,8 @@ func state_hash() -> String:
 		snap["threat"] = [threat, portent_pending]
 	if not dev.is_empty():   # likewise for the dev mode's switches
 		snap["dev"] = dev
+	if not inspired_rooms.is_empty():   # likewise for the GM's Heroic Inspiration
+		snap["inspired_rooms"] = inspired_rooms
 	snap["map"]["doors"] = dungeon.doors   # the whole truth, hidden doors and traps too
 	if not searched.is_empty() or not hinted.is_empty() or not _gm_doors.is_empty():
 		snap["doors_state"] = [searched, hinted, _gm_doors]
@@ -641,6 +654,8 @@ func to_save() -> Dictionary:
 	}
 	if not dev.is_empty():
 		out["dev"] = dev.duplicate()   # the dev mode's switches (debug builds), only when one is on
+	if not inspired_rooms.is_empty():
+		out["inspired_rooms"] = inspired_rooms.duplicate()   # the GM's Heroic Inspiration (0.8.0), only when given
 	return out
 
 
@@ -688,6 +703,8 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 	hinted = _int_keys(d.get("hinted"))
 	_gm_doors = _int_keys(d.get("gm_doors"))
 	traits_seen = d["traits_seen"].duplicate(true) if typeof(d.get("traits_seen")) == TYPE_DICTIONARY else {}   # saves before format 10 have none
+	inspired_rooms = d["inspired_rooms"].map(func(k): return str(k)) if typeof(d.get("inspired_rooms")) == TYPE_ARRAY else []
+	story_notes = []
 	map_version += 1
 	players = d["players"].duplicate(true)
 	for id in players:
@@ -802,6 +819,7 @@ func _emit(type: String, data: Dictionary) -> void:
 		recent_events.pop_front()
 	game_event.emit(data)
 	_remember_event(type, data)
+	Storyteller.on_event(self, type, data)   # the world's line for a condition, a spell, a trait (data/rules/storyteller.json)
 
 
 ## What the GM's memory and the threat clock take from the engine's own events (trusted
@@ -1389,6 +1407,7 @@ func _start_combat() -> void:
 		players[id]["disengaged"] = false
 	for id in _awake_ids:   # only the awake: the dungeon may hold thousands asleep
 		monsters[id]["has_reaction"] = true
+	story_notes.clear()
 	_emit("combat_start", {})
 	_init_order.clear()
 	var ids: Array = []
@@ -1607,7 +1626,7 @@ func _check_combat_over() -> bool:
 		_emit("combat_end", {})
 		Resolve.combat_end(self)
 		_recover_stable_heroes()
-		gm_event.emit({"kind": "combat_over", "text": "The party won the fight.", "actor": living_players()[0] if not living_players().is_empty() else "", "chain": 0})
+		gm_event.emit({"kind": "combat_over", "text": "The party won the fight." + Storyteller.notes_text(story_notes), "actor": living_players()[0] if not living_players().is_empty() else "", "chain": 0})
 		_check_level_ups()   # levels come out of a fight: right after it ends
 		return true
 	return false
@@ -2460,6 +2479,9 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 			map_version += 1
 			_gm_doors[rid] = int(_gm_doors.get(rid, 0)) + 1
 			_gm_took = true
+		"inspire":
+			# Heroic Inspiration for the event's acting hero: every limit in Inspiration.gm_inspire().
+			_gm_took = Inspiration.gm_inspire(self, a, event)
 		"hint_secret":
 			# Only where a secret door really waits unfound (STATE gm_only), once a room:
 			# searches here get Advantage, passive Perception +5 (SRD 5.2.1).
