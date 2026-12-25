@@ -83,6 +83,7 @@ func _ready() -> void:
 	_build_menu(ui)
 	_build_hud(ui)
 	dice_roller = DiceRoller.create(ui, map_view.presenter, cfg)   # over the map, under the menus
+	dice_roller.visible = false   # in a game only (_show_game)
 	hud.bottom_reserve_changed.connect(dice_roller.set_lift)   # above the hint box when one shows
 	_build_overlays(ui)
 	_apply_ui_scale()
@@ -426,6 +427,8 @@ func _return_to_menu(reason: String) -> void:
 	hud.visible = false
 	hud.show_hint("", "")
 	map_view.visible = false
+	dice_roller.clear()   # the last game's roll must not show over the title
+	dice_roller.visible = false
 	pause_menu.close()
 	settings_screen.visible = false
 	log_label.clear()
@@ -528,6 +531,8 @@ func _show_game() -> void:
 	pause_menu.close()
 	hud.visible = true
 	map_view.visible = true
+	dice_roller.clear()
+	dice_roller.visible = true
 	get_viewport().gui_release_focus()   # no menu button may keep focus: game keys must reach the game
 	controlled_id = ""
 	_hint_steps = 0

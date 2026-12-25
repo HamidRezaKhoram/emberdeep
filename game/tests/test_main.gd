@@ -2396,6 +2396,8 @@ func _test_hud_layout() -> void:
 				var area := Rect2(Vector2.ZERO, size)
 				var where := "%dx%d scale %.2f party %d" % [size.x, size.y, scale, party_size]
 				var blocks := {"party": hud.party_scroll, "log": hud.log_label, "input": hud.input_line, "help": hud.help_label}
+				if hud.host_label.visible:
+					blocks["host"] = hud.host_label   # the hosting line: never scrolled away with the party
 				var rects := {}
 				for k in blocks:
 					rects[k] = blocks[k].get_global_rect()
@@ -2483,6 +2485,8 @@ func _test_keyboard_only() -> void:
 	var before: Vector2i = GameState.players[main._acting_id()]["pos"]
 	await _press(KEY_A)
 	check(GameState.players[main._acting_id()]["pos"] != before, "game keys work again after the text box")
+	main.dice_roller.show_event({"type": "attack", "attacker": main._acting_id(), "target": "x", "hit": false, "natural": 7})
+	check(main.dice_roller.visible and main.dice_roller.showing(), "in a game the die shows a roll")
 	# reduce motion applies live, from the settings screen's change, to map, log and dice
 	var was: bool = Settings.reduce_motion(main.cfg)
 	main.cfg.set_value("ui", "reduce_motion", true)
@@ -2503,6 +2507,7 @@ func _test_keyboard_only() -> void:
 	await _press(KEY_RIGHT)
 	await _press(KEY_ENTER)
 	check(main.title.visible and not main.in_game and main.title.mode == "" and _focused_text() != "", "Leave: back on the title's main page, a button focused")
+	check(not main.dice_roller.visible and not main.dice_roller.showing(), "the last game's die doesn't show over the title")
 	Net.leave()
 	main.queue_free()
 	await _settle()

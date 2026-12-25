@@ -51,6 +51,10 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	var until := Time.get_ticks_msec() + 3000
 	while GameState.mode != "combat" and Time.get_ticks_msec() < until:
 		await tree.process_frame
+	# wait (a little) for the first roll, so the picture shows the dice roller too
+	until = Time.get_ticks_msec() + 3000
+	while main.dice_roller and not main.dice_roller.showing() and Time.get_ticks_msec() < until:
+		await tree.process_frame
 	await shot.call("combat")
 	main._open_pause()
 	await shot.call("pause")

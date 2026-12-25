@@ -77,7 +77,9 @@ func _build_side() -> void:
 	party_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	party_box.minimum_size_changed.connect(_relayout.call_deferred)
 	party_scroll.add_child(party_box)
-	host_label = note(party_box, "", "Status")
+	# the hosting line stays above the party block, never scrolled away with it
+	host_label = note(box, "", "Status")
+	box.move_child(host_label, party_scroll.get_index())
 	host_label.visible = false
 	status_label = Label.new()
 	status_label.visible = false
@@ -193,8 +195,11 @@ func _natural_width(l: Label) -> float:
 
 ## The line on top of the party block (hosting: where friends join); "" hides it.
 func show_host(text: String) -> void:
+	var was := host_label.visible
 	host_label.text = text
 	host_label.visible = text != ""
+	if host_label.visible != was:
+		_relayout.call_deferred()
 
 
 ## The current-turn banner. `combat` draws it in ember; `mine`: it's our move.

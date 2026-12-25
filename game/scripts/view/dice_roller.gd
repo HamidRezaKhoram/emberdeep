@@ -149,6 +149,14 @@ func show_event(ev: Dictionary, instant: bool = false) -> void:
 	queue_redraw()
 
 
+## Forgets the last roll (a new game, or back to the title): nothing shows until the next.
+func clear() -> void:
+	roll = {}
+	_t = 0.0
+	_tumble = 0.0
+	queue_redraw()
+
+
 ## Lands the die now (a key press, or a backlog to catch up).
 func skip() -> void:
 	if not roll.is_empty() and not landed():
