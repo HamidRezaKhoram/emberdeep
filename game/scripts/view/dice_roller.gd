@@ -29,6 +29,8 @@ const CRIT_GLOW := Color("ffd166")
 const FUMBLE_RED := Color("ff5a4a")
 
 var reduce_motion := false
+var _ui_scale := 1.0
+var _lift := 0.0
 ## The playback it follows (create()); its backlog makes the die land at once.
 var presenter: Presenter
 var art := AssetLibrary.new("res://art/")
@@ -58,10 +60,27 @@ static func create(parent: Node, presenter: Presenter, cfg: ConfigFile) -> DiceR
 
 ## Follows the player's UI scale (settings: ui.scale), live; stays in the bottom-left corner.
 func set_ui_scale(s: float) -> void:
+	_ui_scale = s
+	_place()
+
+
+## Sits `px` higher than the corner, over whatever the HUD shows along the bottom (the
+## hint box: Hud.bottom_reserve_changed), so the two never cover each other.
+func set_lift(px: float) -> void:
+	_lift = maxf(px, 0.0)
+	_place()
+
+
+## The rectangle the roller draws in, in its parent's coordinates (scaled).
+func footprint() -> Rect2:
+	return Rect2(position, size * scale)
+
+
+func _place() -> void:
 	var base := Vector2(DIE_SIZE * 4.0, DIE_SIZE + LABEL_HEIGHT * 2.5)
-	scale = Vector2(s, s)
+	scale = Vector2(_ui_scale, _ui_scale)
 	offset_left = MARGIN
-	offset_top = -MARGIN - base.y * s
+	offset_top = -MARGIN - _lift - base.y * _ui_scale
 	offset_right = offset_left + base.x
 	offset_bottom = offset_top + base.y
 

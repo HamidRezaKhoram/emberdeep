@@ -2380,6 +2380,11 @@ func _test_hud_layout() -> void:
 			for party_size in [1, 6]:
 				var hud := Hud.new()
 				var frame := _ui_frame(hud, size, scale)
+				# the dice roller in the map's bottom-left corner, as main.gd places it
+				var dcfg := ConfigFile.new()
+				dcfg.set_value("ui", "scale", scale)
+				var dice := DiceRoller.create(frame, Presenter.new(), dcfg)
+				hud.bottom_reserve_changed.connect(dice.set_lift)
 				hud.show_host("Hosting on port 24565 · friends join at 192.168.1.20 or 10.0.0.7 (5 friends connected)" if party_size > 1 else "")
 				hud.show_party(long_party.slice(0, party_size))
 				hud.show_banner("Round 12  ·  Your turn, Bartholomew Underhill: 6 moves, attack ready", true)
@@ -2408,6 +2413,9 @@ func _test_hud_layout() -> void:
 					problems.append("banner/hint/side overlap at %s" % where)
 				if not _inside(banner, area) or not _inside(hint, area):
 					problems.append("banner or hint off screen at %s" % where)
+				var die := dice.footprint()
+				if die.intersects(hint) or die.intersects(side) or not _inside(die, area):
+					problems.append("dice roller %s covers the hint %s or the side panel, or leaves the screen, at %s" % [die, hint, where])
 				if rects["log"].size.y < Hud.LOG_MIN * scale - 1.0:
 					problems.append("log squeezed to %d px at %s" % [rects["log"].size.y, where])
 				if side.size.x > size.x * Hud.SIDE_MAX_SHARE + 1.0:
@@ -2483,7 +2491,10 @@ func _test_keyboard_only() -> void:
 	main.cfg.set_value("ui", "reduce_motion", was)
 	main._on_setting_changed("ui", "reduce_motion")
 	check(main.map_view.reduce_motion == was and main.dice_roller.reduce_motion == was, "and turns back off")
-	check(main.world_option.get_parent() == main.title.game_options and main.world_option.get_index() == 2, "the World picker sits in the title's table card, under the seed")
+	var seed_row: Node = main.title.seed_edit.get_parent().get_parent()
+	check(main.world_option.get_parent() == main.title.game_options and seed_row.get_parent() == main.title.game_options
+		and main.world_option.get_index() == seed_row.get_index() + 2 and main.world_option.get_index() < main.title.provider_option.get_index(),
+		"the World picker sits in the title's table card, under the seed and above the game master")
 	await _press(KEY_ESCAPE)
 	await _press(KEY_DOWN)
 	await _press(KEY_DOWN)

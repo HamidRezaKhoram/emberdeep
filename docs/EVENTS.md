@@ -33,7 +33,8 @@ input → GameState (rules, instant) ──game_event──► Presenter (timing
   when a roll starts playing and lands on the event's `natural` (a heal shows its `rolled` total);
   natural 20s glow gold, natural 1s crack red; advantage shows the die not kept, small. Bone for
   the heroes, bloodstone for the creatures. `DiceRoller.roll_of(ev)` is the mapping. A key press
-  lands it at once; so does a backlog (`catching_up()`).
+  lands it at once; so does a backlog (`catching_up()`). It follows the UI scale and sits above a
+  first-run hint when one shows (`Hud.bottom_reserve_changed`), so the two never overlap (tested).
 - **NarrationLog** (`scripts/view/narration_log.gd`): the GM's lines are typed out (a tween on
   `visible_characters`, 60 characters a second, at most 4 s a line); other lines appear whole. A
   key press, or any new line arriving, shows the line being typed at once.

@@ -21,6 +21,9 @@ extends UiScreen
 
 signal hint_dismissed
 signal side_width_changed(width: float)
+## Pixels at the bottom of the map area the hint box takes (0 when no hint shows), so
+## the dice roller in that corner can sit above it.
+signal bottom_reserve_changed(px: float)
 
 const SIDE_WIDTH := 420.0    # at UI scale 1.0
 const SIDE_MAX_SHARE := 0.42 # of the window's width
@@ -145,6 +148,8 @@ func _build_hint() -> void:
 	hint_close.focus_mode = Control.FOCUS_NONE
 	hint_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hint_holder.visible = false
+	hint_holder.resized.connect(_emit_bottom_reserve)
+	hint_holder.visibility_changed.connect(_emit_bottom_reserve)
 
 
 ## Sizes that depend on the window and the UI scale. Runs on every resize and scale
@@ -290,6 +295,15 @@ func show_hint(id: String, text: String) -> void:
 	hint_holder.visible = text != ""
 	hint_label.text = "[color=#f0c070]Hint[/color]  %s" % text.replace("[", "[lb]") if text != "" else ""
 	_relayout()
+
+
+## How much of the map area's bottom the hint box covers, in pixels (0: no hint).
+func bottom_reserve() -> float:
+	return hint_holder.size.y if hint_holder.visible else 0.0
+
+
+func _emit_bottom_reserve() -> void:
+	bottom_reserve_changed.emit(bottom_reserve())
 
 
 func hint_id() -> String:

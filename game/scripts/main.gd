@@ -83,6 +83,7 @@ func _ready() -> void:
 	_build_menu(ui)
 	_build_hud(ui)
 	dice_roller = DiceRoller.create(ui, map_view.presenter, cfg)   # over the map, under the menus
+	hud.bottom_reserve_changed.connect(dice_roller.set_lift)   # above the hint box when one shows
 	_build_overlays(ui)
 	_apply_ui_scale()
 	GameState.log_added.connect(_on_log)
@@ -152,8 +153,9 @@ func _build_menu(ui: CanvasLayer) -> void:
 	world_option.fit_to_longest_item = false   # the card sets the width, not the longest name
 	world_option.clip_text = true
 	var world_label := title.game_options.get_child(world_option.get_index() - 1)
-	title.game_options.move_child(world_label, 1)
-	title.game_options.move_child(world_option, 2)
+	var seed_row := title.seed_edit.get_parent().get_parent()   # heroes and seed, side by side
+	title.game_options.move_child(world_label, seed_row.get_index() + 1)
+	title.game_options.move_child(world_option, seed_row.get_index() + 2)
 	title.show_main()
 
 
