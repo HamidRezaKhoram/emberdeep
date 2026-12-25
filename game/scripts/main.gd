@@ -1021,6 +1021,7 @@ func _refresh_mouse() -> void:
 	if not in_game or mouse.hover == MouseController.NO_TILE or menus or GameState.dungeon == null or mouse.walking():
 		map_view.path_preview = {}
 		tooltip.visible = false
+		_set_cursor("")
 		return
 	var id := _acting_id()
 	if not GameState.players.has(id):
@@ -1041,7 +1042,24 @@ func _refresh_mouse() -> void:
 		lines.append("Click: let fly" if _aim.get("targets", []).has(mid) else "Click or right-click: put the aim away")
 		text = "\n".join(lines)
 	tooltip.area_right = get_viewport().get_visible_rect().size.x - hud.side_width
+	tooltip.avoid = map_view.tile_to_screen(GameState.players[id]["pos"])
 	tooltip.show_at(_mouse_screen, text)
+	_set_cursor(str(p["kind"]))
+
+
+## The pointer's shape over the map says what a click does: a hand to walk, a cross to
+## strike or aim, the arrow for nothing. Controls (the HUD, menus) keep their own arrow.
+func _set_cursor(kind: String) -> void:
+	var shape := Input.CURSOR_ARROW
+	match kind:
+		"move", "door", "approach", "help", "self":
+			shape = Input.CURSOR_POINTING_HAND
+		"attack", "aim":
+			shape = Input.CURSOR_CROSS
+		"blocked", "busy":
+			shape = Input.CURSOR_FORBIDDEN
+	if Input.get_current_cursor_shape() != shape:
+		Input.set_default_cursor_shape(shape)
 
 
 ## Every frame in a game: the walk's next step on the game's clock, and the hover is
@@ -1682,7 +1700,8 @@ func _run_smoke() -> void:
 
 ## A real left click (motion, press, release) at the centre of map square p.
 func _smoke_click(p: Vector2i) -> void:
-	var at: Vector2 = map_view.tile_to_screen(p)
+	# a real event comes in window pixels: undo the window's stretch (content scale)
+	var at: Vector2 = get_tree().root.get_final_transform() * map_view.tile_to_screen(p)
 	var move := InputEventMouseMotion.new()
 	move.position = at
 	move.global_position = at

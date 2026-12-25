@@ -490,6 +490,23 @@ static func _test_mouse_in_the_game(t: Node) -> void:
 	t.check(_moves_so_far() == moves and GameState.players[other]["pos"] == friend_at and GameState.players[id]["pos"] == mine_at, "on a friend's turn a click moves nobody (theirs is theirs to move)")
 	t.check(main._acting_id() == id, "the mouse acts for this player's own hero")
 	GameState.players[other]["owner"] = 1
+	# the Rogue's turn: a click on a foe in reach opens the aim on it, a second click lets fly
+	var spot := UiShots.far_floor(other, 4)
+	var foe := CombatTests._creature("goblin", spot - FAR, true)
+	GameState.initiative = [other, foe]
+	GameState.turn_index = 0
+	GameState.players[other]["has_action"] = true
+	main._on_state_changed()
+	for f in 6:
+		await t.get_tree().process_frame   # the light sees the goblin
+	var reachable: bool = foe in GameState.ranged_targets(GameState.players[other])
+	t.check(reachable, "(set-up: a goblin in the Rogue's sight and reach)")
+	await _click_at(t, main.map_view.tile_to_screen(spot))
+	t.check(not reachable or (not main._aim.is_empty() and main.aim_target() == foe), "a click on a foe in reach opens the targeting mode on it")
+	await _click_at(t, main.map_view.tile_to_screen(spot))
+	t.check(not reachable or (main._aim.is_empty() and not GameState.players[other]["has_action"]), "a second click lets fly (the action is spent)")
+	GameState.monsters.erase(foe)
+	GameState._rebuild_indexes()
 	GameState.mode = "explore"
 	GameState.initiative = []
 	main._on_state_changed()

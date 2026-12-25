@@ -9,6 +9,8 @@ const GAP := Vector2(18, 20)
 
 var text_label: Label
 var area_right := 0.0   # the map area's right edge on screen (the side panel's left edge); 0: the window's
+## A screen point to keep clear (the hero): the note goes above the pointer when the hero is below it.
+var avoid := Vector2(-1, -1)
 
 
 func _init() -> void:
@@ -37,6 +39,7 @@ func show_at(at: Vector2, text: String) -> void:
 	var p := at + GAP
 	if p.x + s.x > right - 4.0:
 		p.x = at.x - GAP.x - s.x
-	if p.y + s.y > screen.y - 4.0:
-		p.y = at.y - GAP.y - s.y
+	var above := at.y - GAP.y * 0.5 - s.y
+	if (p.y + s.y > screen.y - 4.0 or (avoid.y > at.y and avoid.y < at.y + GAP.y + s.y + 24.0)) and above >= 4.0:
+		p.y = above
 	position = Vector2(clampf(p.x, 4.0, maxf(4.0, right - s.x - 4.0)), clampf(p.y, 4.0, maxf(4.0, screen.y - s.y - 4.0)))

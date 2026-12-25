@@ -113,7 +113,7 @@ static func hover(main: Node, p: Vector2i) -> void:
 	var ev := InputEventMouseMotion.new()
 	ev.position = main.map_view.tile_to_screen(p)
 	ev.global_position = ev.position
-	main.get_viewport().push_input(ev)
+	main.get_viewport().push_input(ev, true)   # viewport coordinates, whatever the window's stretch
 
 
 ## An explored floor square about `steps` steps from the hero (fewer if the room is small).
