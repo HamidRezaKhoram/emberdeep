@@ -54,6 +54,39 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   `DebugOps`, unchanged: the same log lines in the same order, refused after a wipe as before,
   so older replays reproduce. A save keeps the dev switches (god mode, free moves) only when one
   is on.
+- **Rebinding screen** (roadmap 0.7.0 T4): Settings > Controls > *Change controls…* lists every
+  action with two keyboard and two controller slots. Choose a slot and press the new key, button,
+  stick push or trigger pull; a binding another action uses is named, with *Swap them*, *Clear it
+  there* or *Cancel*. Reset a row or everything. Saved to `[input]` in settings.cfg at once (only
+  what differs from the defaults) and working at once. Usable by pad alone (A change, Y clear,
+  X reset the row, hold any button to cancel, B back), by keys (Enter, Esc, Backspace, Delete)
+  and by mouse (click, right-click clears). docs/INPUT.md "Rebinding".
+- **Button pictures**: hints, the help line, the turn and aiming banners and the rebinding screen
+  show the keyboard's keys or the pad's buttons, whichever was used last; Xbox, PlayStation,
+  Nintendo Switch and Steam Deck are told apart by the pad's name (Settings > Controls > *Button
+  pictures* overrides it), in pictures and in words ("Cross ends your turn"). Until
+  `scripts/fetch-glyphs.py` brings Kenney's Input Prompts (CC0), the game draws pixel-font key caps
+  and pad buttons itself. The help line shows only what you can do now (no "end turn" while
+  exploring, no "rest" in a fight).
+- **Colour-blind-safe palette** (`Palette`): hero colours and the game's states from the Okabe-Ito
+  set, with a second cue for each: a player number badge on every hero token and party row, round
+  rings for heroes and square ones for foes, hollow dots for the path past your moves, a dotted line
+  and hatched square for a shot with Disadvantage, "failed 7" for a failed save. Settings > Display
+  > *Colours* picks a set tuned for deuteranopia, protanopia or tritanopia.
+- `--ui-shots` adds `settings-colours`, `settings-controls`, `rebind`, `rebind-capture`, `rebind-conflict`,
+  `rebind-pad`, `glyphs-pad` and `palette-cb`.
+- Tests (`tests/test_controls.gd`): CIEDE2000 against Sharma's test pairs; every pair of the six
+  hero colours (every set) and of the states at least 10 apart under simulated protanopia,
+  deuteranopia and tritanopia (Machado 2009); pad families and labels; a picture for every binding
+  in every family; tagged text; the device following input; the help line; bind, conflict, swap,
+  clear, reset and the settings.cfg round trip; the rebinding screen at five window sizes and four
+  UI scales; the whole screen driven by pad events alone, and by keys and clicks.
+
+### Changed
+- Menus press with pad A and go back with pad B everywhere (Godot's `ui_accept` / `ui_cancel`
+  had only keys).
+- Hero colours are Okabe-Ito (sky blue, bluish green, reddish purple, yellow, blue, vermillion)
+  instead of six hues told apart by hue alone; HP bars are vermillion.
 
 ## [0.6.0] - 2026-12-25 - Levels, doors, your own hero, mouse play
 

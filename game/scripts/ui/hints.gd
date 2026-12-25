@@ -124,45 +124,75 @@ static func _applies(id: String, ctx: Dictionary) -> bool:
 	return false
 
 
-## The hint's words, naming the player's own bindings.
+## The hint's words, naming the player's own bindings ("Space (pad A)" on a keyboard, the
+## pad's own button on a pad): for plain labels and tests.
 static func text(id: String) -> String:
+	var t := template(id)
+	var seen := {}
+	var out := ""
+	while true:
+		var i := t.find("{{")
+		var j := t.find("}}", i + 2) if i >= 0 else -1
+		if i < 0 or j < 0:
+			return out + t
+		var action := t.substr(i + 2, j - i - 2)
+		var words := _moves() if action == "move" and Glyphs.device == "keyboard" else (keys_for(action) if not seen.has(action) else Glyphs.name_for(action))
+		if action == "move" and Glyphs.device != "keyboard":
+			words = "the D-pad or left stick"
+		seen[action] = true
+		out += t.left(i) + words
+		t = t.substr(j + 2)
+	return out
+
+
+## The hint as RichTextLabel BBCode, with the buttons as pictures of the device in use.
+static func rich(id: String, height: int = 22) -> String:
+	return Glyphs.rich(template(id), height)
+
+
+## The hint's words with {{action}} tags where its buttons go (Glyphs).
+static func template(id: String) -> String:
 	match id:
 		"move":
-			return "Walk with %s (or the arrow keys, D-pad or stick). Step through a closed door to see what lies beyond it." % _moves()
+			if Glyphs.device != "keyboard":
+				return "Walk with {{move}}. Step through a closed door to see what lies beyond it."
+			return "Walk with {{move}} (or the arrow keys, D-pad or stick). Step through a closed door to see what lies beyond it."
 		"attack":
 			return "A fight! On your turn, walk into a foe to strike it. Walk into a fallen friend to help them up."
 		"end_turn":
-			return "Done for this round? %s ends your turn and passes it on." % keys_for("end_turn")
+			return "Done for this round? {{end_turn}} ends your turn and passes it on."
 		"potion":
-			return "You're hurt. %s drinks a potion (a bonus action: you can still attack); next to a fallen friend, it gives the potion to them." % keys_for("use_item")
+			return "You're hurt. {{use_item}} drinks a potion (a bonus action: you can still attack); next to a fallen friend, it gives the potion to them."
 		"fire":
-			return "A foe in sight! %s aims your shot or cantrip; the move keys or %s pick the foe, %s again lets fly, %s puts it away." % [
-				keys_for("fire"), keys_for("switch_hero"), keys_for("fire").get_slice(" ", 0), keys_for("cancel").get_slice(" ", 0)]
+			return "A foe in sight! {{fire}} aims your shot or cantrip; the move keys or {{switch_hero}} pick the foe, {{fire}} again lets fly, {{cancel}} puts it away."
 		"class_action":
-			return "Hard pressed? %s: Second Wind, a bonus action, gives back 1d10 + your level in HP. Twice a delve; a short rest gives one back." % keys_for("class_action")
+			return "Hard pressed? {{class_action}}: Second Wind, a bonus action, gives back 1d10 + your level in HP. Twice a delve; a short rest gives one back."
 		"disengage":
-			return "Stepping away from a foe gives it a free swing (an opportunity attack). %s Disengages, using your action, so you can slip away and shoot from afar." % keys_for("disengage")
+			return "Stepping away from a foe gives it a free swing (an opportunity attack). {{disengage}} Disengages, using your action, so you can slip away and shoot from afar."
 		"door_lock":
 			return "A locked door. Walk into it to try the lock: a hero with Thieves' Tools picks it quietly, anyone else forces it with Strength (Athletics), and forcing is loud."
 		"trap":
 			return "You found a trap on that door. Walk into the door to make it safe before you go through."
 		"stairs":
-			return "Stairs down! Gather the party in this room, then %s takes everyone to the next level, deeper and more dangerous." % keys_for("search")
+			return "Stairs down! Gather the party in this room, then {{search}} takes everyone to the next level, deeper and more dangerous."
 		"search":
-			return "Rooms can hide doors and traps. %s searches the room you stand in (each hero once)." % keys_for("search")
+			return "Rooms can hide doors and traps. {{search}} searches the room you stand in (each hero once)."
 		"talk":
-			return "%s lets you speak to the game master: say what you do, or ask what you see." % keys_for("talk")
+			return "{{talk}} lets you speak to the game master: say what you do, or ask what you see."
 		"switch_hero":
-			return "%s passes the candle to your next hero." % keys_for("switch_hero")
+			return "{{switch_hero}} passes the candle to your next hero."
 		"click":
 			return "You can play with the mouse too: click a square to walk there (the dots show the way), click a foe to attack or aim, right-click to stop. Hover a creature to see how it fares."
 		"sheet":
-			return "%s (or a click on your hero) opens the character sheet: abilities, attacks, skills and what you carry." % keys_for("sheet")
+			return "{{sheet}} (or a click on your hero) opens the character sheet: abilities, attacks, skills and what you carry."
 	return ""
 
 
-## "Space (pad A)": the first key and first controller button of an action.
+## "Space (pad A)": the first key and first controller button of an action, while the
+## keyboard is in use; the pad's own name for its button ("Cross", "LB") while a pad is.
 static func keys_for(action: String) -> String:
+	if Glyphs.device != "keyboard":
+		return Glyphs.name_for(action)
 	var key := ""
 	var pad := ""
 	for b in InputBindings.bindings.get(action, []):

@@ -37,10 +37,14 @@ var host_label: Label
 var status_label: Label      # the HUD as plain text (hidden): bots and tests read it
 var log_label: NarrationLog
 var input_line: LineEdit
-var help_label: Label
+var help_label: RichTextLabel   # Glyphs.help_line(): what you can do now, with button pictures
 var banner_holder: MarginContainer
 var banner: PanelContainer
-var banner_label: Label
+var banner_label: RichTextLabel   # tagged text (Glyphs.rich): button pictures inline
+## The banner's text as main.gd gave it, with {{action}} tags (Glyphs.plain() reads it as words).
+var banner_text := ""
+var _hint_text := ""
+var _help_text := ""
 var hint_holder: MarginContainer
 var hint_panel: PanelContainer
 var hint_label: RichTextLabel
@@ -96,7 +100,9 @@ func _build_side() -> void:
 	input_line = LineEdit.new()
 	input_line.placeholder_text = "Enter: speak to the game master"
 	box.add_child(input_line)
-	help_label = note(box, "")
+	help_label = _rich_label()
+	help_label.theme_type_variation = "NoteRich"
+	box.add_child(help_label)
 
 
 func _build_banner() -> void:
@@ -113,10 +119,9 @@ func _build_banner() -> void:
 	banner.theme_type_variation = "Banner"
 	banner.mouse_filter = Control.MOUSE_FILTER_STOP   # a click on the banner is not a click on the map
 	center.add_child(banner)
-	banner_label = Label.new()
-	banner_label.theme_type_variation = "BannerLabel"
+	banner_label = _rich_label()
+	banner_label.theme_type_variation = "BannerRich"
 	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	banner.add_child(banner_label)
 
 
@@ -140,6 +145,7 @@ func _build_hint() -> void:
 	var row := HBoxContainer.new()
 	hint_panel.add_child(row)
 	hint_label = RichTextLabel.new()
+	hint_label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	hint_label.bbcode_enabled = true
 	hint_label.fit_content = true
 	hint_label.scroll_active = false
@@ -179,7 +185,12 @@ func _relayout() -> void:
 	banner_holder.add_theme_constant_override("margin_top", roundi(12 * s))
 	hint_holder.add_theme_constant_override("margin_bottom", roundi(edge))
 	var inner := maxf(40.0, map_w - 2 * edge - 40 * s)   # panel padding
-	banner_label.custom_minimum_size.x = minf(_natural_width(banner_label), inner)
+	var bf := banner_label.get_theme_font("normal_font")
+	var bs := banner_label.get_theme_font_size("normal_font_size")
+	var widest := 0.0
+	for line in banner_text.split("\n"):
+		widest = maxf(widest, Glyphs.measure(line, bf, bs, _glyph_px(bs)))
+	banner_label.custom_minimum_size.x = minf(widest, inner)
 	hint_label.custom_minimum_size.x = minf(520 * s, maxf(40.0, inner - hint_close.get_combined_minimum_size().x - 16 * s))
 
 
@@ -205,7 +216,8 @@ func show_host(text: String) -> void:
 
 ## The current-turn banner. `combat` draws it in ember; `mine`: it's our move.
 func show_banner(text: String, combat: bool) -> void:
-	banner_label.text = text
+	banner_text = text
+	banner_label.text = Glyphs.rich(text, _glyph_px(banner_label.get_theme_font_size("normal_font_size")))
 	banner.theme_type_variation = "CombatBanner" if combat else "Banner"
 	_relayout()
 
@@ -226,6 +238,11 @@ func show_party(entries: Array) -> void:
 		var acting: bool = e.get("acting", false)
 		row["marker"].text = "»" if acting else ""
 		row["name"].text = name_text(e)
+		var hue := Palette.hero(int(e.get("color", i)))
+		row["badge"].text = Palette.hero_badge(int(e.get("color", i)))
+		row["badge"].add_theme_stylebox_override("normal", UiTheme.box(hue, Color(0, 0, 0, 0.6), 1, roundi(3 * ui_scale), 0))
+		row["badge"].add_theme_color_override("font_color", Palette.ink_on(hue))
+		row["badge"].add_theme_font_size_override("font_size", roundi(13 * ui_scale))
 		row["name"].add_theme_color_override("font_color", UiTheme.CANDLE if acting else UiTheme.INK)
 		row["bar"].max_value = maxi(1, int(e["max_hp"]))
 		row["bar"].value = clampi(int(e["hp"]), 0, int(e["max_hp"]))
@@ -304,6 +321,11 @@ func _make_row() -> Dictionary:
 	var marker := label(root, "", "Heading")
 	sized(marker, Vector2(18, 0))
 	marker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var badge := label(root, "", "Label")   # the hero's number in its colour (Palette)
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	sized(badge, Vector2(20, 20))
 	var col := column(root)
 	col.add_theme_constant_override("separation", 2)
 	var name_label := note(col, "", "Label")
@@ -316,15 +338,51 @@ func _make_row() -> Dictionary:
 	line.add_child(bar)
 	var stats := note(line, "")
 	var gear := note(col, "")   # potions and condition, under the bar: world potion names are long
-	return {"root": root, "marker": marker, "name": name_label, "bar": bar, "stats": stats, "gear": gear}
+	return {"root": root, "marker": marker, "badge": badge, "name": name_label, "bar": bar, "stats": stats, "gear": gear}
 
 
 ## A first-run hint (Hints.text()), or "" to hide it.
 func show_hint(id: String, text: String) -> void:
 	_hint_id = id
+	_hint_text = text
 	hint_holder.visible = text != ""
-	hint_label.text = "[color=#f0c070]Hint[/color]  %s" % text.replace("[", "[lb]") if text != "" else ""
+	hint_label.text = "[color=#f0c070]Hint[/color]  %s" % Glyphs.rich(text, _glyph_px(hint_label.get_theme_font_size("normal_font_size"))) if text != "" else ""
 	_relayout()
+
+
+## The key help under the text box: tagged text (Glyphs.help_line()).
+func show_help(text: String) -> void:
+	if text == _help_text and help_label.text != "":
+		return
+	_help_text = text
+	help_label.text = Glyphs.rich(text, _glyph_px(help_label.get_theme_font_size("normal_font_size")))
+
+
+## The banner, hint and help again (the device changed, or the bindings did).
+func refresh_glyphs() -> void:
+	show_banner(banner_text, banner.theme_type_variation == "CombatBanner")
+	show_hint(_hint_id, _hint_text)
+	var h := _help_text
+	_help_text = ""
+	show_help(h)
+
+
+## Button pictures a little taller than the text beside them.
+static func _glyph_px(font_size: int) -> int:
+	return maxi(13, roundi(font_size * 1.35))
+
+
+func _rich_label() -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r.focus_mode = Control.FOCUS_NONE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # Kenney's 64 px pictures, shown small; drawn ones are 1:1 either way
+	return r
 
 
 ## How much of the map area's bottom the hint box covers, in pixels (0: no hint).

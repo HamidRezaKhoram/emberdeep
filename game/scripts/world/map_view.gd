@@ -53,7 +53,7 @@ const JOINS_WALLS := [DungeonGenerator.Tile.WALL, DungeonGenerator.Tile.DOOR_UNE
 const MASK_DIRS := [[Vector2i.UP, 1], [Vector2i.RIGHT, 2], [Vector2i.DOWN, 4], [Vector2i.LEFT, 8]]
 const NEIGHBOURS_8 := [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0),
 	Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]
-const HERO_COLORS := [Color("5ab0e8"), Color("8be07a"), Color("e87adf"), Color("e8d35a"), Color("7ae8d8"), Color("f0a060")]
+## Hero colours come from Palette.hero() (Okabe-Ito, colour-blind safe), with a number badge.
 const CAMERA_SHARPNESS := 12.0   # higher = camera catches up faster; frame-rate independent
 const FLASH_MONSTER := Color(2.5, 2.5, 2.5)   # modulate above 1 brightens a sprite
 const FLASH_HERO := Color(2.2, 0.6, 0.5)
@@ -449,7 +449,7 @@ class _TokenLayer:
 		draw_texture_rect(tex, Rect2(at * TILE, Vector2(TILE, TILE)), false, modulate_color)
 
 	func _draw_hero(at: Vector2, id: String, h: Dictionary, flash: bool, flash_color: Color, active: bool, font: Font) -> void:
-		var c: Color = HERO_COLORS[int(h["color"]) % HERO_COLORS.size()]
+		var c: Color = Palette.hero(int(h["color"]))
 		var dead: bool = h.get("dead", false)
 		var down := int(h["hp"]) <= 0
 		var center: Vector2 = at * TILE + Vector2(TILE, TILE) / 2
@@ -472,10 +472,21 @@ class _TokenLayer:
 				c = Color("ff5040") if flash_color.a == 0.0 else flash_color
 			draw_circle(center, TILE * 0.4, c)
 			draw_string(font, at * TILE + Vector2(0, TILE - 9), str(h["name"]).left(1), HORIZONTAL_ALIGNMENT_CENTER, TILE, 16, Color.BLACK)
+		# friends wear round rings, foes square ones (a cue besides colour: Palette.SECOND_CUE)
 		if active:
-			draw_arc(center, TILE * 0.55, 0, TAU, 24, Color.YELLOW, 2.0)
+			draw_arc(center, TILE * 0.55, 0, TAU, 24, Palette.ACTIVE, 2.5)
 		elif id == view.focus_id:
 			draw_arc(center, TILE * 0.55, 0, TAU, 24, Color.WHITE, 1.0)
+		if not dead:
+			_draw_badge(at, int(h["color"]), font)
+
+	## The hero's number (1-6) in its colour, at the token's lower right.
+	func _draw_badge(at: Vector2, index: int, font: Font) -> void:
+		var c := Palette.hero(index)
+		var r := Rect2(at * TILE + Vector2(TILE - 12, TILE - 12), Vector2(12, 12))
+		draw_rect(r.grow(1), Color(0.05, 0.03, 0.04, 0.85))
+		draw_rect(r, c)
+		draw_string(font, r.position + Vector2(0, 10), Palette.hero_badge(index), HORIZONTAL_ALIGNMENT_CENTER, 12, 11, Palette.ink_on(c))
 
 	func _draw_monster(at: Vector2, id: String, key: String, name: String, awake: bool, flash: bool, active: bool, alpha: float, font: Font) -> void:
 		var r := Rect2(at * TILE + Vector2(4, 4), Vector2(TILE - 8, TILE - 8))
@@ -494,7 +505,7 @@ class _TokenLayer:
 			draw_rect(r, c)
 			draw_string(font, at * TILE + Vector2(0, TILE - 9), name.left(1), HORIZONTAL_ALIGNMENT_CENTER, TILE, 16, Color(1, 1, 1, alpha))
 		if active:
-			draw_rect(Rect2(at * TILE, Vector2(TILE, TILE)).grow(-1), Color.YELLOW, false, 2.0)
+			draw_rect(Rect2(at * TILE, Vector2(TILE, TILE)).grow(-1), Palette.ACTIVE, false, 2.5)
 
 
 ## Floating numbers and rings, drawn above the light overlay so they always read.
@@ -545,16 +556,25 @@ class _EffectsLayer:
 				draw_rect(cell, Color(1.0, 0.85, 0.45, 0.35), false, 1.0)
 			else:
 				draw_rect(cell, Color(0.85, 0.6, 0.35, 0.18), false, 1.0)
-		for p in t.get("targets", []):
-			draw_arc(Vector2(p) * TILE + half, TILE * 0.5, 0, TAU, 20, Color(1.0, 0.8, 0.4, 0.55), 1.5, true)
+		for p in t.get("targets", []):   # foes in reach: a square ring (foes' shape, Palette)
+			draw_rect(Rect2(Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-1), Color(Palette.TARGET, 0.55), false, 1.5)
 		if t.has("selected"):
 			var sel: Vector2i = t["selected"]
 			# from where the hero is drawn (its walk may still be playing), not only where it stands
 			var drawn = view.presenter.position_of(str(t.get("actor", "")), origin)
 			var a: Vector2 = (Vector2(drawn) if drawn != null else Vector2(origin)) * TILE + half
 			var b := Vector2(sel) * TILE + half
-			var col := Color("ffd166") if int(t.get("mode", 0)) == 0 else Color("ff9f5a")
-			draw_dashed_line(a, b, Color(col, 0.8), 2.0, 6.0, true)
+			var disadv := int(t.get("mode", 0)) < 0
+			var col := Palette.TARGET_DISADV if disadv else Palette.TARGET
+			if disadv:   # Disadvantage: a dotted line and a hatched square, not only a colour
+				draw_dashed_line(a, b, Color(col, 0.85), 2.0, 2.5, true)
+				var cell := Rect2(Vector2(sel) * TILE, Vector2(TILE, TILE))
+				for k in range(-TILE, TILE, 6):
+					var p0 := cell.position + Vector2(maxf(0, k), maxf(0, -k))
+					var p1 := cell.position + Vector2(minf(TILE, k + TILE), minf(TILE, TILE - k))
+					draw_line(p0, p1, Color(col, 0.45), 1.5)
+			else:
+				draw_dashed_line(a, b, Color(col, 0.8), 2.0, 6.0, true)
 			var rc := Rect2(Vector2(sel) * TILE, Vector2(TILE, TILE)).grow(3)
 			var arm := 9.0
 			for corner in [rc.position, Vector2(rc.end.x, rc.position.y), rc.end, Vector2(rc.position.x, rc.end.y)]:

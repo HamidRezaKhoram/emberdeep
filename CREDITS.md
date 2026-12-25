@@ -35,6 +35,14 @@ and the Goblin* (George MacDonald), the *Kalevala* (trans. J. M. Crawford), *Beo
 F. B. Gummere) and *The Story of Grettir the Strong* (trans. E. Magnússon and W. Morris). Why these
 are public domain, and the open game-master guides the design notes credit: [docs/LEGAL.md](docs/LEGAL.md).
 
+## Button pictures
+
+The key and pad pictures in this build are drawn by the game itself (`game/scripts/ui/glyphs.gd`).
+`scripts/fetch-glyphs.py` replaces them with **Input Prompts** by Kenney (www.kenney.nl,
+https://kenney.nl/assets/input-prompts), CC0 1.0: thank you, Kenney. Once fetched, each file's
+source and licence are in `game/art/ui/glyphs/SOURCES.json`. The hero and warning colours are
+the Okabe-Ito colour-blind-safe set (Masataka Okabe and Kei Ito, *Color Universal Design*, 2002).
+
 ## Art and sound
 
 The art and sound in `game/art/` and `game/audio/` are stand-ins made by

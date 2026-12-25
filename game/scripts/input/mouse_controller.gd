@@ -533,15 +533,19 @@ static func draw_preview(ci: CanvasItem, p: Dictionary, tile: int) -> void:
 	var half := Vector2(tile, tile) / 2
 	var reach := int(p.get("reach", 0))
 	var path: Array = p.get("path", [])
-	var warm := Color(1.0, 0.82, 0.45, 0.9)
-	var far := Color(0.85, 0.35, 0.3, 0.7)
+	var warm := Color(Palette.PATH_OK, 0.9)
+	var far := Color(Palette.PATH_FAR, 0.8)
 	var provokes := int(p.get("provokes", -1))
 	for i in path.size():
 		var c := warm if i < reach else far
 		if provokes >= 0 and i >= provokes and i < reach:
 			c = Color(1.0, 0.55, 0.25, 0.95)
 		var at := Vector2(path[i]) * tile + half
-		draw_dot(ci, at, 4.0 if i < path.size() - 1 else 6.0, c)
+		if i < reach:
+			draw_dot(ci, at, 4.0 if i < path.size() - 1 else 6.0, c)
+		else:   # past this turn's moves: small hollow dots (a cue besides colour, Palette.PAIRS)
+			ci.draw_arc(at, 3.0 if i < path.size() - 1 else 5.0, 0, TAU, 12, Color(0.05, 0.03, 0.04, c.a * 0.7), 3.0, true)
+			ci.draw_arc(at, 3.0 if i < path.size() - 1 else 5.0, 0, TAU, 12, c, 1.5, true)
 	var goal: Vector2i = p.get("goal", Vector2i.ZERO)
 	var rect := Rect2(Vector2(goal) * tile, Vector2(tile, tile)).grow(-2)
 	match str(p.get("kind", "")):

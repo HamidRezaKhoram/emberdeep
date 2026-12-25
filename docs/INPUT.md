@@ -113,7 +113,9 @@ which reads the hero and `Character` / `Rules`; a test checks them for every cla
 
 Every screen works with the keyboard or a controller alone: the arrow keys, D-pad or stick move
 between buttons (a candle-coloured ring shows where you are), Enter / Space / A press, and
-Escape / B goes back (Godot's built-in `ui_*` actions). Each screen puts the focus on its first
+Escape / B goes back (Godot's built-in `ui_*` actions; `InputBindings` adds pad A to `ui_accept`
+and pad B to `ui_cancel`, which Godot leaves to keys only). The `ui_*` actions are never rebound,
+so a pad can always reach Settings and put a broken binding right. Each screen puts the focus on its first
 button when it opens. In a game nothing takes the focus but the text box, so game keys always
 reach the game.
 
@@ -123,18 +125,49 @@ opens a list (arrows and Enter pick a score or a skill; scores you can't afford 
 or ticks a checkbox; Escape / B closes an open list first, then leaves the creator without
 keeping the edits (back to the hero card, not the title). Done keeps them.
 
-## Remapping
+## Rebinding
 
-The Settings screen lists every binding; there is no rebinding screen yet, so changes go in
-`settings.cfg` (the Settings screen's "Open the settings folder" button opens its folder).
+Settings > Controls > **Change controls…** opens the rebinding screen (`game/scripts/ui/rebind_screen.gd`):
+every action of `bindings.json` (debug keys aside, see [DEBUG.md](DEBUG.md)) with two keyboard
+slots and two controller slots, each showing its button's picture.
 
-Add an `[input]` section to `settings.cfg` (macOS: `~/Library/Application Support/Godot/app_userdata/Emberdeep/`,
-Linux: `~/.local/share/godot/app_userdata/Emberdeep/`). Each line replaces all bindings of one action:
+| Do | Keyboard | Pad | Mouse |
+|---|---|---|---|
+| change a slot | Enter, then the new key | A, then the new button, stick push or trigger pull | click, then the key or button |
+| cancel while listening | Esc (or any pad button on a keyboard slot) | hold any button for a second; or wait 8 s | a click |
+| clear a slot | Backspace while listening, or Delete on it | Y on it | right-click it |
+| reset a row | its Reset button | X on any of its slots | its Reset button |
+| reset everything | Reset all (asks first) | the same | the same |
+| leave | Esc | B | Back |
+
+Keys are heard on the press; pad buttons on the release (so holding one can cancel); sticks and
+triggers once they come back to rest (so the push doesn't also move the focus). Letters are
+captured by position, like the defaults (WASD stays where it is on AZERTY).
+
+**Conflicts.** A key or button another action already uses is named ("Tab already does Switch
+hero. Use it for End turn?") with three choices: **Swap them** (the other action gets this slot's
+old binding), **Clear it there** (the other action loses it), **Cancel**. Leave text box and the
+menu may share Esc: they never listen at the same time (`InputBindings.SHAREABLE`). Debug keys
+aren't conflicts.
+
+Every change goes into `settings.cfg` at once, in the `[input]` format below, and only for actions
+that differ from the defaults; a reset removes the line. The InputMap is rebuilt at once, so the
+change works in a game that is running. The model is `InputBindings.assign()`, `reset()`,
+`conflict()` and `event_to_binding()`; `tests/test_controls.gd` drives both the model and the
+screen (by pad events alone, by keys and clicks, at every window size and UI scale).
+
+### settings.cfg
+
+The screen writes, and you may also edit, the `[input]` section of `settings.cfg` (macOS:
+`~/Library/Application Support/Godot/app_userdata/Emberdeep/`, Linux:
+`~/.local/share/godot/app_userdata/Emberdeep/`). Each line replaces all bindings of one action;
+an empty line leaves the action unbound:
 
 ```ini
 [input]
 end_turn="key:Enter, joy_button:start"
 move_up="key:I, key:Up, joy_button:dpad_up, joy_axis:left_y-"
+rest=""
 ```
 
 | Format | Examples |
@@ -144,6 +177,63 @@ move_up="key:I, key:Up, joy_button:dpad_up, joy_axis:left_y-"
 | `joy_axis:<axis><+ or ->` | `left_x+`, `left_y-`, `right_x-`, `left_trigger+`, `right_trigger+` |
 
 A binding that can't be read is skipped with a warning; the action's other bindings still work.
+
+## Button pictures
+
+Hints, the help line, the turn banner, the aiming banner and the rebinding screen show the
+button to press as a picture of the device you used last: any key or click switches to the
+keyboard's pictures, any pad button or a full stick push to the pad's (`Glyphs`,
+`game/scripts/ui/glyphs.gd`). The pad's family comes from its name (`Input.get_joy_name()`):
+
+| Family | Bottom / right / left / top face button | Shoulders, triggers | Back, Start |
+|---|---|---|---|
+| Xbox (and any pad it doesn't know) | A / B / X / Y | LB RB, LT RT | View, Menu |
+| PlayStation (DualShock, DualSense) | Cross / Circle / Square / Triangle | L1 R1, L2 R2 | Create, Options |
+| Nintendo Switch (Pro, Joy-Con) | B / A / Y / X (Godot's buttons go by position) | L R, ZL ZR | −, + |
+| Steam Deck | A / B / X / Y | L1 R1, L2 R2 | View, Menu |
+
+Settings > Controls > **Button pictures** (`[controls] glyphs=auto|xbox|playstation|switch|steamdeck`)
+names the family when the pad's name misleads (Steam Input shows most pads as Xbox). Words follow
+the device too: on a pad, "Done for this round? Cross ends your turn".
+
+The help line shows only what you can do now: in a fight, end turn and Disengage (and the shot when
+the acting hero has one), no rest, search or talk; exploring, rest, search, talk and the next hero
+(with more than one); after a loss, a new delve.
+
+Pictures are found by file name: `game/art/ui/glyphs/<family>/<name>.png` (`keyboard/key_space.png`,
+`xbox/a.png`, `playstation/lt.png`, `switch/dpad_up.png`, `steamdeck/lstick_click.png`; the full
+list: `python3 -I scripts/fetch-glyphs.py --list`). `scripts/fetch-glyphs.py` copies just these
+from Kenney's Input Prompts (CC0, [ASSETS.md](ASSETS.md#button-pictures)). Until then, or for any
+file that's missing, the game draws its own: key caps, round face buttons (the PlayStation's
+shapes), shoulder pills, a D-pad and sticks, in a small pixel font, at whole multiples of their
+pixels so they stay crisp. Where no picture can be made, the button's name shows in bold.
+
+Code writes `{{action}}` in text (`Glyphs.tag("end_turn")`): `Glyphs.rich()` turns tags into
+pictures for a RichTextLabel, `Glyphs.plain()` into words (`{{move}}` is W A S D, or the D-pad
+and stick). `Hints.template(id)` holds each hint with its tags; `Hints.text(id)` reads it in words.
+
+## Colours
+
+Colour never carries a meaning alone. The six hero colours and the game's states come from one
+place, `Palette` (`game/scripts/ui/palette.gd`), built on the Okabe-Ito set, and each has a second
+cue:
+
+| Meaning | Colour | Second cue |
+|---|---|---|
+| a hero | sky blue, bluish green, reddish purple, yellow, blue, vermillion | the player number badge (1-6) on the token and the party row |
+| friend / foe | sky blue / vermillion | the acting hero's ring is round, a foe's is square; foes in reach of a shot get a square |
+| damage / healing | lightened vermillion / bluish green | a bare number / "+N" |
+| a save made / failed | sky blue / vermillion | "save 14" / "failed 7" |
+| path within your moves / past them | orange / dark vermillion | filled dots / small hollow dots |
+| a clear shot / with Disadvantage | yellow / reddish purple | dashed line and brackets / dotted line and a hatched square, and the banner says why |
+| HP | vermillion | the bar's length and "HP n/m" |
+
+Settings > Display > **Colours** (`[ui] colours=default|deuteranopia|protanopia|tritanopia`)
+picks a hero set tuned for one kind of colour vision (the same hues, their lightness spread
+further for it). `tests/test_controls.gd` simulates protanopia, deuteranopia and tritanopia
+(Machado, Oliveira and Fernandes 2009, severity 1) and checks every pair of hero colours, in every
+set, and every pair of states stays at least 10 apart in CIEDE2000 (checked against Sharma's
+published test pairs), and every hero colour 20 from the floor.
 
 ## Movement feel
 
@@ -178,6 +268,7 @@ typed out, at once; the press still does its job (moves, talks, ends the turn).
 1. Add it to `data/input/bindings.json` with a label and default bindings (keyboard and controller).
 2. Handle it in `main.gd` with `event.is_action_pressed("<action>")`, never with a keycode.
    If new players need to learn it, give it a first-run hint in `game/scripts/ui/hints.gd`.
-3. Add it to the list in `_test_input_bindings()`.
+3. Add it to the list in `_test_input_bindings()`. It shows on the rebinding screen by itself;
+   if players should see it in the help line, add it to `Glyphs.help_line()`.
 4. If the mouse should do it too, give `MouseController.plan()` a kind for it and `main.gd`
    `_map_click()` a branch; keep the intent the same as the key's.

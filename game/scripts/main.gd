@@ -75,13 +75,16 @@ var status_label: Label    # the HUD's text form (hidden); NETHUD prints its fir
 var log_label: NarrationLog
 var dice_roller: DiceRoller
 var input_line: LineEdit
-var help_label: Label
+var help_label: RichTextLabel
 
 
 func _ready() -> void:
 	get_window().title = "Emberdeep %s" % ProjectSettings.get_setting("application/config/version", "?")
 	cfg = Settings.load_config()
 	InputBindings.apply(cfg)
+	Palette.apply(cfg)
+	Glyphs.apply(cfg)
+	Glyphs.notifier.changed.connect(_refresh_glyphs)
 	_new_repeater()
 	ui_scale = Settings.ui_scale(cfg)
 	hints = Hints.new(cfg)
@@ -352,10 +355,19 @@ func _on_setting_changed(section: String, key: String) -> void:
 		"ui":
 			if key == "reduce_motion":
 				_apply_reduce_motion()
+			elif key == "colours":
+				Palette.apply(cfg)
+				map_view.queue_redraw()
+				if in_game:
+					_on_state_changed()
 			else:
 				ui_scale = Settings.ui_scale(cfg)
 				_apply_ui_scale()
+		"input":
+			_refresh_glyphs()
 		"controls":
+			if key == "glyphs":
+				Glyphs.apply(cfg)
 			_new_repeater()
 			mouse.click_to_move = bool(cfg.get_value("controls", "click_to_move", true))
 			mouse.invalidate()
@@ -568,7 +580,7 @@ func _build_hud(ui: CanvasLayer) -> void:
 		if not on:
 			input_line.release_focus())
 	help_label = hud.help_label
-	help_label.text = InputBindings.help_text_wrapped()
+	hud.show_help(Glyphs.help_line({}))
 	tooltip = MapTooltip.new()
 	ui.add_child(tooltip)
 	hud.side_width_changed.connect(func(w: float): map_view.hud_width = roundi(w))
@@ -632,6 +644,33 @@ func _ensure_controlled() -> void:
 			if int(GameState.players[id]["hp"]) > 0:
 				controlled_id = id
 				break
+
+
+## Notes the device of every input, so button pictures follow the one used last (Glyphs).
+func _input(event: InputEvent) -> void:
+	Glyphs.note_event(event)
+
+
+## The help line, hint and banner again, in the pictures of the device now in use.
+func _refresh_glyphs() -> void:
+	if hud == null:
+		return
+	hud.refresh_glyphs()
+	if in_game:
+		hud.show_help(Glyphs.help_line(_help_context()))
+		if hud.hint_id() != "":
+			hud.show_hint(hud.hint_id(), Hints.template(hud.hint_id()))   # the words change with the device too
+
+
+## What the help line offers now (Glyphs.help_line()).
+func _help_context() -> Dictionary:
+	if not in_game:
+		return {}
+	var id := _acting_id()
+	var h: Dictionary = GameState.players.get(id, {})
+	var mine := GameState.player_order.filter(func(p): return int(GameState.players[p]["owner"]) == Net.local_peer_id())
+	return {"in_game": true, "combat": GameState.mode == "combat", "game_over": GameState.game_over,
+		"ranged": not h.is_empty() and not Character.ranged_option(h).is_empty(), "heroes": mine.size()}
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -875,12 +914,11 @@ func _update_aim() -> void:
 func aim_text(hero: Dictionary, target: String) -> String:
 	var opt := Character.ranged_option(hero)
 	if opt.is_empty():
-		return "%s has no way to attack from a distance.  ·  %s: back" % [hero["name"], Hints.keys_for("cancel").get_slice(" ", 0)]
-	var keys := "%s: let fly  ·  %s / move keys: next  ·  %s: back" % [
-		Hints.keys_for("fire").get_slice(" ", 0), Hints.keys_for("switch_hero").get_slice(" ", 0), Hints.keys_for("cancel").get_slice(" ", 0)]
+		return "%s has no way to attack from a distance.  ·  %s: back" % [hero["name"], Glyphs.tag("cancel")]
+	var keys := "%s: let fly  ·  %s / move keys: next  ·  %s: back" % [Glyphs.tag("fire"), Glyphs.tag("switch_hero"), Glyphs.tag("cancel")]
 	if target == "":
 		var reach := "%d ft" % int(opt["normal_ft"]) if int(opt["normal_ft"]) == int(opt["long_ft"]) else "%d/%d ft" % [opt["normal_ft"], opt["long_ft"]]
-		return "%s (%s): no foe in sight and reach.  ·  %s: back" % [opt["name"], reach, Hints.keys_for("cancel").get_slice(" ", 0)]
+		return "%s (%s): no foe in sight and reach.  ·  %s: back" % [opt["name"], reach, Glyphs.tag("cancel")]
 	var chk := GameState.ranged_check(hero, target)
 	var m: Dictionary = GameState.monsters[target]
 	var ft := int(chk["squares"]) * GameData.heroes.feet_per_square
@@ -950,7 +988,7 @@ func _on_state_changed() -> void:
 			"potions": GameState.potion_count(h), "potion_name": potion_name, "hit_dice": int(h.get("hit_dice", -1)),
 			"second_wind": int(h.get("second_wind", 0)) if Character.second_wind_max(h) > 0 else -1, "second_wind_max": Character.second_wind_max(h),
 			"level": int(h.get("level", 1)), "xp": int(h.get("xp", 0)), "xp_next": Character.next_level_xp(h), "uses": _feature_uses(h),
-			"cond": cond, "acting": id == acting,
+			"cond": cond, "acting": id == acting, "color": int(h.get("color", 0)),
 			"mine": int(h["owner"]) == Net.local_peer_id()})
 	var header := "Exploring" if GameState.mode == "explore" else "COMBAT, round %d" % GameState.round_num
 	var cur := GameState.current_actor()
@@ -960,6 +998,7 @@ func _on_state_changed() -> void:
 	if GameState.game_over:
 		header = "The party has fallen. " + ("Press R to start a new delve." if Net.is_authority() else "The host can start a new delve.")
 	hud.show_banner(_banner_text(acting), GameState.mode == "combat" and not GameState.game_over)
+	hud.show_help(Glyphs.help_line(_help_context()))
 	if not _aim.is_empty():
 		_update_aim()   # after the banner: the aim's own line replaces it
 	hud.show_host(_hosting_line() if Net.is_hosting() else "")
@@ -1156,7 +1195,7 @@ func _potion_display_name() -> String:
 ## The current-turn banner over the map: whose move it is, in words for this player.
 func _banner_text(acting: String) -> String:
 	if GameState.game_over:
-		return "The party has fallen. " + ("Press %s for a new delve." % Hints.keys_for("restart") if Net.is_authority() else "The host can start a new delve.")
+		return "The party has fallen. " + ("Press %s for a new delve." % Glyphs.tag("restart") if Net.is_authority() else "The host can start a new delve.")
 	var cur := GameState.current_actor()
 	if GameState.mode != "combat":
 		var lead: String = GameState.players[acting]["name"] if GameState.players.has(acting) else ""
@@ -1170,7 +1209,7 @@ func _banner_text(acting: String) -> String:
 		text += ("Your turn, %s" if ours else "%s's turn") % h["name"]
 		text += ": %d move%s%s%s%s%s" % [moves, "" if moves == 1 else "s", ", attack ready" if GameState.can_attack(h) else "",
 			", bonus action ready" if ours and GameState.bonus_action_useful(h) else "", ", disengaged" if h.get("disengaged", false) else "",
-			", Action Surge ready (%s)" % Hints.keys_for("class_action_2") if ours and not h["has_action"] and int(h.get("action_surge", 0)) > 0 else ""]
+			", Action Surge ready (%s)" % Glyphs.tag("class_action_2") if ours and not h["has_action"] and int(h.get("action_surge", 0)) > 0 else ""]
 	elif GameState.monsters.has(cur):
 		text += "%s moves" % GameState.monsters[cur]["name"]
 	else:
@@ -1243,7 +1282,7 @@ func _update_hint() -> void:
 		return
 	var id := hints.pick(_hint_context())
 	if id != hud.hint_id():
-		hud.show_hint(id, Hints.text(id) if id != "" else "")
+		hud.show_hint(id, Hints.template(id) if id != "" else "")
 
 
 ## A player did `action`: the hint about it is done (saved, never shown again).
@@ -1770,7 +1809,7 @@ func _run_smoke() -> void:
 				await get_tree().create_timer(0.4).timeout
 				var aim_shot := shot.get_basename() + "-targeting.png"
 				get_viewport().get_texture().get_image().save_png(aim_shot)
-				print("SMOKE targeting_shot=%s banner=%s" % [ProjectSettings.globalize_path(aim_shot), hud.banner_label.text.replace("\n", " | ")])
+				print("SMOKE targeting_shot=%s banner=%s" % [ProjectSettings.globalize_path(aim_shot), Glyphs.plain(hud.banner_text).replace("\n", " | ")])
 			_smoke_press(KEY_F)   # let fly
 			await get_tree().process_frame
 			await get_tree().process_frame

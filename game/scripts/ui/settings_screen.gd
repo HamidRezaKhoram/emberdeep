@@ -5,8 +5,8 @@ extends UiScreen
 ## takes effect at once (volumes, UI scale, move repeat); main.gd saves the file when
 ## the screen closes. Sections: Game master (provider, Claude model and effort, local
 ## URL and model, where your key comes from, what leaves this computer), Sound,
-## Display & hints (UI scale, reduce motion, hints), Controls (move repeat; the bindings, which are rebound in
-## settings.cfg as docs/INPUT.md explains: a rebinding screen is not built yet), Network.
+## Display & hints (UI scale, reduce motion, colours, hints), Controls (move repeat, click to move,
+## button pictures, and "Change controls", the rebinding screen: rebind_screen.gd), Network.
 ## A saved API key is never shown.
 
 signal changed(section: String, key: String)
@@ -52,6 +52,11 @@ var hints_reset_button: Button
 var repeat_delay_slider: HSlider
 var repeat_interval_slider: HSlider
 var click_to_move_check: CheckBox
+var colours_option: OptionButton
+var colour_swatches: HBoxContainer
+var glyphs_option: OptionButton
+var rebind_button: Button
+var rebind: RebindScreen
 var port_spin: SpinBox
 var back_button: Button
 var _loading := false
@@ -130,8 +135,15 @@ func _init(config: ConfigFile) -> void:
 	_scale_timer.wait_time = 0.25
 	_scale_timer.timeout.connect(func(): changed.emit("ui", "scale"))
 	add_child(_scale_timer)
+	rebind = RebindScreen.new(cfg)
+	add_child(rebind)
+	rebind.changed.connect(func(): changed.emit("input", ""))
+	rebind.closed.connect(_on_rebind_closed)
 	resized.connect(_fit_panel)
-	ui_scale_changed.connect(func(_s): _fit_panel())
+	ui_scale_changed.connect(func(s: float):
+		_fit_panel()
+		rebind.set_ui_scale(s)
+		_update_swatches())
 	visible = false
 
 
@@ -256,6 +268,16 @@ func _build_display(content: Control) -> void:
 	reduce_motion_check.toggled.connect(func(on: bool): _put("ui", "reduce_motion", on))
 	box.add_child(reduce_motion_check)
 	note(box, "No screen shake, nudges or torch flicker; dice land at once; the story appears whole.")
+	colours_option = _row(box, "Colours", OptionButton.new())
+	for m in Palette.MODES:
+		colours_option.add_item(m[1])
+	colours_option.item_selected.connect(func(i: int):
+		_put("ui", "colours", Palette.MODES[i][0])
+		Palette.set_mode(Palette.MODES[i][0])
+		_update_swatches())
+	colour_swatches = HBoxContainer.new()
+	box.add_child(colour_swatches)
+	note(box, "The heroes' colours and the game's warnings are picked to stay apart with colour blindness, and never stand alone: every hero carries a number, friends have round rings and foes square ones, and a shot with Disadvantage is hatched.")
 	hints_check = CheckBox.new()
 	hints_check.text = "Show first-run hints"
 	hints_check.toggled.connect(func(on: bool):
@@ -280,21 +302,50 @@ func _build_controls(content: Control) -> void:
 	click_to_move_check.toggled.connect(func(on: bool): _put("controls", "click_to_move", on))
 	box.add_child(click_to_move_check)
 	note(box, "Mouse: click a square to walk there along the dotted path (in a fight, as far as your moves go), click a foe to attack or aim, a dying friend next to you to help them, your hero for the sheet. Right-click or Esc stops a walk; the wheel zooms. With this off, clicks on creatures still act. The view follows your hero, so there is no edge scrolling.")
-	var grid := GridContainer.new()
-	grid.columns = 2
-	box.add_child(grid)
-	for action in InputBindings.labels:
-		if str(action).begins_with("debug_"):
-			continue   # debug keys are listed in docs/DEBUG.md
-		var name_label := label(grid, InputBindings.labels[action], "Note")
-		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		sized(name_label, Vector2(260, 0))
-		var keys := label(grid, InputBindings.describe(action))
-		keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	note(box, "To change a binding, edit the [input] section of settings.cfg (docs/INPUT.md explains how); a rebinding screen comes later. The file is in %s" % ProjectSettings.globalize_path("user://"))
+	glyphs_option = _row(box, "Button pictures", OptionButton.new())
+	for o in Glyphs.OVERRIDES:
+		glyphs_option.add_item(o[1])
+	glyphs_option.item_selected.connect(func(i: int):
+		_put("controls", "glyphs", Glyphs.OVERRIDES[i][0])
+		Glyphs.apply(cfg))
+	note(box, "Hints and the help line show the keyboard's keys or your pad's buttons, whichever you used last. A pad that names itself oddly (Steam Input shows most pads as Xbox) can be set here.")
+	rebind_button = button(box, "Change controls…", open_rebind)
+	rebind_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	note(box, "Every action, with keyboard and controller columns: press the new key or button, swap or clear one already in use, reset one or all. Saved in the [input] section of settings.cfg (docs/INPUT.md), in %s" % ProjectSettings.globalize_path("user://"))
 	var open := button(box, "Open the settings folder", func(): OS.shell_open(ProjectSettings.globalize_path("user://")), "Small")
 	open.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+
+## The rebinding screen, over this one (whose panel hides, so focus can't wander behind).
+func open_rebind() -> void:
+	panel.visible = false
+	rebind.open()
+
+
+func _on_rebind_closed() -> void:
+	panel.visible = true
+	rebind_button.grab_focus.call_deferred()
+
+
+## Six swatches with the heroes' numbers, in the chosen colours.
+func _update_swatches() -> void:
+	if colour_swatches == null:
+		return
+	for c in colour_swatches.get_children():
+		colour_swatches.remove_child(c)
+		c.queue_free()
+	var pad := Control.new()
+	pad.custom_minimum_size.x = 210 * ui_scale
+	colour_swatches.add_child(pad)
+	for i in Palette.heroes().size():
+		var badge := Label.new()
+		badge.text = Palette.hero_badge(i)
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		badge.custom_minimum_size = Vector2(28, 24) * ui_scale
+		badge.add_theme_stylebox_override("normal", UiTheme.box(Palette.hero(i), Color(0, 0, 0, 0.6), 1, roundi(4 * ui_scale), 0))
+		badge.add_theme_color_override("font_color", Palette.ink_on(Palette.hero(i)))
+		colour_swatches.add_child(badge)
 
 
 func _build_network(content: Control) -> void:
@@ -321,6 +372,8 @@ func _put(section: String, key: String, value: Variant) -> void:
 ## or over the game (the map shows dimly through).
 func open(over_game: bool) -> void:
 	_bg_art.visible = not over_game
+	panel.visible = true
+	rebind.visible = false
 	_load_values()
 	visible = true
 	_fit_panel()
@@ -336,12 +389,14 @@ func _scroll_to_top() -> void:
 func close() -> void:
 	if not visible:
 		return
+	if rebind.visible:
+		rebind.close()
 	visible = false
 	closed.emit()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_visible_in_tree() and UiScreen.is_back(event):
+	if is_visible_in_tree() and not rebind.visible and UiScreen.is_back(event):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -370,10 +425,13 @@ func _load_values() -> void:
 	repeat_delay_slider.value = float(cfg.get_value("controls", "move_repeat_delay"))
 	repeat_interval_slider.value = float(cfg.get_value("controls", "move_repeat_interval"))
 	click_to_move_check.button_pressed = bool(cfg.get_value("controls", "click_to_move", true))
+	colours_option.select(Palette.mode_index(str(cfg.get_value("ui", "colours", "default"))))
+	glyphs_option.select(Glyphs.overrides_index(str(cfg.get_value("controls", "glyphs", "auto"))))
 	port_spin.value = Settings.net_port(cfg)
 	_loading = false
 	_update_privacy()
 	_update_key()
+	_update_swatches()
 
 
 func _update_privacy() -> void:

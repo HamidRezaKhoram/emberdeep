@@ -76,6 +76,7 @@ func _ready() -> void:
 	await _test_hud_layout()
 	await _test_keyboard_only()
 	await MouseTests.run(self)   # mouse play and the character sheet: tests/test_mouse.gd
+	await ControlsTests.run(self)   # palette, button pictures, rebinding: tests/test_controls.gd
 	_test_lighting_classification()
 	_test_light_overlay()
 	_test_presenter_feedback()
