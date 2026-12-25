@@ -47,7 +47,7 @@ sleep 2
 # (6 + Con 17's +3 + Dwarven Toughness), AC 12, scores 8.15.17.15.10.8, a dagger.
 ANN_BUILD='{"method":"pointbuy","scores":{"str":8,"dex":14,"con":15,"int":15,"wis":10,"cha":8},"increase":{"con":2,"dex":1},"skills":["nature","religion"]}'
 ANN_EXPECT="10/12/8.15.17.15.10.8/dagger"
-run ann --join="127.0.0.1:$PORT" --name=Ann --class=wizard --species=dwarf --background=soldier --build="$ANN_BUILD" --bot="$STEPS" --restart
+run ann --join="127.0.0.1:$PORT" --name=Ann --class=wizard --species=dwarf --background=soldier --build="$ANN_BUILD" --bot="$STEPS" --restart --bot-mouse
 run bob --join="localhost:$PORT" --name=Bob --class=cleric --bot="$STEPS" --restart
 run old --join="127.0.0.1:$PORT" --name=Old --bot --fake-version=0.0.0-old
 
@@ -104,6 +104,11 @@ for round in 1 2; do
     || fail "round $round: friends didn't get the heroes they chose [$(field "$h" heroes)]"
   [[ "|$(field "$h" builds)|" == *"|$ANN_EXPECT|"* ]] || fail "round $round: Ann's hand-picked build didn't arrive whole [$(field "$h" builds)]"
 done
+
+# Ann plays by mouse: her click-to-move walks crossed the network a step at a time.
+m="$(line ann "NETMOUSE round=1 ")"
+echo "ann: $m"
+[[ -n "$m" && "$(field "$m" steps)" -gt 0 ]] || fail "Ann's clicks walked no steps over the network [$m]"
 
 # The host's HUD tells friends where to join.
 hud="$(line host "NETHUD round=1 ")"

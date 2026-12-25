@@ -11,6 +11,7 @@ const DEFAULTS := {
 	"controls": {
 		"move_repeat_delay": 0.22,      # seconds before a held move repeats
 		"move_repeat_interval": 0.11,   # seconds between repeats while held
+		"click_to_move": true,          # left click on the floor walks there (clicks on creatures act either way)
 	},
 	"audio": {                          # volumes, 0.0 to 1.0
 		"master": 1.0,

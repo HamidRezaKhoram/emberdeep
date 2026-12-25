@@ -51,6 +51,7 @@ var reduce_motion_check: CheckBox
 var hints_reset_button: Button
 var repeat_delay_slider: HSlider
 var repeat_interval_slider: HSlider
+var click_to_move_check: CheckBox
 var port_spin: SpinBox
 var back_button: Button
 var _loading := false
@@ -274,6 +275,11 @@ func _build_controls(content: Control) -> void:
 		func(x): _put("controls", "move_repeat_delay", snappedf(x, 0.01)))
 	repeat_interval_slider = _slider(box, "Held move: then every", 0.05, 0.3, 0.01, func(x): return "%.2f s" % x,
 		func(x): _put("controls", "move_repeat_interval", snappedf(x, 0.01)))
+	click_to_move_check = CheckBox.new()
+	click_to_move_check.text = "Click to move"
+	click_to_move_check.toggled.connect(func(on: bool): _put("controls", "click_to_move", on))
+	box.add_child(click_to_move_check)
+	note(box, "Mouse: click a square to walk there along the dotted path (in a fight, as far as your moves go), click a foe to attack or aim, a dying friend next to you to help them, your hero for the sheet. Right-click or Esc stops a walk; the wheel zooms. With this off, clicks on creatures still act. The view follows your hero, so there is no edge scrolling.")
 	var grid := GridContainer.new()
 	grid.columns = 2
 	box.add_child(grid)
@@ -363,6 +369,7 @@ func _load_values() -> void:
 	reduce_motion_check.button_pressed = Settings.reduce_motion(cfg)
 	repeat_delay_slider.value = float(cfg.get_value("controls", "move_repeat_delay"))
 	repeat_interval_slider.value = float(cfg.get_value("controls", "move_repeat_interval"))
+	click_to_move_check.button_pressed = bool(cfg.get_value("controls", "click_to_move", true))
 	port_spin.value = Settings.net_port(cfg)
 	_loading = false
 	_update_privacy()

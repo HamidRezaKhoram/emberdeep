@@ -102,8 +102,8 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 - [x] Feedback for hits, misses, crits, heals, door opens and turn starts (picture + sound)
 - [ ] Sound: ambience per room kind, combat SFX
 - [x] Controller support, rebindable actions, game-clock move repeat, UI scale ([INPUT.md](INPUT.md))
-- [ ] Mouse click-to-move with path preview
-- [ ] Character sheet and inventory panels
+- [x] Mouse click-to-move with path preview: only known squares, moves left in a fight, stops on any change; click foes to attack or aim, allies to help; tooltips; wheel zoom ([INPUT.md](INPUT.md#mouse))
+- [x] Character sheet and inventory panels: the rules' numbers for every class, potions used from the sheet ([INPUT.md](INPUT.md#character-sheet))
 
 ## M3: Friends
 

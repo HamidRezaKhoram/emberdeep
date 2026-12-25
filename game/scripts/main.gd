@@ -7,6 +7,9 @@ extends Node
 ##   CreditsScreen (credits_screen.gd)  attributions and licenses (from the title and the pause menu)
 ##   Hud (hud.gd)                     side panel (party, log, text box, keys), turn banner, hints
 ##   Hints (hints.gd)                 which first-run hint to show, remembered in settings
+##   CharSheet (char_sheet.gd)        I / pad L3 / a click on your hero: sheet and inventory
+##   MapTooltip (map_tooltip.gd)      the note beside the mouse over the map
+## Mouse play is MouseController (scripts/input/mouse_controller.gd): hover, click, walk.
 ##   UiTheme (ui_theme.gd)            the one Theme, rebuilt when the UI scale changes
 ## This file wires them to the game: menu choices -> new game / host / join, input
 ## actions -> intents, game state -> HUD. The menu's fields keep their old names here
@@ -43,6 +46,11 @@ var _hint_steps := 0       # moves made this session, for the hints that wait a 
 ## aiming. View state only: nothing changes in the game until the shot is sent.
 var _aim: Dictionary = {}
 var _axis_down: Dictionary = {}   # action -> true while a trigger or stick holds it (edges for _just())
+## Mouse play: path preview, clicks and click-to-move walks (docs/INPUT.md, "Mouse").
+var mouse: MouseController
+var tooltip: MapTooltip
+var sheet: CharSheet
+var _mouse_screen := Vector2(-1, -1)   # where the pointer was last seen over the map
 
 # menu widgets (inside the TitleScreen)
 var menu: Control
@@ -79,6 +87,9 @@ func _ready() -> void:
 	map_view = MapViewScript.new()
 	map_view.visible = false
 	add_child(map_view)
+	mouse = MouseController.new(func(intent: Dictionary): Net.send_intent(intent), map_view.shows_creature)
+	mouse.click_to_move = bool(cfg.get_value("controls", "click_to_move", true))
+	mouse.interval = repeater.interval
 	audio = AudioDirector.new()
 	add_child(audio)
 	audio.apply_volumes(cfg)
@@ -130,6 +141,8 @@ func _ready() -> void:
 
 func _new_repeater() -> void:
 	repeater = MoveRepeater.new(float(cfg.get_value("controls", "move_repeat_delay")), float(cfg.get_value("controls", "move_repeat_interval")))
+	if mouse:
+		mouse.interval = repeater.interval
 
 
 # --- menu ------------------------------------------------------------------------
@@ -172,6 +185,11 @@ func _build_menu(ui: CanvasLayer) -> void:
 ## The pause menu and the settings screen, above the HUD (settings on top: it opens
 ## from both the title and the pause menu).
 func _build_overlays(ui: CanvasLayer) -> void:
+	sheet = CharSheet.new()   # under the pause menu: Esc in the sheet closes it first
+	ui.add_child(sheet)
+	sheet.is_mine = func(id: String) -> bool: return GameState.players.has(id) and int(GameState.players[id]["owner"]) == Net.local_peer_id()
+	sheet.use_requested.connect(_on_sheet_use)
+	sheet.closed.connect(_refresh_mouse)
 	pause_menu = PauseMenu.new()
 	ui.add_child(pause_menu)
 	pause_menu.resume_requested.connect(_close_pause)
@@ -328,12 +346,16 @@ func _on_setting_changed(section: String, key: String) -> void:
 				_apply_ui_scale()
 		"controls":
 			_new_repeater()
+			mouse.click_to_move = bool(cfg.get_value("controls", "click_to_move", true))
+			mouse.invalidate()
 		"hints":
 			_update_hint()
 
 
 func _open_pause() -> void:
 	_new_repeater()   # forget a held move
+	mouse.stop("menu")
+	_set_hover(MouseController.NO_TILE)
 	input_line.release_focus()
 	var status := ""
 	var warning := ""
@@ -474,6 +496,9 @@ func _return_to_menu(reason: String) -> void:
 	controlled_id = ""
 	_aim = {}
 	map_view.targeting = {}
+	mouse.stop("left")
+	sheet.close()
+	_set_hover(MouseController.NO_TILE)
 	if was_in_game:
 		title.mode = ""
 	title.reopen(reason)
@@ -533,6 +558,8 @@ func _build_hud(ui: CanvasLayer) -> void:
 			input_line.release_focus())
 	help_label = hud.help_label
 	help_label.text = InputBindings.help_text()
+	tooltip = MapTooltip.new()
+	ui.add_child(tooltip)
 	hud.side_width_changed.connect(func(w: float): map_view.hud_width = roundi(w))
 	hud.hint_dismissed.connect(func():
 		hints.mark_done(hud.hint_id())
@@ -544,9 +571,10 @@ func _build_hud(ui: CanvasLayer) -> void:
 ## the player's UI scale, live. The map is not scaled (it has its own camera).
 func _apply_ui_scale() -> void:
 	var theme := UiTheme.build(ui_scale)
-	for screen in [title, hud, pause_menu, settings_screen, credits_screen]:
+	for screen in [title, hud, sheet, pause_menu, settings_screen, credits_screen]:
 		screen.theme = theme
 		screen.set_ui_scale(ui_scale)
+	tooltip.theme = theme
 	map_view.hud_width = roundi(hud.side_width)
 	if dice_roller:
 		dice_roller.set_ui_scale(ui_scale)
@@ -596,8 +624,16 @@ func _ensure_controlled() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not in_game or pause_menu.visible or settings_screen.visible or credits_screen.visible:
+	if not in_game or pause_menu.visible or settings_screen.visible or credits_screen.visible or sheet.visible:
 		return   # menus over the game take their own keys (Esc / B closes them)
+	if event is InputEventMouse:
+		_mouse_input(event)
+		return
+	if mouse.walking() and ((event is InputEventKey and event.pressed and not event.echo) or (event is InputEventJoypadButton and event.pressed)):
+		mouse.stop("key")   # any key takes over from a click-to-move walk; Esc only stops it
+		if event.is_action_pressed("cancel") or event.is_action_pressed("pause"):
+			get_viewport().set_input_as_handled()
+			return
 	if input_line.has_focus():
 		if event.is_action_pressed("cancel"):
 			input_line.release_focus()
@@ -631,11 +667,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			_note_action(action)
 			get_viewport().set_input_as_handled()
 			return
-	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "disengage"]:
+	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "disengage", "sheet"]:
 		if event.is_action_pressed(action):
 			_note_action(action)
 	if event.is_action_pressed("fire"):
 		_start_aim()
+	elif event.is_action_pressed("sheet"):
+		_open_sheet(_acting_id())
 	elif event.is_action_pressed("class_action"):
 		Net.send_intent({"type": "second_wind", "actor": _acting_id()})
 	elif event.is_action_pressed("disengage"):
@@ -671,6 +709,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if in_game:
+		_mouse_process(delta)
 	if not in_game or input_line.has_focus() or pause_menu.visible or settings_screen.visible or credits_screen.visible:
 		return
 	var held := repeater.held()
@@ -777,6 +817,15 @@ func aim_target() -> String:
 	return str(targets[clampi(int(_aim.get("index", 0)), 0, targets.size() - 1)])
 
 
+## Opens the targeting mode with foe `mid` chosen (a click on a foe in reach).
+func _start_aim_at(mid: String) -> void:
+	_start_aim()
+	var targets: Array = _aim.get("targets", [])
+	if targets.has(mid):
+		_aim["index"] = targets.find(mid)
+		_update_aim()
+
+
 ## Re-reads the targets after any change (a foe fell, a snapshot came in) and redraws the
 ## overlay and the banner. The aim closes when its hero can no longer act.
 func _update_aim() -> void:
@@ -861,6 +910,9 @@ func _on_say(text: String) -> void:
 func _on_state_changed() -> void:
 	if not in_game:
 		return
+	mouse.invalidate()
+	if sheet.visible:
+		sheet.refresh()
 	var acting := _acting_id()
 	map_view.focus_id = acting
 	audio.focus_id = map_view.focus_id
@@ -894,6 +946,162 @@ func _on_state_changed() -> void:
 		header = _hosting_line() + "\n" + header
 	status_label.text = header + "\n" + "\n".join(lines)
 	_update_hint()
+	_refresh_mouse()
+
+
+# --- mouse play and the sheet ----------------------------------------------------------
+
+## Mouse on the map (MouseController): hovering previews, clicks act, the wheel zooms.
+## Clicks on the HUD, the sheet or a menu don't get here: those controls stop them
+## (MOUSE_FILTER_STOP). Whatever a control only passes on (a wheel over the log, a click
+## on a hint's edge) is dropped here, because a control is under the pointer.
+func _mouse_input(event: InputEventMouse) -> void:
+	get_viewport().set_input_as_handled()
+	if get_viewport().gui_get_hovered_control() != null:
+		_set_hover(MouseController.NO_TILE)
+		return
+	_mouse_screen = event.position
+	var tile: Vector2i = map_view.screen_to_tile(event.position)
+	if event is InputEventMouseMotion:
+		if tile != mouse.hover:
+			_set_hover(tile)
+		elif tooltip.visible:
+			tooltip.show_at(_mouse_screen, tooltip.text_label.text)
+		return
+	var mb := event as InputEventMouseButton
+	if mb == null or not mb.pressed:
+		return
+	match mb.button_index:
+		MOUSE_BUTTON_WHEEL_UP:
+			map_view.zoom_by(1.0)
+		MOUSE_BUTTON_WHEEL_DOWN:
+			map_view.zoom_by(-1.0)
+		MOUSE_BUTTON_RIGHT:
+			mouse.stop("cancel")
+			if not _aim.is_empty():
+				_end_aim()
+		MOUSE_BUTTON_LEFT:
+			if input_line.has_focus():
+				input_line.release_focus()
+			mouse.hover = tile
+			_map_click(tile)
+
+
+## A left click on a map square, for the hero this player acts as now (hot-seat: whoever's
+## turn it is; online: only ever one of this player's own heroes, as for keys).
+func _map_click(tile: Vector2i) -> void:
+	var id := _acting_id()
+	if not GameState.players.has(id):
+		return
+	_note_action("mouse_click")
+	if not _aim.is_empty():
+		# aiming: a click on a foe in reach lets fly at it; anywhere else puts the aim away
+		var mid := mouse.visible_monster_at(tile)
+		var targets: Array = _aim.get("targets", [])
+		if mid != "" and targets.has(mid):
+			_aim["index"] = targets.find(mid)
+			_aim_fire()
+		else:
+			_end_aim()
+		return
+	var p := mouse.click(id, tile)
+	match str(p["kind"]):
+		"aim":
+			_start_aim_at(str(p["target"]))
+		"self":
+			_open_sheet(id)
+		"move", "door", "approach":
+			_note_action("move_up")   # walking by mouse does the move hint too
+			_hint_steps += int(p["reach"])
+	_refresh_mouse()
+
+
+func _set_hover(tile: Vector2i) -> void:
+	mouse.hover = tile
+	_refresh_mouse()
+
+
+## Redraws the path preview and the tooltip for the hovered square (on hover changes and
+## state changes; the plan is cached, so a quiet frame costs nothing).
+func _refresh_mouse() -> void:
+	if mouse == null:
+		return
+	var menus := pause_menu.visible or settings_screen.visible or credits_screen.visible or sheet.visible
+	if not in_game or mouse.hover == MouseController.NO_TILE or menus or GameState.dungeon == null or mouse.walking():
+		map_view.path_preview = {}
+		tooltip.visible = false
+		_set_cursor("")
+		return
+	var id := _acting_id()
+	if not GameState.players.has(id):
+		map_view.path_preview = {}
+		tooltip.visible = false
+		return
+	var p := mouse.plan(id, mouse.hover)
+	var text := ""
+	if _aim.is_empty():
+		map_view.path_preview = p if not str(p["kind"]) in ["none", "self"] and not mouse.walking() else {}
+		text = mouse.describe(id, mouse.hover)
+	else:
+		map_view.path_preview = {}
+		var mid := mouse.visible_monster_at(mouse.hover)
+		var lines: PackedStringArray = []
+		if mid != "":
+			lines.append(mouse.describe(id, mouse.hover).get_slice("\n", 0))
+		lines.append("Click: let fly" if _aim.get("targets", []).has(mid) else "Click or right-click: put the aim away")
+		text = "\n".join(lines)
+	tooltip.area_right = get_viewport().get_visible_rect().size.x - hud.side_width
+	tooltip.avoid = map_view.tile_to_screen(GameState.players[id]["pos"])
+	tooltip.show_at(_mouse_screen, text)
+	_set_cursor(str(p["kind"]))
+
+
+## The pointer's shape over the map says what a click does: a hand to walk, a cross to
+## strike or aim, the arrow for nothing. Controls (the HUD, menus) keep their own arrow.
+func _set_cursor(kind: String) -> void:
+	var shape := Input.CURSOR_ARROW
+	match kind:
+		"move", "door", "approach", "help", "self":
+			shape = Input.CURSOR_POINTING_HAND
+		"attack", "aim":
+			shape = Input.CURSOR_CROSS
+		"blocked", "busy":
+			shape = Input.CURSOR_FORBIDDEN
+	if Input.get_current_cursor_shape() != shape:
+		Input.set_default_cursor_shape(shape)
+
+
+## Every frame in a game: the walk's next step on the game's clock, and the hover is
+## dropped once the pointer is over the HUD or a menu (they keep its motion to themselves).
+func _mouse_process(delta: float) -> void:
+	var menus := pause_menu.visible or settings_screen.visible or credits_screen.visible
+	if not menus:
+		mouse.local = Net.is_authority()
+		mouse.tick(delta)
+	var vp := get_viewport()
+	var outside := not vp.get_visible_rect().has_point(vp.get_mouse_position()) and DisplayServer.get_name() != "headless"
+	if mouse.hover != MouseController.NO_TILE and (vp.gui_get_hovered_control() != null or menus or sheet.visible or outside):
+		_set_hover(MouseController.NO_TILE)
+
+
+func _open_sheet(id: String) -> void:
+	if not GameState.players.has(id):
+		return
+	mouse.stop("sheet")
+	_new_repeater()
+	if not _aim.is_empty():
+		_end_aim()
+	_set_hover(MouseController.NO_TILE)
+	sheet.open(id)
+
+
+## The sheet's Use button: the same intent as the potion key, for that hero and item.
+func _on_sheet_use(hero_id: String, index: int, target: String) -> void:
+	var intent := {"type": "use_item", "actor": hero_id, "item": index}
+	if target != "":
+		intent["target"] = target
+	_note_action("use_item")
+	Net.send_intent(intent)
 
 
 ## What this delve calls a healing potion (the world re-skins it; GameState.item_display_name()).
@@ -1043,6 +1251,8 @@ func _quick_net(args: PackedStringArray) -> void:
 				_bot_spam = true
 			elif a == "--await-drop":
 				_bot_await_drop = true
+			elif a == "--bot-mouse":
+				_bot_mouse = true
 	for a in args:
 		if a.begins_with("--name="):
 			name_edit.text = a.trim_prefix("--name=")
@@ -1141,6 +1351,9 @@ var _bot_spam := false   # `--spam`: friend also sends bursts of intents it must
 var _bot_steps_left := 0 # steps the bot still has this round (printed when a friend leaves)
 var _bot_await_drop := false  # `--await-drop` (host): wait out a friend's turn until a friend has left
 var _bot_seen_drop := false
+var _bot_mouse := false       # `--bot-mouse`: the bot walks to doors and strikes foes by clicking (click-to-move over the network)
+var _bot_mouse_clicks := 0
+var _bot_mouse_steps := 0     # steps its click-to-move walks took that landed
 
 
 func _bot_count_delves(ev: Dictionary) -> void:
@@ -1176,6 +1389,8 @@ func _bot_play(steps: int) -> void:
 		if _bot_spam:
 			for intent in NetBot.spam_intents(Net.local_peer_id(), i):
 				Net.send_intent(intent)
+		if _bot_mouse and await _bot_mouse_step():
+			continue
 		if _smoke_wants_second_wind():
 			_smoke_press(KEY_C)
 			await get_tree().create_timer(0.03).timeout
@@ -1191,6 +1406,32 @@ func _bot_play(steps: int) -> void:
 		await get_tree().create_timer(0.03).timeout
 	if _bot_drop != "":
 		print("NETDROP none: no turn in a fight came up")
+
+
+## `--bot-mouse`: one click as a player would make it (the nearest closed door, or a foe
+## next to the hero on its turn), through main.gd's own click handling, then wait for the
+## walk: on a client each step goes to the host and must come back in a snapshot before
+## the next. True if the click did something.
+func _bot_mouse_step() -> bool:
+	var target := _smoke_mouse_target(false)
+	if target == MouseController.NO_TILE:
+		return false
+	var id := _acting_id()
+	var before: Vector2i = GameState.players[id]["pos"]
+	var seq := GameState.event_seq
+	_map_click(target)
+	_bot_mouse_clicks += 1
+	var until := Time.get_ticks_msec() + 8000
+	var at := before
+	while mouse.walking() and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		if GameState.players.has(id) and GameState.players[id]["pos"] != at:
+			at = GameState.players[id]["pos"]
+			_bot_mouse_steps += 1
+	await get_tree().create_timer(0.05).timeout
+	if not GameState.players.has(id):
+		return true
+	return GameState.players[id]["pos"] != before or GameState.event_seq != seq
 
 
 ## A fight is on and the hero whose turn it is belongs to another machine.
@@ -1299,6 +1540,8 @@ func _print_netbot(round_no: int) -> void:
 		var path := Replay.save("%s-%d.replay" % [_bot_record, round_no])
 		print("NETREPLAY round=%d file=%s state=%s" % [round_no, ProjectSettings.globalize_path(path) if path != "" else "-", state])
 	print("NETHUD round=%d %s" % [round_no, status_label.text.get_slice("\n", 0)])
+	if _bot_mouse:
+		print("NETMOUSE round=%d clicks=%d steps=%d last_stop=%s" % [round_no, _bot_mouse_clicks, _bot_mouse_steps, mouse.last_stop])
 	if _bot_shot != "" and DisplayServer.get_name() != "headless":
 		var path := _bot_shot.get_basename() + "-%d.png" % round_no
 		get_viewport().get_texture().get_image().save_png(path)
@@ -1388,9 +1631,40 @@ func _run_smoke() -> void:
 	var potions_used := 0
 	var shots := 0
 	var second_winds := 0
+	var use_mouse := "--mouse" in OS.get_cmdline_user_args()
+	var mouse_walks := 0
+	var mouse_steps := 0
+	var mouse_attacks := 0
 	for i in steps:
 		if GameState.game_over:
 			break
+		if use_mouse:
+			# --mouse: walk to the next door by clicking it, and strike foes by clicking them
+			# like a player, look before clicking: let the camera settle on the hero first
+			var settle_until := Time.get_ticks_msec() + 800
+			var last_cam: Vector2 = map_view.camera.position
+			while Time.get_ticks_msec() < settle_until:
+				await get_tree().process_frame
+				if map_view.camera.position.distance_to(last_cam) < 0.25:
+					break
+				last_cam = map_view.camera.position
+			var target := _smoke_mouse_target()
+			if target != MouseController.NO_TILE:
+				var at_start: Vector2i = GameState.players[_acting_id()]["pos"]
+				var moved_before := GameState.recent_events.filter(func(e): return e["type"] == "moved").size()
+				var attacks_before := GameState.recent_events.filter(func(e): return e["type"] == "attack").size()
+				_smoke_click(target)
+				await get_tree().process_frame
+				if mouse.walking():
+					mouse_walks += 1
+				var until := Time.get_ticks_msec() + 4000
+				while mouse.walking() and Time.get_ticks_msec() < until:
+					await get_tree().process_frame
+				mouse_steps += GameState.recent_events.filter(func(e): return e["type"] == "moved").size() - moved_before
+				mouse_attacks += GameState.recent_events.filter(func(e): return e["type"] == "attack").size() - attacks_before
+				await get_tree().process_frame
+				if GameState.players.has(_acting_id()) and GameState.players[_acting_id()]["pos"] != at_start or GameState.recent_events.filter(func(e): return e["type"] == "attack").size() != attacks_before:
+					continue   # the click did something; else the keys take this step
 		if _smoke_wants_second_wind():
 			_smoke_press(KEY_C)   # Second Wind, through the real class_action binding
 			await get_tree().process_frame
@@ -1423,6 +1697,8 @@ func _run_smoke() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 	print("SMOKE potions_used=%d shots=%d second_winds=%d" % [potions_used, shots, second_winds])
+	if use_mouse:
+		print("SMOKE mouse_walks=%d mouse_steps=%d mouse_attacks=%d last_stop=%s" % [mouse_walks, mouse_steps, mouse_attacks, mouse.last_stop])
 	await get_tree().create_timer(0.5).timeout
 	get_viewport().get_texture().get_image().save_png(shot)
 	if record != "":
@@ -1434,6 +1710,49 @@ func _run_smoke() -> void:
 		GameState.setting_id if GameState.setting_id != "" else "classic", GameState.dungeon.rooms.size(), GameState.dungeon.doors.size(), GameState.monsters.size(),
 		GameState.mode, GameState.game_over, GameState.log_seq, ", ".join(hp), ProjectSettings.globalize_path(shot)])
 	get_tree().quit()
+
+
+## A real left click (motion, press, release) at the centre of map square p.
+func _smoke_click(p: Vector2i) -> void:
+	# a real event comes in window pixels: undo the window's stretch (content scale)
+	var at: Vector2 = get_tree().root.get_final_transform() * map_view.tile_to_screen(p)
+	var move := InputEventMouseMotion.new()
+	move.position = at
+	move.global_position = at
+	Input.parse_input_event(move)
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.position = at
+		ev.global_position = at
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
+
+
+## --mouse smoke: what to click now: a foe next to the acting hero on its turn (an
+## attack), else, exploring, the nearest closed door on the map part of the screen
+## (a walk). NO_TILE: let the keys play this step.
+func _smoke_mouse_target(on_screen: bool = true) -> Vector2i:
+	var id := _acting_id()
+	if not GameState.players.has(id) or int(GameState.players[id]["hp"]) <= 0:
+		return MouseController.NO_TILE
+	var hero: Dictionary = GameState.players[id]
+	if GameState.mode == "combat":
+		if GameState.current_actor() != id or not hero["has_action"]:
+			return MouseController.NO_TILE
+		for d in DungeonGenerator.DIRS:
+			if mouse.visible_monster_at(hero["pos"] + d) != "":
+				return hero["pos"] + d
+		return MouseController.NO_TILE
+	var view := get_viewport().get_visible_rect()
+	view.size.x -= hud.side_width
+	var best := MouseController.NO_TILE
+	for door in GameState.dungeon.doors:
+		if GameState.dungeon.revealed.has(door) and (not on_screen or view.grow(-24).has_point(map_view.tile_to_screen(door))):
+			var path := mouse.find_path(hero["pos"], door, id)
+			if not path.is_empty() and (best == MouseController.NO_TILE or path.size() < mouse.find_path(hero["pos"], best, id).size()):
+				best = door
+	return best
 
 
 func _smoke_press(key: Key) -> void:

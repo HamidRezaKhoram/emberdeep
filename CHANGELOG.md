@@ -26,6 +26,30 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   saves, so their kit and feat apply in play, after loading and after a new delve; heroes with
   the suggested build are stored exactly as before (save format unchanged, old replays still
   reproduce).
+- Mouse play. Hover a square and dots show the path there, warm as far as you can walk now and
+  dim red beyond (in a fight, your moves left); click and the hero walks it, one move per step on
+  the game's clock, stopping when a door opens, a creature wakes, a fight starts, the turn passes,
+  the hero is hurt or a step doesn't land. The preview only knows explored squares and creatures
+  you can see, so it never reveals the dark. Click a foe next to you to attack, one in reach of
+  your bow or cantrip to aim (click again to let fly), a dying friend next to you to steady them,
+  your own hero for the sheet; right-click or Esc stops a walk; the wheel zooms (0.75x-2x).
+  A tooltip names what's under the pointer in the world's words (creatures' state in words, not
+  numbers) and what a click does, and warns when a step gives a foe a free swing. The HUD, banner,
+  hint box, sheet and menus catch the mouse, so clicks on panels never move a hero. Online a click
+  only ever acts for your own hero. Settings > Controls > "Click to move" (on by default).
+- The character sheet and inventory (I, pad L3, or click your hero): class, species, background,
+  abilities and modifiers, AC, HP, Hit Point Dice, speed, initiative, each attack's odds and
+  damage, features (Sneak Attack, Second Wind uses, Luck, feats), every skill with its bonus and
+  trained/expert marks, and what the hero carries in the world's words, with Use on potions
+  (or Give to a dying ally next to you). Keyboard and controller navigable; ‹ Hero › shows the
+  party. Fits 1280x720 at every UI scale.
+- First-run hints for the mouse and the sheet; the key help names I.
+- `scripts/smoke.sh <shot> <steps> --mouse`: the smoke bot walks to doors and strikes foes by
+  clicking, through real mouse events; `--bot-mouse` for net bots, and in `scripts/net-test.sh`
+  Ann now plays by mouse (her walks cross the network a step at a time). `--ui-shots` adds
+  `mouse-path`, `sheet`, `sheet-bottom`, `mouse-foe`, `mouse-combat-path`.
+- Bench budgets for the path preview: a newly hovered square (`path_preview_ms`), the flood after
+  a state change (`path_preview_flood_ms`), a mouse move within a square (`path_preview_cached_ms`).
 
 ## [0.5.0] - 2026-12-25 - Combat choices, a GM that remembers, ready to hand out
 

@@ -135,6 +135,31 @@ func _ready() -> void:
 	for k in 200:
 		mv.light.update(d, lights, window, GameData.balance.sight_tiles, 0.016)
 	report("light_quiet_frame_ms", _ms(t) / 200.0, "nothing changed: torch flicker only")
+	# the mouse: a path preview and its tooltip for a new hovered square (MouseController),
+	# every explored square on a widest-zoom screen around a hero, and the slowest of them
+	var hero_b: Dictionary = GameState.players[GameState.player_order[0]]
+	hero_b["pos"] = spot
+	var mc := MouseController.new(func(_i): pass, mv.shows_creature)
+	var goals: Array = []
+	for x in range(spot.x - 26, spot.x + 27):
+		for y in range(spot.y - 15, spot.y + 16):
+			if d.revealed.has(Vector2i(x, y)):
+				goals.append(Vector2i(x, y))
+	mc.plan(str(hero_b["id"]), goals[0])   # the flood, made once per state change (below)
+	t = Time.get_ticks_usec()
+	for g in goals:
+		mc.plan(str(hero_b["id"]), g)
+		mc.describe(str(hero_b["id"]), g)
+	report("path_preview_ms", _ms(t) / maxi(goals.size(), 1), "per newly hovered square, %d explored squares on a widest-zoom screen" % goals.size())
+	t = Time.get_ticks_usec()
+	for k in 20:
+		mc.invalidate()
+		mc.plan(str(hero_b["id"]), goals[-1])
+	report("path_preview_flood_ms", _ms(t) / 20.0, "the first square after a state change: the flood (%d squares, cap %d)" % [mc._dist.size(), MouseController.PATH_BUDGET])
+	t = Time.get_ticks_usec()
+	for k in 1000:
+		mc.plan(str(hero_b["id"]), goals[0])
+	report("path_preview_cached_ms", _ms(t) / 1000.0, "the same square again (a mouse move within it)")
 	GameState.game_event.disconnect(mv.presenter.push)
 	mv.free()
 

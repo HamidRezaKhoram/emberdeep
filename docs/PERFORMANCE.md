@@ -22,6 +22,9 @@ one goes over its budget in `game/tests/budgets.json`. CI runs it on every push.
 | repaint after a door opens (incl. generating it) | 2 ms | 0.08 ms |
 | light: a party of 4 changes tile (sight + shading the camera's window) | 6 ms | 0.67 ms (Linux CI box, 2026-12-25) |
 | light: a quiet frame (nothing changed; torch flicker only) | 0.05 ms | 0.004 ms |
+| mouse: a newly hovered square (path preview + tooltip) | 1 ms | 0.03 ms (Linux CI box, 2026-12-25) |
+| mouse: the first square after a state change (the flood, 2400 squares) | 15 ms | 5.2 ms (Linux CI box, 2026-12-25) |
+| mouse: a move within the same square (cached) | 0.01 ms | 0.001 ms |
 
 Budgets are set well above the measured values so a slower CI machine passes. A regression that
 changes how cost scales (an O(n) scan in a hot path) still blows through them. Tighten budgets
@@ -34,6 +37,11 @@ don't run a path search at all: it cut a 20-monster round from 17 ms to 2 ms.
 The light is the only per-frame work the map does when nothing moves, which is why it has a
 quiet-frame budget: sight is recomputed only when a hero's tile or the map changes, and the shading
 (one pixel per tile, `Lighting.paint`) only for the camera's window, never the whole map.
+
+The mouse's path preview floods from the hero once per state change (capped at
+`MouseController.PATH_BUDGET` squares, about a widest-zoom screen and more), only when the pointer
+is over the map and no walk is under way; every newly hovered square is then a walk back along the
+flood. A mouse move inside the same square costs nothing (the plan is cached).
 
 ## Watching it in play
 
