@@ -256,6 +256,59 @@ Reading it:
   with a hero next to it fights hand to hand), so an archer is a threat to the back line, not a
   sniper from the dark (sight still limits what it can see).
 
+#### Encounters and combat choices together (re-tuned after both landed)
+
+The XP-budget encounters and G7's combat choices were tuned apart. Together the heroes were too
+safe and fights too short: casters and the Rogue fell a lone creature before it reached anyone.
+Only `encounters` data moved (no SRD numbers): the shares 1/4 / 2/3 / 2/3 / 2/3 became
+1/2 / 3/4 / 1.33 / 1.33, and breathers 20% at half the budget became 30% at two thirds
+(`max_group` 6 and `max_per_character` 2 stay). Same bot, 12 rooms, survive 8:
+
+| seeds | party | survive 8 rooms | wipes by room 12 | fights/game | rounds median, p90 | fights in 2-6 rounds (1 round, 7+) | foes/fight median | potions/game | deaths/game |
+|---|---|---|---|---|---|---|---|---|---|
+| 1-25 before | 2 | 94% | 20 | 2.6 | 2, 5 | 61% (35%, 4%) | 1 | 1.33 | 0.01 |
+| | 3 | 95% | 15 | 2.9 | 2, 5 | 65% (29%, 5%) | 1 | 1.96 | 0.12 |
+| | 4 | 99% | 6 | 3.4 | 2, 5 | 64% (31%, 6%) | 2 | 2.70 | 0.12 |
+| 1-25 after | **2** | **85%** | 29 | 2.5 | 2, 5 | **67%** (29%, 4%) | 1 | 1.46 | 0.04 |
+| | **3** | **91%** | 26 | 3.0 | 3, 6 | **70%** (23%, 7%) | 2 | 2.26 | 0.16 |
+| | **4** | **92%** | 24 | 3.9 | 3, 7 | **64%** (24%, 12%) | 2 | 3.97 | 0.44 |
+| 101-125 before | 2 | 92% | 23 | 3.1 | 2, 4 | 69% (28%, 3%) | 1 | 1.29 | 0.02 |
+| (holdout) | 3 | 94% | 13 | 3.5 | 2, 6 | 65% (29%, 6%) | 1 | 2.02 | 0.13 |
+| | 4 | 97% | 5 | 3.7 | 2, 5 | 69% (26%, 5%) | 2 | 2.90 | 0.15 |
+| 101-125 after | 2 | 82% | 35 | 3.2 | 2, 5 | 69% (27%, 4%) | 1 | 1.44 | 0.03 |
+| (holdout) | 3 | 96% | 14 | 3.6 | 3, 5 | 70% (25%, 5%) | 2 | 2.55 | 0.12 |
+| | 4 | 95% | 15 | 4.3 | 3, 7 | 61% (27%, 12%) | 2 | 3.98 | 0.41 |
+
+All sizes, seeds 1-25: survive 96% → 89%, median fight 2 → 3 rounds, 2-6 rounds 63% → 67%,
+early wipes (depth 1-2) 4 → 9 in 300 games. Holdout: 94% → 91%, median 2 → 2 (3 for 3 and 4
+heroes), 68% → 67%, early wipes 3 → 8. On seeds 1-75 (900 games, the set the values were
+picked on) 86 / 93 / 93%, median 3 rounds overall (2 / 3 / 3 by size), 67 / 68 / 64% in 2-6
+rounds, early wipes 20 (6.7 in 300).
+
+How it was found (about 60 tries, 25 or 75 seeds each): a share only moves a group where the
+party's budget crosses a creature's XP, so most values change nothing (0.75-0.83 from depth 2
+buy the same groups; 0.9-1.3 from depth 5 the same for 2 heroes). 1.33 from depth 5 is the most
+that still buys a pair one CR 1/2 creature (199.5 of 200 XP) while three heroes get three and
+four get four; 0.9 from depth 2 instead of 0.75 doubled early wipes for 3 heroes. Lower shares
+(2/3 from depth 2) gave pairs 92% but left fours at 97-99%; `max_group` 5 lifted fours' 2-6
+round share to 66-67% but their survival to 95-98%; a higher CR cap gave bigger parties lone
+strong creatures and shorter fights (median 2); `max_per_character` 1 made every size easier.
+
+What the data can't do:
+
+- **A pair's median fight stays at 2 rounds.** Two heroes' budget buys one or two creatures
+  before depth 5, and one creature in sight of a caster and a Rogue is usually down before it
+  acts (a lone creature ends in round 1 about half the time, for every party size). More
+  creatures for pairs cost them 5-15 points of survival. The overall median is 3.
+- **Four heroes trade length for danger.** Threatening four level-1 heroes takes packs of 5-6
+  (Bandits with crossbows, rats, Giant Bats), and packs run long: 12% of their fights go 7+
+  rounds, so 2-6 rounds is 61-64% (the target is 65%). Capping groups at 5 fixes the length
+  and makes fours safe again (95-98%). Mixed groups (a leader and a few weak ones, the SRD's
+  mixed monster groups) or creatures that flee when their pack breaks are the levers, in code.
+- **Survival moves 3-5 points between seed sets** (82-86% for pairs, 91-96% for threes): 100
+  games per size is a ±3 point measurement, so the 85-92% target is met on the tuning seeds and
+  near it on the holdout.
+
 ---
 
 ## 2. GM principles, and how each maps to Emberdeep

@@ -49,10 +49,11 @@ stronger creatures arrive.
    depth band (`difficulty_by_depth`): Low, Moderate from depth 5, High from depth 9.
 2. **XP budget:** each hero's *XP Budget per Character* for their level at that difficulty
    (`xp_budget_per_character`, the SRD table for levels 1-20: level 1 is 50 / 75 / 100), summed
-   over the party, times the band's `share`: 1/4 in the first two depths, 2/3 after. The party is
+   over the party, times the band's `share`: 1/2 in the first two depths, 3/4 to depth 4, 1.33 from
+   depth 5. The party is
    every hero in the game who isn't dead (a dying hero counts) when the door opens; a hero who joins
-   later changes no room already open. One monster room in five (`breather_chance`) is a breather
-   and spends half (`breather_share`).
+   later changes no room already open. Three monster rooms in ten (`breather_chance`) are breathers
+   and spend two thirds (`breather_share`).
 3. **Spend it:** one kind of creature, picked evenly among those with CR at most `max_cr_base +
    max_cr_per_depth × depth` (1/8 at the start, 1/4 from depth 2, 1/2 from depth 4, 1 from depth 10,
    2 from depth 20) whose XP (`xp_by_cr`, the SRD's *Experience Points by Challenge Rating*: CR 1/8 =
@@ -73,18 +74,20 @@ and 6 as well); each cell is budget XP / mean group XP / mean creatures (largest
 
 | Depth | Difficulty | Max CR | Kinds (2 / 4 heroes) | 2 heroes | 3 heroes | 4 heroes |
 |---|---|---|---|---|---|---|
-| 0 | Low × 1/4 | 1/8 | 5 / 5 | 25 / 25 / 1.0 (1) | 37.5 / 25 / 1.0 (1) | 50 / 45 / 1.8 (2) |
-| 2 | Low × 2/3 | 5/16 | 12 / 12 | 67 / 45 / 1.3 (2) | 100.5 / 90 / 2.6 (4) | 134 / 99 / 2.9 (5) |
-| 4 | Low × 2/3 | 1/2 | 12 / 16 | 67 / 45 / 1.3 (2) | 100.5 / 90 / 2.2 (4) | 134 / 97 / 2.4 (5) |
-| 6 | Moderate × 2/3 | 11/16 | 16 / 16 | 100.5 / 90 / 2.2 (4) | 150.75 / 120 / 3.1 (6) | 201 / 167 / 3.7 (6) |
-| 8 | Moderate × 2/3 | 7/8 | 16 / 16 | 100.5 / 90 / 2.2 (4) | 150.75 / 121 / 3.1 (6) | 201 / 167 / 3.8 (6) |
-| 14 | High × 2/3 | 1 7/16 | 16 / 20 | 134 / 90 / 2.2 (4) | 201 / 170 / 3.3 (6) | 268 / 186 / 3.6 (6) |
+| 0 | Low × 1/2 | 1/8 | 5 / 5 | 50 / 42 / 1.7 (2) | 75 / 67 / 2.7 (3) | 100 / 85 / 3.4 (4) |
+| 2 | Low × 3/4 | 5/16 | 12 / 12 | 75 / 57 / 1.7 (3) | 112.5 / 88 / 2.5 (4) | 150 / 135 / 3.8 (6) |
+| 4 | Low × 3/4 | 1/2 | 12 / 16 | 75 / 57 / 1.7 (3) | 112.5 / 88 / 2.2 (4) | 150 / 125 / 3.1 (6) |
+| 6 | Moderate × 1.33 | 11/16 | 16 / 16 | 199.5 / 114 / 2.6 (4) | 299.25 / 197 / 4.4 (6) | 399 / 237 / 5.0 (6) |
+| 8 | Moderate × 1.33 | 7/8 | 16 / 16 | 199.5 / 115 / 2.7 (4) | 299.25 / 198 / 4.4 (6) | 399 / 238 / 5.0 (6) |
+| 14 | High × 1.33 | 1 7/16 | 20 / 20 | 266 / 159 / 3.0 (4) | 399 / 232 / 4.3 (6) | 532 / 298 / 4.9 (6) |
 
-A party of two meets a lone creature or a pair until depth 5 and no CR 1/2 creature (100 XP) until
-then; a party of four meets twice the XP, and the Hobgoblin Warrior, Shadow and Gray Ooze from
-depth 4. About a fifth of groups are breathers in every row. Creatures cost 25 XP and up, so the
-budget only changes a group at multiples of 25: a small change to a `share` can do nothing, or move
-a party size across a threshold (0.6 or 0.75 instead of 2/3 moved survival by 3-15 points).
+A party of two meets a pair of weak creatures, or a lone stronger one, until depth 5, and never two
+CR 1/2 creatures (the 1.33 share stops at 199.5 of the 200 XP they cost); a party of four meets
+twice the XP, groups of up to six, and the Hobgoblin Warrior, Shadow and Gray Ooze from depth 4.
+About three groups in ten are breathers in every row. Creatures cost 25 XP and up, so the budget
+only changes a group at multiples of 25: a small change to a `share` can do nothing (0.75 to 0.83
+buy the same groups), or move a party size across a threshold (0.9 instead of 0.75 from depth 2
+cost 3-hero parties 3 points of survival and doubled early wipes).
 
 These numbers were tuned with `scripts/playtest.sh` (bots, parties of 2-4); every change and why
 is in the `_note`s of `balance.json`, and the before/after tables are in

@@ -1814,7 +1814,7 @@ func _test_save_files_and_versions() -> void:
 
 
 func _test_replay_files() -> void:
-	_bot_game(90001, 200)
+	_bot_game(90002, 200)   # a seed whose game lasts all 200 steps (90001's naive pair now falls early)
 	var final := GameState.state_hash()
 	var path := "user://test.replay"
 	check(Replay.save(path) == path, "replay written")

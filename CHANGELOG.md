@@ -79,17 +79,21 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - Encounters scale with the party (roadmap G3): a new room's creatures are bought with the SRD 5.2.1
   encounter budget (Gameplay Toolbox, Combat Encounter Difficulty): each hero's XP Budget per
   Character at the room's difficulty (Low, Moderate from depth 5, High from depth 9), summed over the
-  heroes in the game when the door opens, of which a room spends 1/4 in the first two depths and 2/3
-  after; creatures cost the XP for their CR, as many of one kind as the budget buys, at most 2 per
-  hero and 6 in all. One monster room in five is a breather at half the budget. `balance.json`:
+  heroes in the game when the door opens, of which a room spends a share by depth (below);
+  creatures cost the XP for their CR, as many of one kind as the budget buys, at most 2 per
+  hero and 6 in all. Some monster rooms are breathers with a smaller budget. `balance.json`:
   `cr_budget_base`/`cr_budget_per_depth` are now `max_cr_base`/`max_cr_per_depth` (the CR cap),
   `group_cr_factor` is gone, new `xp_by_cr`, `xp_budget_per_character`, `difficulty_by_depth`,
   `breather_chance`, `breather_share`, `max_per_character`; `max_group` 6 (was 4). What a seed spawns
   changes, so 0.4.0 saves load with a data warning and their replays report the mismatch.
 - `scripts/playtest.sh` reports foes and foe XP per fight.
-- Balance (`scripts/playtest.sh`, 25 seeds): survive 8 rooms 89 / 100 / 100 % for parties of
-  2 / 3 / 4 (was 80 / 97 / 99 %); Cleric + Wizard pairs 18/25 (was 13/25); fights are shorter
-  (median 2 rounds, a third over in one). See docs/DESIGN_NOTES.md (Combat choices, G7).
+- Balance, re-tuned with combat choices and party-sized encounters together (`balance.json`
+  `encounters`: shares 1/2, 3/4, 1.33, 1.33 by depth band, was 1/4, 2/3, 2/3, 2/3; breathers 30% at
+  two thirds of the budget, was 20% at half). Bot playtest, seeds 1-25: 85 / 91 / 92% of 2 / 3 /
+  4-hero parties survive 8 rooms (0.4.0: 80 / 97 / 99%; both merged before the re-tune: 94 / 95 / 99%), median
+  fight 3 rounds (was 2), 67% of fights 2-6 rounds, one-round fights 25% (was 31%), early wipes 9
+  in 300 games; holdout seeds 101-125: 82 / 96 / 95%. See docs/DESIGN_NOTES.md (Encounters and
+  combat choices together).
 
 ### Fixed
 - Long sessions no longer grow memory without end: the narration log keeps its last 600

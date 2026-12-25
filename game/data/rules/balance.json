@@ -37,16 +37,16 @@
       "11": [1900, 2900, 4100], "12": [2200, 3700, 4700], "13": [2600, 4200, 5400], "14": [2900, 4900, 6200], "15": [3300, 5400, 7800],
       "16": [3800, 6100, 9800], "17": [4500, 7200, 11700], "18": [5000, 8700, 14200], "19": [5500, 10700, 17200], "20": [6400, 13200, 22000]
     },
-    "_difficulty_by_depth_note": "Step 1 (choose a difficulty) by depth (doors from the entrance), and the share of that budget a room spends. Heroes don't gain levels yet, so depth stands in for the party growing stronger: Low, Moderate from depth 5, High from depth 9. The share stands in for what level-1 heroes in this engine lack (most class features and spells until G7, no long rest in a delve): two thirds of the SRD budget, a quarter in the first two depths (one creature for 2-3 heroes, two for 4: the first rooms teach). Creatures cost 25 XP and up, so a budget only changes a group at multiples of 25 for the party: 0.6 and 0.75 moved survival by 5-15 points. Tuned with scripts/playtest.sh, 50 seeds, parties of 2-4 (docs/DESIGN_NOTES.md, Balance playtests).",
+    "_difficulty_by_depth_note": "Step 1 (choose a difficulty) by depth (doors from the entrance), and the share of that budget a room spends. Heroes don't gain levels yet, so depth stands in for the party growing stronger: Low, Moderate from depth 5, High from depth 9. The shares were re-tuned once the heroes had their combat choices (G7: shots, cantrips, Second Wind, potions as a bonus action), which made fights short (a third over in round 1): half the Low budget in the first two depths (two weak creatures for 2 heroes, four for 4), three quarters from depth 2, and 1.33 x Moderate from depth 5. Creatures cost 25 XP and up, so a share only changes a group where the party's budget crosses a creature's XP: 1.33 is the most that still buys a pair of 2 heroes one CR 1/2 creature (199 of 200 XP) while 3 heroes get three and 4 heroes four; 0.75 to 0.83 all buy the same groups. Tuned with scripts/playtest.sh on seeds 1-75 (900 games), checked on 101-125 (docs/DESIGN_NOTES.md, Balance playtests).",
     "difficulty_by_depth": [
-      {"from_depth": 0, "difficulty": "low", "share": 0.25},
-      {"from_depth": 2, "difficulty": "low", "share": 0.67},
-      {"from_depth": 5, "difficulty": "moderate", "share": 0.67},
-      {"from_depth": 9, "difficulty": "high", "share": 0.67}
+      {"from_depth": 0, "difficulty": "low", "share": 0.5},
+      {"from_depth": 2, "difficulty": "low", "share": 0.75},
+      {"from_depth": 5, "difficulty": "moderate", "share": 1.33},
+      {"from_depth": 9, "difficulty": "high", "share": 1.33}
     ],
-    "_breather_note": "A breather: this share of monster rooms spends only breather_share of the budget (fewer creatures, or weaker ones), so tension rises and falls instead of only rising (DESIGN_NOTES.md, Pacing).",
-    "breather_chance": 0.2,
-    "breather_share": 0.5,
+    "_breather_note": "A breather: this share of monster rooms spends only breather_share of the budget (fewer creatures, or weaker ones), so tension rises and falls instead of only rising (DESIGN_NOTES.md, Pacing). 0.3 at two thirds (was 0.2 at half): with the larger shares above, more and gentler lulls keep 2-hero parties alive without single-creature rooms that end in one round.",
+    "breather_chance": 0.3,
+    "breather_share": 0.67,
     "_max_cr_note": "The strongest creature a room at depth d may hold: CR at most max_cr_base + max_cr_per_depth x d (1/8 at the start, 1/4 from depth 2, 1/2 from depth 4, 1 from depth 10, 2 from depth 20). The SRD's Troubleshooting warns that a creature of CR above the party's level can fell a character in one action; early on this is stricter: a Hobgoblin Warrior's 2d10+1 at depth 2 felled a level-1 hero in one hit and caused a third of early wipes (0.3.0 playtests).",
     "max_cr_base": 0.125,
     "max_cr_per_depth": 0.09375,
