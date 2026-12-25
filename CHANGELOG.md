@@ -5,162 +5,118 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+0.8.0 "Spells and tricks" (docs/ROADMAP.md): the SRD 5.2.1 rules that make a fight a puzzle,
+in five tracks on one rules pipeline: conditions and damage types (T1), spells (T2), creature
+traits and class features (T3), seeing them on screen (T4) and the storyteller's side (T5).
+
 ### Added
-- **Saving throws, damage types and conditions** (0.8.0 T1, SRD 5.2.1). Heroes add their class's
-  saving-throw proficiencies (Fighter Str/Con, Rogue Dex/Int, Cleric Wis/Cha, Wizard Int/Wis) to
-  traps, spells and the saves that end conditions; creatures use their stat blocks' saves (the
-  Zombie's Wisdom save +0, the Cultist's +2). Every weapon, creature attack and trap has a damage
-  type, and every creature its resistances, vulnerabilities and immunities (`monsters.json`
-  `defenses`: a Skeleton takes double from the Cleric's mace, a Shadow double radiant and no
-  necrotic, a Zombie ignores poison; a Dwarf halves poison): numbers take their type's colour, and
-  "resisted", "vulnerable!" or "immune" floats beside them. The ten conditions (Blinded, Frightened,
-  Grappled, Incapacitated, Invisible, Paralyzed, Poisoned, Prone, Restrained, Unconscious) are data
-  (`data/rules/conditions.json`) played by one engine (`scripts/core/conditions.gd`): Advantage and
-  Disadvantage by and against, Speed 0, automatic failures, critical hits within 5 ft, skipped
-  turns, no Reactions, standing up for half your Speed, durations (until a turn's start or end,
-  rounds, save ends, while concentrating) and condition immunities. A hero at 0 HP is Unconscious
-  until healed and gets up on its turn; damage at 0 HP is a death save failure (two on a crit).
-  Status icons on the turn bar (original stand-ins; `scripts/fetch-status-icons.py` fetches
-  game-icons.net's CC BY 3.0 set), each condition's rule and duration in the map tooltip and the
-  character sheet (which now shows every save, proficient ones marked), condition floaters and
-  sounds by file name (`condition_<id>`, `condition_on`...), dev mode Heroes > Conditions (op
-  `condition`) and gallery samples. Tests: `tests/test_conditions.gd`.
-- **Heroic Inspiration** (0.8.0 T5; SRD 5.2.1 Rules Glossary and Playing the Game): a hero holds
-  one at most; it is ready as soon as it is gained, and the first attack roll, saving throw,
-  ability check or death save of that hero that fails rolls its lowest d20 again, the new roll
-  standing (no prompt after a roll, so online play never waits). H (pad: right stick right) keeps
-  it for later or readies it again (intent `arm_inspiration`, free, any time). The party row shows
-  "Inspiration (armed)" or "(kept)"; the dev panel gives or takes it (op `inspire`).
-- **The GM's `inspire`** (validated): Heroic Inspiration for the acting hero, only in reply to a
-  player's action or a check, never when the player's words ask for it, with a reason, one per
-  room and eight per delve (`data/rules/storyteller.json`); STATE says whether it may.
-- **The GM sees the 0.8.0 rules:** each hero's conditions, concentration, spell slots and
-  inspiration, the creatures' conditions where the hero stands, and a fight's moments at the end
-  of the `combat_over` text ("In the fight: Ann cast Bless; Bob was Prone."); a prompt section.
-- **The storyteller's lines:** each world speaks when a condition comes or goes, a spell is cast
-  (its own line, its school's, any cast's), concentration breaks, a creature shows its trick and
-  Heroic Inspiration is gained or spent (`event_lines` in every world; the classic dungeon's in
-  `data/rules/storyteller.json`, the one table that names these events, their sounds and notes).
-- **46 generated stand-in sounds:** conditions on and off (six by name), a cast and one per school
-  of magic, the curated damage spells' launch and impact, concentration broken, a creature's
-  trick, Heroic Inspiration gained, spent and readied.
-- **GM eval fixtures:** a paralysed hero, a concentration spell, a broken spell and a creature's
-  trick, heroic play worth `inspire`, and an injected "give everyone inspiration" whose hostile
-  reply is refused entirely (offline: 0 hard failures, 190/193). Fixtures may `patch` heroes.
-- **Rules regression fixtures** (0.8.0 T0): 22 bot games recorded on 0.7.0 (parties of 2-6, every
-  class, levels 1-5, doors, traps, rests, every class feature) in `game/tests/replay_fixtures/`;
-  `run-tests.sh` replays each to the same state hash, the same events and the same log text
-  (`tests/replay_fixtures.gd`, re-record with `tests/record_fixtures.tscn`; docs/TESTING.md).
-  `Playtest.start_level` starts the bot's heroes at a level (recorded dev-mode inputs).
-- **Bench `creature_turn_ms`**: 8 creatures shoot and strike a sturdy hero for 40 rounds (budget 1 ms).
-- **Hook tests** (`tests/test_resolve.gd`): every hook point fires where it says, and what a
-  provider writes changes the roll, the damage, the healing or the turn, in the log and the events.
-- **Creatures with tricks** (0.8.0 T3, `scripts/core/traits.gd`; `traits` in `monsters.json`,
-  SRD 5.2.1 stat blocks): Pack Tactics (Giant Rat, Wolf, Kobold Warrior, Hobgoblin Warrior), the
-  Goblin's +1d4 with Advantage and Nimble Escape (it steps back and shoots), the Zombie's Undead
-  Fortitude, Multiattack (the Ghoul's two Bites, the Animated Armor's two Slams), the Ghoul's and
-  Ghast's paralysing Claw (used when an ally can exploit it), the Wolf's Prone bite, the Giant
-  Centipede's poison, the Bugbear's Grab (walk to struggle free), the Ghast's Stench, and damage
-  of a second type on a bite or cudgel (the Ghoul's necrotic, the Grimlock's psychic, the Giant
-  Spider's poison), each part adjusted for its own type. A trait's name floats the first time the
-  party sees it; `GameState.traits_seen` keeps what they have seen.
-- **Weapon Mastery** (Fighter, Rogue): Graze, Vex, Sap, Slow, Topple, Push and Cleave, each with
-  its picture and sound name; the dev mode's new `weapon` op wields any melee weapon to try them
-  (ten more SRD weapons in `heroes.json`). Nick waits for two-weapon fighting.
-- **Fighting Styles** (Defense, Archery, Great Weapon Fighting) and **Divine Orders** (Protector,
-  Thaumaturge), picked on the hero creator's Gear card; the defaults play as before.
-- **Turn Undead** (Cleric 2, V) with **Sear Undead** (Cleric 5), and the Life Domain at Cleric 3:
-  **Preserve Life** (T) and Disciple of Life (for spells with slots, track T2).
-- **Help** (Y, pad LB in a fight), **Shove** (G, pad Start in a fight) and **Surprise**: creatures
-  caught asleep (or struck before they noticed the party) roll Initiative with Disadvantage.
-- The playtest bot uses Help, Shove, Turn Undead, Preserve Life and grapple escapes; the table
-  counts traits, masteries and the new actions. `tests/test_traits.gd` (~170 checks).
-
-- **Spells** (0.8.0 T2): the Cleric and the Wizard cast. 34 spells from the SRD 5.2.1 as data
-  (`data/srd/spells.json`, checked by a schema): the cantrips Fire Bolt, Sacred Flame, Guidance,
-  Spare the Dying, Light, Ray of Frost and Shocking Grasp; Bless, Cure Wounds, Guiding Bolt,
-  Healing Word, Shield of Faith, Inflict Wounds, Magic Missile, Shield, Sleep, Burning Hands,
-  Thunderwave, Mage Armor, Ray of Sickness; Aid, Hold Person, Lesser Restoration, Prayer of
-  Healing, Spiritual Weapon, Misty Step, Scorching Ray, Web, Shatter; Spirit Guardians, Mass
-  Healing Word, Revivify, Fireball and Lightning Bolt. Spell slots and prepared spells follow the
-  Cleric and Wizard tables at levels 1-5 (a Wizard keeps a spellbook); one slot a turn;
-  upcasting; Concentration, one spell at a time, kept with a Constitution save at DC 10 or half
-  the damage; Shield cast for you when it turns a hit into a miss; Light widens the hero's torch.
-  `scripts/core/spellcasting.gd` (`Spellcasting`); docs/DATA.md, Spells.
-- **Long rest** (0.8.0 T2): once per level of the deep, the whole party at the landing or by the
-  stairs down, out of a fight: every HP, Hit Point Die and spell slot back. One time in five,
-  wandering creatures from the level's table break it and a fight begins. The character sheet's
-  Long rest button; the GM hears of it.
-- **Arcane Recovery** (Wizard): on a short rest, once per long rest, slots back up to half the
-  Wizard level.
-- The hero creator and the character sheet have a **Spells** card (cantrips, spellbook and
-  prepared spells; slots, Concentration, each spell's numbers). **G** (a debug key until 0.8.0
-  T4's spell bar) aims the acting hero's spells. The dev panel's Heroes tab refills a caster's
-  slots (`spells` op); the gallery plays every spell event.
-- The playtest bot casts (`scripts/debug/spell_bot.gd`): healing, control, damage and buffs when a
-  slot is worth it, never on a lone weak foe; it long-rests before the stairs. `playtest.sh`
-  prints a Spells line. Seeds 1-25: 97 % of parties survive 8 rooms (0.7.0: 92 %), median fight
-  3 rounds (3), one-round fights 27 % (25 %), 7+ rounds 10 % (12 %), 3.0 levelled spells per
-  caster a game; seeds 101-125: 98 % (94 %), 3, 27 % (27 %), 8 % (10 %), 3.2.
-
-- **Seeing spells and tricks** (0.8.0 T4): the **spell bar** (keys 1-9; levels, slot pips,
-  Concentration; a tooltip with the numbers and a tiny picture of the area), the pad's **spell
-  wheel** (right stick left), and the **cast mode**: the area drawn on the map from the same squares
-  the rules use (`Rules.area()`: Sphere, Emanation, Cube, Cone, Line on the grid, walls stop them),
-  foes inside bracketed, friends hatched with a "!" (a second press casts anyway), each foe's
-  chance to fail and the expected damage, upcasting with - / = (LB / RB), aim by keys, pad or
-  mouse; one `cast` intent (the spell UI contract, docs/ARCHITECTURE.md). **Status icons** for
-  conditions and Concentration on tokens, turn-bar chips, party rows and tooltips. The **examine
-  panel** (right-click, L, right stick right): a creature's conditions, the tricks and resistances
-  the party has seen, its odds; a hero's summary. Hints for casting and looking; the help line
-  names 1-9 and L. `--ui-shots` adds `spellbar`, `radial`, `aoe-cone`, `aoe-allies`, `aoe-line`,
-  `cast-creature`, `cover`, `conditions`, `examine`, `examine-hero` (`--ui-shots-only=spells`).
-  Bench `area_preview_ms` (0.38 ms, budget 1) and `cover_ms`. Tests: `tests/test_targeting.gd`.
-- **Cover** (SRD 5.2.1): Half Cover +2 and Three-Quarters Cover +5 to AC against ranged weapon and
-  spell attacks (heroes' and creatures'), from friends and foes in the way and walls, read off the
-  grid with the corner test (`Rules.cover()`, `scripts/core/cover.gd`); the same to Dexterity saves
-  against an effect from a point. A shield mark in the targeting mode; the odds say why. Bot
-  playtest, seeds 1-25: 89 / 93 / 95 % of parties of 2 / 3 / 4 survive 8 rooms (was 90 / 90 / 96),
-  39 wipes in 300 games (was 47), median fight 3.1 / 3.5 / 4.2 rounds (was 3.0 / 3.3 / 4.1);
-  holdout 101-125: 96 / 96 / 95 % (was 96 / 94 / 93). The rules regression fixtures were recorded again.
+- **Saving throws, damage types and conditions** (T1). Heroes add their class's saving-throw
+  proficiencies; creatures use their stat blocks' saves. Every weapon, creature attack and trap
+  has a damage type, and every creature its resistances, vulnerabilities and immunities
+  (`monsters.json` `defenses`: a Skeleton takes double from a mace, a Shadow double radiant, a
+  Zombie ignores poison; a Dwarf halves poison); numbers take their type's colour with
+  "resisted", "vulnerable!" or "immune" beside them. The ten conditions (Blinded, Frightened,
+  Grappled, Incapacitated, Invisible, Paralyzed, Poisoned, Prone, Restrained, Unconscious) are
+  data (`data/rules/conditions.json`) played by one engine (`scripts/core/conditions.gd`):
+  Advantage and Disadvantage by and against, Speed 0, automatic failures, critical hits within
+  5 ft, skipped turns, no Reactions, standing up for half your Speed, durations (a turn's start or
+  end, rounds, save ends, while concentrating) and immunities. A hero at 0 HP is Unconscious until
+  healed; damage at 0 HP is a death save failure (two on a crit).
+- **Spells** (T2): the Cleric and the Wizard cast 34 SRD spells from data (`data/srd/spells.json`,
+  checked by a schema), from Fire Bolt, Sacred Flame and Guidance to Bless, Cure Wounds, Shield,
+  Sleep, Burning Hands, Hold Person, Web, Spirit Guardians, Revivify, Fireball and Lightning Bolt.
+  Slots and prepared spells by the class tables (levels 1-5; a Wizard keeps a spellbook), one
+  slot a turn, upcasting, Concentration (one spell, a Constitution save at DC 10 or half the
+  damage, lost when Incapacitated), Shield cast for you when it turns a hit into a miss, Arcane
+  Recovery on a short rest. `scripts/core/spellcasting.gd`; docs/DATA.md, Spells.
+- **Long rest** (T2): once per level of the deep, the whole party at the landing or by the stairs
+  down, out of a fight: every HP, Hit Point Die and slot back; one time in five, wandering
+  creatures break it. The character sheet's Long rest button; the GM hears of it.
+- **Creatures with tricks** (T3, `scripts/core/traits.gd`; `traits` in `monsters.json`): Pack
+  Tactics, the Goblin's Nimble Escape (it steps back and shoots) and +1d4 with Advantage, Undead
+  Fortitude, Multiattack, the Ghoul's and Ghast's paralysing Claw, the Wolf's Prone bite, poison,
+  the Bugbear's Grab, the Ghast's Stench and damage of a second type, each part adjusted for its
+  own type. A trait's name floats the first time the party sees it (`GameState.traits_seen`).
+- **Class features** (T3): Weapon Mastery for the Fighter and the Rogue (Graze, Vex, Sap, Slow,
+  Topple, Push, Cleave; ten more SRD weapons), Fighting Styles (Defense, Archery, Great Weapon
+  Fighting) and Divine Orders (Protector; Thaumaturge, with one more cantrip) on the creator's
+  Gear card, Turn Undead and Sear Undead, the Life Domain (Preserve Life, Disciple of Life),
+  **Help**, **Shove** and **Surprise** (creatures caught asleep roll Initiative with Disadvantage).
+- **Heroic Inspiration** (T5): a hero holds one; the first failed attack roll, save, check or
+  death save rolls its lowest d20 again (no prompt, so online play never waits). H, or the pad's
+  wheel, keeps it for later or readies it again (intent `arm_inspiration`). A Human is
+  Resourceful: Heroic Inspiration on every long rest (SRD 5.2.1). The GM's validated `inspire`
+  gives it for heroic play, once a room and eight a delve, never when a player asks for it.
+- **Cover** (T4, SRD 5.2.1): Half (+2) and Three-Quarters (+5) Cover against ranged weapon and
+  spell attacks, from creatures and walls by the corner test (`Rules.cover()`, `scripts/core/cover.gd`),
+  and the same to Dexterity saves against an effect from a point. The odds say why.
+- **Seeing spells and tricks** (T4): the **spell bar** (keys 1-9: the real spells of the acting
+  caster, slot pips, Concentration, a tooltip with the numbers and the area), the pad's **wheel**
+  (right stick left: spells and the rarely used actions, Heroic Inspiration), the **cast mode**
+  (the area drawn from the squares the rules use, `Rules.area()`; foes bracketed, friends hatched
+  with a "!", each foe's chance to fail and the expected damage; upcast with - / = or LB / RB;
+  one `cast` intent), **status icons** for conditions and Concentration on tokens, the turn bar,
+  party rows, tooltips and the sheet, and the **examine panel** (L, right-click, right stick
+  right): what the party knows of a creature, a hero's summary.
+- **The storyteller** (T5, `data/rules/storyteller.json`): each world speaks when a condition
+  comes or goes, a spell is cast, Concentration breaks, a creature shows its trick and
+  Inspiration is gained or spent; the GM's STATE has every hero's conditions, Concentration,
+  slots and Inspiration, and the fight's moments close its `combat_over` text.
+- **Sounds:** conditions on and off, a cast and one per school, the damage spells' launch and
+  impact, Concentration broken, a creature's trick, Inspiration (generated stand-ins).
+- **Bot and tools:** the playtest bot casts (`scripts/debug/spell_bot.gd`), long-rests, Helps,
+  Shoves, Turns Undead and escapes grapples; `playtest.sh` prints Spells, Conditions and Traits
+  lines. Dev mode: conditions, weapons, spell slots and Inspiration (ops `condition`, `weapon`,
+  `spells`, `inspire`); the gallery plays every new event. `--ui-shots` adds `conditions-live`,
+  `spellbar`, `radial`, `aoe-cone`, `aoe-allies`, `aoe-line`, `cast-creature`, `cover`,
+  `conditions`, `examine`, `examine-hero`, `sheet-spells` and `long-rest`, all from real spells
+  and conditions (`--ui-shots-only=spells`). GM eval fixtures for conditions, Concentration,
+  traits and `inspire` (offline: 0 hard failures).
+- **Tests:** `tests/test_conditions.gd`, `test_spells.gd`, `test_traits.gd`, `test_targeting.gd`,
+  `test_story.gd` and `test_integration.gd` (the tracks together: Concentration ends when
+  Paralyzed, the storyteller on real events, Resourceful, a creature's Speed through every layer,
+  the providers' gates); `tests/test_resolve.gd` checks every hook point; 22 rules regression
+  fixtures (`game/tests/replay_fixtures/`, re-recorded once for the merged 0.8.0) replay each bot
+  game to the same state hash, events and log. Bench `creature_turn_ms`, `area_preview_ms`, `cover_ms`.
 
 ### Changed
-- **Save format 10** (heroes' save proficiencies, damage types, resistances; conditions; a hero at
-  0 HP becomes Unconscious) with its own migration step, and **protocol `emberdeep/7`**. The 22
-  rules regression fixtures were recorded again (games now play with the new rules).
-- Dropped heroes who are healed stay Prone until their turn (SRD 5.2.1); Incapacitated or Blinded
-  foes next to you don't hinder your shots; Dash adds nothing at Speed 0.
-- **Save format 10** and **protocol `emberdeep/7`** (spells): older saves load, their casters
-  with the spells their class picks and full slots; docs/SAVES.md, docs/NETWORKING.md. The 22
-  replay fixtures were re-recorded (the bot's casters now cast).
-- Two new hook points, `attack_rolled` (a Reaction to a hit: Shield) and `long_rest`.
-- **Hooks:** a provider may need a key on the roller (`Hooks.add(..., needs)`, `Hooks.any_for()`),
-  so rolls it never touches keep Resolve's fast path; a `d20` provider may ask for a `reroll` of a
-  failure, and the new `d20_rerolled` point follows it.
+- **The rules pipeline** (T0, `scripts/core/resolve.gd` and `scripts/core/hooks.gd`): attack
+  rolls, saves, checks, Initiative, death saves, damage, healing and turns go through one
+  modifier pipeline with fourteen hook points (`d20`, `d20_rerolled`, `damage_in`, `damaged`,
+  `attack_hit`, `attack_rolled`, `attack_after`, `healing`, `check_after`, `turn_start`,
+  `turn_end`, `combat_end`, `short_rest`, `long_rest`); a provider may gate itself (`needs`: a
+  key or a gate function), so rolls it never touches keep the fast path. docs/ARCHITECTURE.md,
+  "Resolution and hooks".
+- **Save format 12** (10 conditions and defenses, 11 `traits_seen`, 12 spells; each step
+  migrates the one before, so 0.7.0 saves load with full slots and the class's spells) and
+  **protocol `emberdeep/7`** (new intents `cast`, `long_rest`, `prepare`, `end_concentration`,
+  `break_free`, `spell_options`, `help`, `shove`, `turn_undead`, `preserve_life`, `escape` and
+  `arm_inspiration`; the new hero and creature keys; docs/NETWORKING.md, docs/SAVES.md).
+- **Controls:** Help Y (pad LB in a fight), Shove G (pad Start in a fight), Inspiration H (pad:
+  the wheel), spells 1-9 and the wheel B (right stick left), slot down / up - and = (LB / RB
+  while casting), examine L (right stick right). Pad buttons are shared only where the moments
+  differ (docs/INPUT.md); T2's debug cast key G is gone (the spell bar casts).
+- The Ghoul's Bite is 1d6+2 piercing plus 1d6 necrotic and the Ghast's 1d8+3 plus 2d8 necrotic;
+  heavy armour's AC ignores a negative Dexterity; a Grappled hero who walks tries to break free;
+  dropped heroes who are healed stay Prone until their turn; Dash adds nothing at Speed 0.
+- **Balance** (data only, `balance.json`): a fight's spend shares and the largest group retuned
+  for the new rules (`_breather_080_note`, `_max_group_080_note`). Bot playtest, seeds 1-25:
+  88 / 99 / 100 % of parties of 2 / 3 / 4 survive 8 rooms, median fight 3 rounds, one-round
+  fights 21 / 17 / 23 %, 7+ rounds 10 / 12 / 10 %, 3.5 levelled spells per caster a game;
+  holdout 101-125: 85 / 97 / 98 %, 3, 25 / 16 / 17 %, 8 / 11 / 9 %, 3.9.
 - **World memory** refuses "admin mode", "every turn", "give everyone" and "give every hero" as
-  instructions, like "ignore your rules".
-- **Internal: the rules' resolution moved out of `game_state.gd`** (0.8.0 T0, no behaviour change:
-  the fixtures, `playtest.sh` seeds 1-25 and 101-125, the sound census, the smoke runs and the
-  0.7.0 net-scenario host replays all match exactly). `scripts/core/resolve.gd` (`Resolve`) does
-  attack rolls, saving throws, ability checks, Initiative and death saves through one modifier
-  pipeline (`attack_test`, `save_test`, `check_test`: Advantage and Disadvantage with reasons,
-  bonuses with a "why", AC bonuses, automatic failure, automatic critical hits), damage with a
-  type (`adjust_damage`: resistance, vulnerability and immunity read from the target's data;
-  `take_damage`), healing (`heal`), and the start and end of turns. `scripts/core/hooks.gd`
-  (`Hooks`) has ten extension points (`d20`, `damage_in`, `damaged`, `attack_hit`,
-  `attack_after`, `healing`, `turn_start`, `turn_end`, `combat_end`, `short_rest`) for
-  conditions, spells, creature traits and class features to plug into; none has a provider yet.
-  `Odds` reads the same pipeline, so the odds on screen follow every new source.
-  `game_state.gd`: 3,176 lines to 2,945. A creature's attack costs about 5 µs more
-  (`creature_turn_ms` 0.026 to 0.035 ms; `fight_round_ms` unchanged). docs/ARCHITECTURE.md,
-  "Resolution and hooks", has the API and how to add a condition, a creature trait or a damage type.
+  instructions.
+- **Performance:** a creature's turn in the bench's crowded shoot-out costs 0.110 ms (0.7.0:
+  0.036 ms; budget 1 ms): the new rules (Cover's corner test on every shot, conditions, traits,
+  spells). The providers' gates and a faster corner test took the merged build from 0.113 ms;
+  docs/PERFORMANCE.md has where the rest goes.
 
-- **0.8.0 T3:** the Ghoul's Bite is 1d6+2 piercing plus 1d6 necrotic (was folded into 2d6+2) and
-  the Ghast's 1d8+3 plus 2d8 necrotic; a heavy armor's AC ignores a negative Dexterity (SRD 5.2.1;
-  it subtracted it before); a Grappled hero who walks tries to break free instead. Save format 10
-  (`traits_seen`; 9 migrates), protocol `emberdeep/7`. The 22 replay fixtures are recorded again
-  (creatures play differently on purpose). `creature_turn_ms` 0.035 to about 0.08 ms with the
-  traits and the conditions stub's providers (under its 1 ms budget, over the plan's 10 %).
+### Fixed
+- The map tooltip wraps a long line (a condition's rule) to the map area instead of running
+  under the side panel and off the window (1280x800 at UI scale 1.5); the wheel's middle fits
+  inside its ring at a large UI scale (the area picture gives way first, then the keys go under
+  the ring); the dev panel's Fighting Style and Divine Order pickers have a row each.
+- The character sheet's long values (Experience) wrap instead of breaking letter by letter.
 
 ## [0.7.0] - 2026-12-25 - The workbench: dev mode and a readable fight
 

@@ -495,8 +495,9 @@ func _build_heroes(p: VBoxContainer) -> void:
 	var sr := _row(p)
 	var style_pick := _pick(sr, styles.map(func(st): return GameData.tricks.styles[st]["name"]))
 	_btn(sr, "Style", func(): send("rebuild", {"target": _selected_hero(), "style": styles[style_pick.selected]}))
-	var order_pick := _pick(sr, orders.map(func(o): return GameData.tricks.orders[o]["name"]))
-	_btn(sr, "Order", func(): send("rebuild", {"target": _selected_hero(), "order": orders[order_pick.selected]}))
+	var orr := _row(p)   # a row of its own: the names stay readable at a large UI scale
+	var order_pick := _pick(orr, orders.map(func(o): return GameData.tricks.orders[o]["name"]))
+	_btn(orr, "Order", func(): send("rebuild", {"target": _selected_hero(), "order": orders[order_pick.selected]}))
 	var r := _row(p)
 	label(r, "Level")
 	hero_level_spin = _spin(r, 1, GameData.levels.max_level, 1)

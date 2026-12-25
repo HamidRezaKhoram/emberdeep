@@ -214,17 +214,28 @@ func _draw() -> void:
 	var lvl := int(states[index]["level"]) if index < states.size() and int(states[index]["level"]) >= 0 else int(e.get("level", 0))
 	var w := r * 1.3
 	var lines: PackedStringArray = e["lines"] if e.has("lines") else short_lines(e, lvl)
-	var y := c.y - r * 0.42
+	var why: bool = index < states.size() and not states[index]["ok"]
+	# fit the middle inside the ring of spells: without the picture when it can't, and the keys
+	# under the ring when even that is too tall (a large UI scale)
+	var inner := 2.0 * (r * 0.82 - cell * 0.5) - fs * 0.5   # the ring's lowest spells sit higher than its bottom
+	var text_h := fs * 1.5 + (lines.size() + (1 if why else 0)) * fs * 1.3
+	var pic_h := 0.0 if e.has("action") else maxf(r * 0.26, 24.0)
+	var keys_h := fs * 1.4
+	if text_h + pic_h + keys_h > inner:
+		pic_h = 0.0
+	var keys_inside := text_h + pic_h + keys_h <= inner
+	var y := c.y - (text_h + pic_h + (keys_h if keys_inside else 0.0)) / 2.0 + fs
 	draw_string(font, Vector2(c.x - w / 2.0, y), SpellBar.fit(font, str(e["name"]), UiTheme.px(UiTheme.FONT, ui_scale), w), HORIZONTAL_ALIGNMENT_CENTER, w, UiTheme.px(UiTheme.FONT, ui_scale), UiTheme.CANDLE)
 	y += fs * 1.5
 	for line in lines:
 		draw_string(font, Vector2(c.x - w / 2.0, y), SpellBar.fit(font, line, fs, w), HORIZONTAL_ALIGNMENT_CENTER, w, fs, UiTheme.INK)
 		y += fs * 1.3
-	if index < states.size() and not states[index]["ok"]:
+	if why:
 		draw_string(font, Vector2(c.x - w / 2.0, y), "Not now: " + str(states[index]["why"]), HORIZONTAL_ALIGNMENT_CENTER, w, fs, UiTheme.MUTED)
 		y += fs * 1.3
-	var pic := Rect2(Vector2(c.x - r * 0.3, y), Vector2(r * 0.6, maxf(r * 0.26, 24.0)))
-	if not e.has("action"):
+	var pic := Rect2(Vector2(c.x - r * 0.3, y - fs), Vector2(r * 0.6, pic_h))
+	if pic_h > 0.0:
 		AreaPreview.draw_mini(self, e, pic)
 	var keys := "%s: pick  ·  %s: back" % [Glyphs.name_for("end_turn"), Glyphs.name_for("cancel")]
-	draw_string(font, Vector2(c.x - w / 2.0, pic.end.y + fs * 1.4), keys, HORIZONTAL_ALIGNMENT_CENTER, w, fs, UiTheme.MUTED)
+	var keys_y := pic.end.y + fs * 1.4 if keys_inside else c.y + r + cell * 0.5 + fs * 1.4
+	draw_string(font, Vector2(c.x - w / 2.0, keys_y), keys, HORIZONTAL_ALIGNMENT_CENTER, w, fs, UiTheme.MUTED)

@@ -231,6 +231,32 @@ What data alone can't fix, and the next levers (not done here):
 4. **Long rests** would refill Hit Point Dice; they wait for a safe camp, or a delve would be a
    string of full heals.
 
+### Balance after 0.8.0
+
+0.8.0's rules changed how fights go: Surprise gives creatures caught asleep Disadvantage on
+Initiative (a duo's single-creature breathers died before they acted: 28-30 % one-round fights),
+and spells, conditions and creature traits made big groups drag (7+ rounds in 16-18 % of the
+fights of 3-4 heroes). Data only (`balance.json`, never an SRD number): breathers spend 85 % of the
+budget (was two thirds), a room's kind spends at least 60 % of it at levels 1-2 and 50 % at 3
+(`min_spend_by_level`, was 0), a pair of heroes gets the full budget (`share_by_party_size` 1, was
+0.85), and a group is 4 creatures at most (`max_group`, was 6). Tuned with `scripts/playtest.sh` on
+seeds 1-25, checked on 101-125 (G3 for 0.8.0: 85 %+ survive 8 rooms at every size, median 2-4
+rounds, one-round fights 25 % at most, 7+ rounds 12 % at most):
+
+| Seeds | Party | Survive 8 rooms | Median rounds | One-round | 7+ rounds |
+|---|---|---|---|---|---|
+| 1-25 | 2 | 88 % | 3 | 21 % | 10 % |
+| 1-25 | 3 | 99 % | 3 | 17 % | 12 % |
+| 1-25 | 4 | 100 % | 3 | 23 % | 10 % |
+| 101-125 | 2 | 85 % | 3 | 25 % | 8 % |
+| 101-125 | 3 | 97 % | 3 | 16 % | 11 % |
+| 101-125 | 4 | 98 % | 3 | 17 % | 9 % |
+
+Casters cast 3.5 levelled spells a game (median 3; holdout 3.9, median 3); fights with Sleep or
+Hold Person last 5 rounds at the median. Before the re-tune (merged, 0.7.0 data): 95 / 94 / 99 %,
+one-round 28 / 20 / 22 %, 7+ rounds 7 / 16 / 18 %. The holdout's duo sits on the 85 % and 25 %
+lines: the next tuning should give pairs a little more room.
+
 ### Combat choices (G7)
 
 Roadmap G7 asks for ranged attacks with line of sight, opportunity attacks and a class feature

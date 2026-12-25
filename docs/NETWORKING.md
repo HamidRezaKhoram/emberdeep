@@ -102,7 +102,14 @@ no relay or NAT punching of our own.
     `concentration`, `arcane_recovery` and `can_prepare`, and any creature `spell_effects`; the events `spell_cast`, `spell_hit`, `spell_effect`, `concentration`,
     `concentration_save`, `arcane_recovery`, `long_rest`, `teleported`, `prepared` and
     `spirit_weapon`. A friend casts only for their own hero,
-    on its turn, like every intent. Protocol `emberdeep/6` added three things. Hand-picked heroes: the hello's
+    on its turn, like every intent. The same protocol added Heroic Inspiration (0.8.0 T5): the
+    intent `arm_inspiration` (`on`: true readies it, false keeps it; free, any time, only for
+    one's own hero), the hero keys `inspiration` and `inspiration_armed`, `inspired` on a rerolled
+    attack, save, check or death save, and the events `inspired` (`by`: "gm", "rest" for a Human's
+    Resourceful, or "dev"; `reason`), `inspiration_armed` and `inspiration_used`; the GM's `inspire` action and
+    the storyteller's lines run on the host only (their log lines reach friends like any other).
+    T4 added no message: the spell bar, cast mode and examine panel read the snapshot and send
+    T2's `cast`. Protocol `emberdeep/6` added three things. Hand-picked heroes: the hello's
     `hero` carries the hand-picked parts and, on heroes built from one, `choice` (the clamped
     choice: its kit and Versatile feat are read from it in play). Hero levels: each hero's `xp`,
     `action_surge` and `channel_divinity` uses and its turn's `attacks_left` and `steady_aim`; the

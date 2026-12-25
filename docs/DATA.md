@@ -53,19 +53,20 @@ stronger creatures arrive.
    (`xp_budget_per_character`, the SRD table for levels 1-20: level 1 is 50 / 75 / 100), summed
    over the party, times the band's `share`: 1/2 in the first two depths, 3/4 to depth 4, 1.33 from
    depth 5; times the party level's `share_by_level` (the party's level is its lowest living
-   hero's: 0.8 at level 2) and the party size's `share_by_party_size` (0.85 for two heroes). The party is
+   hero's: 0.8 at level 2) and the party size's `share_by_party_size` (1 for every size since 0.8.0; was 0.85 for two heroes). The party is
    every hero in the game who isn't dead (a dying hero counts) when the door opens; a hero who joins
    later changes no room already open. Three monster rooms in ten (`breather_chance`) are breathers
-   and spend two thirds (`breather_share`).
+   and spend 85% (`breather_share`; two thirds before 0.8.0).
 3. **Spend it:** one kind of creature, picked evenly among those with CR at most the room's cap,
    the higher of the depth's, `max_cr_base + max_cr_per_depth × depth` (1/8 at the start, 1/4 from
    depth 2, 1/2 from depth 4, 1 from depth 10, 2 from depth 20), and the party level's
    (`max_cr_by_level`: 1/8, 1/4, 1/2, 1, 2 for levels 1-5), whose XP (`xp_by_cr`, the SRD's *Experience Points by Challenge Rating*: CR 1/8 =
    25, 1/4 = 50, 1/2 = 100, 1 = 200, 2 = 450) fits the budget; then as many as the budget buys
-   without going over, at most `max_per_character` (2) per hero and `max_group` (6) in all. If the
-   budget buys none, one of the cheapest creatures under the cap. From level 4 the kind must also
-   spend enough of the budget as a group (`min_spend_by_level`: 35% at level 4, 45% at 5; if no kind
-   can, the kinds that spend the most), so a level-5 party no longer meets six rats.
+   without going over, at most `max_per_character` (2) per hero and `max_group` (4 since 0.8.0; was 6) in all. If the
+   budget buys none, one of the cheapest creatures under the cap. The kind must also
+   spend enough of the budget as a group (`min_spend_by_level`: 60% at levels 1-2 and 50% at 3
+   since 0.8.0, 35% at level 4, 45% at 5; if no kind can, the kinds that spend the most), so a
+   level-5 party no longer meets six rats and a pair no longer meets a lone rat.
 4. **Leaders** (`leaders`): from party level 4, half the monster rooms that aren't breathers hold
    a mixed group, a leader of the strongest kind costing at most half the budget and minions of a
    weaker kind for the rest (an Ogre with Kobold Warriors, a Ghast with Zombies); the group limits

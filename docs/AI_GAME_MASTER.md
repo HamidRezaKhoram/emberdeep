@@ -214,7 +214,7 @@ GM gives it for heroic, in-character or entertaining play; the Human gets it on 
 
 Emberdeep's adaptation for online play: no prompt after a roll (the host would wait on one
 player). The owner **arms** it ahead of time: "reroll my next failed d20" (intent
-`arm_inspiration {actor, on}`, the H key, pad right stick right; free, any time). It is armed as
+`arm_inspiration {actor, on}`, the H key, on a pad the wheel's Inspiration; free, any time). It is armed as
 it is gained (`auto_arm`), so a player who never presses H still gets the reroll. The first
 attack roll, saving throw, ability check or death save of that hero that fails (`rerolls`) is
 rolled again: its lowest d20 (with Advantage the one worth rerolling, with Disadvantage the one
