@@ -17,7 +17,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 | G2 | Heroes worth choosing | 4 SRD classes, species, backgrounds; each class plays differently in a bot session | done for the SRD defaults (0.3.0); hand-picked stats open |
 | G3 | A session with a shape | A bot party of 2-4 survives at least 8 rooms on most seeds; fights last 2-6 rounds; there is a way to recover (potions, short rest); a wipe feels earned, not random | open |
 | G4 | A world with a mood | Each delve picks one of the open settings (`game/data/settings/`); offline narration, room kinds and monster names follow it; the GM prompt carries the tone | open |
-| G5 | Clear first five minutes | A title screen, a settings screen (GM provider, model, local URL, privacy note, volume, UI scale), first-run hints for move/attack/end turn/potion/talk, readable HUD that never overlaps | open |
+| G5 | Clear first five minutes | A title screen, a settings screen (GM provider, model, local URL, privacy note, volume, UI scale), first-run hints for move/attack/end turn/potion/talk, readable HUD that never overlaps | done: title, settings, Esc menu, hints and HUD in `game/scripts/ui/`; `_test_hud_layout` and `_test_ui_screens` check nothing overlaps at four window sizes and UI scales 0.75 to 2.0. Rebinding is still done in `settings.cfg` (the Settings screen lists the bindings) |
 | G6 | Game feel | Dice roll animation, narration typed out as it arrives, light radius and remembered tiles, hit/heal feedback, music and ambience per setting | open |
 | G7 | Combat with choices | Ranged attacks with line of sight, opportunity attacks, a class feature per class used in play (Second Wind, Sneak Attack, a cantrip-like attack) | open |
 | G8 | A GM that remembers | Rolling "story so far", sleeping creatures and secrets in the GM's view, GM eval fixtures | open |
@@ -80,7 +80,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 - [x] Save / load: versioned, map rebuilt from seed + doors and hash-checked, safe binary format, atomic writes ([SAVES.md](SAVES.md))
 - [x] Replay files: record every input, verify or watch from the command line, F12 for bug reports
 - [ ] Rolling "story so far" summary and world memory for the GM
-- [ ] Settings screen: provider, model, effort, local URL; privacy note
+- [x] Settings screen: provider, model, effort, local URL; privacy note; volumes, UI scale, hints, move repeat, port (`game/scripts/ui/settings_screen.gd`)
 - [x] Verified SRD 5.2.1 stat blocks for ~20 low-CR monsters: 23 creatures of CR 1/8 to 2, each with its SRD page; groups capped by total CR ([DATA.md](DATA.md#monsters))
 
 ## M2: Looks and feels like a game

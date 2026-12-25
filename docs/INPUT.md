@@ -16,13 +16,25 @@ Defaults live in `game/data/input/bindings.json`.
 | `use_item` (drink a potion; next to a dying ally, give it to them) | Q | RB (`right_shoulder`) |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
+| `pause` (the in-game menu: Resume, Settings, Leave game) | Escape | Back / View |
 | `restart` (new delve after a loss) | R | Start |
 | `quick_save` / `quick_load` | F5 / F9 | |
 | `save_replay` (for bug reports, see [SAVES.md](SAVES.md)) | F12 | |
 
 Letters are bound by **physical position**, so WASD stays where it is on AZERTY or Dvorak keyboards.
 
+## Menus
+
+Every screen works with the keyboard or a controller alone: the arrow keys, D-pad or stick move
+between buttons (a candle-coloured ring shows where you are), Enter / Space / A press, and
+Escape / B goes back (Godot's built-in `ui_*` actions). Each screen puts the focus on its first
+button when it opens. In a game nothing takes the focus but the text box, so game keys always
+reach the game.
+
 ## Remapping
+
+The Settings screen lists every binding; there is no rebinding screen yet, so changes go in
+`settings.cfg` (the Settings screen's "Open the settings folder" button opens its folder).
 
 Add an `[input]` section to `settings.cfg` (macOS: `~/Library/Application Support/Godot/app_userdata/Emberdeep/`,
 Linux: `~/.local/share/godot/app_userdata/Emberdeep/`). Each line replaces all bindings of one action:
@@ -46,7 +58,7 @@ A binding that can't be read is skipped with a warning; the action's other bindi
 - A move happens **on the key press itself**, not on the next frame.
 - Holding a direction repeats on the game's clock, not the operating system's key repeat, so it
   feels the same everywhere and works on controllers. A frame hitch never fires a burst of moves.
-- Tune it in `settings.cfg`:
+- Tune it under Settings > Controls, or in `settings.cfg`:
 
 ```ini
 [controls]
@@ -55,6 +67,8 @@ move_repeat_interval=0.11   ; seconds between repeats
 ```
 
 ## Text and HUD size
+
+Settings > Display and hints > "Text and HUD size" changes it live (0.75 to 2.0). In `settings.cfg`:
 
 ```ini
 [ui]
@@ -65,4 +79,5 @@ scale=1.25    ; 0.75 to 2.0: text size and HUD width (e.g. 1.25 on a Steam Deck)
 
 1. Add it to `data/input/bindings.json` with a label and default bindings (keyboard and controller).
 2. Handle it in `main.gd` with `event.is_action_pressed("<action>")`, never with a keycode.
+   If new players need to learn it, give it a first-run hint in `game/scripts/ui/hints.gd`.
 3. Add it to the list in `_test_input_bindings()`.

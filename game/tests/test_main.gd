@@ -57,6 +57,11 @@ func _ready() -> void:
 	_test_character_saves()
 	_test_leave_and_join_in_combat()
 	_test_intent_spam()
+	_test_hints()
+	_test_settings_roundtrip()
+	await _test_ui_screens()
+	await _test_hud_layout()
+	await _test_keyboard_only()
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -1990,3 +1995,279 @@ func _test_intent_spam() -> void:
 	check(GameState.mode == "explore", "the host's own debug op still works (fight cleared)")
 	GameState.debug_enabled = false
 	check(Net.PEER_TIMEOUT_MS <= Net.CONNECT_TIMEOUT_MS and Net.PEER_TIMEOUT_MIN_MS < Net.PEER_TIMEOUT_MS, "a silent peer is dropped within the connect timeout, on both sides")
+
+
+# --- UI (scripts/ui/) ----------------------------------------------------------------
+
+func _test_hints() -> void:
+	InputBindings.apply(null)
+	var cfg := Settings.load_config("user://test_hints_missing.cfg")
+	var h := Hints.new(cfg)
+	check(h.enabled(), "hints are on for a new profile")
+	check(h.pick({}) == "move", "the first hint is how to move")
+	check(Hints.hint_for_action("move_left") == "move" and Hints.hint_for_action("use_item") == "potion" and Hints.hint_for_action("quick_save") == "", "actions complete their hints")
+	h.mark_done("move")
+	check(h.pick({"steps": 1}) == "", "nothing else to say right away")
+	check(h.pick({"steps": 8}) == "talk", "after a few steps: talk to the GM")
+	check(h.pick({"steps": 4, "own_heroes": 2}) == "switch_hero", "hot-seat: switching heroes")
+	check(h.pick({"combat": true, "my_turn": false, "steps": 20}) == "", "no combat hint on someone else's turn (and no talk hint in a fight)")
+	check(h.pick({"combat": true, "my_turn": true}) == "attack", "first fight, our turn: attack by walking")
+	check(h.pick({"combat": true, "my_turn": true, "hurt_with_potion": true}) == "attack", "attack comes before the potion hint")
+	h.mark_done("attack")
+	check(h.pick({"combat": true, "my_turn": true}) == "end_turn", "then: end the turn")
+	h.mark_done("end_turn")
+	check(h.pick({"combat": true, "my_turn": true, "hurt_with_potion": true}) == "potion", "hurt with a potion: drink it")
+	check(h.pick({"game_over": true, "hurt_with_potion": true}) == "", "no hints over a fallen party")
+	# shown once per profile: the marks survive a save and a load
+	cfg.save("user://test_hints.cfg")
+	var again := Hints.new(Settings.load_config("user://test_hints.cfg"))
+	check(again.is_done("move") and again.is_done("attack") and again.is_done("end_turn") and not again.is_done("potion"), "done hints stay done after a restart")
+	check(again.pick({"combat": true, "my_turn": true}) == "", "a done hint never comes back")
+	again.set_enabled(false)
+	check(again.pick({"hurt_with_potion": true}) == "", "hints switched off in settings show nothing")
+	again.reset()
+	check(again.enabled() and again.pick({}) == "move", "'show the hints again' starts over")
+	check(Hints.keys_for("end_turn") == "Space (pad A)" and "Q" in Hints.text("potion") and "W A S D" in Hints.text("move"), "hints name the player's own keys")
+	check(Hints.text("nope") == "", "unknown hints are blank")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_hints.cfg"))
+
+
+func _test_settings_roundtrip() -> void:
+	var path := "user://test_settings_roundtrip.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var cfg := Settings.load_config(path)
+	check(cfg.get_value("ui", "scale") == 1.0 and cfg.get_value("hints", "enabled") == true and cfg.get_value("gm", "provider") == "offline", "defaults fill a missing settings file")
+	cfg.set_value("gm", "claude_api_key", "sk-ant-test-SECRET-1234")
+	var screen := SettingsScreen.new(cfg)
+	add_child(screen)
+	var seen: Array = []
+	screen.changed.connect(func(section, key): seen.append("%s/%s" % [section, key]))
+	screen.open(false)
+	screen.provider_option.select(2)
+	screen.provider_option.item_selected.emit(2)
+	screen.volume_sliders["music"].value = 0.35
+	screen.volume_sliders["master"].value = 0.6
+	screen.scale_slider.value = 1.5
+	screen.effort_option.select(2)
+	screen.effort_option.item_selected.emit(2)
+	screen.local_url_edit.text_changed.emit("http://192.168.1.9:8080/v1/chat/completions")
+	screen.hints_check.button_pressed = false
+	screen.port_spin.value = 24901
+	screen.repeat_delay_slider.value = 0.3
+	check(seen.has("audio/music") and seen.has("gm/provider") and seen.has("net/port") and seen.has("controls/move_repeat_delay"), "settings report each change, so it applies live (%s)" % str(seen))
+	check("Anthropic" in screen.privacy_label.text and "this computer" in screen.privacy_label.text, "the privacy note says what leaves this computer")
+	check(not SettingsScreen.is_local_url("http://192.168.1.9:8080/v1") and SettingsScreen.is_local_url("http://127.0.0.1:11434/v1/chat/completions") and SettingsScreen.is_local_url("http://localhost/v1") and SettingsScreen.is_local_url("http://[::1]:8080/x"), "local URLs are told apart from other machines")
+	check("another machine" in screen.local_note.text, "a local model on another machine is called out")
+	# a saved key is never displayed: no text anywhere on the screen holds it
+	var leaked := false
+	for n in screen.find_children("*", "", true, false):
+		for prop in ["text", "placeholder_text", "tooltip_text"]:
+			if prop in n and "SECRET" in str(n.get(prop)):
+				leaked = true
+	check(not leaked and "not shown" in screen.key_label.text, "a stored API key is never shown")
+	Settings.save_config(cfg, path)
+	var back := Settings.load_config(path)
+	check(back.get_value("gm", "provider") == "claude" and is_equal_approx(float(back.get_value("audio", "music")), 0.35)
+		and is_equal_approx(float(back.get_value("ui", "scale")), 1.5) and back.get_value("gm", "claude_effort") == "high"
+		and back.get_value("gm", "local_url") == "http://192.168.1.9:8080/v1/chat/completions" and back.get_value("hints", "enabled") == false
+		and int(back.get_value("net", "port")) == 24901 and is_equal_approx(float(back.get_value("controls", "move_repeat_delay")), 0.3),
+		"settings survive a save and a load")
+	check(Settings.ui_scale(back) == 1.5 and Settings.net_port(back) == 24901, "the readers clamp nothing that was valid")
+	screen.forget_key_button.pressed.emit()
+	check(str(cfg.get_value("gm", "claude_api_key")) == "", "the saved key can be forgotten from the screen")
+	screen.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## A full-rect frame of `size` holding `screen`, themed at `scale`, laid out.
+func _ui_frame(screen: Control, size: Vector2, scale: float) -> Control:
+	var frame := Control.new()
+	frame.position = Vector2.ZERO
+	frame.size = size
+	add_child(frame)
+	frame.add_child(screen)
+	screen.theme = UiTheme.build(scale)
+	screen.set_ui_scale(scale)
+	return frame
+
+
+func _settle() -> void:
+	for i in 4:
+		await get_tree().process_frame
+
+
+func _inside(r: Rect2, frame: Rect2) -> bool:
+	return r.grow(-1.0).position.x >= frame.position.x and r.grow(-1.0).position.y >= frame.position.y and r.grow(-1.0).end.x <= frame.end.x and r.grow(-1.0).end.y <= frame.end.y
+
+
+const UI_SIZES := [Vector2(1280, 720), Vector2(1706, 720), Vector2(1280, 1024), Vector2(1600, 900)]
+const UI_SCALES := [0.75, 1.0, 1.5, 2.0]
+
+
+func _test_ui_screens() -> void:
+	InputBindings.apply(null)
+	var cfg := Settings.load_config("user://test_ui_missing.cfg")
+	var bad: Array = []
+	for size in UI_SIZES:
+		for scale in UI_SCALES:
+			var title := TitleScreen.new(cfg)
+			var frame := _ui_frame(title, size, scale)
+			title.show_main()
+			title.continue_button.visible = true   # the tallest main page: with a quick save
+			title._fit_height()
+			await _settle()
+			var area := Rect2(Vector2.ZERO, size)
+			for b in [title.continue_button, title.play_button, title.host_button, title.join_button, title.settings_button, title.quit_button]:
+				if not _inside(b.get_global_rect(), area):
+					bad.append("title %s at %sx%s" % [b.text, size, scale])
+			if size == UI_SIZES[0] and scale == 1.0:
+				check(get_viewport().gui_get_focus_owner() in [title.continue_button, title.play_button], "the title focuses its first button for keyboard and controller")
+				title.show_sub("host")
+				await _settle()
+				check(title.flow.get_global_rect().size.x >= 2 * 400, "Host: the hero and table cards sit side by side at 1280x720")
+				var ev := InputEventAction.new()
+				ev.action = "ui_cancel"
+				ev.pressed = true
+				get_viewport().push_input(ev)
+				await _settle()
+				check(title.mode == "" and title.main_page.visible, "Esc / B goes back to the title's main page")
+			var settings := SettingsScreen.new(cfg)
+			frame.add_child(settings)
+			settings.theme = title.theme
+			settings.set_ui_scale(scale)
+			settings.open(false)
+			await _settle()
+			if not _inside(settings.panel.get_global_rect(), area) or not _inside(settings.back_button.get_global_rect(), area):
+				bad.append("settings at %sx%s" % [size, scale])
+			var pause := PauseMenu.new()
+			frame.add_child(pause)
+			pause.theme = title.theme
+			pause.set_ui_scale(scale)
+			pause.open("Hosting", "Leave and close the table?")
+			await _settle()
+			for b in [pause.resume_button, pause.settings_button, pause.leave_button]:
+				if not _inside(b.get_global_rect(), area):
+					bad.append("pause %s at %sx%s" % [b.text, size, scale])
+			frame.queue_free()
+	check(bad.is_empty(), "title, settings and pause menus fit every window size and UI scale %s" % str(bad))
+
+
+## The HUD's blocks never overlap and stay on screen, at every size and UI scale, with
+## a big party, a hosting line, a long banner, a hint and a full log.
+func _test_hud_layout() -> void:
+	var problems: Array = []
+	var long_party: Array = []
+	for i in 6:
+		long_party.append({"name": "Bartholomew Underhill %d" % i, "title": "Halfling Rogue", "hp": 3 + i, "max_hp": 12, "ac": 14,
+			"potions": i % 3, "cond": "ok" if i != 2 else "unconscious, stable", "acting": i == 1, "mine": true})
+	for size in UI_SIZES:
+		for scale in UI_SCALES:
+			for party_size in [1, 6]:
+				var hud := Hud.new()
+				var frame := _ui_frame(hud, size, scale)
+				hud.show_host("Hosting on port 24565 · friends join at 192.168.1.20 or 10.0.0.7 (5 friends connected)" if party_size > 1 else "")
+				hud.show_party(long_party.slice(0, party_size))
+				hud.show_banner("Round 12  ·  Your turn, Bartholomew Underhill: 6 moves, attack ready", true)
+				hud.show_hint("move", Hints.text("move"))
+				hud.help_label.text = InputBindings.help_text()
+				for i in 60:
+					hud.log_label.append_text("Line %d of the story so far, long enough to wrap in the side panel.\n" % i)
+				await _settle()
+				var area := Rect2(Vector2.ZERO, size)
+				var where := "%dx%d scale %.2f party %d" % [size.x, size.y, scale, party_size]
+				var blocks := {"party": hud.party_scroll, "log": hud.log_label, "input": hud.input_line, "help": hud.help_label}
+				var rects := {}
+				for k in blocks:
+					rects[k] = blocks[k].get_global_rect()
+					if not _inside(rects[k], area):
+						problems.append("%s off screen (%s) at %s" % [k, rects[k], where])
+				var keys := rects.keys()
+				for a in keys.size():
+					for b in range(a + 1, keys.size()):
+						if rects[keys[a]].grow(-0.5).intersects(rects[keys[b]].grow(-0.5)):
+							problems.append("%s overlaps %s at %s" % [keys[a], keys[b], where])
+				var side := hud.side.get_global_rect()
+				var banner := hud.banner.get_global_rect()
+				var hint := hud.hint_panel.get_global_rect()
+				if banner.intersects(side) or hint.intersects(side) or banner.intersects(hint):
+					problems.append("banner/hint/side overlap at %s" % where)
+				if not _inside(banner, area) or not _inside(hint, area):
+					problems.append("banner or hint off screen at %s" % where)
+				if rects["log"].size.y < Hud.LOG_MIN * scale - 1.0:
+					problems.append("log squeezed to %d px at %s" % [rects["log"].size.y, where])
+				if side.size.x > size.x * Hud.SIDE_MAX_SHARE + 1.0:
+					problems.append("side panel too wide at %s" % where)
+				frame.queue_free()
+	check(problems.is_empty(), "HUD blocks never overlap or leave the screen: %s" % str(problems.slice(0, 6)))
+
+
+func _press(key: Key) -> void:
+	for down in [true, false]:
+		var ev := InputEventKey.new()   # like a real keyboard: logical and physical code
+		ev.keycode = key
+		ev.physical_keycode = key
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+	await _settle()
+
+
+func _focused_text() -> String:
+	var f := get_viewport().gui_get_focus_owner()
+	return str(f.get("text")) if f else ""
+
+
+## The real main scene, driven by key presses only: title -> Play -> a game -> the Esc
+## menu -> Settings -> back -> the text box -> leave. Menus must never eat game keys.
+func _test_keyboard_only() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	main.set("save_choices", false)   # never touch the player's settings.cfg
+	add_child(main)
+	await _settle()
+	main.title.show_main()
+	main.title.continue_button.visible = false
+	main.title.focus_first([main.title.play_button])
+	await _settle()
+	check(_focused_text() == "Play here", "the title opens with Play focused")
+	await _press(KEY_ENTER)
+	check(main.title.mode == "play" and _focused_text() == "Begin the delve", "Enter opens Play here, focus on its start button")
+	await _press(KEY_ESCAPE)
+	check(main.title.mode == "", "Esc goes back to the title")
+	await _press(KEY_ENTER)
+	await _press(KEY_ENTER)
+	check(main.in_game and get_viewport().gui_get_focus_owner() == null, "Enter, Enter: in a game, and no button keeps the focus")
+	var id: String = main._acting_id()
+	var start: Vector2i = GameState.players[id]["pos"]
+	await _press(KEY_D)
+	await _press(KEY_S)
+	check(GameState.players[id]["pos"] != start, "game keys reach the game after the title")
+	await _press(KEY_ESCAPE)
+	check(main.pause_menu.visible and _focused_text() == "Resume", "Esc opens the in-game menu on Resume")
+	var held: Vector2i = GameState.players[id]["pos"]
+	await _press(KEY_D)
+	check(GameState.players[id]["pos"] == held, "no moves while the menu is open")
+	await _press(KEY_DOWN)
+	await _press(KEY_ENTER)
+	check(main.settings_screen.visible, "Settings opens from the in-game menu")
+	await _press(KEY_ESCAPE)
+	check(main.pause_menu.visible and not main.settings_screen.visible, "Esc in Settings goes back to the in-game menu")
+	await _press(KEY_ESCAPE)
+	check(not main.pause_menu.visible, "Esc again resumes")
+	await _press(KEY_ENTER)
+	check(main.input_line.has_focus(), "Enter opens the text box")
+	await _press(KEY_ESCAPE)
+	check(not main.input_line.has_focus() and not main.pause_menu.visible, "Esc leaves the text box (and opens no menu)")
+	var before: Vector2i = GameState.players[main._acting_id()]["pos"]
+	await _press(KEY_A)
+	check(GameState.players[main._acting_id()]["pos"] != before, "game keys work again after the text box")
+	await _press(KEY_ESCAPE)
+	await _press(KEY_DOWN)
+	await _press(KEY_DOWN)
+	await _press(KEY_ENTER)
+	check(main.pause_menu.confirm_box.visible and _focused_text() == "Stay", "leaving a local game asks first, focus on Stay")
+	await _press(KEY_RIGHT)
+	await _press(KEY_ENTER)
+	check(main.title.visible and not main.in_game and main.title.mode == "" and _focused_text() != "", "Leave: back on the title's main page, a button focused")
+	Net.leave()
+	main.queue_free()
+	await _settle()

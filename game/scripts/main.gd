@@ -1,6 +1,17 @@
 extends Node
-## Entry scene. Builds the menu and the in-game HUD in code so the skeleton's .tscn
-## files stay trivial; move these into real scenes as the UI grows.
+## Entry scene and the coordinator of the UI. The screens are built in code, one file
+## each under scripts/ui/ (docs/ARCHITECTURE.md, "UI"):
+##   TitleScreen (title_screen.gd)    name, tagline, Play / Host / Join / Continue / Settings / Quit
+##   SettingsScreen (settings_screen.gd)  GM provider and privacy, volumes, UI scale, hints, controls, port
+##   PauseMenu (pause_menu.gd)        Esc in a game: Resume, Settings, Leave game
+##   Hud (hud.gd)                     side panel (party, log, text box, keys), turn banner, hints
+##   Hints (hints.gd)                 which first-run hint to show, remembered in settings
+##   UiTheme (ui_theme.gd)            the one Theme, rebuilt when the UI scale changes
+## This file wires them to the game: menu choices -> new game / host / join, input
+## actions -> intents, game state -> HUD. The menu's fields keep their old names here
+## (name_edit, heroes_spin, seed_edit, provider_option, ip_edit, lan_list, menu_status,
+## class_option, species_option, background_option): they point into the TitleScreen.
+## New options for a new game go in `title.game_options` (e.g. `_labeled(title.game_options, "World", OptionButton.new())`).
 
 const MapViewScript := preload("res://scripts/world/map_view.gd")
 const PROVIDERS := ["offline", "local", "claude"]
@@ -18,7 +29,15 @@ var save_choices := true   # off for command-line sessions, so test runs don't o
 var port_override := 0     # `--port=N` (command line) instead of [net] port
 var host_addresses: Array = []   # while hosting: what friends can type (read once, when hosting starts)
 
-# menu widgets
+# screens (scripts/ui/)
+var title: TitleScreen
+var settings_screen: SettingsScreen
+var pause_menu: PauseMenu
+var hints: Hints
+var _settings_over_game := false
+var _hint_steps := 0       # moves made this session, for the hints that wait a little
+
+# menu widgets (inside the TitleScreen)
 var menu: Control
 var name_edit: LineEdit
 var class_option: OptionButton
@@ -33,21 +52,20 @@ var lan_list: ItemList
 var menu_status: Label
 var continue_button: Button
 
-# HUD widgets
-var hud: Control
-var status_label: Label
+# HUD widgets (inside the Hud)
+var hud: Hud
+var status_label: Label    # the HUD's text form (hidden); NETHUD prints its first line
 var log_label: RichTextLabel
 var input_line: LineEdit
 var help_label: Label
-
-const HUD_WIDTH := 420
 
 
 func _ready() -> void:
 	cfg = Settings.load_config()
 	InputBindings.apply(cfg)
-	repeater = MoveRepeater.new(float(cfg.get_value("controls", "move_repeat_delay")), float(cfg.get_value("controls", "move_repeat_interval")))
+	_new_repeater()
 	ui_scale = Settings.ui_scale(cfg)
+	hints = Hints.new(cfg)
 	map_view = MapViewScript.new()
 	map_view.visible = false
 	add_child(map_view)
@@ -60,9 +78,11 @@ func _ready() -> void:
 	add_child(ui)
 	_build_menu(ui)
 	_build_hud(ui)
+	_build_overlays(ui)
 	_apply_ui_scale()
 	GameState.log_added.connect(_on_log)
 	GameState.changed.connect(_on_state_changed)
+	GameState.game_event.connect(_on_event_for_hints)
 	Net.status.connect(func(t): menu_status.text = t)
 	Net.lan_game_found.connect(_on_lan_found)
 	Net.joined.connect(_show_game)
@@ -89,128 +109,71 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--replay="):
 			_run_replay.call_deferred(a.trim_prefix("--replay="), "--watch" in args)
+	if OS.is_debug_build():
+		_ui_shots.call_deferred(args)
+
+
+func _new_repeater() -> void:
+	repeater = MoveRepeater.new(float(cfg.get_value("controls", "move_repeat_delay")), float(cfg.get_value("controls", "move_repeat_interval")))
 
 
 # --- menu ------------------------------------------------------------------------
 
 func _build_menu(ui: CanvasLayer) -> void:
-	menu = CenterContainer.new()
-	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui.add_child(menu)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(460 * ui_scale, 0)
-	box.add_theme_constant_override("separation", 8)
-	menu.add_child(box)
-
-	var title := Label.new()
-	title.text = "EMBERDEEP"
-	title.add_theme_font_size_override("font_size", roundi(40 * ui_scale))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-
-	name_edit = _labeled(box, "Your name", LineEdit.new())
-	name_edit.text = str(cfg.get_value("player", "name"))
-	_build_hero_picker(box)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	box.add_child(row)
-	heroes_spin = _labeled(_column(row), "Heroes on this screen", SpinBox.new())
-	heroes_spin.tooltip_text = "Hot-seat: more heroes played on this computer (also when hosting)."
-	heroes_spin.min_value = 1
-	heroes_spin.max_value = 4
-	heroes_spin.value = 1
-	seed_edit = _labeled(_column(row), "World seed (blank = random)", LineEdit.new())
-	provider_option = _labeled(box, "Game master", OptionButton.new())
-	provider_option.add_item("Offline storyteller (no AI)")
-	provider_option.add_item("Local LLM (Ollama / llama.cpp / LM Studio)")
-	provider_option.add_item("Claude API (needs ANTHROPIC_API_KEY)")
-	provider_option.select(maxi(0, PROVIDERS.find(str(cfg.get_value("gm", "provider")))))
-
-	continue_button = Button.new()
-	continue_button.text = "Continue (quick save)"
-	continue_button.pressed.connect(_continue)
-	continue_button.visible = SaveGame.exists(SaveGame.QUICK)
-	box.add_child(continue_button)
-	_button(box, "Play on this computer", _start_local)
-	_button(box, "Host a game for friends (LAN or direct IP)", _host_lan)
-	box.add_child(HSeparator.new())
-	var join_row := HBoxContainer.new()
-	box.add_child(join_row)
-	ip_edit = LineEdit.new()
-	ip_edit.placeholder_text = "Join by address: 192.168.1.20, host:port, [IPv6]:port"
-	ip_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ip_edit.text_submitted.connect(func(t): _join(t.strip_edges()))
-	join_row.add_child(ip_edit)
-	_button(join_row, "Join", func(): _join(ip_edit.text.strip_edges()))
-	var found := Label.new()
-	found.text = "Games on your network (double-click to join):"
-	box.add_child(found)
-	lan_list = ItemList.new()
-	lan_list.custom_minimum_size = Vector2(0, 72)
-	lan_list.item_activated.connect(func(i): _join(str(lan_list.get_item_metadata(i))))
-	box.add_child(lan_list)
-	menu_status = Label.new()
-	menu_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(menu_status)
+	title = TitleScreen.new(cfg)
+	ui.add_child(title)
+	menu = title
+	name_edit = title.name_edit
+	class_option = title.class_option
+	species_option = title.species_option
+	background_option = title.background_option
+	build_label = title.build_label
+	heroes_spin = title.heroes_spin
+	seed_edit = title.seed_edit
+	provider_option = title.provider_option
+	ip_edit = title.ip_edit
+	lan_list = title.lan_list
+	menu_status = title.menu_status
+	continue_button = title.continue_button
+	title.play_requested.connect(_start_local)
+	title.host_requested.connect(_host_lan)
+	title.join_requested.connect(_join)
+	title.continue_requested.connect(_continue)
+	title.settings_requested.connect(_open_settings.bind(false))
+	title.quit_requested.connect(_quit)
+	provider_option.item_selected.connect(func(i: int): cfg.set_value("gm", "provider", PROVIDERS[i]))
+	title.show_main()
 
 
-## Class, species and background (SRD 5.2.1, level 1), remembered in settings
-## ([player] class, species, background). Picking a class also picks its suggested
-## species and background; change them after. The line below shows the hero you get.
-func _build_hero_picker(box: VBoxContainer) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	box.add_child(row)
-	class_option = _picker(row, "Class", GameData.classes)
-	species_option = _picker(row, "Species", GameData.species)
-	background_option = _picker(row, "Background", GameData.backgrounds)
-	build_label = Label.new()
-	build_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	build_label.add_theme_color_override("font_color", Color("c9bfa8"))
-	build_label.add_theme_font_size_override("font_size", roundi(13 * ui_scale))
-	box.add_child(build_label)
-	_select_choice(Character.choice({"class": cfg.get_value("player", "class", ""),
-		"species": cfg.get_value("player", "species", ""), "background": cfg.get_value("player", "background", "")}))
-	class_option.item_selected.connect(func(_i): _select_choice(Character.suggested(_my_choice()["class"])))
-	species_option.item_selected.connect(func(_i): _update_build_label())
-	background_option.item_selected.connect(func(_i): _update_build_label())
+## The pause menu and the settings screen, above the HUD (settings on top: it opens
+## from both the title and the pause menu).
+func _build_overlays(ui: CanvasLayer) -> void:
+	pause_menu = PauseMenu.new()
+	ui.add_child(pause_menu)
+	pause_menu.resume_requested.connect(_close_pause)
+	pause_menu.settings_requested.connect(_open_settings.bind(true))
+	pause_menu.leave_requested.connect(_leave_game)
+	settings_screen = SettingsScreen.new(cfg)
+	ui.add_child(settings_screen)
+	settings_screen.changed.connect(_on_setting_changed)
+	settings_screen.closed.connect(_on_settings_closed)
 
 
 func _column(row: HBoxContainer) -> VBoxContainer:
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(col)
-	return col
-
-
-func _picker(row: HBoxContainer, text: String, entries: Dictionary) -> OptionButton:
-	var option: OptionButton = _labeled(_column(row), text, OptionButton.new())
-	for id in entries:
-		option.add_item(entries[id].name)
-		option.set_item_metadata(option.item_count - 1, id)
-	return option
+	return title.column(row)
 
 
 func _select_choice(choice: Dictionary) -> void:
-	for pair in [[class_option, "class"], [species_option, "species"], [background_option, "background"]]:
-		var option: OptionButton = pair[0]
-		for i in option.item_count:
-			if str(option.get_item_metadata(i)) == str(choice[pair[1]]):
-				option.select(i)
-	_update_build_label()
+	title.select_choice(choice)
 
 
 ## The hero this player picked in the menu: {class, species, background}.
 func _my_choice() -> Dictionary:
-	return Character.choice({
-		"class": class_option.get_item_metadata(class_option.selected),
-		"species": species_option.get_item_metadata(species_option.selected),
-		"background": background_option.get_item_metadata(background_option.selected),
-	})
+	return title.my_choice()
 
 
 func _update_build_label() -> void:
-	build_label.text = Character.describe(_my_choice())
+	title.update_build_label()
 
 
 ## `--class=X --species=Y --background=Z` on the command line pick the menu's hero.
@@ -227,18 +190,88 @@ func _apply_choice_args(args: PackedStringArray) -> void:
 
 
 func _labeled(parent: Control, text: String, control: Control) -> Control:
-	var l := Label.new()
-	l.text = text
-	parent.add_child(l)
-	parent.add_child(control)
-	return control
+	return title.labeled(parent, text, control)
 
 
 func _button(parent: Control, text: String, cb: Callable) -> void:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(cb)
-	parent.add_child(b)
+	title.button(parent, text, cb)
+
+
+func _save_cfg() -> void:
+	if save_choices:
+		Settings.save_config(cfg)
+
+
+func _quit() -> void:
+	Net.leave()
+	get_tree().quit()
+
+
+# --- settings and the pause menu ----------------------------------------------------
+
+func _open_settings(over_game: bool) -> void:
+	_settings_over_game = over_game
+	pause_menu.close()
+	title.visible = false
+	settings_screen.open(over_game)
+
+
+func _on_settings_closed() -> void:
+	_save_cfg()
+	if _settings_over_game and in_game:
+		_open_pause()
+		return
+	provider_option.select(maxi(0, PROVIDERS.find(str(cfg.get_value("gm", "provider")))))
+	title._update_provider_note()
+	title.reopen()
+
+
+## Settings apply as they change (the screen writes `cfg`; saved when it closes).
+func _on_setting_changed(section: String, _key: String) -> void:
+	match section:
+		"audio":
+			audio.apply_volumes(cfg)
+		"ui":
+			ui_scale = Settings.ui_scale(cfg)
+			_apply_ui_scale()
+		"controls":
+			_new_repeater()
+		"hints":
+			_update_hint()
+
+
+func _open_pause() -> void:
+	_new_repeater()   # forget a held move
+	input_line.release_focus()
+	var status := ""
+	var warning := ""
+	if Net.is_hosting():
+		var n := Net.accepted_peers().size()
+		status = "You are hosting; %s. The game goes on while this menu is open." % ("no friends have joined yet" if n == 0 else "%d friend%s at the table" % [n, "" if n == 1 else "s"])
+		warning = "Leave and close the table? %s" % ("Nobody else is here yet." if n == 0 else "Your friends go back to their title screens.")
+	elif Net.is_online():
+		status = "The game goes on at the host's table while this menu is open."
+	else:
+		status = "Nothing moves while this menu is open."
+		if not GameState.game_over:
+			warning = "Leave this delve? Anything since your last quick save (%s) is lost." % Hints.keys_for("quick_save")
+	pause_menu.open(status, warning)
+
+
+func _close_pause() -> void:
+	pause_menu.close()
+
+
+func _leave_game() -> void:
+	pause_menu.close()
+	if Net.is_hosting():
+		Net.leave()
+		_return_to_menu("You closed the table. Your friends went back to their title screens.")
+	elif Net.is_online():
+		Net.leave()
+		_return_to_menu("You left the table.")
+	else:
+		_return_to_menu("")
 
 
 func _save_menu_choices() -> void:
@@ -322,29 +355,28 @@ func _join(address: String) -> void:
 
 
 func _on_lan_found(info: Dictionary) -> void:
-	var address := str(info["address"])
-	var text := "%s's game (%d/%d heroes) - %s" % [info.get("name", "?"), int(info.get("players", 0)), int(info.get("max", 0)), address]
-	for i in lan_list.item_count:
-		if str(lan_list.get_item_metadata(i)) == address:
-			lan_list.set_item_text(i, text)
-			return
-	var idx := lan_list.add_item(text)
-	lan_list.set_item_metadata(idx, address)
+	title.add_lan_game(info)
 
 
-## The online game ended under us (host quit, refused us, unreachable): back to the
-## menu, saying why.
+## The game ended (we left, or the host quit, refused us, was unreachable): back to
+## the title, saying why. From inside a game it opens the title's main page; a join
+## that failed before the game started stays on the Join page to try again.
 func _return_to_menu(reason: String) -> void:
+	var was_in_game := in_game
 	in_game = false
-	repeater = MoveRepeater.new(float(cfg.get_value("controls", "move_repeat_delay")), float(cfg.get_value("controls", "move_repeat_interval")))
+	_new_repeater()
 	input_line.release_focus()
 	hud.visible = false
+	hud.show_hint("", "")
 	map_view.visible = false
-	menu.visible = true
+	pause_menu.close()
+	settings_screen.visible = false
 	log_label.clear()
-	lan_list.clear()   # stale entries; live hosts re-announce within a second
+	title.clear_lan_games()   # stale entries; live hosts re-announce within a second
 	controlled_id = ""
-	continue_button.visible = SaveGame.exists(SaveGame.QUICK)
+	if was_in_game:
+		title.mode = ""
+	title.reopen(reason)
 	menu_status.text = reason
 
 
@@ -386,52 +418,47 @@ func _make_provider() -> GMProvider:
 # --- HUD -------------------------------------------------------------------------
 
 func _build_hud(ui: CanvasLayer) -> void:
-	hud = PanelContainer.new()
-	hud.anchor_left = 1.0
-	hud.anchor_right = 1.0
-	hud.anchor_bottom = 1.0
-	hud.offset_left = -HUD_WIDTH
+	hud = Hud.new()
 	hud.visible = false
 	ui.add_child(hud)
-	var box := VBoxContainer.new()
-	hud.add_child(box)
-	status_label = Label.new()
-	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(status_label)
-	log_label = RichTextLabel.new()
-	log_label.bbcode_enabled = true
-	log_label.scroll_following = true
-	log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(log_label)
-	input_line = LineEdit.new()
-	input_line.placeholder_text = "Enter: tell the GM what you do or say"
+	status_label = hud.status_label
+	log_label = hud.log_label
+	input_line = hud.input_line
 	input_line.text_submitted.connect(_on_say)
-	box.add_child(input_line)
-	help_label = Label.new()
+	# Godot 4.4+: Esc stops editing but keeps the focus, which would swallow every game
+	# key after it; leaving the box gives the keys back to the game
+	input_line.editing_toggled.connect(func(on: bool):
+		if not on:
+			input_line.release_focus())
+	help_label = hud.help_label
 	help_label.text = InputBindings.help_text()
-	help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(help_label)
+	hud.side_width_changed.connect(func(w: float): map_view.hud_width = roundi(w))
+	hud.hint_dismissed.connect(func():
+		hints.mark_done(hud.hint_id())
+		_save_cfg()
+		_update_hint())
 
 
-## One theme for every menu and HUD control: text size and panel width follow the
-## player's ui scale. The map is not scaled (it has its own camera).
+## One theme for every screen (UiTheme): text size, spacing and the HUD's width follow
+## the player's UI scale, live. The map is not scaled (it has its own camera).
 func _apply_ui_scale() -> void:
-	var theme := Theme.new()
-	theme.default_font_size = roundi(16 * ui_scale)
-	menu.theme = theme
-	hud.theme = theme
-	help_label.add_theme_font_size_override("font_size", roundi(12 * ui_scale))
-	var width := roundi(HUD_WIDTH * ui_scale)
-	hud.offset_left = -width
-	map_view.hud_width = width
+	var theme := UiTheme.build(ui_scale)
+	for screen in [title, hud, pause_menu, settings_screen]:
+		screen.theme = theme
+		screen.set_ui_scale(ui_scale)
+	map_view.hud_width = roundi(hud.side_width)
 
 
 func _show_game() -> void:
 	in_game = true
-	menu.visible = false
+	title.visible = false
+	settings_screen.visible = false
+	pause_menu.close()
 	hud.visible = true
 	map_view.visible = true
+	get_viewport().gui_release_focus()   # no menu button may keep focus: game keys must reach the game
 	controlled_id = ""
+	_hint_steps = 0
 	_on_state_changed()
 
 
@@ -451,8 +478,8 @@ func _ensure_controlled() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not in_game:
-		return
+	if not in_game or pause_menu.visible or settings_screen.visible:
+		return   # menus over the game take their own keys (Esc / B closes them)
 	if input_line.has_focus():
 		if event.is_action_pressed("cancel"):
 			input_line.release_focus()
@@ -465,9 +492,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			# moves fire on the press itself (no waiting for the next frame); holding
 			# repeats on the game's clock in _process
 			_send_move(repeater.press(InputBindings.MOVES[action]))
+			_hint_steps += 1
+			_note_action(action)
 			get_viewport().set_input_as_handled()
 			return
-	if event.is_action_pressed("end_turn"):
+	for action in ["end_turn", "switch_hero", "use_item", "talk"]:
+		if event.is_action_pressed(action):
+			_note_action(action)
+	if event.is_action_pressed("pause"):
+		_open_pause()
+	elif event.is_action_pressed("end_turn"):
 		Net.send_intent({"type": "end_turn", "actor": _acting_id()})
 	elif event.is_action_pressed("switch_hero"):
 		_cycle_hero()
@@ -494,7 +528,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not in_game or input_line.has_focus():
+	if not in_game or input_line.has_focus() or pause_menu.visible or settings_screen.visible:
 		return
 	var held := repeater.held()
 	if held == Vector2i.ZERO:
@@ -558,15 +592,20 @@ func _on_say(text: String) -> void:
 func _on_state_changed() -> void:
 	if not in_game:
 		return
-	map_view.focus_id = _acting_id()
+	var acting := _acting_id()
+	map_view.focus_id = acting
 	audio.focus_id = map_view.focus_id
 	map_view.refresh()
 	var lines: Array = []
+	var party: Array = []
 	for id in GameState.player_order:
 		var h: Dictionary = GameState.players[id]
-		var marker := ">" if id == _acting_id() else " "
+		var marker := ">" if id == acting else " "
 		var cond := GameState.hero_condition(h)
 		lines.append("%s %s (%s)  HP %d/%d  AC %d  Potions %d%s" % [marker, h["name"], Character.title(h), h["hp"], h["max_hp"], h["ac"], GameState.potion_count(h), "" if cond == "ok" else "  (" + cond + ")"])
+		party.append({"name": h["name"], "title": Character.title(h), "hp": h["hp"], "max_hp": h["max_hp"], "ac": h["ac"],
+			"potions": GameState.potion_count(h), "cond": cond, "acting": id == acting,
+			"mine": int(h["owner"]) == Net.local_peer_id()})
 	var header := "Exploring" if GameState.mode == "explore" else "COMBAT, round %d" % GameState.round_num
 	var cur := GameState.current_actor()
 	if GameState.players.has(cur):
@@ -574,9 +613,79 @@ func _on_state_changed() -> void:
 		header += ": %s's turn (%d moves%s)" % [h["name"], h["moves_left"], ", attack ready" if h["has_action"] else ""]
 	if GameState.game_over:
 		header = "The party has fallen. " + ("Press R to start a new delve." if Net.is_authority() else "The host can start a new delve.")
+	hud.show_banner(_banner_text(acting), GameState.mode == "combat" and not GameState.game_over)
+	hud.show_host(_hosting_line() if Net.is_hosting() else "")
+	hud.show_party(party)
 	if Net.is_hosting():
 		header = _hosting_line() + "\n" + header
 	status_label.text = header + "\n" + "\n".join(lines)
+	_update_hint()
+
+
+## The current-turn banner over the map: whose move it is, in words for this player.
+func _banner_text(acting: String) -> String:
+	if GameState.game_over:
+		return "The party has fallen. " + ("Press %s for a new delve." % Hints.keys_for("restart") if Net.is_authority() else "The host can start a new delve.")
+	var cur := GameState.current_actor()
+	if GameState.mode != "combat":
+		var lead: String = GameState.players[acting]["name"] if GameState.players.has(acting) else ""
+		var mine := GameState.player_order.filter(func(id): return int(GameState.players[id]["owner"]) == Net.local_peer_id())
+		return "Exploring" + ("  ·  you are %s" % lead if lead != "" and mine.size() > 1 else "")
+	var text := "Round %d  ·  " % GameState.round_num
+	if GameState.players.has(cur):
+		var h: Dictionary = GameState.players[cur]
+		var ours := int(h["owner"]) == Net.local_peer_id()
+		var moves := int(h["moves_left"])
+		text += ("Your turn, %s" if ours else "%s's turn") % h["name"]
+		text += ": %d move%s%s" % [moves, "" if moves == 1 else "s", ", attack ready" if h["has_action"] else ""]
+	elif GameState.monsters.has(cur):
+		text += "%s moves" % GameState.monsters[cur]["name"]
+	else:
+		text += "the foes move"
+	return text
+
+
+# --- first-run hints ---------------------------------------------------------------
+
+## The moment the hints look at (Hints.pick()).
+func _hint_context() -> Dictionary:
+	var id := _acting_id()
+	var cur := GameState.current_actor()
+	var combat := GameState.mode == "combat"
+	var mine: Array = GameState.player_order.filter(func(p): return int(GameState.players[p]["owner"]) == Net.local_peer_id())
+	var hurt := false
+	if GameState.players.has(id):
+		var h: Dictionary = GameState.players[id]
+		hurt = int(h["hp"]) > 0 and int(h["hp"]) * 2 < int(h["max_hp"]) and GameState.potion_count(h) > 0
+	return {"combat": combat, "my_turn": combat and GameState.players.has(cur) and int(GameState.players[cur]["owner"]) == Net.local_peer_id(),
+		"own_heroes": mine.size(), "steps": _hint_steps, "hurt_with_potion": hurt, "game_over": GameState.game_over}
+
+
+func _update_hint() -> void:
+	if not in_game:
+		hud.show_hint("", "")
+		return
+	var id := hints.pick(_hint_context())
+	if id != hud.hint_id():
+		hud.show_hint(id, Hints.text(id) if id != "" else "")
+
+
+## A player did `action`: the hint about it is done (saved, never shown again).
+func _note_action(action: String) -> void:
+	var id := Hints.hint_for_action(action)
+	if id != "" and not hints.is_done(id):
+		hints.mark_done(id)
+		_save_cfg()
+		_update_hint.call_deferred()
+
+
+func _on_event_for_hints(ev: Dictionary) -> void:
+	if ev.get("type") == "attack" and in_game and not hints.is_done("attack"):
+		var attacker := str(ev.get("attacker", ""))
+		if GameState.players.has(attacker) and int(GameState.players[attacker]["owner"]) == Net.local_peer_id():
+			hints.mark_done("attack")
+			_save_cfg()
+			_update_hint.call_deferred()
 
 
 ## What the host tells friends to type.
@@ -857,6 +966,19 @@ func _bot_back_in_menu(reason: String) -> void:
 	get_tree().quit(0)
 
 
+## `--ui-shots=DIR [--ui-scale=S]` (debug builds): a picture of every screen (UiShots).
+func _ui_shots(args: PackedStringArray) -> void:
+	var dir := ""
+	var scale := 0.0
+	for a in args:
+		if a.begins_with("--ui-shots="):
+			dir = a.trim_prefix("--ui-shots=")
+		elif a.begins_with("--ui-scale="):
+			scale = clampf(a.trim_prefix("--ui-scale=").to_float(), 0.75, 2.0)
+	if dir != "":
+		UiShots.run(self, dir, scale)
+
+
 # --- replays ----------------------------------------------------------------------
 
 ## `-- --replay=<file>`: re-runs a recorded game and checks it reproduces (exit 0/1).
@@ -908,6 +1030,7 @@ func _run_smoke() -> void:
 			shot = a.trim_prefix("--shot=")
 		elif a.begins_with("--steps="):
 			steps = a.trim_prefix("--steps=").to_int()
+	save_choices = false   # a bot run must not mark the player's hints as done
 	seed_edit.text = "4242"
 	heroes_spin.value = 2
 	_select_choice(Character.suggested(GameData.default_class))   # Fighter + a Rogue companion, whatever the settings say

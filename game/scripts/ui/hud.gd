@@ -1,0 +1,267 @@
+class_name Hud
+extends UiScreen
+## The in-game HUD. One rule: nothing covers anything else, at any window size or UI
+## scale (tests/test_main.gd `_test_hud_layout` checks the rectangles).
+##
+##   +------------------------------------------+------------------+
+##   |          [ turn banner ]                 | hosting line     |
+##   |                                          | party (scrolls,  |
+##   |              the map                     |  at most ~38%)   |
+##   |                                          |------------------|
+##   |                                          | log (fills)      |
+##   |        [ first-run hint ]                | text box         |
+##   |                                          | key help         |
+##   +------------------------------------------+------------------+
+##
+## The side panel is a VBox: the party block sits in a ScrollContainer whose height is
+## capped, the log takes what is left (EXPAND_FILL) but never less than a minimum, so a
+## party of six with long names scrolls instead of pushing the log off the screen.
+## The banner and the hint live over the map area only (left of the side panel).
+## Nothing here takes keyboard focus except the text box, so game keys keep working.
+
+signal hint_dismissed
+signal side_width_changed(width: float)
+
+const SIDE_WIDTH := 420.0    # at UI scale 1.0
+const SIDE_MAX_SHARE := 0.42 # of the window's width
+const PARTY_MAX_SHARE := 0.38 # of the window's height
+const LOG_MIN := 90.0        # at UI scale 1.0
+
+var side: PanelContainer
+var party_scroll: ScrollContainer
+var party_box: VBoxContainer
+var host_label: Label
+var status_label: Label      # the HUD as plain text (hidden): bots and tests read it
+var log_label: RichTextLabel
+var input_line: LineEdit
+var help_label: Label
+var banner_holder: MarginContainer
+var banner: PanelContainer
+var banner_label: Label
+var hint_holder: MarginContainer
+var hint_panel: PanelContainer
+var hint_label: RichTextLabel
+var hint_close: Button
+var side_width := SIDE_WIDTH
+var _rows: Array = []        # reused party rows
+var _hint_id := ""
+
+
+func _init() -> void:
+	super()
+	_build_side()
+	_build_banner()
+	_build_hint()
+	resized.connect(_relayout)
+	ui_scale_changed.connect(func(_s): _relayout())
+
+
+func _build_side() -> void:
+	side = PanelContainer.new()
+	side.anchor_left = 1.0
+	side.anchor_right = 1.0
+	side.anchor_bottom = 1.0
+	side.offset_left = -SIDE_WIDTH
+	side.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(side)
+	var box := VBoxContainer.new()
+	side.add_child(box)
+	party_scroll = ScrollContainer.new()
+	party_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	party_scroll.focus_mode = Control.FOCUS_NONE
+	box.add_child(party_scroll)
+	party_box = VBoxContainer.new()
+	party_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	party_box.minimum_size_changed.connect(_relayout.call_deferred)
+	party_scroll.add_child(party_box)
+	host_label = note(party_box, "", "Status")
+	host_label.visible = false
+	status_label = Label.new()
+	status_label.visible = false
+	box.add_child(status_label)
+	box.add_child(HSeparator.new())
+	log_label = RichTextLabel.new()
+	log_label.bbcode_enabled = true
+	log_label.scroll_following = true
+	log_label.focus_mode = Control.FOCUS_NONE
+	log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	log_label.selection_enabled = false
+	sized(log_label, Vector2(0, LOG_MIN))
+	box.add_child(log_label)
+	input_line = LineEdit.new()
+	input_line.placeholder_text = "Enter: speak to the game master"
+	box.add_child(input_line)
+	help_label = note(box, "")
+
+
+func _build_banner() -> void:
+	banner_holder = MarginContainer.new()
+	banner_holder.anchor_right = 1.0
+	banner_holder.offset_right = -SIDE_WIDTH
+	banner_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner_holder.add_theme_constant_override("margin_bottom", 0)
+	add_child(banner_holder)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner_holder.add_child(center)
+	banner = PanelContainer.new()
+	banner.theme_type_variation = "Banner"
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(banner)
+	banner_label = Label.new()
+	banner_label.theme_type_variation = "BannerLabel"
+	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	banner.add_child(banner_label)
+
+
+func _build_hint() -> void:
+	hint_holder = MarginContainer.new()
+	hint_holder.anchor_top = 1.0
+	hint_holder.anchor_bottom = 1.0
+	hint_holder.anchor_right = 1.0
+	hint_holder.offset_right = -SIDE_WIDTH
+	hint_holder.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hint_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_holder.add_theme_constant_override("margin_top", 0)
+	add_child(hint_holder)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_holder.add_child(center)
+	hint_panel = PanelContainer.new()
+	hint_panel.theme_type_variation = "HintPanel"
+	center.add_child(hint_panel)
+	var row := HBoxContainer.new()
+	hint_panel.add_child(row)
+	hint_label = RichTextLabel.new()
+	hint_label.bbcode_enabled = true
+	hint_label.fit_content = true
+	hint_label.scroll_active = false
+	hint_label.focus_mode = Control.FOCUS_NONE
+	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(hint_label)
+	hint_close = button(row, "Got it", func(): hint_dismissed.emit(), "Small")
+	hint_close.focus_mode = Control.FOCUS_NONE
+	hint_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hint_holder.visible = false
+
+
+## Sizes that depend on the window and the UI scale. Runs on every resize and scale
+## change, and when the party block's size changes.
+func _relayout() -> void:
+	var s := ui_scale
+	var w := floorf(clampf(SIDE_WIDTH * s, minf(280.0, size.x * SIDE_MAX_SHARE), size.x * SIDE_MAX_SHARE))
+	if w != side_width:
+		side_width = w
+		side_width_changed.emit(w)
+	side.offset_left = -w
+	# the party block gets at most PARTY_MAX_SHARE of the height, and never more than
+	# what the log, text box and key help leave free (big UI scales on short windows)
+	var party_h := party_box.get_combined_minimum_size().y
+	var others := side.get_combined_minimum_size().y - party_scroll.custom_minimum_size.y
+	var cap := minf(floorf(size.y * PARTY_MAX_SHARE), floorf(size.y - others))
+	party_scroll.custom_minimum_size.y = clampf(party_h, 0.0, maxf(cap, 0.0))
+	var map_w := maxf(0.0, size.x - w)
+	var edge := roundf(16 * s)
+	for holder in [banner_holder, hint_holder]:
+		holder.offset_right = -w
+		for side_name in ["margin_left", "margin_right"]:
+			holder.add_theme_constant_override(side_name, roundi(edge))
+	banner_holder.add_theme_constant_override("margin_top", roundi(12 * s))
+	hint_holder.add_theme_constant_override("margin_bottom", roundi(edge))
+	var inner := maxf(40.0, map_w - 2 * edge - 40 * s)   # panel padding
+	banner_label.custom_minimum_size.x = minf(_natural_width(banner_label), inner)
+	hint_label.custom_minimum_size.x = minf(520 * s, maxf(40.0, inner - hint_close.get_combined_minimum_size().x - 16 * s))
+
+
+func _natural_width(l: Label) -> float:
+	var f := l.get_theme_font("font")
+	var fs := l.get_theme_font_size("font_size")
+	var widest := 0.0
+	for line in l.text.split("\n"):
+		widest = maxf(widest, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	return ceilf(widest) + 2.0
+
+
+# --- what main.gd shows ------------------------------------------------------------
+
+## The line on top of the party block (hosting: where friends join); "" hides it.
+func show_host(text: String) -> void:
+	host_label.text = text
+	host_label.visible = text != ""
+
+
+## The current-turn banner. `combat` draws it in ember; `mine`: it's our move.
+func show_banner(text: String, combat: bool) -> void:
+	banner_label.text = text
+	banner.theme_type_variation = "CombatBanner" if combat else "Banner"
+	_relayout()
+
+
+## One row per hero: {name, title, hp, max_hp, ac, potions, cond, acting, mine}.
+func show_party(entries: Array) -> void:
+	while _rows.size() < entries.size():
+		_rows.append(_make_row())
+	for i in _rows.size():
+		var row: Dictionary = _rows[i]
+		row["root"].visible = i < entries.size()
+		if i >= entries.size():
+			continue
+		var e: Dictionary = entries[i]
+		var acting: bool = e.get("acting", false)
+		row["marker"].text = "»" if acting else ""
+		row["name"].text = "%s, %s" % [e["name"], e["title"]]
+		row["name"].add_theme_color_override("font_color", UiTheme.CANDLE if acting else UiTheme.INK)
+		row["bar"].max_value = maxi(1, int(e["max_hp"]))
+		row["bar"].value = clampi(int(e["hp"]), 0, int(e["max_hp"]))
+		var cond := str(e.get("cond", "ok"))
+		row["stats"].text = "HP %d/%d  ·  AC %d  ·  %s%s" % [int(e["hp"]), int(e["max_hp"]), int(e["ac"]),
+			_potions(int(e["potions"])), "" if cond == "ok" else "  ·  " + cond]
+		# a fallen hero is shown gently: dimmed, not removed (docs/DESIGN_NOTES.md, UI)
+		row["root"].modulate = Color(1, 1, 1, 0.55) if int(e["hp"]) <= 0 else Color.WHITE
+		if acting:
+			_follow.call_deferred(row["root"])
+	_relayout.call_deferred()
+
+
+## Keeps the acting hero's row in view when the party block scrolls.
+func _follow(row: Control) -> void:
+	if is_instance_valid(row) and party_scroll.is_visible_in_tree():
+		party_scroll.ensure_control_visible(row)
+
+
+static func _potions(n: int) -> String:
+	return "no potions" if n == 0 else ("1 potion" if n == 1 else "%d potions" % n)
+
+
+func _make_row() -> Dictionary:
+	var root := HBoxContainer.new()
+	party_box.add_child(root)
+	var marker := label(root, "", "Heading")
+	sized(marker, Vector2(18, 0))
+	marker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var col := column(root)
+	col.add_theme_constant_override("separation", 2)
+	var name_label := note(col, "", "Label")
+	var line := HBoxContainer.new()
+	col.add_child(line)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sized(bar, Vector2(84, 10))
+	line.add_child(bar)
+	var stats := note(line, "")
+	return {"root": root, "marker": marker, "name": name_label, "bar": bar, "stats": stats}
+
+
+## A first-run hint (Hints.text()), or "" to hide it.
+func show_hint(id: String, text: String) -> void:
+	_hint_id = id
+	hint_holder.visible = text != ""
+	hint_label.text = "[color=#f0c070]Hint[/color]  %s" % text.replace("[", "[lb]") if text != "" else ""
+	_relayout()
+
+
+func hint_id() -> String:
+	return _hint_id if hint_holder.visible else ""

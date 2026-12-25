@@ -21,6 +21,10 @@ const DEFAULTS := {
 	"ui": {
 		"scale": 1.0,                   # text and HUD size, 0.75 to 2.0 (e.g. 1.25 on a Steam Deck)
 	},
+	"hints": {                          # first-run hints (game/scripts/ui/hints.gd): each is shown until done once
+		"enabled": true,
+		"move": false, "talk": false, "switch_hero": false, "attack": false, "end_turn": false, "potion": false,
+	},
 	"net": {
 		"port": 24565,                  # UDP port to host on, and the default when joining (open it in the host's firewall)
 	},
@@ -37,9 +41,10 @@ const DEFAULTS := {
 }
 
 
-static func load_config() -> ConfigFile:
+## `path` is for tests; the game always uses PATH.
+static func load_config(path: String = PATH) -> ConfigFile:
 	var cfg := ConfigFile.new()
-	cfg.load(PATH)  # a missing file is fine: defaults fill in below
+	cfg.load(path)  # a missing file is fine: defaults fill in below
 	for section in DEFAULTS:
 		for key in DEFAULTS[section]:
 			if not cfg.has_section_key(section, key):
@@ -57,8 +62,8 @@ static func net_port(cfg: ConfigFile) -> int:
 	return p if p >= 1024 and p <= 65535 else 24565
 
 
-static func save_config(cfg: ConfigFile) -> void:
-	cfg.save(PATH)
+static func save_config(cfg: ConfigFile, path: String = PATH) -> void:
+	cfg.save(path)
 
 
 static func claude_api_key(cfg: ConfigFile) -> String:
