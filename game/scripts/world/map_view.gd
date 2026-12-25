@@ -236,12 +236,15 @@ func reset_zoom() -> void:
 	zoom_level = fit_zoom()
 
 
-## Whom the camera follows now: the creature clicked on the turn bar (for a moment); in a
+## Whom the camera follows now: the creature clicked on the turn bar (for a moment); the
+## hero aiming (targeting mode); in a
 ## fight with "Follow turns" on, the creature whose turn is playing on screen, or the hero
 ## whose turn it is; else the hero this player controls (focus_id).
 func camera_subject() -> String:
 	if peek_id != "" and _peek_left > 0.0 and _subject_pos(peek_id) != null:
 		return peek_id
+	if not targeting.is_empty() and GameState.players.has(str(targeting.get("actor", ""))):
+		return str(targeting["actor"])   # aiming: the shooter and its targets stay in view
 	if follow_turns and GameState.mode == "combat":
 		var shown := presenter.shown_actor
 		if presenter.busy() and shown != "" and _subject_pos(shown) != null:
@@ -601,7 +604,7 @@ class _TokenLayer:
 				# Bloodied (SRD 5.2.1): a cracked red ring under the crack, the turn bar's mark
 				var c := at * TILE + Vector2(TILE, TILE) / 2
 				draw_arc(c, TILE * 0.5, 0.3, TAU - 0.3, 24, Color(0.85, 0.15, 0.1, 0.85), 1.5, true)
-				TurnBar.draw_crack(self, c, TILE * 0.42)
+				TurnBar.draw_crack(self, c + Vector2(TILE * 0.16, -TILE * 0.1), TILE * 0.3)   # small, off the face
 		if active:
 			draw_rect(Rect2(at * TILE, Vector2(TILE, TILE)).grow(-1), Color.YELLOW, false, 2.0)
 		if id == view.highlight_id:

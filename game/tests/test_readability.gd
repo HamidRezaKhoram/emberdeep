@@ -268,9 +268,15 @@ static func _test_turn_bar_layout(t: Node) -> void:
 			hud.show_confirm("Leaving the eyeless reveller's reach gives it a free swing (an opportunity attack). X: Disengage first.")
 			hud.show_hint("move", Hints.text("move"))
 			hud.turn_bar.show_entries(twelve, 12)
+			var dcfg := ConfigFile.new()
+			dcfg.set_value("ui", "scale", scale)
+			var dice := DiceRoller.create(frame, Presenter.new(), dcfg)
+			hud.bottom_reserve_changed.connect(dice.set_lift)
 			await t._settle()
 			hud._relayout()
 			await t._settle()
+			dice.set_top_limit(hud.top_reserve())
+			dice.set_lift(hud.bottom_reserve())
 			var where := "%dx%d scale %.2f" % [size.x, size.y, scale]
 			var area := Rect2(Vector2.ZERO, size)
 			var bar := hud.turn_bar.get_global_rect()
@@ -278,6 +284,9 @@ static func _test_turn_bar_layout(t: Node) -> void:
 			var rects := {"bar": bar, "banner": hud.banner.get_global_rect(), "confirm": hud.confirm_panel.get_global_rect(), "side": hud.side.get_global_rect()}
 			if hud.hint_holder.visible:
 				problems.append("the hint shows under the question at %s" % where)   # it waits while the question is up
+			dice.yielding = not dice.fits_with(0.0)   # as FightView does with the question up
+			if dice.footprint().size != Vector2.ZERO:
+				rects["dice"] = dice.footprint()
 			if not t._inside(bar, map_area):
 				problems.append("bar %s leaves the map area %s at %s" % [bar, map_area, where])
 			var keys := rects.keys()
@@ -301,8 +310,23 @@ static func _test_turn_bar_layout(t: Node) -> void:
 			if chips != 12:
 				problems.append("%d chips at %s" % [chips, where])
 			hud.show_confirm("")
+			dice.yielding = false
 			await t._settle()
 			var hint := hud.hint_panel.get_global_rect()
+			dice.set_top_limit(hud.top_reserve())
+			dice.set_lift(hud.bottom_reserve())
+			if not dice.fits_with(hud.hint_height()):
+				hud.yield_hint(true)   # as FightView does while a roll shows: the hint steps aside
+				await t._settle()
+				dice.set_lift(hud.bottom_reserve())
+				if hud.hint_holder.visible:
+					problems.append("no room for the roller and the hint shows anyway at %s" % where)
+			var die := dice.footprint()
+			if (hud.hint_holder.visible and die.intersects(hint)) or die.intersects(bar) or die.intersects(hud.banner.get_global_rect()) or not t._inside(die, area):
+				problems.append("the dice roller %s covers the hint, bar or banner at %s" % [die, where])
+			if roundi(DiceRoller.LINE_PX * dice.scale.x) < 9:
+				problems.append("the roller's text under 9 px at %s" % where)
+			hud.yield_hint(false)
 			if not hud.hint_holder.visible or hint.intersects(bar) or hint.intersects(hud.banner.get_global_rect()) or not t._inside(hint, area):
 				problems.append("with the question gone, the hint is back but overlaps or is hidden at %s" % where)
 			frame.queue_free()

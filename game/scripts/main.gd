@@ -109,6 +109,7 @@ func _ready() -> void:
 	fight = FightView.new()
 	add_child(fight)
 	fight.setup(hud, map_view, cfg, _acting_id)
+	fight.dice = dice_roller
 	fight.never_changed.connect(_save_cfg)
 	_apply_ui_scale()
 	GameState.log_added.connect(_on_log)

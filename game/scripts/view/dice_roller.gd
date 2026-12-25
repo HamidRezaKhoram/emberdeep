@@ -35,6 +35,7 @@ const FUMBLE_RED := Color("ff5a4a")
 var reduce_motion := false
 var _ui_scale := 1.0
 var _lift := 0.0
+var _top_limit := 0.0
 ## The playback it follows (create()); its backlog makes the die land at once.
 var presenter: Presenter
 var art := AssetLibrary.new("res://art/")
@@ -75,16 +76,49 @@ func set_lift(px: float) -> void:
 	_place()
 
 
-## The rectangle the roller draws in, in its parent's coordinates (scaled).
+## Keeps below `px` from the top (the turn bar, banner and question: Hud.top_reserve()): on
+## a short window at a big UI scale the roller shrinks rather than cover them.
+func set_top_limit(px: float) -> void:
+	if not is_equal_approx(px, _top_limit):
+		_top_limit = maxf(px, 0.0)
+		_place()
+
+
+## Steps aside (draws nothing) while the risky-move question is up on a window too short
+## for both (FightView); the roll is in the log too.
+var yielding := false:
+	set(v):
+		if v != yielding:
+			yielding = v
+			queue_redraw()
+
+
+## The rectangle the roller draws in, in its parent's coordinates (scaled); empty while it yields.
 func footprint() -> Rect2:
-	return Rect2(position, size * scale)
+	return Rect2(position, Vector2.ZERO) if yielding else Rect2(position, size * scale)
+
+
+## The scale the roller would draw at with `lift` pixels taken at the bottom (unclamped).
+func _scale_for(lift: float) -> float:
+	var h := get_parent_area_size().y if is_inside_tree() else 0.0
+	if h <= 0.0 or _top_limit <= 0.0:
+		return _ui_scale
+	return minf(_ui_scale, (h - MARGIN * 2.0 - lift - _top_limit) / BASE_SIZE.y)
+
+
+## There is room for the roller, at a readable size (its text 9 px or more), with `lift`
+## pixels taken at the bottom (the hint's height). When there isn't, the hint yields
+## while a roll shows (FightView).
+func fits_with(lift: float) -> bool:
+	return _scale_for(lift) * LINE_PX >= minf(9.0, LINE_PX * _ui_scale) - 0.01
 
 
 func _place() -> void:
 	var base := BASE_SIZE
-	scale = Vector2(_ui_scale, _ui_scale)
+	var s := clampf(_scale_for(_lift), minf(9.0 / LINE_PX, _ui_scale), _ui_scale)
+	scale = Vector2(s, s)
 	offset_left = MARGIN
-	offset_top = -MARGIN - _lift - base.y * _ui_scale
+	offset_top = -MARGIN - _lift - base.y * s
 	offset_right = offset_left + base.x
 	offset_bottom = offset_top + base.y
 
@@ -314,7 +348,7 @@ func _name_of(id: String) -> String:
 
 
 func _draw() -> void:
-	if roll.is_empty():
+	if roll.is_empty() or yielding:
 		return
 	var alpha := 1.0
 	var after := _t - _tumble - HOLD_SECONDS

@@ -9,6 +9,7 @@ extends Node
 
 var hud: Hud
 var map_view: Node2D
+var dice: DiceRoller   # kept below the turn bar and banner (main.gd sets it)
 var guard := RiskGuard.new()
 ## () -> String: the hero this player acts as now (main.gd _acting_id).
 var acting: Callable
@@ -79,6 +80,10 @@ func _process(_delta: float) -> void:
 	if hud == null or not hud.visible:
 		return
 	map_view.top_reserve = hud.top_reserve()
+	if dice:
+		dice.set_top_limit(hud.top_reserve())
+		hud.yield_hint(dice.showing() and not dice.fits_with(hud.hint_height()))
+		dice.yielding = hud.confirm_panel.visible and not dice.fits_with(0.0)
 	var p: Presenter = map_view.presenter
 	if p.shown_actor != _shown or p.busy() != _busy:
 		_shown = p.shown_actor
