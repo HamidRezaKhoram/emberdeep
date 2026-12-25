@@ -19,6 +19,10 @@ const FADE_SECONDS := 0.5      # ...then fades
 const DIE_SIZE := 72.0
 const LABEL_HEIGHT := 22.0
 const MARGIN := 16.0
+## The roller's box at UI scale 1.0: the die, then up to four lines (who and what, the
+## sum and the result, the bonus's parts, Advantage or Disadvantage and why).
+const BASE_SIZE := Vector2(DIE_SIZE * 5.0, DIE_SIZE + LABEL_HEIGHT * 5.2)
+const LINE_PX := 14      # the smallest text it draws, at UI scale 1.0 (Hud font-size test)
 const BONE := Color("e8dcc0")      # the heroes' dice: bone
 const BONE_EDGE := Color("8a7a5c")
 const GM_DIE := Color("6b3030")    # the creatures' dice: old bloodstone
@@ -48,7 +52,7 @@ var _rng := RandomNumberGenerator.new()
 static func create(parent: Node, presenter: Presenter, cfg: ConfigFile) -> DiceRoller:
 	var d := DiceRoller.new()
 	d.reduce_motion = Settings.reduce_motion(cfg)
-	d.size = Vector2(DIE_SIZE * 4.0, DIE_SIZE + LABEL_HEIGHT * 2.5)
+	d.size = BASE_SIZE
 	d.anchor_top = 1.0
 	d.anchor_bottom = 1.0
 	d.set_ui_scale(Settings.ui_scale(cfg))
@@ -77,7 +81,7 @@ func footprint() -> Rect2:
 
 
 func _place() -> void:
-	var base := Vector2(DIE_SIZE * 4.0, DIE_SIZE + LABEL_HEIGHT * 2.5)
+	var base := BASE_SIZE
 	scale = Vector2(_ui_scale, _ui_scale)
 	offset_left = MARGIN
 	offset_top = -MARGIN - _lift - base.y * _ui_scale
@@ -159,7 +163,69 @@ static func roll_of(ev: Dictionary) -> Dictionary:
 			return {}
 	if not r.has("other"):
 		r["other"] = -1
+	r["sum"] = sum_text(ev)
+	r["why"] = why_lines(ev)
 	return r
+
+
+## The numbers the rules compared (DESIGN_NOTES B4): "14 + 5 = 19 vs AC 15",
+## "8 + 2 = 10 vs DC 13"; "" when the event doesn't carry them (an older host).
+static func sum_text(ev: Dictionary) -> String:
+	var t := str(ev.get("type", ""))
+	var n := int(ev.get("natural", 0))
+	var target := ""
+	var mod := 0
+	if t in ["attack", "ranged_attack"]:
+		if not ev.has("bonus") or not ev.has("ac"):
+			return ""
+		mod = int(ev["bonus"])
+		target = "AC %d" % int(ev["ac"])
+	elif t in ["save", "check_success", "check_fail", "search", "trap_triggered"]:
+		if not ev.has("dc") or not ev.has("total"):
+			return ""
+		mod = int(ev["total"]) - n
+		target = "DC %d" % int(ev["dc"])
+	else:
+		return ""
+	var total := int(ev.get("total", n + mod))
+	return "%d %s %d = %d vs %s" % [n, "-" if mod < 0 else "+", absi(mod), total, target]
+
+
+## Why the roll was what it was, a line each: where the bonus comes from ("+3 Str, +2
+## prof"), Advantage or Disadvantage and their reasons, Halfling Luck, a natural 20 or 1.
+static func why_lines(ev: Dictionary) -> Array:
+	var out: Array = []
+	var t := str(ev.get("type", ""))
+	if str(ev.get("why", "")) != "":
+		out.append(str(ev["why"]))
+	elif t in ["check_success", "check_fail"] and ev.has("modifier"):
+		var parts := PackedStringArray(["%+d %s" % [int(ev["modifier"]) - int(ev.get("proficiency", 0)), str(ev.get("ability", "")).capitalize()]])
+		if int(ev.get("proficiency", 0)) != 0:
+			parts.append("%+d %s" % [int(ev["proficiency"]), str(ev.get("skill", "prof")).replace("_", " ")])
+		out.append(", ".join(parts))
+	var mode := 0
+	var raw_mode: Variant = ev.get("mode", 0)
+	match typeof(raw_mode):
+		TYPE_STRING:   # a check's mode: "normal", "advantage", "disadvantage"
+			mode = int({"advantage": 1, "disadvantage": -1}.get(str(raw_mode), 0))
+		TYPE_INT, TYPE_FLOAT:
+			mode = int(raw_mode)
+	var reasons: Array = ev.get("reasons", [])
+	if mode < 0:
+		out.append("Disadvantage" + (": " + ", ".join(reasons) if not reasons.is_empty() else ""))
+	elif mode > 0:
+		out.append("Advantage" + (": " + ", ".join(reasons) if not reasons.is_empty() else (": Steady Aim" if t == "attack" else "")))
+	if ev.get("lucky", false):
+		out.append("Halfling Luck: a 1 rolled again")
+	if t in ["attack", "ranged_attack"]:
+		var n := int(ev.get("natural", 0))
+		if ev.get("crit", false) and n < 20:
+			out.append("%d is a critical hit (Improved Critical)" % n)
+		elif n == 20:
+			out.append("a natural 20 always hits")
+		elif n == 1:
+			out.append("a natural 1 always misses")
+	return out
 
 
 func _on_began(ev: Dictionary) -> void:
@@ -306,16 +372,28 @@ func _draw() -> void:
 	if str(roll.get("who", "")) != "":
 		line = "%s · %s" % [roll["who"], line]
 	var shadow := Color(0.04, 0.03, 0.04, alpha * 0.8)
-	var y := DIE_SIZE * 1.2 + 14.0
-	draw_string_outline(font, Vector2(0, y), line, HORIZONTAL_ALIGNMENT_LEFT, size.x, 13, 3, shadow)
-	draw_string(font, Vector2(0, y), line, HORIZONTAL_ALIGNMENT_LEFT, size.x, 13, Color(0.92, 0.88, 0.8, alpha))
+	var y := DIE_SIZE * 1.2 + 10.0
+	draw_string_outline(font, Vector2(0, y), line, HORIZONTAL_ALIGNMENT_LEFT, size.x, LINE_PX, 3, shadow)
+	draw_string(font, Vector2(0, y), line, HORIZONTAL_ALIGNMENT_LEFT, size.x, LINE_PX, Color(0.92, 0.88, 0.8, alpha))
 	if landed():
 		var tag := _tag()
+		var sum := str(roll.get("sum", ""))
+		var x := 0.0
+		if sum != "":
+			# the full sum against the target: "14 + 5 = 19 vs AC 15", then the result
+			draw_string_outline(font, Vector2(0, y + 18), sum, HORIZONTAL_ALIGNMENT_LEFT, size.x, 15, 3, shadow)
+			draw_string(font, Vector2(0, y + 18), sum, HORIZONTAL_ALIGNMENT_LEFT, size.x, 15, Color(0.96, 0.92, 0.84, alpha))
+			x = font.get_string_size(sum + "  ", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		if tag != "":
 			var tc := CRIT_GLOW if flair == "crit" else (FUMBLE_RED if flair == "fumble" else Color(0.75, 0.72, 0.66))
 			tc.a = alpha
-			draw_string_outline(font, Vector2(0, y + 17), tag, HORIZONTAL_ALIGNMENT_LEFT, size.x, 14, 3, shadow)
-			draw_string(font, Vector2(0, y + 17), tag, HORIZONTAL_ALIGNMENT_LEFT, size.x, 14, tc)
+			draw_string_outline(font, Vector2(x, y + 18), tag, HORIZONTAL_ALIGNMENT_LEFT, size.x - x, 15, 3, shadow)
+			draw_string(font, Vector2(x, y + 18), tag, HORIZONTAL_ALIGNMENT_LEFT, size.x - x, 15, tc)
+		var wy := y + 36
+		for w in roll.get("why", []):
+			draw_string_outline(font, Vector2(0, wy), str(w), HORIZONTAL_ALIGNMENT_LEFT, size.x, LINE_PX, 3, shadow)
+			draw_string(font, Vector2(0, wy), str(w), HORIZONTAL_ALIGNMENT_LEFT, size.x, LINE_PX, Color(0.82, 0.78, 0.7, alpha))
+			wy += 17
 
 
 ## The word under the die once it lands.

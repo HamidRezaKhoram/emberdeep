@@ -424,7 +424,12 @@ func describe(actor_id: String, tile: Vector2i) -> String:
 	if mid != "":
 		var m: Dictionary = GameState.monsters[mid]
 		var state := "asleep" if not m.get("awake", true) else "awake"
-		lines.append("%s  ·  %s, %s" % [_cap(str(m["name"])), GameState._hp_state(m), state])
+		lines.append("%s  ·  %s, %s" % [_cap(str(m["name"])), Rules.health_word(int(m["hp"]), int(m["max_hp"])), state])
+		var me: Dictionary = GameState.players.get(actor_id, {})
+		if GameState.mode == "combat" and m.get("awake", true) and not me.is_empty() and int(me["hp"]) > 0:
+			# the threat, before it lands (DESIGN_NOTES B3): its chance to hit the hero
+			var f := Odds.foe_hits(m, me)
+			lines.append("It hits %s on %s  ·  %s (%d-%d)" % [me["name"], Rules.percent(float(f["chance"])), f["damage"], int(f["min"]), int(f["max"])])
 	var hid := _hero_at(tile)
 	if hid != "":
 		var h: Dictionary = GameState.players[hid]
@@ -461,10 +466,13 @@ func action_text(p: Dictionary) -> String:
 		warn = "\nLeaving a foe's reach gives it a free swing (%s: Disengage)" % Hints.keys_for("disengage").get_slice(" ", 0)
 	match str(p["kind"]):
 		"attack":
-			return "Click: attack with the %s (%+d to hit)" % [hero["weapon"], int(hero["attack_bonus"])] + ("" if hero["has_action"] or not combat else ", but the attack is used this turn")
+			var o := Odds.melee(hero, str(p.get("target", "")))
+			var odds := ("\n" + Odds.line(o)) if o.get("ok", false) else ""
+			return "Click: attack with the %s (%+d vs AC %d)" % [hero["weapon"], int(hero["attack_bonus"]), int(o.get("ac", 0))] + ("" if GameState.can_attack(hero) or not combat else ", but the attack is used this turn") + odds
 		"aim":
 			var opt := Character.ranged_option(hero)
-			return "Click: aim the %s, click again to let fly" % opt.get("name", "shot")
+			var o := Odds.ranged(hero, str(p.get("target", "")))
+			return "Click: aim the %s, click again to let fly" % opt.get("name", "shot") + (("\n" + Odds.line(o)) if o.get("ok", false) else "")
 		"help":
 			return "Click: steady them (a Medicine check)  ·  %s gives them a potion" % Hints.keys_for("use_item").get_slice(" ", 0)
 		"approach":

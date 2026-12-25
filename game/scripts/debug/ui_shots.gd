@@ -10,6 +10,7 @@ extends RefCounted
 ##   mouse-path (a hovered path and its tooltip), sheet, sheet-bottom, doors (the start room's
 ##   doors locked, trapped and secret, and stairs: /doors), mouse-doors (a hovered locked door),
 ##   combat, mouse-foe (a hovered creature), mouse-combat-path (moves left in a fight),
+##   turnbar, odds-melee, odds-ranged, dice-sum, bloodied, confirm (scripts/debug/fight_shots.gd),
 ##   pause, pause-leave (the confirm), title-after-leave, hosting (4 heroes; on --port or
 ##   24860), hosting-leave
 
@@ -119,6 +120,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		await shot.call("mouse-foe")
 	hover(main, far_floor(main._acting_id(), 9))
 	await shot.call("mouse-combat-path")
+	await FightShots.run(main, shot)   # turnbar, odds-melee, odds-ranged, dice-sum, bloodied, confirm (T3)
 	main._open_pause()
 	await shot.call("pause")
 	main.pause_menu._on_leave()

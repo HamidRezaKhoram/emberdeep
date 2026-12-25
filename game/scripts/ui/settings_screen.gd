@@ -52,6 +52,7 @@ var hints_reset_button: Button
 var repeat_delay_slider: HSlider
 var repeat_interval_slider: HSlider
 var click_to_move_check: CheckBox
+var fight := FightSettings.new()   # follow turns, enemy turn speed, risky-move question (T3)
 var port_spin: SpinBox
 var back_button: Button
 var _loading := false
@@ -256,6 +257,7 @@ func _build_display(content: Control) -> void:
 	reduce_motion_check.toggled.connect(func(on: bool): _put("ui", "reduce_motion", on))
 	box.add_child(reduce_motion_check)
 	note(box, "No screen shake, nudges or torch flicker; dice land at once; the story appears whole.")
+	fight.add_display(self, box, _put)
 	hints_check = CheckBox.new()
 	hints_check.text = "Show first-run hints"
 	hints_check.toggled.connect(func(on: bool):
@@ -279,6 +281,7 @@ func _build_controls(content: Control) -> void:
 	click_to_move_check.text = "Click to move"
 	click_to_move_check.toggled.connect(func(on: bool): _put("controls", "click_to_move", on))
 	box.add_child(click_to_move_check)
+	fight.add_controls(self, box, _put)
 	note(box, "Mouse: click a square to walk there along the dotted path (in a fight, as far as your moves go), click a foe to attack or aim, a dying friend next to you to help them, your hero for the sheet. Right-click or Esc stops a walk; the wheel zooms. With this off, clicks on creatures still act. The view follows your hero, so there is no edge scrolling.")
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -370,6 +373,7 @@ func _load_values() -> void:
 	repeat_delay_slider.value = float(cfg.get_value("controls", "move_repeat_delay"))
 	repeat_interval_slider.value = float(cfg.get_value("controls", "move_repeat_interval"))
 	click_to_move_check.button_pressed = bool(cfg.get_value("controls", "click_to_move", true))
+	fight.load_values(cfg)
 	port_spin.value = Settings.net_port(cfg)
 	_loading = false
 	_update_privacy()

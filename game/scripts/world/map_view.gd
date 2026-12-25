@@ -94,10 +94,29 @@ var path_preview: Dictionary = {}:
 		if _effects:
 			_effects.queue_redraw()
 
-## Mouse wheel zoom (main.gd): the camera eases to this, within ZOOM_MIN..ZOOM_MAX.
+## Mouse wheel zoom (main.gd): the camera eases to this, within ZOOM_MIN..ZOOM_MAX. It
+## starts at fit_zoom() (about 2x at 1280x720: a room fills the map area) and follows the
+## window until the player zooms.
 const ZOOM_MIN := 0.75
-const ZOOM_MAX := 2.0
-var zoom_level := 1.0
+const ZOOM_MAX := 4.0
+var zoom_level := 2.0
+var _zoomed_by_hand := false
+## Settings > Display > "Follow turns": in a fight the view eases to whoever acts (a
+## creature's turn as it plays back, a friend's hero online), then back to yours.
+var follow_turns := true
+## A creature the camera keeps in view for a moment (a click on its turn-bar chip), and until when.
+var peek_id := ""
+var _peek_left := 0.0
+## A creature lit on the map (the pointer is on its turn-bar chip), "" for none.
+var highlight_id := "":
+	set(v):
+		highlight_id = v
+		if _tokens:
+			_tokens.queue_redraw()
+## Higher = the camera catches up faster when it moves to another creature's turn.
+const TURN_SHARPNESS := 5.0
+## The part of the map area (each side) a followed creature may stand in without the view moving.
+const DEADZONE := 0.22
 
 var tile_layer := TileMapLayer.new()
 var light := LightOverlay.new()
@@ -153,11 +172,20 @@ func _process(delta: float) -> void:
 		_tokens.queue_redraw()
 		_effects.queue_redraw()
 	update_light(delta)
-	if GameState.players.has(focus_id):
-		var at = presenter.position_of(focus_id, GameState.players[focus_id]["pos"])
-		if at != null:
-			var target: Vector2 = at * TILE + Vector2(TILE, TILE) / 2
+	if not _zoomed_by_hand:
+		zoom_level = fit_zoom()
+	_peek_left = maxf(0.0, _peek_left - delta)
+	var follow := camera_subject()
+	var follow_pos = _subject_pos(follow)
+	if follow_pos != null:
+		var target: Vector2 = follow_pos * TILE + Vector2(TILE, TILE) / 2
+		if follow == focus_id:
 			camera.position = camera.position.lerp(target, 1.0 - exp(-CAMERA_SHARPNESS * delta))
+		else:
+			# another creature's turn: move only as far as keeps it inside the middle of the
+			# map area, easing there (a cut with reduce motion, which never pans)
+			var goal := keep_in_view(camera.position, target)
+			camera.position = goal if reduce_motion else camera.position.lerp(goal, 1.0 - exp(-TURN_SHARPNESS * delta))
 	if not is_equal_approx(camera.zoom.x, zoom_level):
 		var z := zoom_level if reduce_motion else lerpf(camera.zoom.x, zoom_level, 1.0 - exp(-CAMERA_SHARPNESS * delta))
 		if absf(z - zoom_level) < 0.002:
@@ -180,7 +208,64 @@ func _base_offset() -> Vector2:
 
 ## Mouse wheel: zoom in (steps > 0) or out, within ZOOM_MIN..ZOOM_MAX. View only.
 func zoom_by(steps: float) -> void:
+	_zoomed_by_hand = true
 	zoom_level = clampf(snappedf(zoom_level * pow(1.15, steps), 0.01), ZOOM_MIN, ZOOM_MAX)
+
+
+## The default zoom for the window: 2x at 720 (and 800) lines, in quarter steps as the
+## window grows, so a room of the dungeon fills the map area (DESIGN_NOTES 8.1).
+func fit_zoom() -> float:
+	var h := get_viewport_rect().size.y if is_inside_tree() else 720.0
+	return clampf(floorf(h / 360.0 * 4.0) / 4.0, 1.0, 3.0)
+
+
+## Back to the window's default zoom (a new game).
+func reset_zoom() -> void:
+	_zoomed_by_hand = false
+	zoom_level = fit_zoom()
+
+
+## Whom the camera follows now: the creature clicked on the turn bar (for a moment); in a
+## fight with "Follow turns" on, the creature whose turn is playing on screen, or the hero
+## whose turn it is; else the hero this player controls (focus_id).
+func camera_subject() -> String:
+	if peek_id != "" and _peek_left > 0.0 and _subject_pos(peek_id) != null:
+		return peek_id
+	if follow_turns and GameState.mode == "combat":
+		var shown := presenter.shown_actor
+		if presenter.busy() and shown != "" and _subject_pos(shown) != null:
+			return shown
+		var cur := GameState.current_actor()
+		if GameState.players.has(cur) and not presenter.busy():
+			return cur
+	return focus_id
+
+
+## Centre the view on creature `id` for `seconds` (a click on its turn-bar chip). View only.
+func peek(id: String, seconds: float = 1.6) -> void:
+	peek_id = id
+	_peek_left = seconds
+
+
+## Where a creature is drawn (tiles), or null if it isn't on screen to the party.
+func _subject_pos(id: String):
+	if GameState.players.has(id):
+		return presenter.position_of(id, GameState.players[id]["pos"])
+	if GameState.monsters.has(id):
+		var m: Dictionary = GameState.monsters[id]
+		var at = presenter.position_of(id, m["pos"])
+		if at != null and shows_creature(Vector2i(Vector2(at).round()), m.get("awake", true)):
+			return at
+	return null
+
+
+## The camera position nearest `from` that has `target` (world pixels) inside the middle
+## of the map area (DEADZONE of it left free on each side). Pure arithmetic, for tests.
+func keep_in_view(from: Vector2, target: Vector2) -> Vector2:
+	var view := (get_viewport_rect().size - Vector2(hud_width, 0)) / camera.zoom
+	var half := view * (0.5 - DEADZONE)
+	var d := target - from
+	return from + Vector2(d.x - clampf(d.x, -half.x, half.x), d.y - clampf(d.y, -half.y, half.y))
 
 
 ## The map square under a point on the screen (a mouse position).
@@ -476,6 +561,8 @@ class _TokenLayer:
 			draw_arc(center, TILE * 0.55, 0, TAU, 24, Color.YELLOW, 2.0)
 		elif id == view.focus_id:
 			draw_arc(center, TILE * 0.55, 0, TAU, 24, Color.WHITE, 1.0)
+		if id == view.highlight_id:
+			draw_arc(center, TILE * 0.68, 0, TAU, 28, Color(UiTheme.CANDLE, 0.9), 2.0, true)
 
 	func _draw_monster(at: Vector2, id: String, key: String, name: String, awake: bool, flash: bool, active: bool, alpha: float, font: Font) -> void:
 		var r := Rect2(at * TILE + Vector2(4, 4), Vector2(TILE - 8, TILE - 8))
@@ -493,8 +580,17 @@ class _TokenLayer:
 			c.a = alpha
 			draw_rect(r, c)
 			draw_string(font, at * TILE + Vector2(0, TILE - 9), name.left(1), HORIZONTAL_ALIGNMENT_CENTER, TILE, 16, Color(1, 1, 1, alpha))
+		if alpha >= 1.0 and GameState.monsters.has(id):
+			var m: Dictionary = GameState.monsters[id]
+			if awake and Rules.is_bloodied(int(m["hp"]), int(m["max_hp"])):
+				# Bloodied (SRD 5.2.1): a cracked red ring under the crack, the turn bar's mark
+				var c := at * TILE + Vector2(TILE, TILE) / 2
+				draw_arc(c, TILE * 0.5, 0.3, TAU - 0.3, 24, Color(0.85, 0.15, 0.1, 0.85), 1.5, true)
+				TurnBar.draw_crack(self, c, TILE * 0.42)
 		if active:
 			draw_rect(Rect2(at * TILE, Vector2(TILE, TILE)).grow(-1), Color.YELLOW, false, 2.0)
+		if id == view.highlight_id:
+			draw_rect(Rect2(at * TILE, Vector2(TILE, TILE)).grow(3), Color(UiTheme.CANDLE, 0.9), false, 2.0)
 
 
 ## Floating numbers and rings, drawn above the light overlay so they always read.
