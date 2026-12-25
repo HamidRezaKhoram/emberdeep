@@ -39,7 +39,7 @@ var _gather_off := false            # the party went round in circles: no gather
 
 ## Plays one seeded game. `classes`: one class id per hero, in party order.
 ## Returns {seed, size, mix, rooms, wiped, wipe_depth, stuck, fights: [{rounds, damage,
-## downs, kinds}], potions, rests, hit_dice, downs, deaths: [monster key], wipe_kinds, steps}.
+## downs, kinds, foes, xp}], potions, rests, hit_dice, downs, deaths: [monster key], wipe_kinds, steps}.
 func play_game(seed_value: int, classes: Array) -> Dictionary:
 	var names: Array = []
 	var choices: Array = []
@@ -414,14 +414,17 @@ func _on_event(ev: Dictionary) -> void:
 			var room: Dictionary = GameState.dungeon.rooms[int(ev["room"])] if int(ev["room"]) < GameState.dungeon.rooms.size() else {}
 			_stats["max_depth"] = maxi(int(_stats["max_depth"]), int(room.get("depth", 0)))
 		"combat_start":
-			_fight = {"rounds": 1, "damage": 0, "downs": 0, "kinds": {}}
+			_fight = {"rounds": 1, "damage": 0, "downs": 0, "kinds": {}, "foes": {}}
+			for id in GameState.monsters:   # everyone awake when it starts (they woke before this event)
+				if GameState.monsters[id]["awake"]:
+					_note_foe(str(id))
 		"turn_start":
 			if not _fight.is_empty():
 				_fight["rounds"] = maxi(int(_fight["rounds"]), int(ev["round"]))
 		"woke", "spawned":
 			var id := str(ev.get("actor", ""))
 			if not _fight.is_empty() and GameState.monsters.has(id) and GameState.monsters[id]["awake"]:
-				_fight["kinds"][GameState.monsters[id]["key"]] = true
+				_note_foe(id)
 		"attack":
 			if GameState.players.has(str(ev["target"])):
 				if not _fight.is_empty():
@@ -429,7 +432,7 @@ func _on_event(ev: Dictionary) -> void:
 				if ev["hit"]:
 					_last_hit_by[str(ev["target"])] = str(ev.get("attacker_key", "?"))
 			elif not _fight.is_empty() and GameState.monsters.has(str(ev["target"])):
-				_fight["kinds"][GameState.monsters[str(ev["target"])]["key"]] = true
+				_note_foe(str(ev["target"]))
 		"hero_down":
 			_stats["downs"] = int(_stats["downs"]) + 1
 			if not _fight.is_empty():
@@ -455,11 +458,22 @@ func _on_event(ev: Dictionary) -> void:
 				_close_fight()
 
 
+## A creature that took part in the current fight: its kind, and its XP once (by id).
+func _note_foe(id: String) -> void:
+	var key := str(GameState.monsters[id]["key"])
+	_fight["kinds"][key] = true
+	if not _fight["foes"].has(id):
+		var spec := GameData.monster(key)
+		_fight["foes"][id] = spec.xp if spec != null else 0
+
+
 func _close_fight() -> void:
 	if _fight.is_empty():
 		return
 	var f := _fight.duplicate(true)
 	f["kinds"] = f["kinds"].keys()
+	f["xp"] = f["foes"].values().reduce(func(a, x): return a + int(x), 0)
+	f["foes"] = f["foes"].size()
 	_stats["fights"].append(f)
 	_fight = {}
 
@@ -490,8 +504,8 @@ static func table(games: Array, survive_rooms: int = 8) -> String:
 	var keys: Array = by_size.keys()
 	keys.sort()
 	var lines: Array = []
-	lines.append("| party | games | survive %d rooms | rooms (median) | wipes | fights/game | rounds/fight median, p90 | fights in 2-6 rounds | damage taken/fight median | potions/game | rests/game | hit dice/game | downs/game | deaths/game |" % survive_rooms)
-	lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+	lines.append("| party | games | survive %d rooms | rooms (median) | wipes | fights/game | rounds/fight median, p90 | fights in 2-6 rounds | foes/fight median, max | foe XP/fight median, p90 | damage taken/fight median | potions/game | rests/game | hit dice/game | downs/game | deaths/game |" % survive_rooms)
+	lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 	for k in keys + ["all"]:
 		var list: Array = games if str(k) == "all" else by_size[k]
 		lines.append(_row(str(k), list, survive_rooms))
@@ -543,15 +557,18 @@ static func _row(label: String, list: Array, n: int) -> String:
 		fights.append_array(g["fights"])
 	var rounds: Array = fights.map(func(f): return int(f["rounds"]))
 	var dmg: Array = fights.map(func(f): return int(f["damage"]))
+	var foes: Array = fights.map(func(f): return int(f.get("foes", 0)))
+	var xp: Array = fights.map(func(f): return int(f.get("xp", 0)))
 	var in_range := fights.filter(func(f): return int(f["rounds"]) >= 2 and int(f["rounds"]) <= 6).size()
 	var short := fights.filter(func(f): return int(f["rounds"]) < 2).size()
 	var games := maxi(1, list.size())
 	var ok := list.filter(func(g): return _survived(g, n)).size()
-	return "| %s | %d | %d%% | %s | %d | %.1f | %s, %s | %d%% (1: %d%%, 7+: %d%%) | %s | %.2f | %.2f | %.2f | %.2f | %.2f |" % [
+	return "| %s | %d | %d%% | %s | %d | %.1f | %s, %s | %d%% (1: %d%%, 7+: %d%%) | %s, %s | %s, %s | %s | %.2f | %.2f | %.2f | %.2f | %.2f |" % [
 		label, list.size(), roundi(100.0 * ok / games), _median(list.map(func(g): return int(g["rooms"]))),
 		list.filter(func(g): return g["wiped"]).size(), float(fights.size()) / games,
 		_median(rounds), _pct(rounds, 0.9), roundi(100.0 * in_range / maxi(1, fights.size())),
-		roundi(100.0 * short / maxi(1, fights.size())), roundi(100.0 * (fights.size() - in_range - short) / maxi(1, fights.size())), _median(dmg),
+		roundi(100.0 * short / maxi(1, fights.size())), roundi(100.0 * (fights.size() - in_range - short) / maxi(1, fights.size())),
+		_median(foes), _pct(foes, 1.0), _median(xp), _pct(xp, 0.9), _median(dmg),
 		_sum(list, "potions") / games, _sum(list, "rests") / games, _sum(list, "hit_dice") / games,
 		_sum(list, "downs") / games, list.reduce(func(a, g): return a + g["deaths"].size(), 0) / float(games)]
 

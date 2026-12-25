@@ -246,7 +246,24 @@ static func _load_monsters(r: _Reader) -> void:
 		if spec.key.is_empty() or monsters.has(spec.key):
 			errors.append("%s: monsters[%d]: key '%s' is empty or repeated" % [r.path, i, spec.key])
 			continue
+		spec.xp = balance.xp_for_cr(spec.cr) if balance != null else -1
+		if spec.xp < 0:
+			errors.append("%s: monsters[%d]: cr: %s has no XP in %s encounters.xp_by_cr" % [r.path, i, str(spec.cr), BALANCE_PATH])
+			spec.xp = maxi(1, roundi(200.0 * spec.cr))   # the SRD's 200 XP per CR below CR 2, as a fallback
 		monsters[spec.key] = spec
+
+
+## A Challenge Rating as the SRD writes it ("1/8", "1/2", "3") as a number, or -1.
+static func parse_cr(text: String) -> float:
+	var t := text.strip_edges()
+	if t.is_valid_int():
+		return float(t.to_int()) if t.to_int() >= 0 else -1.0
+	var parts := t.split("/")
+	if parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int() and parts[1].to_int() > 0 and parts[0].to_int() >= 0:
+		return float(parts[0].to_int()) / float(parts[1].to_int())
+	if t.is_valid_float() and t.to_float() >= 0.0:
+		return t.to_float()
+	return -1.0
 
 
 ## A setting by id, or null for "" (the classic dungeon) and unknown ids.
@@ -303,6 +320,8 @@ static func _scratch() -> Array[String]:
 # --- typed rules -----------------------------------------------------------------
 
 class Balance:
+	## The SRD 5.2.1 encounter difficulties, in the column order of xp_budget_per_character.
+	const DIFFICULTIES: Array[String] = ["low", "moderate", "high"]
 	var speed_tiles: int
 	var sight_tiles: int
 	var lose_track_turns: int
@@ -320,10 +339,16 @@ class Balance:
 	var gm_max_spawn_count: int
 	var monster_chance: float
 	var item_chance: float
-	var cr_budget_base: float
-	var cr_budget_per_depth: float
+	# Encounter building (SRD 5.2.1 Gameplay Toolbox, Combat Encounter Difficulty; docs/DATA.md)
+	var max_cr_base: float       # strongest creature a room at depth d may hold: max_cr_base + max_cr_per_depth x d
+	var max_cr_per_depth: float
 	var max_group: int
-	var group_cr_factor: float   # a room's monster group totals at most this x the depth's CR budget
+	var max_per_character: int   # at most this many creatures per hero in one group
+	var xp_by_cr: Array = []     # [[cr, xp], ...] by CR: SRD 5.2.1 Experience Points by Challenge Rating
+	var xp_budget: Array = []    # index level - 1 -> [low, moderate, high]: SRD 5.2.1 XP Budget per Character
+	var difficulty_bands: Array = []   # [{from_depth, difficulty, share}], from_depth rising, the first 0
+	var breather_chance: float   # share of monster rooms that spend only breather_share of the budget
+	var breather_share: float
 	var rest_safe_tiles: int     # no short rest with a creature this close (grid steps) to a standing hero
 
 	func _init(r: _Reader) -> void:
@@ -353,12 +378,110 @@ class Balance:
 		var enc := r.child("encounters")
 		monster_chance = enc.float_("monster_chance", 0.45, 0.0, 1.0)
 		item_chance = enc.float_("item_chance", 0.3, 0.0, 1.0)
-		cr_budget_base = enc.float_("cr_budget_base", 0.25, 0.0, 30.0)
-		cr_budget_per_depth = enc.float_("cr_budget_per_depth", 0.125, 0.0, 30.0)
+		max_cr_base = enc.float_("max_cr_base", 0.125, 0.0, 30.0)
+		max_cr_per_depth = enc.float_("max_cr_per_depth", 0.09375, 0.0, 30.0)
 		max_group = enc.int_("max_group", 4, 1, 20)
-		group_cr_factor = enc.float_("group_cr_factor", 2.0, 0.1, 100.0)
+		max_per_character = enc.int_("max_per_character", 2, 1, 20)
+		breather_chance = enc.float_("breather_chance", 0.0, 0.0, 1.0)
+		breather_share = enc.float_("breather_share", 0.5, 0.0, 1.0)
+		_read_xp_by_cr(enc)
+		_read_xp_budget(enc)
+		_read_difficulty_bands(enc)
 		var rest := r.child("rest")
 		rest_safe_tiles = rest.int_("safe_tiles", 8, 0, 100)
+
+	## The XP a creature of Challenge Rating `cr` is worth, or -1 if the table has no such CR.
+	func xp_for_cr(cr: float) -> int:
+		for row in xp_by_cr:
+			if absf(float(row[0]) - cr) < 0.0001:
+				return int(row[1])
+		return -1
+
+	## SRD 5.2.1 XP Budget per Character for one hero of `level` at `difficulty`
+	## ("low", "moderate" or "high"). Levels past the table use its last row.
+	func xp_budget_per_character(level: int, difficulty: String) -> int:
+		var row: Array = xp_budget[clampi(level, 1, xp_budget.size()) - 1]
+		return int(row[maxi(0, DIFFICULTIES.find(difficulty))])
+
+	## The difficulty band a room at `depth` belongs to: {from_depth, difficulty, share}.
+	func band_for(depth: int) -> Dictionary:
+		var out: Dictionary = difficulty_bands[0]
+		for band in difficulty_bands:
+			if depth >= int(band["from_depth"]):
+				out = band
+		return out
+
+	## xp_by_cr: {"1/8": 25, "1": 200, ...}; keys are CRs as the SRD writes them, values
+	## whole XP that never drop as CR rises.
+	func _read_xp_by_cr(enc: _Reader) -> void:
+		var table := enc.child("xp_by_cr")
+		for k in table.keys():
+			var cr := GameData.parse_cr(str(k))
+			var v = table.data[k]
+			if cr < 0.0:
+				table.fail(str(k), "is not a Challenge Rating like 1/8, 1/2 or 3")
+			elif typeof(v) not in [TYPE_INT, TYPE_FLOAT] or float(v) != floorf(float(v)) or int(v) < 0:
+				table.fail(str(k), "expected whole XP (0 or more), got %s" % str(v))
+			else:
+				xp_by_cr.append([cr, int(v)])
+		xp_by_cr.sort_custom(func(a, b): return a[0] < b[0])
+		for i in range(1, xp_by_cr.size()):
+			if int(xp_by_cr[i][1]) < int(xp_by_cr[i - 1][1]):
+				table.fail("", "XP must not drop as CR rises (CR %s is worth less than CR %s)" % [xp_by_cr[i][0], xp_by_cr[i - 1][0]])
+				break
+		if xp_by_cr.is_empty():
+			table.fail("", "must not be empty")
+
+	## xp_budget_per_character: {"1": [low, moderate, high], "2": ...}: every level from 1
+	## up, each row low <= moderate <= high, no column dropping as level rises.
+	func _read_xp_budget(enc: _Reader) -> void:
+		var table := enc.child("xp_budget_per_character")
+		var level := 1
+		while table.data.has(str(level)):
+			var row = table.data[str(level)]
+			var ok: bool = typeof(row) == TYPE_ARRAY and row.size() == 3
+			if ok:
+				for v in row:
+					ok = ok and typeof(v) in [TYPE_INT, TYPE_FLOAT] and float(v) == floorf(float(v)) and int(v) > 0
+			if ok:
+				ok = int(row[0]) <= int(row[1]) and int(row[1]) <= int(row[2])
+			if ok and not xp_budget.is_empty():
+				for c in 3:
+					ok = ok and int(row[c]) >= int(xp_budget[-1][c])
+			if not ok:
+				table.fail(str(level), "expected [low, moderate, high]: whole XP above 0, low <= moderate <= high, none below level %d's" % (level - 1))
+				row = xp_budget[-1] if not xp_budget.is_empty() else [50, 75, 100]
+			xp_budget.append([int(row[0]), int(row[1]), int(row[2])])
+			level += 1
+		for k in table.keys():
+			if not str(k).is_valid_int() or int(str(k)) < 1 or int(str(k)) > xp_budget.size():
+				table.fail(str(k), "is not a level in an unbroken run from 1")
+		if xp_budget.is_empty():
+			table.fail("1", "missing: the table must start at level 1")
+			xp_budget.append([50, 75, 100])
+
+	## difficulty_by_depth: [{from_depth, difficulty, share}], the first from depth 0,
+	## from_depth rising; difficulty names a column of the XP budget table.
+	func _read_difficulty_bands(enc: _Reader) -> void:
+		var list := enc.array("difficulty_by_depth")
+		for i in list.size():
+			var band := _Reader.new(list[i], "%s.difficulty_by_depth[%d]" % [enc.path, i], enc.errors)
+			var from := band.int_("from_depth", 0, 0, 100000)
+			var difficulty := band.str_("difficulty", "low")
+			if not (difficulty in DIFFICULTIES):
+				band.fail("difficulty", "'%s' is not one of %s" % [difficulty, ", ".join(DIFFICULTIES)])
+				difficulty = "low"
+			var share := band.float_("share", 1.0, 0.0, 10.0)
+			if difficulty_bands.is_empty() and from != 0:
+				band.fail("from_depth", "the first band must start at depth 0")
+				from = 0
+			elif not difficulty_bands.is_empty() and from <= int(difficulty_bands[-1]["from_depth"]):
+				band.fail("from_depth", "%d does not come after the band before (%d)" % [from, difficulty_bands[-1]["from_depth"]])
+				continue
+			difficulty_bands.append({"from_depth": from, "difficulty": difficulty, "share": share})
+		if difficulty_bands.is_empty():
+			enc.fail("difficulty_by_depth", "must not be empty")
+			difficulty_bands.append({"from_depth": 0, "difficulty": "low", "share": 1.0})
 
 
 class DungeonRules:
@@ -607,6 +730,7 @@ class MonsterSpec:
 	var dex: int
 	var attack_bonus: int
 	var damage: String
+	var xp: int             # from its CR (balance.json encounters.xp_by_cr), not from monsters.json
 
 	func _init(r: _Reader) -> void:
 		key = r.str_("key", "")

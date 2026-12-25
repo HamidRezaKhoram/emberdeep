@@ -1283,7 +1283,7 @@ func _revive(hero: Dictionary, hp: int) -> void:
 func _populate_room(room: Dictionary) -> void:
 	var rng := dungeon.rng_for("contents:%d" % room["id"])
 	var b := GameData.balance
-	var group := roll_monster_group(rng, int(room["depth"]))
+	var group := roll_monster_group(rng, int(room["depth"]), party_levels())
 	for i in group.get("count", 0):
 		_spawn_monster(group["key"], room, rng, false)   # asleep until a hero sees it
 	if rng.randf() < b.item_chance:
@@ -1301,24 +1301,59 @@ func _room_item(r: int) -> String:
 	return w.items[r % w.items.size()]
 
 
-## What monsters a new room at `depth` holds: {key, count}, or {} for none.
-## One kind per room, any creature whose CR fits the depth's budget; the group's
-## size grows with depth, but its total CR stays within group_cr_factor x budget
-## (data/rules/balance.json), so a deep room holds a few strong creatures or more weak ones.
-func roll_monster_group(rng: RandomNumberGenerator, depth: int) -> Dictionary:
+## The levels of the heroes a new room is built for: everyone in the party who isn't
+## dead (a dying or stable hero still counts), in party order. Derived from the state
+## (joins, leaves and deaths are all recorded inputs), so replays build the same rooms.
+func party_levels() -> Array[int]:
+	var out: Array[int] = []
+	for id in player_order:
+		var h: Dictionary = players[id]
+		if not h.get("dead", false):
+			out.append(int(h.get("level", 1)))
+	return out
+
+
+## The XP a room at `depth` may spend on creatures for heroes of `levels` (SRD 5.2.1
+## Gameplay Toolbox, Combat Encounter Difficulty): each hero's XP Budget per Character
+## at the depth band's difficulty, summed, times the band's share; a breather room
+## spends breather_share of that. Data: balance.json encounters (docs/DATA.md).
+func encounter_budget(depth: int, levels: Array, breather: bool = false) -> float:
+	var b := GameData.balance
+	var band := b.band_for(depth)
+	var total := 0
+	for lv in levels:
+		total += b.xp_budget_per_character(int(lv), str(band["difficulty"]))
+	var budget := float(total) * float(band["share"])
+	return budget * b.breather_share if breather else budget
+
+
+## What monsters a new room at `depth` holds for a party of `levels`: {key, count, xp,
+## budget, difficulty, breather}, or {} for none. One kind per room, picked evenly among
+## the creatures within the depth's CR cap that the XP budget can buy; then as many of
+## it as the budget buys (SRD: spend as much as you can without going over), at least
+## one, at most max_per_character per hero and max_group in all. If the budget buys
+## none, one of the cheapest creatures within the cap. Three RNG draws when a group
+## comes (chance, breather, kind), one when the room stays empty.
+func roll_monster_group(rng: RandomNumberGenerator, depth: int, levels: Array) -> Dictionary:
 	var b := GameData.balance
 	if rng.randf() >= b.monster_chance:
 		return {}
-	var budget := b.cr_budget_base + b.cr_budget_per_depth * depth
-	var options: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].cr <= budget)
-	if options.is_empty():
+	var breather := rng.randf() < b.breather_chance
+	var budget := encounter_budget(depth, levels, breather)
+	var max_cr := b.max_cr_base + b.max_cr_per_depth * depth
+	var allowed: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].cr <= max_cr + 0.0001)
+	if allowed.is_empty() or levels.is_empty():
 		return {}
+	var options: Array = allowed.filter(func(k): return GameData.monsters[k].xp <= budget + 0.0001)
+	if options.is_empty():
+		var cheapest: int = allowed.map(func(k): return GameData.monsters[k].xp).min()
+		options = allowed.filter(func(k): return GameData.monsters[k].xp == cheapest)
 	var key: String = options[rng.randi() % options.size()]
-	var most := clampi(1 + (depth >> 1), 1, b.max_group)
-	var cr: float = GameData.monsters[key].cr
-	if cr > 0.0:
-		most = clampi(int(floor(b.group_cr_factor * budget / cr + 0.0001)), 1, most)
-	return {"key": key, "count": rng.randi_range(1, most)}
+	var xp: int = GameData.monsters[key].xp
+	var most := clampi(b.max_per_character * levels.size(), 1, b.max_group)
+	var count := most if xp <= 0 else clampi(int(floor(budget / xp + 0.0001)), 1, most)
+	return {"key": key, "count": count, "xp": xp * count, "budget": budget,
+		"difficulty": str(b.band_for(depth)["difficulty"]), "breather": breather}
 
 
 ## Places a creature in a room. `awake` creatures join (or start) the fight at once;
