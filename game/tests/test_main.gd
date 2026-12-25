@@ -62,6 +62,7 @@ func _ready() -> void:
 	_test_intent_spam()
 	WorldTests.run(self)   # settings ("worlds"), secrets, story so far: tests/test_worlds.gd
 	_test_hints()
+	_test_hud_party_text()
 	_test_settings_roundtrip()
 	await _test_ui_screens()
 	await _test_hud_layout()
@@ -2225,6 +2226,23 @@ func _test_hints() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_hints.cfg"))
 
 
+## The party rows show Hit Point Dice left and the potions by this world's name.
+func _test_hud_party_text() -> void:
+	var e := {"hp": 7, "max_hp": 12, "ac": 14, "potions": 2, "potion_name": "a potion of healing", "hit_dice": 1, "cond": "ok"}
+	check(Hud.stats_text(e) == "HP 7/12  ·  AC 14  ·  Hit Dice 1  ·  2 × potion of healing", "a party row: HP, AC, Hit Point Dice left, potions (%s)" % Hud.stats_text(e))
+	e["hit_dice"] = 0
+	e["potions"] = 0
+	e["cond"] = "dying"
+	check(Hud.stats_text(e) == "HP 7/12  ·  AC 14  ·  Hit Dice 0  ·  no potion of healing  ·  dying", "spent dice, no potions and a condition show (%s)" % Hud.stats_text(e))
+	check(Hud.potions_text(1, "an elixir") == "1 × elixir" and Hud.potions_text(3, "") == "3 potions" and Hud.potions_text(0, "") == "no potions", "potion counts read well with and without a name")
+	check(not "Hit Dice" in Hud.stats_text({"hp": 1, "max_hp": 1, "ac": 10, "potions": 1}), "no Hit Dice shown when the hero has none to report")
+	GameState.new_game(5, ["Ann", "Bo"], 1, [], "merehall")
+	var shown := GameState.item_display_name("a potion of healing")
+	check(shown == GameData.setting("merehall").potion_name and Hud.potions_text(2, shown) == "2 × " + shown.trim_prefix("a "), "in a world the HUD counts potions by the world's name (%s)" % Hud.potions_text(2, shown))
+	var hero: Dictionary = GameState.players[GameState.player_order[0]]
+	check(int(hero.get("hit_dice", -1)) >= 1, "a new hero has Hit Point Dice to show")
+
+
 func _test_settings_roundtrip() -> void:
 	var path := "user://test_settings_roundtrip.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -2245,9 +2263,11 @@ func _test_settings_roundtrip() -> void:
 	screen.effort_option.item_selected.emit(2)
 	screen.local_url_edit.text_changed.emit("http://192.168.1.9:8080/v1/chat/completions")
 	screen.hints_check.button_pressed = false
+	check(not screen.reduce_motion_check.button_pressed, "reduce motion starts off on the settings screen")
+	screen.reduce_motion_check.button_pressed = true
 	screen.port_spin.value = 24901
 	screen.repeat_delay_slider.value = 0.3
-	check(seen.has("audio/music") and seen.has("gm/provider") and seen.has("net/port") and seen.has("controls/move_repeat_delay"), "settings report each change, so it applies live (%s)" % str(seen))
+	check(seen.has("audio/music") and seen.has("gm/provider") and seen.has("net/port") and seen.has("controls/move_repeat_delay") and seen.has("ui/reduce_motion"), "settings report each change, so it applies live (%s)" % str(seen))
 	check("Anthropic" in screen.privacy_label.text and "this computer" in screen.privacy_label.text, "the privacy note says what leaves this computer")
 	check(not SettingsScreen.is_local_url("http://192.168.1.9:8080/v1") and SettingsScreen.is_local_url("http://127.0.0.1:11434/v1/chat/completions") and SettingsScreen.is_local_url("http://localhost/v1") and SettingsScreen.is_local_url("http://[::1]:8080/x"), "local URLs are told apart from other machines")
 	check("another machine" in screen.local_note.text, "a local model on another machine is called out")
@@ -2263,7 +2283,8 @@ func _test_settings_roundtrip() -> void:
 	check(back.get_value("gm", "provider") == "claude" and is_equal_approx(float(back.get_value("audio", "music")), 0.35)
 		and is_equal_approx(float(back.get_value("ui", "scale")), 1.5) and back.get_value("gm", "claude_effort") == "high"
 		and back.get_value("gm", "local_url") == "http://192.168.1.9:8080/v1/chat/completions" and back.get_value("hints", "enabled") == false
-		and int(back.get_value("net", "port")) == 24901 and is_equal_approx(float(back.get_value("controls", "move_repeat_delay")), 0.3),
+		and int(back.get_value("net", "port")) == 24901 and is_equal_approx(float(back.get_value("controls", "move_repeat_delay")), 0.3)
+		and Settings.reduce_motion(back),
 		"settings survive a save and a load")
 	check(Settings.ui_scale(back) == 1.5 and Settings.net_port(back) == 24901, "the readers clamp nothing that was valid")
 	screen.forget_key_button.pressed.emit()
@@ -2352,7 +2373,8 @@ func _test_hud_layout() -> void:
 	var long_party: Array = []
 	for i in 6:
 		long_party.append({"name": "Bartholomew Underhill %d" % i, "title": "Halfling Rogue", "hp": 3 + i, "max_hp": 12, "ac": 14,
-			"potions": i % 3, "cond": "ok" if i != 2 else "unconscious, stable", "acting": i == 1, "mine": true})
+			"potions": i % 3, "potion_name": "a horn of honey-ale from the sauna house", "hit_dice": i % 2,
+			"cond": "ok" if i != 2 else "unconscious, stable", "acting": i == 1, "mine": true})
 	for size in UI_SIZES:
 		for scale in UI_SCALES:
 			for party_size in [1, 6]:
@@ -2453,6 +2475,15 @@ func _test_keyboard_only() -> void:
 	var before: Vector2i = GameState.players[main._acting_id()]["pos"]
 	await _press(KEY_A)
 	check(GameState.players[main._acting_id()]["pos"] != before, "game keys work again after the text box")
+	# reduce motion applies live, from the settings screen's change, to map, log and dice
+	var was: bool = Settings.reduce_motion(main.cfg)
+	main.cfg.set_value("ui", "reduce_motion", true)
+	main._on_setting_changed("ui", "reduce_motion")
+	check(main.map_view.reduce_motion and main.log_label.reduce_motion and main.dice_roller.reduce_motion and not main.log_label.typing(), "reduce motion reaches the map, the narration and the dice at once")
+	main.cfg.set_value("ui", "reduce_motion", was)
+	main._on_setting_changed("ui", "reduce_motion")
+	check(main.map_view.reduce_motion == was and main.dice_roller.reduce_motion == was, "and turns back off")
+	check(main.world_option.get_parent() == main.title.game_options and main.world_option.get_index() == 2, "the World picker sits in the title's table card, under the seed")
 	await _press(KEY_ESCAPE)
 	await _press(KEY_DOWN)
 	await _press(KEY_DOWN)

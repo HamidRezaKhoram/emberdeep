@@ -199,7 +199,9 @@ func show_banner(text: String, combat: bool) -> void:
 	_relayout()
 
 
-## One row per hero: {name, title, hp, max_hp, ac, potions, cond, acting, mine}.
+## One row per hero: {name, title, hp, max_hp, ac, potions, potion_name, hit_dice, cond,
+## acting, mine}. potion_name is how this world shows a healing potion
+## (GameState.item_display_name()); hit_dice is how many Hit Point Dice are left (-1: not shown).
 func show_party(entries: Array) -> void:
 	while _rows.size() < entries.size():
 		_rows.append(_make_row())
@@ -216,8 +218,7 @@ func show_party(entries: Array) -> void:
 		row["bar"].max_value = maxi(1, int(e["max_hp"]))
 		row["bar"].value = clampi(int(e["hp"]), 0, int(e["max_hp"]))
 		var cond := str(e.get("cond", "ok"))
-		row["stats"].text = "HP %d/%d  ·  AC %d  ·  %s%s" % [int(e["hp"]), int(e["max_hp"]), int(e["ac"]),
-			_potions(int(e["potions"])), "" if cond == "ok" else "  ·  " + cond]
+		row["stats"].text = stats_text(e)
 		# a fallen hero is shown gently: dimmed, not removed (docs/DESIGN_NOTES.md, UI)
 		row["root"].modulate = Color(1, 1, 1, 0.55) if int(e["hp"]) <= 0 else Color.WHITE
 		if acting:
@@ -231,8 +232,29 @@ func _follow(row: Control) -> void:
 		party_scroll.ensure_control_visible(row)
 
 
-static func _potions(n: int) -> String:
-	return "no potions" if n == 0 else ("1 potion" if n == 1 else "%d potions" % n)
+## "HP 7/12  ·  AC 14  ·  Hit Dice 1  ·  2 × potion of healing  ·  dying" for a party row.
+static func stats_text(e: Dictionary) -> String:
+	var parts := PackedStringArray(["HP %d/%d" % [int(e["hp"]), int(e["max_hp"])], "AC %d" % int(e["ac"])])
+	if int(e.get("hit_dice", -1)) >= 0:
+		parts.append("Hit Dice %d" % int(e["hit_dice"]))
+	parts.append(potions_text(int(e.get("potions", 0)), str(e.get("potion_name", ""))))
+	var cond := str(e.get("cond", "ok"))
+	if cond != "ok":
+		parts.append(cond)
+	return "  ·  ".join(parts)
+
+
+## "2 × potion of healing", "no horn of the jarl's own mead": the world's name for the
+## potion without its article ("a", "an", "the"); plain "potions" when there is none.
+static func potions_text(n: int, potion_name: String) -> String:
+	var name := potion_name.strip_edges()
+	for article in ["a ", "an ", "the "]:
+		if name.to_lower().begins_with(article):
+			name = name.substr(article.length())
+			break
+	if name == "":
+		return "no potions" if n == 0 else ("1 potion" if n == 1 else "%d potions" % n)
+	return ("no " + name) if n == 0 else "%d × %s" % [n, name]
 
 
 func _make_row() -> Dictionary:

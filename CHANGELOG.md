@@ -11,7 +11,7 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - A Settings screen: who tells the story, with what leaves your computer for each game master;
   Claude model and effort; local model URL and name; where your API key comes from (a saved key is
   never shown, and can be forgotten); master, music, effects and ambience volumes; text and HUD
-  size; first-run hints; held-move repeat; the key bindings; the network port. Changes apply at once.
+  size; reduce motion; first-run hints; held-move repeat; the key bindings; the network port. Changes apply at once.
 - An in-game menu on Esc (controller: Back): Resume, Settings, Leave game. A host is asked before
   closing the table for everyone; a local game is asked before losing what wasn't quick-saved.
 - First-run hints for moving, attacking by walking into a foe, ending a turn, drinking a potion,
@@ -28,8 +28,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - Feedback for every hit, miss, crit, heal, door and turn: knock-backs and sidesteps, impact and
   burst rings, a green heal flash, the room's name over a door you open, a pulse on your turn.
   New sound hooks `dice_roll` and `attack_fumble` (with placeholders).
-- `[ui] reduce_motion` setting (off by default): no shake, nudges or flicker, dice land at once,
-  narration appears whole.
+- Reduce motion (Settings > Display and hints, `[ui] reduce_motion`, off by default, applied
+  live): no shake, nudges or flicker, dice land at once, narration appears whole.
 - Bench budgets for the light (`light_update_ms`, `light_quiet_frame_ms`).
 - Worlds: the host picks a setting per delve in the menu (World: Random, Classic dungeon, The
   Hollow Hill, Hearthmere, The Saltmill Under Copperfell, Spindlefell; `--world=ID` on the
@@ -54,7 +54,7 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   of death). `docs/TESTING.md`.
 
 ### Changed
-- The HUD: party rows with HP bars, the party block scrolls instead of pushing the log off the
+- The HUD: party rows with HP bars, Hit Point Dice left and potions by the world's name, the party block scrolls instead of pushing the log off the
   screen, a fallen hero is dimmed; nothing overlaps at any window size or UI scale (tested).
 - Every screen is usable with a keyboard or controller alone, with a visible focus ring; Esc / B goes back.
 - The space around the map is dark instead of grey.

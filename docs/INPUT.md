@@ -69,7 +69,8 @@ move_repeat_interval=0.11   ; seconds between repeats
 
 ## Text and HUD size, reduce motion
 
-Settings > Display and hints > "Text and HUD size" changes it live (0.75 to 2.0). In `settings.cfg`:
+Settings > Display and hints > "Text and HUD size" changes it live (0.75 to 2.0), and "Reduce motion"
+turns the motion below off and on, also live. In `settings.cfg`:
 
 ```ini
 [ui]

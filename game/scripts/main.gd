@@ -57,6 +57,7 @@ var continue_button: Button
 var hud: Hud
 var status_label: Label    # the HUD's text form (hidden); NETHUD prints its first line
 var log_label: NarrationLog
+var dice_roller: DiceRoller
 var input_line: LineEdit
 var help_label: Label
 
@@ -81,8 +82,8 @@ func _ready() -> void:
 	add_child(ui)
 	_build_menu(ui)
 	_build_hud(ui)
+	dice_roller = DiceRoller.create(ui, map_view.presenter, cfg)   # over the map, under the menus
 	_build_overlays(ui)
-	DiceRoller.create(ui, map_view.presenter, cfg)
 	_apply_ui_scale()
 	GameState.log_added.connect(_on_log)
 	GameState.changed.connect(_on_state_changed)
@@ -276,13 +277,16 @@ func _on_settings_closed() -> void:
 
 
 ## Settings apply as they change (the screen writes `cfg`; saved when it closes).
-func _on_setting_changed(section: String, _key: String) -> void:
+func _on_setting_changed(section: String, key: String) -> void:
 	match section:
 		"audio":
 			audio.apply_volumes(cfg)
 		"ui":
-			ui_scale = Settings.ui_scale(cfg)
-			_apply_ui_scale()
+			if key == "reduce_motion":
+				_apply_reduce_motion()
+			else:
+				ui_scale = Settings.ui_scale(cfg)
+				_apply_ui_scale()
 		"controls":
 			_new_repeater()
 		"hints":
@@ -499,6 +503,20 @@ func _apply_ui_scale() -> void:
 		screen.theme = theme
 		screen.set_ui_scale(ui_scale)
 	map_view.hud_width = roundi(hud.side_width)
+	if dice_roller:
+		dice_roller.set_ui_scale(ui_scale)
+
+
+## Reduce motion (settings: ui.reduce_motion), live: the map (shake, nudges, torch
+## flicker), the dice (land at once) and the narration (appears whole).
+func _apply_reduce_motion() -> void:
+	var on := Settings.reduce_motion(cfg)
+	map_view.reduce_motion = on
+	log_label.reduce_motion = on
+	if on:
+		log_label.finish()
+	if dice_roller:
+		dice_roller.reduce_motion = on
 
 
 func _show_game() -> void:
@@ -652,13 +670,15 @@ func _on_state_changed() -> void:
 	map_view.refresh()
 	var lines: Array = []
 	var party: Array = []
+	var potion_name := _potion_display_name()
 	for id in GameState.player_order:
 		var h: Dictionary = GameState.players[id]
 		var marker := ">" if id == acting else " "
 		var cond := GameState.hero_condition(h)
 		lines.append("%s %s (%s)  HP %d/%d  AC %d  Potions %d%s" % [marker, h["name"], Character.title(h), h["hp"], h["max_hp"], h["ac"], GameState.potion_count(h), "" if cond == "ok" else "  (" + cond + ")"])
 		party.append({"name": h["name"], "title": Character.title(h), "hp": h["hp"], "max_hp": h["max_hp"], "ac": h["ac"],
-			"potions": GameState.potion_count(h), "cond": cond, "acting": id == acting,
+			"potions": GameState.potion_count(h), "potion_name": potion_name, "hit_dice": int(h.get("hit_dice", -1)),
+			"cond": cond, "acting": id == acting,
 			"mine": int(h["owner"]) == Net.local_peer_id()})
 	var header := "Exploring" if GameState.mode == "explore" else "COMBAT, round %d" % GameState.round_num
 	var cur := GameState.current_actor()
@@ -674,6 +694,14 @@ func _on_state_changed() -> void:
 		header = _hosting_line() + "\n" + header
 	status_label.text = header + "\n" + "\n".join(lines)
 	_update_hint()
+
+
+## What this delve calls a healing potion (the world re-skins it; GameState.item_display_name()).
+func _potion_display_name() -> String:
+	for spec in GameData.consumables.values():
+		if spec.effect == "heal":
+			return GameState.item_display_name(spec.name)
+	return ""
 
 
 ## The current-turn banner over the map: whose move it is, in words for this player.

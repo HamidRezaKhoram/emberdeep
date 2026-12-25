@@ -46,19 +46,24 @@ var _rng := RandomNumberGenerator.new()
 static func create(parent: Node, presenter: Presenter, cfg: ConfigFile) -> DiceRoller:
 	var d := DiceRoller.new()
 	d.reduce_motion = Settings.reduce_motion(cfg)
-	var s := Settings.ui_scale(cfg)
-	d.scale = Vector2(s, s)
 	d.size = Vector2(DIE_SIZE * 4.0, DIE_SIZE + LABEL_HEIGHT * 2.5)
 	d.anchor_top = 1.0
 	d.anchor_bottom = 1.0
-	d.offset_left = MARGIN
-	d.offset_top = -MARGIN - d.size.y * s
-	d.offset_right = d.offset_left + d.size.x
-	d.offset_bottom = d.offset_top + d.size.y
+	d.set_ui_scale(Settings.ui_scale(cfg))
 	parent.add_child(d)
 	d.presenter = presenter
 	presenter.began.connect(d._on_began)
 	return d
+
+
+## Follows the player's UI scale (settings: ui.scale), live; stays in the bottom-left corner.
+func set_ui_scale(s: float) -> void:
+	var base := Vector2(DIE_SIZE * 4.0, DIE_SIZE + LABEL_HEIGHT * 2.5)
+	scale = Vector2(s, s)
+	offset_left = MARGIN
+	offset_top = -MARGIN - base.y * s
+	offset_right = offset_left + base.x
+	offset_bottom = offset_top + base.y
 
 
 func _init() -> void:

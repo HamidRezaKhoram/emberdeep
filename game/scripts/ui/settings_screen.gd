@@ -5,7 +5,7 @@ extends UiScreen
 ## takes effect at once (volumes, UI scale, move repeat); main.gd saves the file when
 ## the screen closes. Sections: Game master (provider, Claude model and effort, local
 ## URL and model, where your key comes from, what leaves this computer), Sound,
-## Display & hints, Controls (move repeat; the bindings, which are rebound in
+## Display & hints (UI scale, reduce motion, hints), Controls (move repeat; the bindings, which are rebound in
 ## settings.cfg as docs/INPUT.md explains: a rebinding screen is not built yet), Network.
 ## A saved API key is never shown.
 
@@ -47,6 +47,7 @@ var local_note: Label
 var volume_sliders := {}   # key -> HSlider
 var scale_slider: HSlider
 var hints_check: CheckBox
+var reduce_motion_check: CheckBox
 var hints_reset_button: Button
 var repeat_delay_slider: HSlider
 var repeat_interval_slider: HSlider
@@ -249,6 +250,11 @@ func _build_display(content: Control) -> void:
 		cfg.set_value("ui", "scale", snappedf(x, 0.01))
 		_scale_timer.start())   # applied when the slider rests, so it doesn't resize under the pointer
 	note(box, "1.25 to 1.5 suits a Steam Deck or a TV across the room.")
+	reduce_motion_check = CheckBox.new()
+	reduce_motion_check.text = "Reduce motion"
+	reduce_motion_check.toggled.connect(func(on: bool): _put("ui", "reduce_motion", on))
+	box.add_child(reduce_motion_check)
+	note(box, "No screen shake, nudges or torch flicker; dice land at once; the story appears whole.")
 	hints_check = CheckBox.new()
 	hints_check.text = "Show first-run hints"
 	hints_check.toggled.connect(func(on: bool):
@@ -354,6 +360,7 @@ func _load_values() -> void:
 		volume_sliders[key].value = float(cfg.get_value("audio", key, 1.0))
 	scale_slider.value = Settings.ui_scale(cfg)
 	hints_check.button_pressed = Hints.new(cfg).enabled()
+	reduce_motion_check.button_pressed = Settings.reduce_motion(cfg)
 	repeat_delay_slider.value = float(cfg.get_value("controls", "move_repeat_delay"))
 	repeat_interval_slider.value = float(cfg.get_value("controls", "move_repeat_interval"))
 	port_spin.value = Settings.net_port(cfg)
