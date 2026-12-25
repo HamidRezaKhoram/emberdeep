@@ -37,6 +37,15 @@ const DURATIONS := {
 	"opportunity_attack": 0.12,
 	"second_wind": 0.1,
 	"disengage": 0.12,
+	"door_locked": 0.12,
+	"lock_picked": 0.12,
+	"door_forced": 0.18,
+	"trap_triggered": 0.25,
+	"trap_found": 0.15,
+	"trap_disarmed": 0.12,
+	"secret_found": 0.2,
+	"search": 0.15,
+	"descend": 0.4,
 }
 const CATCH_UP_AFTER := 6
 const FLOATER_SECONDS := 0.9
@@ -53,6 +62,8 @@ const ARROW_COLOR := Color("e8dcc0")
 const FIRE_COLOR := Color("ff8a3d")
 const RADIANT_COLOR := Color("fff0a0")
 const OPPORTUNITY_COLOR := Color("ff9f5a")
+const TRAP_COLOR := Color("e8554a")
+const SECRET_COLOR := Color("ffd98a")
 
 var queue: Array = []
 ## actor id -> Vector2 in tile units (fractional while moving)
@@ -91,6 +102,8 @@ func push(ev: Dictionary) -> void:
 	if ev.get("type") == "reset":
 		clear()
 		return
+	if ev.get("type") == "descend":
+		clear()   # a new level: nothing of the one above stays on screen; the event still plays
 	if ev.get("type") == "monster_die":
 		# the rules removed the monster already; keep drawing it until its death plays
 		ghosts[ev["actor"]] = {"pos": ev["pos"], "name": ev.get("name", ""), "key": ev.get("key", ""), "alpha": 1.0}
@@ -302,6 +315,52 @@ func _finish(ev: Dictionary) -> void:
 		"death_save":
 			if visual.has(ev["actor"]):
 				_float({"pos": visual[ev["actor"]], "text": "save %d" % int(ev["natural"]), "color": Color("9be07a") if ev["success"] else Color("ff9f8a"), "t": FLOATER_SECONDS})
+		"door_locked":
+			_ring(Vector2(ev["pos"]), MISS_COLOR, 0.3, 0.9, 2.0)
+			_float({"pos": Vector2(ev["pos"]), "text": "locked", "color": MISS_COLOR, "t": FLOATER_SECONDS})
+		"lock_picked":
+			_ring(Vector2(ev["pos"]), DOOR_COLOR, 0.2, 0.8, 2.0)
+			_float({"pos": Vector2(ev["pos"]), "text": "click", "color": DOOR_COLOR, "t": FLOATER_SECONDS})
+		"door_forced":
+			_ring(Vector2(ev["pos"]), OPPORTUNITY_COLOR, 0.3, 1.6, 3.0)
+			_float({"pos": Vector2(ev["pos"]), "text": "crash!", "color": OPPORTUNITY_COLOR, "t": FLOATER_SECONDS, "size": 17})
+			if not reduce_motion:
+				shake = 0.12
+		"noise":
+			_ring(Vector2(ev["pos"]), Color(OPPORTUNITY_COLOR, 0.5), 0.5, 4.0, 1.5)
+		"trap_triggered":
+			var at := Vector2(ev["pos"])
+			if visual.has(ev["actor"]):
+				at = visual[ev["actor"]]
+				flashes[ev["actor"]] = 0.35
+				flash_colors.erase(ev["actor"])
+			_ring(Vector2(ev["pos"]), TRAP_COLOR, 0.3, 1.4, 3.0)
+			_float({"pos": Vector2(ev["pos"]), "text": str(ev.get("name", "trap")) + "!", "color": TRAP_COLOR, "t": TITLE_SECONDS, "size": 17})
+			if int(ev.get("damage", 0)) > 0:
+				_float({"pos": at, "text": "%d" % int(ev["damage"]), "color": Color("ffd0c8"), "t": FLOATER_SECONDS, "size": 15})
+			if not reduce_motion:
+				shake = 0.1
+		"trap_found":
+			_ring(Vector2(ev["pos"]), TRAP_COLOR, 0.2, 1.0, 2.0)
+			_float({"pos": Vector2(ev["pos"]), "text": "trap: " + str(ev.get("name", "")), "color": TRAP_COLOR, "t": TITLE_SECONDS})
+		"trap_disarmed":
+			_ring(Vector2(ev["pos"]), HEAL_COLOR, 0.8, 0.3, 2.0)
+			_float({"pos": Vector2(ev["pos"]), "text": "disarmed", "color": HEAL_COLOR, "t": FLOATER_SECONDS})
+		"secret_found":
+			_ring(Vector2(ev["pos"]), SECRET_COLOR, 0.2, 1.8, 2.5)
+			_float({"pos": Vector2(ev["pos"]), "text": "hidden door!", "color": SECRET_COLOR, "t": TITLE_SECONDS, "size": 17})
+		"search":
+			if visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], SECRET_COLOR, 0.4, 2.6, 1.5)
+				if int(ev.get("found", 0)) == 0:
+					_float({"pos": visual[ev["actor"]], "text": "nothing", "color": MISS_COLOR, "t": FLOATER_SECONDS})
+		"descend":
+			var at := Vector2(ev.get("pos", Vector2i.ZERO))
+			_ring(at, DOOR_COLOR, 0.2, 2.5, 3.0)
+			_float({"pos": at, "text": "Level %d" % int(ev.get("level", 1)), "color": DOOR_COLOR, "t": TITLE_SECONDS, "size": 20})
+		"descend_wait":
+			if visual.has(ev["actor"]):
+				_float({"pos": visual[ev["actor"]], "text": "gather first", "color": MISS_COLOR, "t": FLOATER_SECONDS})
 
 
 ## A blow or a shot lands (or misses) on its target: flash, number, ring, crit shake.

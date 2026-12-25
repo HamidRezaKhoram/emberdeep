@@ -622,7 +622,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_note_action(action)
 			get_viewport().set_input_as_handled()
 			return
-	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "disengage"]:
+	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "disengage", "search"]:
 		if event.is_action_pressed(action):
 			_note_action(action)
 	if event.is_action_pressed("fire"):
@@ -641,6 +641,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_potion()
 	elif event.is_action_pressed("rest"):
 		Net.send_intent({"type": "rest", "actor": _acting_id()})
+	elif event.is_action_pressed("search"):
+		_search_or_descend()
 	elif event.is_action_pressed("talk"):
 		input_line.grab_focus.call_deferred()   # deferred: the same key must not also submit the box
 	elif event.is_action_pressed("restart") and GameState.game_over and Net.is_authority():
@@ -919,6 +921,27 @@ func _banner_text(acting: String) -> String:
 	return text
 
 
+## E (pad left stick): on the stairs, take the party down; anywhere else, search the room.
+## When not everyone is in the stairs' room, a second press within DESCEND_CONFIRM_MS
+## asks to lead everyone down anyway (only the host's is honoured: the party vote is theirs).
+const DESCEND_CONFIRM_MS := 4000
+var _descend_armed := -1   # Time.get_ticks_msec() of the first press, -1 when not armed
+
+
+func _search_or_descend() -> void:
+	var id := _acting_id()
+	if not GameState.players.has(id):
+		return
+	var st := GameState.stairs_status(GameState.players[id])
+	if not st["on"]:
+		Net.send_intent({"type": "search", "actor": id})
+		return
+	var now := Time.get_ticks_msec()
+	var confirm := _descend_armed >= 0 and now - _descend_armed <= DESCEND_CONFIRM_MS
+	Net.send_intent({"type": "descend", "actor": id, "confirm": confirm})
+	_descend_armed = -1 if confirm or st["missing"].is_empty() else now
+
+
 # --- first-run hints ---------------------------------------------------------------
 
 ## The moment the hints look at (Hints.pick()).
@@ -939,9 +962,22 @@ func _hint_context() -> Dictionary:
 			can_shoot = not GameState.ranged_targets(h).is_empty()
 			caster_in_melee = GameState.foe_within_5ft(h["pos"]) != ""
 		second_wind = combat and int(h["hp"]) > 0 and int(h["hp"]) * 2 < int(h["max_hp"]) and int(h.get("second_wind", 0)) > 0 and h.get("has_bonus_action", true)
+	var next_to_lock := false
+	var next_to_trap := false
+	var on_stairs := false
+	var in_room := false
+	if GameState.players.has(id) and GameState.dungeon != null:
+		var at: Vector2i = GameState.players[id]["pos"]
+		for d in DungeonGenerator.DIRS:
+			var t := GameState.dungeon.get_tile(at + d)
+			next_to_lock = next_to_lock or t == DungeonGenerator.Tile.DOOR_LOCKED
+			next_to_trap = next_to_trap or t == DungeonGenerator.Tile.DOOR_TRAPPED
+		on_stairs = GameState.dungeon.get_tile(at) == DungeonGenerator.Tile.STAIRS_DOWN
+		in_room = GameState.dungeon.room_at(at) >= 0
 	return {"combat": combat, "my_turn": combat and GameState.players.has(cur) and int(GameState.players[cur]["owner"]) == Net.local_peer_id(),
 		"own_heroes": mine.size(), "steps": _hint_steps, "hurt_with_potion": hurt, "game_over": GameState.game_over,
-		"can_shoot": can_shoot, "second_wind": second_wind, "caster_in_melee": caster_in_melee}
+		"can_shoot": can_shoot, "second_wind": second_wind, "caster_in_melee": caster_in_melee,
+		"next_to_lock": next_to_lock, "next_to_trap": next_to_trap, "on_stairs": on_stairs, "in_room": in_room}
 
 
 func _update_hint() -> void:
@@ -963,6 +999,14 @@ func _note_action(action: String) -> void:
 
 
 func _on_event_for_hints(ev: Dictionary) -> void:
+	var by_door := {"door_locked": "door_lock", "lock_picked": "door_lock", "door_forced": "door_lock",
+		"trap_disarmed": "trap", "trap_triggered": "trap", "descend": "stairs"}
+	var hint := str(by_door.get(ev.get("type"), ""))
+	if hint != "" and in_game and not hints.is_done(hint) and GameState.players.has(str(ev.get("actor", ""))) \
+			and int(GameState.players[str(ev["actor"])]["owner"]) == Net.local_peer_id():
+		hints.mark_done(hint)
+		_save_cfg()
+		_update_hint.call_deferred()
 	if ev.get("type") == "attack" and in_game and not hints.is_done("attack"):
 		var attacker := str(ev.get("attacker", ""))
 		if GameState.players.has(attacker) and int(GameState.players[attacker]["owner"]) == Net.local_peer_id():
@@ -1495,10 +1539,10 @@ func _smoke_next_step() -> Vector2i:
 				if not GameState.monster_at(p + d).is_empty():
 					goal = true
 		else:
-			goal = GameState.dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED
+			goal = DungeonGenerator.is_closed_door(GameState.dungeon.get_tile(p))
 		if goal and p != start:
 			return first[p]
-		if GameState.dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
+		if DungeonGenerator.is_closed_door(GameState.dungeon.get_tile(p)):
 			continue
 		for d in DungeonGenerator.DIRS:
 			var q: Vector2i = p + d

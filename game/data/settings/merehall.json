@@ -116,6 +116,14 @@
         "A den dug into the slope of the barrow, littered with the bones of seals and sheep.",
         "Tufts of grey fur catch on the stones, and the smell of wet wolf is everywhere."
       ]
+    },
+    {
+      "kind": "stair landing",
+      "name": "Barrow-Stair Foot",
+      "lines": [
+        "The steps end on a floor of black stone, wet as if the mere has only just let go of it. Old shield-marks scar the walls at the height of a man's arm.",
+        "A landing where the dead set their spears in a ring, points out. One gap in the ring is wide enough for you."
+      ]
     }
   ],
   "monster_flavor": {
@@ -336,6 +344,24 @@
     "short_rest": [
       "You rest by a low fire of green-black peat. The dead along the walls keep their watch, and let you keep yours.",
       "An hour's breath in the cold. Someone hums a line of an old lay, and the others take it up, softly."
+    ]
+  },
+  "door_lines": {
+    "locked": [
+      "Iron-bound and barred from within. Whoever shut it meant it to stay shut.",
+      "A door with a giant's lock. Boast, then put your shoulder to it."
+    ],
+    "trapped": [
+      "The barrow-folk did not trust their own doors, and they were right.",
+      "Old craft, cruel craft: the hall's builders paid for their gold in such snares."
+    ],
+    "secret": [
+      "Behind a hanging of rotten hide, a door that no skald ever sang of.",
+      "The stone rings hollow. Some lord hid his hoard better than his name."
+    ],
+    "stairs": [
+      "The stair goes down under the mere, and the water's cold comes up it.",
+      "Down, always down, as the old tale goes: deeper is the mother of the deep."
     ]
   }
 }

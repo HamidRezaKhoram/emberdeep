@@ -60,6 +60,21 @@ func _ready() -> void:
 				break
 	report("hero_step_ms", _ms(t) / maxi(steps, 1), "%d steps" % steps)
 
+	# a search of the room a hero stands in (looks at the room's doors among all of them)
+	var room_of := d.room_at(hero["pos"])
+	t = Time.get_ticks_usec()
+	for k in 100:
+		GameState.searched.clear()
+		if GameState.mode == "explore" and room_of >= 0:
+			GameState.handle_intent(1, {"type": "search", "actor": hid})
+	report("search_ms", _ms(t) / 100.0, "%d unexplored doors on the level" % d.doors.size())
+
+	# taking the stairs: the next level is generated and the party moved (once per level)
+	t = Time.get_ticks_usec()
+	if d.stairs != DungeonGenerator.NO_STAIRS:
+		GameState._descend(hero)
+	report("descend_ms", _ms(t), "a new level from a %d-room one" % budgets["rooms"])
+
 	# a full round of a 20-monster fight (every monster pathfinds and acts)
 	GameState.new_game(77, ["Cy"], 1)
 	d = GameState.dungeon

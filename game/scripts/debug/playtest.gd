@@ -19,6 +19,11 @@ extends RefCounted
 ##   the dying, takes a short rest when someone is hurt and has Hit Point Dice (or a Second
 ##   Wind) to get back, and picks up items in the room it stands in. The sturdiest hero
 ##   (Armor Class, then HP) opens doors. It does not retreat or flee.
+##   Doors (docs/MAP_GENERATION.md#doors): it walks into locked doors (the engine picks or
+##   forces the lock) and into doors with a trap it found (the engine disarms it); in each
+##   new room the hero with the best Perception searches once; when no door is left to
+##   reach it searches the rooms nobody has searched; once `descend_after` rooms are open on
+##   a level and the stairs are known, the party gathers on them and goes down.
 ##
 ## play_game() returns one game's numbers; table() turns many into the text table.
 
@@ -31,7 +36,9 @@ var rest_below := 0.75         # ... when a hero with Hit Point Dice is below th
 var potion_below_combat := 1.0 / 3.0
 var potion_below_explore := 0.4
 var second_wind_below := 0.5   # a Fighter catches its Second Wind below this share of max HP
-var room_goal := 12            # stop once this many rooms past the entrance are open
+var room_goal := 12            # stop once this many rooms past the entrance are open (all levels)
+var descend_after := 6         # rooms opened on a level before the party takes known stairs
+var search_rooms := true       # the best Perception searches each new room once
 var max_steps := 20000
 
 # one game's tallies, filled from GameState.game_event
@@ -56,13 +63,16 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 	_stats = {"seed": seed_value, "size": classes.size(), "mix": "+".join(classes), "rooms": 0, "wiped": false,
 		"wipe_depth": -1, "stuck": false, "fights": [], "potions": 0, "rests": 0, "hit_dice": 0, "downs": 0,
 		"deaths": [], "wipe_kinds": [], "steps": 0, "max_depth": 0,
-		"shots": 0, "cantrips": 0, "second_winds": 0, "disengages": 0, "oa_by_heroes": 0, "oa_by_creatures": 0, "creature_shots": 0}
+		"shots": 0, "cantrips": 0, "second_winds": 0, "disengages": 0, "oa_by_heroes": 0, "oa_by_creatures": 0, "creature_shots": 0,
+		"levels": 1, "searches": 0, "secrets": 0, "traps_found": 0, "traps_hit": 0, "trap_damage": 0, "disarmed": 0,
+		"locks_picked": 0, "doors_forced": 0, "lock_fails": 0, "noise_fights": 0}
 	_fight = {}
 	_last_hit_by = {}
 	_no_gather = {}
 	_leader = ""
 	_seen = {}
 	_gather_off = false
+	_stairs_off = false
 	GameState.game_event.connect(_on_event)
 	GameState.new_game(seed_value, names, 1, choices)
 	var idle := 0
@@ -321,7 +331,12 @@ func _explore_sensible() -> Dictionary:
 				best_r = r
 	if not best.is_empty():
 		return {"type": "move", "dir": best_r[0], "actor": best}
-	# 5. the sturdiest hero (Armor Class, then HP) leads to the nearest unexplored door,
+	# 5. the stairs, once enough of this level is open: everyone walks into the stairs' room,
+	#    then the first hero there steps on them and leads the party down
+	var stairs := _stairs_intent(alive)
+	if not stairs.is_empty():
+		return stairs
+	# 5b. the sturdiest hero (Armor Class, then HP) leads to the nearest unexplored door,
 	#    so the front line opens it; the others gather within 2 squares of them first.
 	var field := _door_field()
 	var order := alive.duplicate()
@@ -343,7 +358,7 @@ func _explore_sensible() -> Dictionary:
 				break
 	var leader := _leader if lead_dir != Vector2i.ZERO else ""
 	if leader.is_empty():
-		return {}
+		return _search_for_a_way(alive)   # no door to reach: look for a hidden one
 	var lp: Vector2i = GameState.players[leader]["pos"]
 	# Crowded rooms and corridors can make the party shuffle in circles: the first time the
 	# same positions come round again, stop gathering until the next door (only downhill
@@ -359,8 +374,78 @@ func _explore_sensible() -> Dictionary:
 		var d := _step(f["pos"], _around(lp, 2), false)
 		if d != Vector2i.ZERO:
 			return {"type": "move", "dir": d, "actor": id, "_gather": true}
-	# 6. the leader walks on
+	# 6. a new room: whoever sees best searches it once (free out of a fight)
+	if search_rooms:
+		var sr := GameState.dungeon.room_at(lp)
+		if sr > 0 and not GameState.searched.has(sr):
+			var eye := ""
+			for id in alive:
+				if GameState.dungeon.room_at(GameState.players[id]["pos"]) == sr and (eye == "" or
+						Rules.check_modifier(GameState.players[id], "wis", "perception") > Rules.check_modifier(GameState.players[eye], "wis", "perception")):
+					eye = id
+			if eye != "":
+				return {"type": "search", "actor": eye}
+	# 7. the leader walks on
 	return {"type": "move", "dir": lead_dir, "actor": leader}
+
+
+## Rooms opened on this level (the entrance not counted).
+func _rooms_this_level() -> int:
+	return GameState.dungeon.rooms.size() - 1
+
+
+## Takes the stairs once `descend_after` rooms are open on this level: walk everyone into
+## the stairs' room, then step on the stairs and go down; when the others can't get there,
+## the host leads the whole party down (confirm). {} when not (yet), or when the stairs
+## can't be reached at all (then the party explores on until the next door opens).
+var _stairs_off := false
+func _stairs_intent(alive: Array) -> Dictionary:
+	var d: DungeonGenerator = GameState.dungeon
+	if _stairs_off or d.stairs == DungeonGenerator.NO_STAIRS or _rooms_this_level() < descend_after:
+		return {}
+	var rid := d.room_at(d.stairs)
+	var room_tiles := {}
+	for p in d.room_floor_tiles(d.rooms[rid]):
+		room_tiles[p] = true
+	var on := ""
+	for id in alive:
+		if GameState.players[id]["pos"] == d.stairs:
+			on = id
+	for id in alive:   # the others walk into the stairs' room
+		var h: Dictionary = GameState.players[id]
+		if d.room_at(h["pos"]) != rid:
+			var step := _step(h["pos"], room_tiles, false)
+			if step != Vector2i.ZERO:
+				return {"type": "move", "dir": step, "actor": id}
+	if on != "":
+		return {"type": "descend", "actor": on, "confirm": true}   # all here, or the rest can't come: the host leads
+	for id in alive:   # someone steps on the stairs
+		if d.room_at(GameState.players[id]["pos"]) == rid:
+			var step := _step(GameState.players[id]["pos"], {d.stairs: true}, false)
+			if step != Vector2i.ZERO:
+				return {"type": "move", "dir": step, "actor": id}
+	_stairs_off = true   # no way to them now
+	return {}
+
+
+## No door left to reach: a hero searches the room it stands in if it hasn't, else walks
+## to a room it hasn't searched. {} when every room has been searched by everyone.
+func _search_for_a_way(alive: Array) -> Dictionary:
+	var d: DungeonGenerator = GameState.dungeon
+	for id in alive:
+		var rid := d.room_at(GameState.players[id]["pos"])
+		if rid >= 0 and not id in GameState.searched.get(rid, []):
+			return {"type": "search", "actor": id}
+	for id in alive:
+		var goals := {}
+		for room in d.rooms:
+			if not id in GameState.searched.get(int(room["id"]), []):
+				for p in d.room_floor_tiles(room):
+					goals[p] = true
+		var step := _step(GameState.players[id]["pos"], goals, false)
+		if step != Vector2i.ZERO:
+			return {"type": "move", "dir": step, "actor": id}
+	return {}
 
 
 # --- path helpers --------------------------------------------------------------------------
@@ -387,7 +472,7 @@ func _route(start: Vector2i, goals: Dictionary, doors: bool) -> Array:
 	while head < queue.size() and head < 4000:
 		var p: Vector2i = queue[head]
 		head += 1
-		var door := dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED
+		var door := DungeonGenerator.is_closed_door(dungeon.get_tile(p))
 		if p != start and (goals.has(p) or (doors and door)):
 			return [first[p], dist[p]]
 		if door:
@@ -396,7 +481,7 @@ func _route(start: Vector2i, goals: Dictionary, doors: bool) -> Array:
 			var q: Vector2i = p + d
 			if first.has(q) or blocked.has(q) or not GameState.monster_at(q).is_empty():
 				continue
-			if dungeon.get_tile(q) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
+			if DungeonGenerator.is_closed_door(dungeon.get_tile(q)):
 				if not doors:
 					continue
 			elif not dungeon.is_walkable(q):
@@ -424,14 +509,14 @@ func _downhill(id: String, field: Dictionary) -> Vector2i:
 var _field_key := []
 var _field := {}
 func _door_field() -> Dictionary:
-	var key := [GameState.map_version, GameState.event_seq if GameState.mode == "combat" else GameState.monsters.size(), GameState.monsters.size()]
+	var key := [GameState.map_version, GameState.event_seq if GameState.mode == "combat" else GameState.monsters.size(), GameState.monsters.size(), GameState.dungeon]
 	if key == _field_key:
 		return _field
 	var dungeon: DungeonGenerator = GameState.dungeon
 	var dist := {}
 	var queue: Array = []
 	for p in dungeon.doors:
-		if dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
+		if dungeon.is_known_door(p):   # locked and trapped ones too: walking in works on them
 			dist[p] = 0
 			queue.append(p)
 	var head := 0
@@ -479,7 +564,7 @@ func _around(p: Vector2i, r: int) -> Dictionary:
 
 
 func _is_door(p: Vector2i) -> bool:
-	return GameState.dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED
+	return DungeonGenerator.is_closed_door(GameState.dungeon.get_tile(p))
 
 
 func _anyone_dying() -> bool:
@@ -518,6 +603,7 @@ func _on_event(ev: Dictionary) -> void:
 	match str(ev["type"]):
 		"door_open":
 			_no_gather.clear()
+			_stairs_off = false
 			_leader = ""
 			_seen.clear()
 			_gather_off = false
@@ -569,6 +655,30 @@ func _on_event(ev: Dictionary) -> void:
 				_stats["potions"] = int(_stats["potions"]) + 1
 		"short_rest":
 			_stats["rests"] = int(_stats["rests"]) + 1
+		"descend":
+			_stats["levels"] = int(_stats["levels"]) + 1
+			_stairs_off = false
+			_leader = ""
+			_seen.clear()
+			_no_gather.clear()
+		"search":
+			_stats["searches"] = int(_stats["searches"]) + 1
+		"secret_found":
+			_stats["secrets"] = int(_stats["secrets"]) + 1
+		"trap_found":
+			_stats["traps_found"] = int(_stats["traps_found"]) + 1
+		"trap_triggered":
+			_stats["traps_hit"] = int(_stats["traps_hit"]) + 1
+			_stats["trap_damage"] = int(_stats["trap_damage"]) + int(ev.get("damage", 0))
+		"trap_disarmed":
+			_stats["disarmed"] = int(_stats["disarmed"]) + 1
+		"lock_picked":
+			_stats["locks_picked"] = int(_stats["locks_picked"]) + 1
+		"door_forced":
+			_stats["doors_forced"] = int(_stats["doors_forced"]) + 1
+		"door_locked":
+			if str(ev.get("actor", "")) != "":
+				_stats["lock_fails"] = int(_stats["lock_fails"]) + 1
 		"combat_end":
 			_fight["rounds"] = maxi(int(_fight.get("rounds", 1)), GameState.round_num)
 			_close_fight()
@@ -689,6 +799,10 @@ static func table(games: Array, survive_rooms: int = 8) -> String:
 	lines.append("Combat choices per game: shots %.1f, cantrips %.1f, Second Winds %.2f, Disengages %.2f, opportunity attacks by heroes %.2f / by creatures %.2f, creatures' shots %.1f" % [
 		choice.call("shots"), choice.call("cantrips"), choice.call("second_winds"), choice.call("disengages"),
 		choice.call("oa_by_heroes"), choice.call("oa_by_creatures"), choice.call("creature_shots")])
+	var deeper := games.filter(func(g): return int(g.get("levels", 1)) > 1).size()
+	lines.append("Doors per game: searches %.1f, secret doors found %.2f, traps found %.2f / disarmed %.2f / sprung %.2f (damage %.1f), locks picked %.2f, doors forced %.2f, failed tries %.2f; games that took the stairs: %d of %d" % [
+		choice.call("searches"), choice.call("secrets"), choice.call("traps_found"), choice.call("disarmed"), choice.call("traps_hit"),
+		choice.call("trap_damage"), choice.call("locks_picked"), choice.call("doors_forced"), choice.call("lock_fails"), deeper, games.size()])
 	var stuck := games.filter(func(g): return g["stuck"] and not g["wiped"]).size()
 	if stuck > 0:
 		lines.append("Games that ran out of doors or got stuck before the goal: %d" % stuck)

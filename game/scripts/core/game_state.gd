@@ -55,6 +55,16 @@ var last_gm_result: Dictionary = {}
 var threat: int = 0
 var portent_pending: int = -1
 var _gm_took := false                # set by _apply_gm_action when an action takes effect
+## Doors, searches and levels (docs/MAP_GENERATION.md#doors). Which level of the deep the
+## party is on (0 = the first); only that level is loaded. The rest is per level and
+## cleared on the way down: who has searched each room (room id -> [hero ids]; a hero
+## searches a room once), rooms where the GM hinted at a secret door (room id -> true:
+## searches there have Advantage, passive Perception +5), and the door features the GM
+## added per room (room id -> count).
+var dungeon_level: int = 0
+var searched: Dictionary = {}
+var hinted: Dictionary = {}
+var _gm_doors: Dictionary = {}
 # Indexes, so lookups stay O(1) however many creatures the dungeon holds.
 # Derived from `monsters`: kept in step by _place_monster/_remove_monster/_wake/_sleep
 # and rebuilt by _rebuild_indexes() after a snapshot. Never sent over the network.
@@ -105,6 +115,10 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 	_emit("reset", {})
 	_gm_spawned.clear()
 	_gm_actions = 0
+	dungeon_level = 0
+	searched = {}
+	hinted = {}
+	_gm_doors = {}
 	_monster_at_tile.clear()
 	_awake_ids.clear()
 	_init_order.clear()
@@ -244,6 +258,10 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 			_intent_disengage(hero)
 		"rest":
 			_intent_rest(hero)
+		"search":
+			_intent_search(hero)
+		"descend":
+			_intent_descend(hero, sender, bool(intent.get("confirm", false)))
 		"debug":
 			if debug_enabled and sender == 1:
 				_intent_debug(hero, intent)
@@ -416,7 +434,7 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 	if players.has(actor_id):
 		var rid := dungeon.room_at(players[actor_id]["pos"])
 		if rid >= 0:
-			room_info = _room_facts(dungeon.rooms[rid])
+			room_info = _room_facts(dungeon.rooms[rid], true)
 		else:
 			room_info = {"location": "a narrow corridor"}
 	var recent: Array = []
@@ -426,6 +444,8 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 		"mode": mode, "round": round_num, "acting_hero": actor_id, "party": party,
 		"location": room_info, "allowed_monsters": GameData.monsters.keys(), "allowed_skills": GameData.skills.keys(), "recent_log": recent,
 	}
+	if dungeon_level > 0:   # left out on the first level, so STATE reads as before
+		out["level"] = dungeon_level + 1
 	var w := world()
 	if w != null:
 		out["world"] = {"name": w.name, "potion_name": w.potion_name}
@@ -460,11 +480,13 @@ func to_snapshot(include_map: bool, events_after: int = -1) -> Dictionary:
 		"round": round_num, "game_over": game_over, "map_version": map_version,
 		"log": log_entries.slice(maxi(0, log_entries.size() - 60)),
 	}
+	if dungeon_level > 0:   # left out on the first level: older peers and hashes stay as they were
+		s["level"] = dungeon_level
 	if setting_id != "":   # left out for the classic dungeon: older peers and hashes stay as they were
 		s["setting"] = setting_id
 		s["secrets_known"] = secrets_known.duplicate()
 	if include_map:
-		s["map"] = dungeon.to_dict()
+		s["map"] = dungeon.to_dict(true)   # without what the party hasn't found
 	if events_after >= 0:
 		s["events"] = recent_events.filter(func(e): return int(e["seq"]) > events_after)
 	return s
@@ -478,6 +500,7 @@ func apply_snapshot(s: Dictionary, fresh: bool = false) -> void:
 		log_seq = 0
 		event_seq = 0
 	world_seed = int(s.get("seed", world_seed))
+	dungeon_level = int(s.get("level", 0))
 	setting_id = str(s.get("setting", ""))   # the same names on every screen
 	secrets_known = s.get("secrets_known", [])
 	players = s.get("players", {})
@@ -490,7 +513,7 @@ func apply_snapshot(s: Dictionary, fresh: bool = false) -> void:
 	round_num = int(s.get("round", 0))
 	game_over = bool(s.get("game_over", false))
 	if s.has("map"):
-		dungeon = DungeonGenerator.new(world_seed)
+		dungeon = DungeonGenerator.new(world_seed, dungeon_level)
 		dungeon.from_dict(s["map"])
 		map_version = int(s.get("map_version", 0))
 	_rebuild_indexes()
@@ -555,6 +578,9 @@ func state_hash() -> String:
 		snap["memory"] = memory
 	if threat > 0 or portent_pending >= 0:   # likewise for the threat clock
 		snap["threat"] = [threat, portent_pending]
+	snap["map"]["doors"] = dungeon.doors   # the whole truth, hidden doors and traps too
+	if not searched.is_empty() or not hinted.is_empty() or not _gm_doors.is_empty():
+		snap["doors_state"] = [searched, hinted, _gm_doors]
 	var texts: Array = []
 	for e in log_entries:
 		texts.append([e["kind"], e["text"]])
@@ -605,6 +631,8 @@ func to_save() -> Dictionary:
 		"dice_state": dice.rng.state, "debug_ops": _debug_ops,
 		"setting": setting_id, "secrets_known": secrets_known.duplicate(),
 		"memory": memory.duplicate(true), "threat": threat, "portent_pending": portent_pending,
+		"level": dungeon_level, "legacy_openings": dungeon.legacy_openings, "doors": dungeon.doors.duplicate(true),
+		"searched": searched.duplicate(true), "hinted": hinted.duplicate(), "gm_doors": _gm_doors.duplicate(),
 	}
 
 
@@ -618,14 +646,39 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 	for k in _SAVE_KEYS:
 		if not d.has(k):
 			return "save is missing '%s'" % k
-	var gen := DungeonGenerator.new(int(d["seed"]))
+	# Saves before format 8 (doors): the first level, v1 rooms for every door opened so far.
+	var lvl := int(d.get("level", 0)) if typeof(d.get("level")) in [TYPE_INT, TYPE_FLOAT] else 0
+	var gen := DungeonGenerator.new(int(d["seed"]), lvl)
+	gen.legacy_openings = int(d.get("legacy_openings", d["opened_doors"].size() if not d.has("level") else -1))
 	gen.create_start_room()
 	for p in d["opened_doors"]:
 		gen.open_door(p)
+	var saved_doors = d.get("doors")
+	if typeof(saved_doors) == TYPE_DICTIONARY:
+		# Locks picked, traps found or disarmed, secret doors found, the GM's additions:
+		# the same doors as the rebuilt map, each record as it was saved.
+		if saved_doors.size() != gen.doors.size():
+			return "the doors rebuilt from this save don't match (the dungeon rules changed since it was made)"
+		for p in saved_doors:
+			if not gen.doors.has(p) or typeof(saved_doors[p]) != TYPE_DICTIONARY:
+				return "the doors rebuilt from this save don't match (the dungeon rules changed since it was made)"
+			var rec: Dictionary = {}
+			for k in ["lock", "trap", "trap_found", "secret", "found"]:
+				if saved_doors[p].has(k):
+					rec[k] = saved_doors[p][k]
+			if str(rec.get("trap", "")) != "" and GameData.trap(str(rec["trap"])) == null:
+				rec["trap"] = ""   # a trap this game doesn't know: gone
+			if bool(rec.get("secret", false)) != bool(gen.doors[p].get("secret", false)):
+				return "the doors rebuilt from this save don't match (the dungeon rules changed since it was made)"
+			gen.set_door(p, rec)
 	if gen.map_hash() != str(d["map_hash"]):
 		return "the map rebuilt from this save doesn't match (the dungeon rules changed since it was made)"
 	world_seed = int(d["seed"])
 	dungeon = gen
+	dungeon_level = lvl
+	searched = _int_keys(d.get("searched"))
+	hinted = _int_keys(d.get("hinted"))
+	_gm_doors = _int_keys(d.get("gm_doors"))
 	map_version += 1
 	players = d["players"].duplicate(true)
 	for id in players:
@@ -675,6 +728,17 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 		add_log("system", "This save's world '%s' is not installed; the classic dungeon's names are used." % missing_world)
 	changed.emit()
 	return ""
+
+
+## A saved per-room table ({room id: value}) with only whole-number keys kept; {} for
+## anything else (saves before format 8 have none).
+static func _int_keys(v: Variant) -> Dictionary:
+	var out := {}
+	if typeof(v) == TYPE_DICTIONARY:
+		for k in v:
+			if typeof(k) == TYPE_INT:
+				out[k] = v[k].duplicate() if v[k] is Array else v[k]
+	return out
 
 
 func _start_recording(start: Dictionary) -> void:
@@ -818,17 +882,11 @@ func _intent_move(hero: Dictionary, d: Vector2i) -> void:
 		return
 	if mode == "combat" and int(hero["moves_left"]) <= 0:
 		return
-	if dungeon.get_tile(target) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
-		var room := dungeon.open_door(target)
-		map_version += 1
-		if room.is_empty():
-			add_log("system", "Rubble blocks this doorway.")
-			_emit("door_blocked", {"actor": hero["id"], "pos": target})
+	if dungeon.is_known_door(target):
+		# Locks and found traps are worked on by walking into them; a hidden trap goes off
+		# as the door opens (_open_door_at). See "Doors" below.
+		if not _door_ready(hero, target) or not _open_door_at(hero, target):
 			return
-		_populate_room(room)
-		add_log("system", "%s opens a door: %s." % [hero["name"], room_name(room)])
-		_emit("door_open", {"actor": hero["id"], "pos": target, "room": room["id"], "kind": room["kind"], "name": room_name(room)})
-		gm_event.emit({"kind": "room_revealed", "text": _describe_room(room), "actor": hero["id"], "chain": 0})
 	if not dungeon.is_walkable(target) or not player_at(target).is_empty():
 		return
 	var from: Vector2i = hero["pos"]
@@ -842,6 +900,7 @@ func _intent_move(hero: Dictionary, d: Vector2i) -> void:
 	hero["pos"] = target
 	_emit("moved", {"actor": hero["id"], "from": from, "to": target})
 	_pick_up_items(hero)
+	_notice_passively(hero)
 	if mode == "combat":
 		hero["moves_left"] = int(hero["moves_left"]) - 1
 	_update_awareness()
@@ -1813,6 +1872,8 @@ func _populate_room(room: Dictionary) -> void:
 	if rng.randf() < b.item_chance:
 		var r := rng.randi()   # one draw, as without a setting, so the map and the dice don't change
 		_place_item(_room_item(r), room, rng)
+	if room.get("secret", false) and GameData.dungeon.secret_item:
+		_place_item(_room_item(rng.randi()), room, rng)   # what was hidden is worth the finding
 
 
 ## The item a room roll `r` gives: the rules' item, re-skinned by the setting unless it
@@ -2049,11 +2110,473 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 			if WorldMemory.add(memory, kind, a.get("name", ""), a.get("note", ""), dungeon.room_at(hero["pos"]), "gm"):
 				_gm_took = true
 				_emit("remembered", {"actor": actor_id, "kind": kind, "name": WorldMemory.clean(a.get("name", ""), WorldMemory.MAX_NAME)})
+		"secure_door":
+			# The GM locks, or sets a trap on, one of the doors STATE listed for the acting
+			# hero's room (by its number there). Only plain parts of a door change: a door
+			# keeps any lock or trap it has; at most gm_max_per_room per room. A trap must be
+			# one the room's depth allows (traps.json min_depth), or "" for the engine's pick.
+			var rid := dungeon.room_at(hero["pos"])
+			var v = a.get("door")
+			if rid < 0 or typeof(v) not in [TYPE_INT, TYPE_FLOAT] or float(v) != floorf(float(v)):
+				return
+			var doors := _room_doors(rid, true)
+			if int(v) < 0 or int(v) >= doors.size() or int(_gm_doors.get(rid, 0)) >= GameData.dungeon.gm_max_per_room:
+				return
+			var p: Vector2i = doors[int(v)]
+			var rec: Dictionary = dungeon.doors[p]
+			match str(a.get("feature", "")):
+				"lock":
+					if rec.get("lock", false):
+						return
+					dungeon.set_door(p, {"lock": true})
+					add_log("system", "Somewhere in the walls a bolt slides home: the %s door is locked." % _wall_name(rec["dir"]))
+					_emit("door_locked", {"actor": "", "pos": p, "by": "gm"})
+				"trap":
+					if str(rec.get("trap", "")) != "":
+						return
+					var allowed := GameData.traps_at(int(dungeon.rooms[rid]["depth"]))
+					var id := str(a.get("trap", ""))
+					if id == "" and not allowed.is_empty():
+						id = allowed[dungeon.rng_for("gm-trap:%d" % _gm_actions).randi() % allowed.size()]
+					if not id in allowed:
+						return
+					var changes := {"trap": id, "trap_found": false}
+					if GameData.trap(id).on_lock:
+						changes["lock"] = true
+					dungeon.set_door(p, changes)   # hidden: no event, the narration gives the sign
+				_:
+					return
+			map_version += 1
+			_gm_doors[rid] = int(_gm_doors.get(rid, 0)) + 1
+			_gm_took = true
+		"hint_secret":
+			# Only where a secret door really waits unfound (STATE gm_only), once a room:
+			# searches here get Advantage, passive Perception +5 (SRD 5.2.1).
+			var rid := dungeon.room_at(hero["pos"])
+			if rid < 0 or hinted.has(rid):
+				return
+			var waiting := _room_doors(rid, false).any(func(p): return dungeon.doors[p].get("secret", false) and not dungeon.doors[p].get("found", false))
+			if not waiting:
+				return
+			hinted[rid] = true
+			_gm_took = true
+			_emit("secret_hinted", {"actor": actor_id, "room": rid})
+			_notice_passively(hero)
+
+
+# --- doors: locks, traps, secret doors and stairs (docs/MAP_GENERATION.md#doors) ----------
+
+## Whether a hero is proficient with Thieves' Tools (SRD 5.2.1: the Rogue, and the
+## Criminal background; data/srd/traps.json). Heroes carry no equipment yet, so a
+## proficient hero is taken to have the kit.
+static func has_thieves_tools(hero: Dictionary) -> bool:
+	var tools: GameData.ToolSpec = GameData.thieves_tools
+	return tools != null and (str(hero.get("class_id", "")) in tools.classes or str(hero.get("background", "")) in tools.backgrounds)
+
+
+## A check with Thieves' Tools: {modifier, mode}. Dexterity plus the Proficiency Bonus,
+## with Advantage when the hero is also proficient in the skill used with it (SRD 5.2.1
+## Equipment, Tool Proficiency: Sleight of Hand for the fine work).
+static func tool_check(hero: Dictionary) -> Dictionary:
+	var tools: GameData.ToolSpec = GameData.thieves_tools
+	var mod := Rules.ability_modifier(int(hero["abilities"][tools.ability])) + Rules.proficiency_bonus(int(hero.get("level", 1)))
+	return {"modifier": mod, "mode": 1 if tools.skill != "" and tools.skill in hero.get("skills", []) else 0}
+
+
+## How a hero would get through a locked door: {method: "pick" | "force", ability, skill,
+## modifier, mode, dc}. Picking takes Thieves' Tools (a Dexterity check, DC 15); anyone
+## can force it with Strength (Athletics). A hero with the tools picks unless forcing is
+## clearly better (Advantage counts as about +4); forcing is loud.
+static func lock_option(hero: Dictionary) -> Dictionary:
+	var rules := GameData.dungeon
+	var force := {"method": "force", "ability": "str", "skill": "athletics",
+		"modifier": Rules.check_modifier(hero, "str", "athletics"), "mode": 0, "dc": rules.force_dc}
+	if not has_thieves_tools(hero):
+		return force
+	var t := tool_check(hero)
+	var pick := {"method": "pick", "ability": GameData.thieves_tools.ability, "skill": "", "modifier": int(t["modifier"]),
+		"mode": int(t["mode"]), "dc": GameData.thieves_tools.pick_lock_dc}
+	return force if int(force["modifier"]) > int(pick["modifier"]) + 4 * int(pick["mode"]) else pick
+
+
+## 10 + the hero's Wisdom (Perception) check bonus, +5 where the GM hinted (SRD 5.2.1
+## Rules Glossary, Passive Perception: +5 with Advantage).
+static func passive_perception(hero: Dictionary, advantage: bool = false) -> int:
+	return 10 + Rules.check_modifier(hero, "wis", "perception") + (5 if advantage else 0)
+
+
+## The highest level among the living heroes: a trap's SRD level tier.
+func _party_tier_level() -> int:
+	var best := 1
+	for id in player_order:
+		if not players[id].get("dead", false):
+			best = maxi(best, int(players[id].get("level", 1)))
+	return best
+
+
+## Walking into a known unexplored door: true when it may open now. A found trap is
+## worked on (disarmed) and a lock tried; each of those is the whole step.
+func _door_ready(hero: Dictionary, p: Vector2i) -> bool:
+	var rec: Dictionary = dungeon.doors[p]
+	if str(rec.get("trap", "")) != "" and rec.get("trap_found", false):
+		_disarm_trap(hero, p)
+		return false
+	if rec.get("lock", false):
+		return _try_lock(hero, p)
+	return true
+
+
+## Opens the door at p for `hero`: an undisarmed trap on it goes off first (and is spent);
+## a hero it drops doesn't get through. Then the room behind is built and filled.
+## Returns false when the hero doesn't step in (rubble, or dropped by the trap).
+func _open_door_at(hero: Dictionary, p: Vector2i) -> bool:
+	var rec: Dictionary = dungeon.doors[p]
+	if str(rec.get("trap", "")) != "":
+		_trigger_trap(hero, p, str(rec["trap"]))
+		if int(hero["hp"]) <= 0:
+			_check_party_fallen()
+			if not game_over and mode == "combat" and current_actor() == hero["id"]:
+				_advance_turn()
+			return false
+	var secret := bool(rec.get("secret", false))
+	var room := dungeon.open_door(p)
+	map_version += 1
+	if room.is_empty():
+		add_log("system", "Rubble blocks this doorway.")
+		_emit("door_blocked", {"actor": hero["id"], "pos": p})
+		return false
+	_populate_room(room)
+	add_log("system", "%s opens a %sdoor: %s." % [hero["name"], "hidden " if secret else "", room_name(room)])
+	var ev := {"actor": hero["id"], "pos": p, "room": room["id"], "kind": room["kind"], "name": room_name(room)}
+	if room.has("stairs"):
+		ev["stairs"] = room["stairs"]
+	_emit("door_open", ev)
+	if room.has("stairs"):
+		add_log("system", "Stairs lead down from the middle of %s.%s" % [room_name(room), _door_line("stairs", room["stairs"])])
+	gm_event.emit({"kind": "room_revealed", "text": _describe_room(room), "actor": hero["id"], "chain": 0})
+	return true
+
+
+## Picking or forcing the lock at p (SRD 5.2.1: Thieves' Tools, Pick a lock DC 15;
+## forcing a stuck door is a Strength (Athletics) check). In a fight it takes the hero's
+## action (Utilize). Forcing is loud whatever the roll, and so is a failed pick: sleeping
+## creatures near the door wake. Returns true when the door is unlocked (it opens at once).
+func _try_lock(hero: Dictionary, p: Vector2i) -> bool:
+	if mode == "combat":
+		if not hero["has_action"]:
+			add_log("system", "%s has already acted this turn; the lock will wait (Space ends the turn)." % hero["name"])
+			return false
+		hero["has_action"] = false
+	var opt := lock_option(hero)
+	var r := Rules.ability_check(dice, int(opt["modifier"]), int(opt["dc"]), int(opt["mode"]), Character.is_lucky(hero))
+	var picking: bool = opt["method"] == "pick"
+	var what := "%s check with %s" % [Rules.ABILITY_NAMES[opt["ability"]], GameData.thieves_tools.name] if picking \
+		else "Strength (Athletics) check"
+	var dice_text := str(r["natural"]) if int(opt["mode"]) == 0 else "%s with advantage, keeping %d" % [str(r["rolls"]), r["natural"]]
+	add_log("roll", "%s %s the lock: %s (DC %d), rolled %s%+d = %d, %s." % [hero["name"], "picks at" if picking else "throws a shoulder at",
+		what, int(opt["dc"]), dice_text, int(opt["modifier"]), r["total"], "SUCCESS" if r["success"] else "FAILURE"])
+	_emit("check_success" if r["success"] else "check_fail", {
+		"actor": hero["id"], "ability": opt["ability"], "skill": opt["skill"], "modifier": opt["modifier"],
+		"mode": "advantage" if int(opt["mode"]) > 0 else "normal", "natural": r["natural"], "rolls": r["rolls"],
+		"dc": opt["dc"], "total": r["total"], "door": p, "method": opt["method"]})
+	if r["success"]:
+		dungeon.set_door(p, {"lock": false})
+		map_version += 1
+		_emit("lock_picked" if picking else "door_forced", {"actor": hero["id"], "pos": p})
+		add_log("system", ("The lock clicks open." if picking else "The door bursts open with a crash.") + _door_line("locked", p))
+	else:
+		_emit("door_locked", {"actor": hero["id"], "pos": p, "method": opt["method"]})
+		add_log("system", "The lock holds.")
+	if not picking or not r["success"]:
+		_make_noise(p, hero)
+	if mode == "combat" and r["success"] == false:
+		_maybe_auto_end(hero)
+	return bool(r["success"])
+
+
+## A loud noise at p: sleeping creatures within noise_tiles steps wake (no line of sight
+## needed; walls don't stop the sound). Local: only tiles around p are looked at.
+func _make_noise(p: Vector2i, hero: Dictionary) -> void:
+	var reach := GameData.dungeon.noise_tiles
+	var woke := 0
+	_emit("noise", {"actor": hero["id"], "pos": p})
+	for x in range(p.x - reach, p.x + reach + 1):
+		for y in range(p.y - reach, p.y + reach + 1):
+			var q := Vector2i(x, y)
+			var mid := str(_monster_at_tile.get(q, ""))
+			if mid.is_empty() or _awake_ids.has(mid) or _manhattan(p, q) > reach:
+				continue
+			_wake(mid, "hears the racket at the door")
+			woke += 1
+	if woke > 0 and mode == "explore" and not game_over:
+		_start_combat()
+
+
+## A trap goes off on the hero opening its door (SRD 5.2.1 Gameplay Toolbox, Traps): a
+## saving throw where the trap has one (d20 + the ability's modifier; saving-throw
+## proficiencies aren't in the engine yet), damage at the party's level tier, half on a
+## success where the trap says so. The trap is spent.
+func _trigger_trap(hero: Dictionary, p: Vector2i, trap_id: String) -> void:
+	var t := GameData.trap(trap_id)
+	dungeon.set_door(p, {"trap": "", "trap_found": false})
+	map_version += 1
+	if t == null:
+		return
+	var tier := t.at_level(_party_tier_level())
+	var ev := {"actor": hero["id"], "pos": p, "trap": trap_id, "name": t.name, "save": t.save, "damage": 0, "success": false}
+	var saved := false
+	var text := "A %s! " % t.name
+	if t.save != "":
+		var mod := Rules.ability_modifier(int(hero["abilities"][t.save]))
+		var r := Rules.ability_check(dice, mod, int(tier["dc"]), 0, Character.is_lucky(hero))
+		saved = bool(r["success"])
+		ev.merge({"natural": r["natural"], "rolls": r["rolls"], "modifier": mod, "total": r["total"], "dc": tier["dc"], "success": saved}, true)
+		text += "%s makes a %s saving throw (DC %d): rolled %d%+d = %d, %s. " % [hero["name"], Rules.ABILITY_NAMES[t.save],
+			int(tier["dc"]), r["natural"], mod, r["total"], "SUCCESS" if saved else "FAILURE"]
+	var dmg := 0
+	if not saved or t.half_on_save:
+		var times := 1 if t.count == "" else maxi(1, int(dice.roll(t.count)["total"]))
+		for i in times:
+			dmg += Rules.damage(dice, str(tier["damage"]))
+		if str(tier["extra_damage"]) != "":
+			dmg += Rules.damage(dice, str(tier["extra_damage"]))
+		if saved:
+			dmg = floori(dmg / 2.0)
+	ev["damage"] = dmg
+	_emit("trap_triggered", ev)
+	text += "%s takes %d %s damage." % [hero["name"], dmg, t.damage_type] if dmg > 0 else "%s escapes unhurt." % hero["name"]
+	add_log("combat", text + _door_line("trapped", p))
+	if dmg > 0:
+		_hero_takes(hero, dmg)
+
+
+## Working on a found trap: the traps the SRD lets you wedge or cut need no check; the
+## needle takes Dexterity (Sleight of Hand) DC 15, or Thieves' Tools (Dexterity, DC 15),
+## whichever is better, and a failure that the trap says triggers it does. In a fight it
+## takes the hero's action.
+func _disarm_trap(hero: Dictionary, p: Vector2i) -> void:
+	var rec: Dictionary = dungeon.doors[p]
+	var t := GameData.trap(str(rec.get("trap", "")))
+	if t == null:
+		dungeon.set_door(p, {"trap": "", "trap_found": false})
+		return
+	if mode == "combat":
+		if not hero["has_action"]:
+			add_log("system", "%s has already acted this turn (Space ends the turn)." % hero["name"])
+			return
+		hero["has_action"] = false
+	if t.disarm_dc <= 0:
+		dungeon.set_door(p, {"trap": "", "trap_found": false})
+		map_version += 1
+		add_log("system", "%s makes the %s safe." % [hero["name"], t.name])
+		_emit("trap_disarmed", {"actor": hero["id"], "pos": p, "trap": t.id, "name": t.name})
+		return
+	var mod := Rules.check_modifier(hero, "dex", t.disarm_skill)
+	var roll_mode := 0
+	var with := Rules.ABILITY_NAMES["dex"] + (" (%s)" % GameData.skill(t.disarm_skill).name if t.disarm_skill != "" else "")
+	var dc := t.disarm_dc
+	if has_thieves_tools(hero):
+		var tc := tool_check(hero)
+		if int(tc["modifier"]) + 4 * int(tc["mode"]) >= mod:
+			mod = int(tc["modifier"])
+			roll_mode = int(tc["mode"])
+			with = "%s with %s" % [Rules.ABILITY_NAMES[GameData.thieves_tools.ability], GameData.thieves_tools.name]
+			dc = GameData.thieves_tools.disarm_dc
+	var r := Rules.ability_check(dice, mod, dc, roll_mode, Character.is_lucky(hero))
+	add_log("roll", "%s works at the %s: %s check (DC %d), rolled %d%+d = %d, %s." % [hero["name"], t.name, with, dc,
+		r["natural"], mod, r["total"], "SUCCESS" if r["success"] else "FAILURE"])
+	_emit("check_success" if r["success"] else "check_fail", {"actor": hero["id"], "ability": "dex", "skill": t.disarm_skill,
+		"modifier": mod, "mode": "advantage" if roll_mode > 0 else "normal", "natural": r["natural"], "rolls": r["rolls"],
+		"dc": dc, "total": r["total"], "door": p})
+	if r["success"]:
+		dungeon.set_door(p, {"trap": "", "trap_found": false})
+		map_version += 1
+		_emit("trap_disarmed", {"actor": hero["id"], "pos": p, "trap": t.id, "name": t.name})
+		add_log("system", "The %s is disarmed." % t.name)
+	elif t.disarm_fail_triggers:
+		_trigger_trap(hero, p, t.id)
+		_check_party_fallen()
+	if mode == "combat" and int(hero["hp"]) > 0:
+		_maybe_auto_end(hero)
+
+
+## The unexplored doors of a room as the GM and the search see them, in a fixed order
+## (by position): every door, or only those the party can see.
+func _room_doors(rid: int, visible_only: bool) -> Array:
+	var out: Array = []
+	for p in dungeon.doors:
+		if int(dungeon.doors[p]["room"]) == rid and (not visible_only or dungeon.is_known_door(p)):
+			out.append(p)
+	out.sort()
+	return out
+
+
+## A hero who steps next to a hidden secret door or an unfound trap its Perception can
+## find notices it when its passive Perception reaches the DC (SRD 5.2.1). No dice.
+func _notice_passively(hero: Dictionary) -> void:
+	var at: Vector2i = hero["pos"]
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			var p := at + Vector2i(x, y)
+			if not dungeon.doors.has(p):
+				continue
+			var rec: Dictionary = dungeon.doors[p]
+			var passive := passive_perception(hero, hinted.has(int(rec["room"])))
+			if rec.get("secret", false) and not rec.get("found", false) and passive >= GameData.dungeon.secret_dc:
+				_find_secret(hero, p, "notices")
+			var t := GameData.trap(str(rec.get("trap", "")))
+			if t != null and not rec.get("trap_found", false) and t.detect_skill == "perception" and passive >= t.detect_dc:
+				_find_trap(hero, p, "notices")
+
+
+func _find_secret(hero: Dictionary, p: Vector2i, how: String) -> void:
+	dungeon.set_door(p, {"found": true})
+	map_version += 1
+	add_log("system", "%s %s a hidden door in the wall!%s" % [hero["name"], how, _door_line("secret", p)])
+	_emit("secret_found", {"actor": hero["id"], "pos": p})
+
+
+func _find_trap(hero: Dictionary, p: Vector2i, how: String) -> void:
+	var t := GameData.trap(str(dungeon.doors[p]["trap"]))
+	dungeon.set_door(p, {"trap_found": true})
+	map_version += 1
+	add_log("system", "%s %s a %s at the door. Walk into it to make it safe." % [hero["name"], how, t.name])
+	_emit("trap_found", {"actor": hero["id"], "pos": p, "trap": t.id, "name": t.name})
+
+
+## {type: "search", actor}: the hero searches the room it stands in, once (SRD 5.2.1 Search
+## and Study actions, folded into one d20: each hidden thing is checked against its own
+## skill, Wisdom (Perception) for secret doors and most traps, Intelligence
+## (Investigation) for pits). Advantage where the GM hinted. In a fight it takes the
+## hero's action on its turn.
+func _intent_search(hero: Dictionary) -> void:
+	if int(hero["hp"]) <= 0:
+		return
+	if mode == "combat" and (current_actor() != hero["id"] or not hero["has_action"]):
+		return
+	var rid := dungeon.room_at(hero["pos"])
+	if rid < 0:
+		add_log("system", "There is little to search in a passage; step into a room.")
+		return
+	var done: Array = searched.get(rid, [])
+	if hero["id"] in done:
+		add_log("system", "%s has already searched %s." % [hero["name"], room_name(dungeon.rooms[rid])])
+		return
+	done.append(hero["id"])
+	searched[rid] = done
+	if mode == "combat":
+		hero["has_action"] = false
+	var adv := 1 if hinted.has(rid) else 0
+	var d := dice.d20(adv, Character.is_lucky(hero))
+	var natural := int(d["natural"])
+	var per := natural + Rules.check_modifier(hero, "wis", "perception")
+	var inv := natural + Rules.check_modifier(hero, "int", "investigation")
+	var found := 0
+	for p in _room_doors(rid, false):
+		var rec: Dictionary = dungeon.doors[p]
+		if rec.get("secret", false) and not rec.get("found", false) and per >= GameData.dungeon.secret_dc:
+			_find_secret(hero, p, "finds")
+			found += 1
+		var t := GameData.trap(str(rec.get("trap", "")))
+		if t != null and not rec.get("trap_found", false) and (per if t.detect_skill == "perception" else inv) >= t.detect_dc:
+			_find_trap(hero, p, "finds")
+			found += 1
+	var dice_text := str(natural) if adv == 0 else "%s with advantage, keeping %d" % [str(d["rolls"]), natural]
+	add_log("roll", "%s searches %s: rolled %s, Perception %d, Investigation %d.%s" % [hero["name"], room_name(dungeon.rooms[rid]),
+		dice_text, per, inv, "" if found > 0 else " Nothing turns up."])
+	_emit("search", {"actor": hero["id"], "room": rid, "natural": natural, "rolls": d["rolls"], "mode": "advantage" if adv > 0 else "normal",
+		"perception": per, "investigation": inv, "found": found})
+	if mode == "combat":
+		_maybe_auto_end(hero)
+
+
+## Where the party stands with the stairs: {on: bool (the hero is on them), missing:
+## [names of living heroes not in the stairs' room]}.
+func stairs_status(hero: Dictionary) -> Dictionary:
+	var out := {"on": dungeon != null and dungeon.stairs != DungeonGenerator.NO_STAIRS and hero.get("pos") == dungeon.stairs, "missing": []}
+	if not out["on"]:
+		return out
+	var rid := dungeon.room_at(dungeon.stairs)
+	for id in living_players():
+		if dungeon.room_at(players[id]["pos"]) != rid:
+			out["missing"].append(str(players[id]["name"]))
+	return out
+
+
+## {type: "descend", actor, confirm?}: a hero on the stairs takes the party down, out of a
+## fight, when every living hero is in the stairs' room; the host (peer 1) may lead the
+## whole party down without waiting (confirm: true), the party vote being theirs.
+func _intent_descend(hero: Dictionary, sender: int, confirm: bool) -> void:
+	if int(hero["hp"]) <= 0 or mode != "explore":
+		return
+	var st := stairs_status(hero)
+	if not st["on"]:
+		return
+	if not st["missing"].is_empty() and not (confirm and sender == 1):
+		add_log("system", "Gather the party first: %s %s not here.%s" % [", ".join(st["missing"]), "is" if st["missing"].size() == 1 else "are",
+			" (Press it again to lead everyone down.)" if sender == 1 else ""])
+		_emit("descend_wait", {"actor": hero["id"], "missing": st["missing"].size()})
+		return
+	_descend(hero)
+
+
+## The next level: a new map from the seed and the level index (only one level is ever
+## loaded); heroes keep everything they have, creatures and items left above are gone.
+func _descend(hero: Dictionary) -> void:
+	dungeon_level += 1
+	dungeon = DungeonGenerator.new(world_seed, dungeon_level)
+	var start := dungeon.create_start_room()
+	map_version += 1
+	monsters.clear()
+	items.clear()
+	_monster_at_tile.clear()
+	_awake_ids.clear()
+	initiative.clear()
+	_init_order.clear()
+	turn_index = 0
+	round_num = 0
+	_gm_spawned.clear()
+	searched = {}
+	hinted = {}
+	_gm_doors = {}
+	for e in memory:
+		e["room"] = -1   # room ids start again on every level
+	_emit("descend", {"actor": hero["id"], "level": dungeon_level + 1, "depth": int(start["depth"]), "pos": start["center"]})
+	for id in player_order:
+		var h: Dictionary = players[id]
+		h["pos"] = _free_tile_near(start["center"])
+		h["moves_left"] = int(h["speed"])
+		h["has_action"] = true
+		h["has_bonus_action"] = true
+		h["has_reaction"] = true
+		h["disengaged"] = false
+		_emit("spawned", {"actor": id, "pos": h["pos"]})
+	add_log("system", "%s leads the party down the stairs to level %d of the deep." % [hero["name"], dungeon_level + 1])
+	var facts := _room_facts(start)
+	facts["level"] = dungeon_level + 1
+	facts["arrived_by"] = "the stairs down"
+	gm_event.emit({"kind": "room_revealed", "text": "A new area is revealed: " + JSON.stringify(facts), "actor": hero["id"], "chain": 0})
+
+
+## A line from the world for a door kind ("locked", "trapped", "secret", "stairs"), picked
+## by the door's position (its own RNG: the dice are untouched): " <line>" or "" (the
+## classic dungeon, or a world without lines for it).
+func _door_line(kind: String, p: Vector2i) -> String:
+	var w := world()
+	if w == null:
+		return ""
+	var lines: Array = w.door_lines.get(kind, [])
+	if lines.is_empty():
+		return ""
+	return " " + str(lines[dungeon.rng_for("door-line:%s:%d,%d" % [kind, p.x, p.y]).randi() % lines.size()])
 
 
 # --- helpers ---------------------------------------------------------------------
 
-func _room_facts(room: Dictionary) -> Dictionary:
+## with_doors: the GM's view of the room's unexplored doors too (STATE location): each one
+## the party can see, numbered for secure_door, with what the party knows of it, and what
+## only the GM knows (hidden doors and unfound traps), so it can hint fairly.
+func _room_facts(room: Dictionary, with_doors: bool = false) -> Dictionary:
 	var rect: Rect2i = room["rect"]
 	var here: Array = []
 	var wants := {}
@@ -2082,7 +2605,45 @@ func _room_facts(room: Dictionary) -> Dictionary:
 		facts["name"] = room_name(room)
 	if not wants.is_empty():
 		facts["creature_wants"] = wants
+	if room.has("stairs"):
+		facts["stairs_down"] = true
+	if with_doors:
+		var shown: Array = []
+		var doors := _room_doors(int(room["id"]), true)
+		for i in doors.size():
+			var rec: Dictionary = dungeon.doors[doors[i]]
+			var known: Array = []
+			if rec.get("lock", false):
+				known.append("locked")
+			if str(rec.get("trap", "")) != "" and rec.get("trap_found", false):
+				known.append("trapped (%s, found)" % GameData.trap(str(rec["trap"])).name)
+			if rec.get("secret", false):
+				known.append("secret (found)")
+			shown.append({"door": i, "wall": _wall_name(rec["dir"]), "known": known})
+		if not shown.is_empty():
+			facts["doors"] = shown
+		var secrets := 0
+		var traps: Array = []
+		for p in _room_doors(int(room["id"]), false):
+			var rec: Dictionary = dungeon.doors[p]
+			if rec.get("secret", false) and not rec.get("found", false):
+				secrets += 1
+			elif str(rec.get("trap", "")) != "" and not rec.get("trap_found", false):
+				traps.append("%s on the %s door" % [GameData.trap(str(rec["trap"])).name, _wall_name(rec["dir"])])
+		if secrets > 0 or not traps.is_empty():
+			facts["gm_only"] = {"secret_doors": secrets, "hidden_traps": traps, "hinted": hinted.has(int(room["id"]))}
 	return facts
+
+
+static func _wall_name(d: Vector2i) -> String:
+	match d:
+		Vector2i.UP:
+			return "north"
+		Vector2i.DOWN:
+			return "south"
+		Vector2i.LEFT:
+			return "west"
+	return "east"
 
 
 func _describe_room(room: Dictionary) -> String:

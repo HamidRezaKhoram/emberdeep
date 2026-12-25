@@ -15,7 +15,8 @@ const SKILLS_PATH := "res://data/srd/skills.json"
 const MONSTERS_PATH := "res://data/srd/monsters.json"
 const INSTINCTS_PATH := "res://data/rules/instincts.json"
 const SPELLS_PATH := "res://data/srd/spells.json"
-const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH]
+const TRAPS_PATH := "res://data/srd/traps.json"
+const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH, TRAPS_PATH]
 ## One file per setting ("world"): <id>.json (docs/settings/README.md). Every file here is read.
 const SETTINGS_DIR := "res://data/settings/"
 
@@ -37,6 +38,8 @@ static var consumables: Dictionary = {}    # consumable id -> ConsumableSpec, in
 static var _consumable_by_name: Dictionary = {}   # item name -> consumable id
 static var instincts: Dictionary = {}      # monster key -> what it wants, when no setting says otherwise
 static var settings: Dictionary = {}       # setting id -> WorldSetting, sorted by id
+static var traps: Dictionary = {}          # trap id -> TrapSpec, in file order (data/srd/traps.json)
+static var thieves_tools: ToolSpec         # who picks locks and disarms traps with the kit
 ## Problems found by the last load, as "file: key: what is wrong". Empty when all is well.
 static var errors: Array[String] = []
 ## SHA-256 of every data file. Saves and replays record it, so a game is only
@@ -80,6 +83,7 @@ static func load_all() -> Array[String]:
 	_load_items(_Reader.new(raw[ITEMS_PATH], ITEMS_PATH, errors))
 	_load_monsters(_Reader.new(raw[MONSTERS_PATH], MONSTERS_PATH, errors))
 	_load_instincts(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))
+	_load_traps(_Reader.new(raw[TRAPS_PATH], TRAPS_PATH, errors))
 	_load_settings(setting_raw)
 	for e in errors:
 		push_error("Game data: " + e)
@@ -120,6 +124,33 @@ static func armor_of(id: String) -> ArmorSpec:
 static func skill(id: String) -> SkillSpec:
 	ensure_loaded()
 	return skills.get(id)
+
+
+static func trap(id: String) -> TrapSpec:
+	ensure_loaded()
+	return traps.get(id)
+
+
+## The trap ids a door on a room at `depth` may carry, in file order (min_depth <= depth).
+static func traps_at(depth: int) -> Array[String]:
+	ensure_loaded()
+	var out: Array[String] = []
+	for id in traps:
+		if traps[id].min_depth <= depth:
+			out.append(id)
+	return out
+
+
+static func _load_traps(r: _Reader) -> void:
+	traps.clear()
+	thieves_tools = ToolSpec.new(r.child("thieves_tools"))
+	var section := r.child("traps")
+	for id in section.keys():
+		var t := TrapSpec.new(section.child(id))
+		t.id = id
+		traps[id] = t
+	if traps.is_empty():
+		r.fail("traps", "must not be empty")
 
 
 static func monster(key: String) -> MonsterSpec:
@@ -530,6 +561,28 @@ class DungeonRules:
 	var exit_chance_deep: float
 	var deep_after: int
 	var room_kinds: Array[String]
+	# Doors (docs/MAP_GENERATION.md#doors): [{from_depth, locked, trapped, secret}], ascending
+	var door_bands: Array = []
+	var lock_dc: int
+	var force_dc: int
+	var secret_dc: int
+	var noise_tiles: int
+	var gm_max_per_room: int   # locks and traps the GM may add (secure_door) per room
+	var secret_item: bool
+	# Stairs and levels
+	var stairs_min_depth: int
+	var stairs_chance: float
+	var stairs_guarantee_after: int
+	var depth_per_level: int
+	var landing_kind: String
+
+	## The door odds for a door on a room at `depth`: {from_depth, locked, trapped, secret}.
+	func door_band(depth: int) -> Dictionary:
+		var out: Dictionary = door_bands[0]
+		for b in door_bands:
+			if int(b["from_depth"]) <= depth:
+				out = b
+		return out
 
 	func _init(r: _Reader) -> void:
 		generator_version = r.int_("generator_version", 1, 1, 1000000)
@@ -546,6 +599,155 @@ class DungeonRules:
 		exit_chance_deep = r.float_("exit_chance_deep", 0.4, 0.0, 1.0)
 		deep_after = r.int_("deep_after", 6, 0, 1000)
 		room_kinds = r.strings("room_kinds", ["chamber"])
+		var doors := r.child("doors")
+		var list := doors.array("kinds_by_depth")
+		for i in list.size():
+			var band := _Reader.new(list[i], "%s.kinds_by_depth[%d]" % [doors.path, i], doors.errors)
+			var from := band.int_("from_depth", 0, 0, 100000)
+			var b := {"from_depth": from, "locked": band.float_("locked", 0.0, 0.0, 1.0),
+				"trapped": band.float_("trapped", 0.0, 0.0, 1.0), "secret": band.float_("secret", 0.0, 0.0, 1.0)}
+			if float(b["locked"]) + float(b["trapped"]) + float(b["secret"]) > 1.0001:
+				band.fail("", "locked + trapped + secret is more than 1")
+				continue
+			if door_bands.is_empty() and from != 0:
+				band.fail("from_depth", "the first band must start at depth 0")
+				b["from_depth"] = 0
+			elif not door_bands.is_empty() and from <= int(door_bands[-1]["from_depth"]):
+				band.fail("from_depth", "%d does not come after the band before (%d)" % [from, door_bands[-1]["from_depth"]])
+				continue
+			door_bands.append(b)
+		if door_bands.is_empty():
+			door_bands.append({"from_depth": 0, "locked": 0.0, "trapped": 0.0, "secret": 0.0})
+		lock_dc = doors.int_("lock_dc", 15, 1, 30)
+		force_dc = doors.int_("force_dc", 15, 1, 30)
+		secret_dc = doors.int_("secret_dc", 15, 1, 30)
+		noise_tiles = doors.int_("noise_tiles", 8, 0, 40)
+		gm_max_per_room = doors.int_("gm_max_per_room", 1, 0, 10)
+		secret_item = doors.bool_("secret_item", true)
+		var st := r.child("stairs")
+		stairs_min_depth = st.int_("min_depth", 4, 1, 1000)
+		stairs_chance = st.float_("chance", 0.15, 0.0, 1.0)
+		stairs_guarantee_after = st.int_("guarantee_after_rooms", 14, 1, 100000)
+		var lv := r.child("levels")
+		depth_per_level = lv.int_("depth_per_level", 4, 0, 1000)
+		landing_kind = lv.str_("landing_kind", "stair landing")
+
+
+## Thieves' Tools (SRD 5.2.1 Equipment, Tools): who is proficient, and the Utilize DCs.
+class ToolSpec:
+	var name: String
+	var ability: String
+	var skill: String          # a skill whose proficiency also gives Advantage (Tool Proficiency)
+	var pick_lock_dc: int
+	var disarm_dc: int
+	var classes: Array[String] = []
+	var backgrounds: Array[String] = []
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "Thieves' Tools")
+		ability = r.str_("ability", "dex")
+		if not ability in Rules.ABILITIES:
+			r.fail("ability", "'%s' is not one of the six abilities" % ability)
+			ability = "dex"
+		skill = r.str_("skill", "")
+		if skill != "" and not GameData.skills.has(skill):
+			r.fail("skill", "'%s' is not a known skill" % skill)
+			skill = ""
+		pick_lock_dc = r.int_("pick_lock_dc", 15, 1, 30)
+		disarm_dc = r.int_("disarm_dc", 15, 1, 30)
+		for v in r.array("classes"):
+			if typeof(v) == TYPE_STRING and GameData.classes.has(str(v)):
+				classes.append(str(v))
+			else:
+				r.fail("classes", "'%s' is not a class id in heroes.json" % str(v))
+		for v in r.array("backgrounds"):
+			if typeof(v) == TYPE_STRING and GameData.backgrounds.has(str(v)):
+				backgrounds.append(str(v))
+			else:
+				r.fail("backgrounds", "'%s' is not a background id in heroes.json" % str(v))
+
+
+## One trap from SRD 5.2.1's Gameplay Toolbox, as it sits on a door (data/srd/traps.json).
+class TrapSpec:
+	var id: String
+	var name: String
+	var severity: String
+	var min_depth: int
+	var on_lock: bool
+	var detect_skill: String      # "perception" (Search, passive) or "investigation" (Study)
+	var detect_dc: int
+	var disarm_skill: String      # "" with disarm_dc 0: no check once found
+	var disarm_dc: int
+	var disarm_fail_triggers: bool
+	var save: String              # an ability, or "" for none
+	var save_dc: int
+	var damage: String
+	var extra_damage: String      # "" or more dice (the spikes)
+	var damage_type: String
+	var count: String             # "" or dice for how many times damage is rolled (darts)
+	var half_on_save: bool
+	var by_level: Array = []      # [{from_level, dc?, damage?, extra_damage?}], ascending
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "trap")
+		severity = r.str_("severity", "nuisance")
+		if not severity in ["nuisance", "deadly"]:
+			r.fail("severity", "'%s' is not nuisance or deadly" % severity)
+			severity = "nuisance"
+		min_depth = r.int_("min_depth", 1, 1, 100000)
+		on_lock = r.bool_("on_lock", false)
+		var det := r.child("detect")
+		detect_skill = det.str_("skill", "perception")
+		if not detect_skill in ["perception", "investigation"]:
+			det.fail("skill", "'%s' is not perception or investigation" % detect_skill)
+			detect_skill = "perception"
+		detect_dc = det.int_("dc", 15, 1, 30)
+		var dis := r.child("disarm")
+		disarm_skill = dis.str_("skill", "")
+		if disarm_skill != "" and not GameData.skills.has(disarm_skill):
+			dis.fail("skill", "'%s' is not a known skill" % disarm_skill)
+			disarm_skill = ""
+		disarm_dc = dis.int_("dc", 0, 0, 30)
+		disarm_fail_triggers = dis.bool_("fail_triggers", false)
+		var ef := r.child("effect")
+		save = ef.str_("save", "")
+		if save != "" and not save in Rules.ABILITIES:
+			ef.fail("save", "'%s' is not an ability (or \"\" for none)" % save)
+			save = ""
+		save_dc = ef.int_("dc", 0, 0, 30)
+		damage = ef.dice("damage", "1d6")
+		extra_damage = ef.dice("extra_damage", "1d6") if ef.data.has("extra_damage") else ""
+		damage_type = ef.str_("damage_type", "bludgeoning")
+		count = ef.dice("count", "1d1") if ef.data.has("count") else ""
+		half_on_save = ef.bool_("half_on_save", false)
+		if r.data.has("by_level"):
+			var last := 0
+			var list := r.array("by_level")
+			for i in list.size():
+				var t := _Reader.new(list[i], "%s.by_level[%d]" % [r.path, i], r.errors)
+				var from := t.int_("from_level", 5, 2, 20)
+				if from <= last:
+					t.fail("from_level", "%d does not come after the tier before (%d)" % [from, last])
+					continue
+				last = from
+				var tier := {"from_level": from}
+				if t.data.has("dc"):
+					tier["dc"] = t.int_("dc", save_dc, 1, 30)
+				if t.data.has("damage"):
+					tier["damage"] = t.dice("damage", damage)
+				if t.data.has("extra_damage"):
+					tier["extra_damage"] = t.dice("extra_damage", extra_damage)
+				by_level.append(tier)
+
+	## {dc, damage, extra_damage} for a party whose highest level is `level`.
+	func at_level(level: int) -> Dictionary:
+		var out := {"dc": save_dc, "damage": damage, "extra_damage": extra_damage}
+		for tier in by_level:
+			if int(tier["from_level"]) <= level:
+				for k in ["dc", "damage", "extra_damage"]:
+					if tier.has(k):
+						out[k] = tier[k]
+		return out
 
 
 class SkillSpec:

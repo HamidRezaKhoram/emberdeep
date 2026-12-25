@@ -127,7 +127,9 @@ static func roll_of(ev: Dictionary) -> Dictionary:
 				return {}
 			var n := int(ev["natural"])
 			var what := str(ev.get("skill", ""))
-			if what == "":
+			if ev.has("method"):   # a locked door: picked with Thieves' Tools or forced
+				what = "pick the lock" if ev["method"] == "pick" else "force the door"
+			elif what == "":
 				what = str(ev.get("ability", "check"))
 			r = {"kind": "check", "sides": 20, "value": n, "success": t == "check_success",
 				"actor": str(ev.get("actor", "")), "label": what.replace("_", " "), "by_hero": true,
@@ -135,6 +137,21 @@ static func roll_of(ev: Dictionary) -> Dictionary:
 			var rolls: Array = ev.get("rolls", [])
 			if rolls.size() == 2:
 				r["other"] = int(rolls[1]) if int(rolls[0]) == n else int(rolls[0])
+		"search":
+			var n := int(ev.get("natural", 0))
+			r = {"kind": "check", "sides": 20, "value": n, "success": int(ev.get("found", 0)) > 0,
+				"actor": str(ev.get("actor", "")), "label": "search", "by_hero": true,
+				"flair": "crit" if n == 20 else ("fumble" if n == 1 else "")}
+			var search_rolls: Array = ev.get("rolls", [])
+			if search_rolls.size() == 2:
+				r["other"] = int(search_rolls[1]) if int(search_rolls[0]) == n else int(search_rolls[0])
+		"trap_triggered":
+			if not ev.has("natural"):
+				return {}   # a pit: no save, nothing to roll
+			var n := int(ev["natural"])
+			r = {"kind": "save", "sides": 20, "value": n, "success": bool(ev.get("success", false)),
+				"actor": str(ev.get("actor", "")), "label": "%s save" % str(ev.get("save", "dex")), "by_hero": true,
+				"flair": "crit" if n == 20 else ("fumble" if n == 1 else "")}
 		"healed":
 			r = {"kind": "heal", "sides": 0, "value": int(ev.get("rolled", ev.get("amount", 0))), "success": true,
 				"actor": str(ev.get("actor", "")), "label": str(ev.get("item", "heal")).to_lower(), "by_hero": true, "flair": ""}

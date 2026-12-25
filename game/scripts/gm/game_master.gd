@@ -57,6 +57,8 @@ static func build_schema() -> Dictionary:
 	skill_keys.append_array(GameData.skills.keys())
 	var memory_kinds: Array = [""]
 	memory_kinds.append_array(WorldMemory.GM_KINDS)
+	var trap_keys: Array = [""]
+	trap_keys.append_array(GameData.traps.keys())
 	return {
 		"type": "object",
 		"additionalProperties": false,
@@ -69,9 +71,9 @@ static func build_schema() -> Dictionary:
 				"items": {
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["type", "ability", "skill", "dc", "mode", "monster", "count", "item", "secret", "kind", "name", "note", "reason"],
+					"required": ["type", "ability", "skill", "dc", "mode", "monster", "count", "item", "secret", "kind", "name", "note", "door", "feature", "trap", "reason"],
 					"properties": {
-						"type": {"type": "string", "enum": ["ability_check", "spawn_monster", "place_item", "reveal_secret", "remember", "none"]},
+						"type": {"type": "string", "enum": ["ability_check", "spawn_monster", "place_item", "reveal_secret", "remember", "secure_door", "hint_secret", "none"]},
 						"ability": {"type": "string", "enum": ability_keys},
 						"skill": {"type": "string", "enum": skill_keys},
 						"dc": {"type": "integer"},
@@ -83,6 +85,9 @@ static func build_schema() -> Dictionary:
 						"kind": {"type": "string", "enum": memory_kinds, "description": "remember: npc, quest or place; \"\" otherwise"},
 						"name": {"type": "string", "description": "remember: who or what, as named in the story"},
 						"note": {"type": "string", "description": "remember: one short line worth keeping"},
+						"door": {"type": "integer", "description": "secure_door: the number of one of STATE location.doors; 0 otherwise"},
+						"feature": {"type": "string", "enum": ["", "lock", "trap"], "description": "secure_door: lock it, or set a trap on it; \"\" otherwise"},
+						"trap": {"type": "string", "enum": trap_keys, "description": "secure_door with feature trap: which trap, or \"\" to let the engine pick"},
 						"reason": {"type": "string"},
 					},
 				},

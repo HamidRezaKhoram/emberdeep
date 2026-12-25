@@ -116,6 +116,14 @@
         "Silver collars hang from hooks along a long low room. The straw is pressed into the shapes of very large dogs.",
         "White hairs drift in the air here, and a single bell on a collar still swings."
       ]
+    },
+    {
+      "kind": "stair landing",
+      "name": "Root Stair Landing",
+      "lines": [
+        "The stair ends in a round room lined with roots like the ribs of a basket. Somewhere above, a door you came through has quietly become a wall.",
+        "A landing swept clean, with a three-legged stool set out for a guest who has not come yet. The candle on it is lit and has never been shorter."
+      ]
     }
   ],
   "monster_flavor": {
@@ -336,6 +344,24 @@
     "short_rest": [
       "You sit a while among the roots. A lamp you did not light keeps you company, and asks for nothing.",
       "The hill hums a little tune while you rest, the way a host does when guests are sleeping."
+    ]
+  },
+  "door_lines": {
+    "locked": [
+      "The hill keeps its doors as it keeps its promises: shut until asked properly.",
+      "A keyhole in the shape of a leaf. The hinges sigh, as if hurt by rudeness."
+    ],
+    "trapped": [
+      "The threshold was laid for a guest who forgot their manners.",
+      "Courtesy is the hill's first lock; this was its second."
+    ],
+    "secret": [
+      "The moss parts like a curtain. The hill was only waiting to be noticed.",
+      "A door painted to look like turf, painted so well the turf believed it."
+    ],
+    "stairs": [
+      "Turf steps go down, and from below comes the smell of a feast not yet begun.",
+      "A stair winds down into the hill's deeper hours, where a night may be a year."
     ]
   }
 }

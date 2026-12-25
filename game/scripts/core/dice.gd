@@ -4,7 +4,7 @@ extends RefCounted
 ## from its seed and tests stay deterministic. The AI GM never rolls dice: it asks
 ## the engine for a roll and gets the result back.
 
-const VALID_SIDES := [2, 4, 6, 8, 10, 12, 20, 100]
+const VALID_SIDES := [2, 3, 4, 6, 8, 10, 12, 20, 100]   # d3: the SRD rolls 1d3 (Poisoned Darts)
 
 var rng := RandomNumberGenerator.new()
 

@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 7
+const FORMAT := 8
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -120,7 +120,10 @@ static func load_slot(slot: String) -> Dictionary:
 ##   (`memory`, WorldMemory entries) and the threat clock (`threat`, `portent_pending`);
 ##   older saves start with an empty memory and an empty clock; 7 adds combat choices (per
 ##   hero: has_bonus_action, has_reaction, disengaged, sneak_used, second_wind uses; per
-##   creature: has_reaction and its ranged attack from monsters.json)
+##   creature: has_reaction and its ranged attack from monsters.json); 8 adds doors and levels
+##   (generator v2: `level`, `legacy_openings`, `doors`, `searched`, `hinted`, `gm_doors`):
+##   an older save is on the first level and its doors so far stay plain (v1 rooms), so its
+##   map rebuilds tile for tile; doors opened after it are v2 doors
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -181,6 +184,20 @@ static func _migrate(data: Dictionary) -> Dictionary:
 							if typeof(state["monsters"][id]) == TYPE_DICTIONARY:
 								GameState.upgrade_monster(state["monsters"][id])
 				data["format"] = 7
+			7:
+				# Doors and levels (generator v2). A v1 map is a v2 map whose first openings
+				# build plain v1 rooms: `legacy_openings` of them (all the doors opened so far).
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY and not state.has("level"):
+					var opened = state.get("opened_doors", [])
+					state["level"] = 0
+					state["legacy_openings"] = opened.size() if typeof(opened) == TYPE_ARRAY else 0
+					state["searched"] = {}
+					state["hinted"] = {}
+					state["gm_doors"] = {}
+					if int(data.get("generator_version", -1)) == 1:
+						data["generator_version"] = 2
+				data["format"] = 8
 			_:
 				break
 	return data

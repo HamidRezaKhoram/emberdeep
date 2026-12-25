@@ -1,0 +1,90 @@
+{
+  "_note": "Traps and Thieves' Tools from the System Reference Document 5.2.1 (SRD 5.2.1) by Wizards of the Coast LLC, CC-BY-4.0 (attribution: docs/LEGAL.md): Gameplay Toolbox, Traps (each entry's _srd says what was simplified), and Equipment, Tools (Thieves' Tools). Checked against the SRD 5.2.1 text hosted at rules.omnisgm.com. A trap here sits on a door: it goes off on the hero who opens the door, unless it was found and disarmed. Fields: detect {skill, dc} (perception: the Search action and passive Perception; investigation: the Study action, folded into Emberdeep's one search, never passive); disarm {skill, dc, fail_triggers} (dc 0: no check once found, as the SRD's 'wedge a spike' and 'cut the wire'; a hero with Thieves' Tools may use them instead, Dexterity DC 15); effect {save, dc, damage, extra_damage, count, half_on_save} (no save: the damage always lands; count: dice for how many times the damage is rolled, the darts); by_level: [{from_level, dc?, damage?, extra_damage?}] the SRD's higher-level versions, picked by the highest level in the party; min_depth: the shallowest room whose doors may carry it; on_lock: the trap is in a lock, so its door is locked too. docs/DATA.md#doors-and-traps.",
+  "thieves_tools": {
+    "_srd": "SRD 5.2.1 Equipment, Thieves' Tools: Ability Dexterity; Utilize: Pick a lock (DC 15), or disarm a trap (DC 15). Tool Proficiency: add your Proficiency Bonus to a check that uses the tool; with proficiency in a skill used with that check too, you have Advantage (Sleight of Hand here). Proficiency: Rogue (Core Rogue Traits) and the Criminal background (Character Origins). Heroes don't carry equipment yet: a proficient hero is taken to have the kit.",
+    "name": "Thieves' Tools",
+    "ability": "dex",
+    "skill": "sleight_of_hand",
+    "pick_lock_dc": 15,
+    "disarm_dc": 15,
+    "classes": ["rogue"],
+    "backgrounds": ["criminal"]
+  },
+  "traps": {
+    "poisoned_needle": {
+      "name": "poisoned needle",
+      "_srd": "SRD 5.2.1 Gameplay Toolbox, Poisoned Needle (Nuisance Trap, Levels 1-4): opening the lock with anything other than its key (picking or forcing it) makes a DC 11 Constitution save, 5 (1d10) Poison damage and the Poisoned condition for 1 hour on a failure, half damage only on a success; Search, DC 15 Wisdom (Perception) finds it; disarm DC 15 Dexterity (Sleight of Hand), a failure triggers it. Higher levels: 2d10 DC 13, 4d10 DC 15, 10d10 DC 17. The Poisoned condition is left out (no conditions in the engine yet).",
+      "severity": "nuisance",
+      "min_depth": 1,
+      "on_lock": true,
+      "detect": {"skill": "perception", "dc": 15},
+      "disarm": {"skill": "sleight_of_hand", "dc": 15, "fail_triggers": true},
+      "effect": {"save": "con", "dc": 11, "damage": "1d10", "damage_type": "poison", "half_on_save": true},
+      "by_level": [
+        {"from_level": 5, "dc": 13, "damage": "2d10"},
+        {"from_level": 11, "dc": 15, "damage": "4d10"},
+        {"from_level": 17, "dc": 17, "damage": "10d10"}
+      ]
+    },
+    "poisoned_darts": {
+      "name": "poisoned darts",
+      "_srd": "SRD 5.2.1 Gameplay Toolbox, Poisoned Darts (Deadly Trap, Levels 1-4): a pressure plate; a DC 13 Dexterity save, on a failure 1d3 darts for 3 (1d6) Poison damage each; Search, DC 15 Wisdom (Perception) finds the plate or the holes; wedging a spike under the plate or plugging the holes stops it, no check. Higher levels: 2d6, 4d6, 7d6 a dart. Here it fires once, on the hero who opens the door (the SRD resets it up to three times).",
+      "severity": "deadly",
+      "min_depth": 2,
+      "on_lock": false,
+      "detect": {"skill": "perception", "dc": 15},
+      "disarm": {"skill": "", "dc": 0, "fail_triggers": false},
+      "effect": {"save": "dex", "dc": 13, "damage": "1d6", "damage_type": "poison", "count": "1d3", "half_on_save": false},
+      "by_level": [
+        {"from_level": 5, "damage": "2d6"},
+        {"from_level": 11, "damage": "4d6"},
+        {"from_level": 17, "damage": "7d6"}
+      ]
+    },
+    "hidden_pit": {
+      "name": "hidden pit",
+      "_srd": "SRD 5.2.1 Gameplay Toolbox, Hidden Pit (Nuisance Trap, Levels 1-4): stepping on the lid drops the creature 10 feet, 3 (1d6) Bludgeoning damage, no save; a Study action and a DC 15 Intelligence (Investigation) check find it; once found, a spike wedged under the lid makes it safe, no check. Higher levels: 3d6, 6d6, 12d6. Here the pit is in front of the door and the hero climbs out (no escape rules).",
+      "severity": "nuisance",
+      "min_depth": 1,
+      "on_lock": false,
+      "detect": {"skill": "investigation", "dc": 15},
+      "disarm": {"skill": "", "dc": 0, "fail_triggers": false},
+      "effect": {"save": "", "dc": 0, "damage": "1d6", "damage_type": "bludgeoning", "half_on_save": false},
+      "by_level": [
+        {"from_level": 5, "damage": "3d6"},
+        {"from_level": 11, "damage": "6d6"},
+        {"from_level": 17, "damage": "12d6"}
+      ]
+    },
+    "spiked_pit": {
+      "name": "spiked pit",
+      "_srd": "SRD 5.2.1 Gameplay Toolbox, Spiked Pit (Deadly Trap, Levels 1-4): as the Hidden Pit, 3 (1d6) Bludgeoning plus 9 (2d8) Piercing damage from the spikes; DC 15 Intelligence (Investigation) finds it; a wedged spike makes it safe. Higher levels: 3d6 + 3d8, 6d6 + 8d8, 12d6 + 13d8.",
+      "severity": "deadly",
+      "min_depth": 4,
+      "on_lock": false,
+      "detect": {"skill": "investigation", "dc": 15},
+      "disarm": {"skill": "", "dc": 0, "fail_triggers": false},
+      "effect": {"save": "", "dc": 0, "damage": "1d6", "extra_damage": "2d8", "damage_type": "piercing", "half_on_save": false},
+      "by_level": [
+        {"from_level": 5, "damage": "3d6", "extra_damage": "3d8"},
+        {"from_level": 11, "damage": "6d6", "extra_damage": "8d8"},
+        {"from_level": 17, "damage": "12d6", "extra_damage": "13d8"}
+      ]
+    },
+    "collapsing_roof": {
+      "name": "collapsing roof",
+      "_srd": "SRD 5.2.1 Gameplay Toolbox, Collapsing Roof (Deadly Trap, Levels 1-4): a trip wire; DC 13 Dexterity save, 11 (2d10) Bludgeoning damage, half on a success; Search, DC 11 Wisdom (Perception) finds the wire; once found it is cut or avoided, no check. Higher levels: DC 15 4d10, DC 17 10d10, DC 19 18d10. Here it falls on the hero who opens the door only (no difficult terrain).",
+      "severity": "deadly",
+      "min_depth": 5,
+      "on_lock": false,
+      "detect": {"skill": "perception", "dc": 11},
+      "disarm": {"skill": "", "dc": 0, "fail_triggers": false},
+      "effect": {"save": "dex", "dc": 13, "damage": "2d10", "damage_type": "bludgeoning", "half_on_save": true},
+      "by_level": [
+        {"from_level": 5, "dc": 15, "damage": "4d10"},
+        {"from_level": 11, "dc": 17, "damage": "10d10"},
+        {"from_level": 17, "dc": 19, "damage": "18d10"}
+      ]
+    }
+  }
+}

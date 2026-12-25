@@ -6,8 +6,20 @@ extends RefCounted
 ## so the same seed plus the same doors opened gives the same map. That keeps saves
 ## tiny (seed + list of opened doors) and lets peers rebuild the map if needed.
 ## See docs/MAP_GENERATION.md for the design and the planned upgrades.
+##
+## Doors (generator v2): each new unexplored door rolls a kind from its own RNG, so the
+## layout is the same as without kinds: plain, locked, trapped (a trap from
+## data/srd/traps.json) or secret. A secret door's tile is WALL until it is found, so
+## light, fog, line of sight and the map view treat it as wall. The door's record in
+## `doors` holds the truth ({room, dir, lock, trap, trap_found, secret, found}); the tile
+## shows what the party knows (door_tile()). Stairs down are one room's center tile.
+## Levels: level n > 0 seeds every RNG with "L<n>|", so each level is its own map.
 
-enum Tile { VOID = 0, FLOOR = 1, WALL = 2, DOOR_UNEXPLORED = 3, DOOR_OPEN = 4, RUBBLE = 5 }
+enum Tile { VOID = 0, FLOOR = 1, WALL = 2, DOOR_UNEXPLORED = 3, DOOR_OPEN = 4, RUBBLE = 5,
+	DOOR_LOCKED = 6, DOOR_TRAPPED = 7, DOOR_SECRET = 8, STAIRS_DOWN = 9 }
+## Unexplored doors as the map shows them (a hidden secret door shows as WALL).
+const CLOSED_DOORS := [Tile.DOOR_UNEXPLORED, Tile.DOOR_LOCKED, Tile.DOOR_TRAPPED, Tile.DOOR_SECRET]
+const NO_STAIRS := Vector2i(-99999, -99999)
 
 const DIRS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
@@ -15,45 +27,96 @@ var world_seed: int
 var tiles: Dictionary = {}      # Vector2i -> Tile
 var revealed: Dictionary = {}   # Vector2i -> true (fog of war: what the party has seen)
 var rooms: Array = []           # [{id, rect: Rect2i, depth, kind, center, entry}]
-var doors: Dictionary = {}      # unexplored door Vector2i -> {room: id, dir: Vector2i}
+var doors: Dictionary = {}      # unexplored door Vector2i -> {room: id, dir: Vector2i, lock?, trap?, trap_found?, secret?, found?}
 var opened_doors: Array = []    # Vector2i, in the order they were opened (for saves)
+var level := 0                  # 0 = the first level; each level below is its own map
+var stairs := NO_STAIRS         # the stairs down on this level, once a room has them
+## Saves from generator v1 (migrated, save format 8): the first `legacy_openings` door
+## openings (and the start room) build v1 rooms, with plain doors and no stairs, so the
+## old map rebuilds tile for tile. -1: none (every new game).
+var legacy_openings := -1
+var _secret_doors := 0          # how many entries of `doors` are secret (the frontier ignores them)
+var _features := true           # the room being built rolls door kinds and stairs
 var _room_of: Dictionary = {}   # floor Vector2i -> room id. Index for room_at(); rebuilt, never sent.
 # View-only change tracking for the map view (never saved, sent or hashed):
 var _changed: Dictionary = {}   # Vector2i -> true: tiles set or revealed since take_changes()
 var _changed_all := true        # everything is new (fresh map, or loaded from a dict)
 
 
-func _init(seed_value: int = 1) -> void:
+func _init(seed_value: int = 1, level_index: int = 0) -> void:
 	world_seed = seed_value
+	level = maxi(0, level_index)
 	GameData.ensure_loaded()
 
 
 func rng_for(key: String) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
-	r.seed = hash("%d|%s" % [world_seed, key])
+	r.seed = hash("%d|%s" % [world_seed, key]) if level == 0 else hash("%d|L%d|%s" % [world_seed, level, key])
 	return r
+
+
+## The depth of this level's start room (rooms count depth from there).
+func start_depth() -> int:
+	return level * GameData.dungeon.depth_per_level
+
+
+static func is_closed_door(t: int) -> bool:
+	return t in CLOSED_DOORS
+
+
+## What the map shows for a door record: a hidden secret door is wall; a found trap is
+## shown over a lock; a found secret door has its own look.
+static func door_tile(rec: Dictionary) -> int:
+	if rec.get("secret", false) and not rec.get("found", false):
+		return Tile.WALL
+	if str(rec.get("trap", "")) != "" and rec.get("trap_found", false):
+		return Tile.DOOR_TRAPPED
+	if rec.get("lock", false):
+		return Tile.DOOR_LOCKED
+	if rec.get("secret", false):
+		return Tile.DOOR_SECRET
+	return Tile.DOOR_UNEXPLORED
+
+
+## Changes an unexplored door's record (unlocked, trap found or gone, secret found) and
+## repaints its tile. Only GameState calls this, from an input.
+func set_door(p: Vector2i, changes: Dictionary) -> void:
+	if not doors.has(p):
+		return
+	var rec: Dictionary = doors[p]
+	var was_secret := bool(rec.get("secret", false))
+	for k in changes:
+		rec[k] = changes[k]
+	_secret_doors += int(bool(rec.get("secret", false))) - int(was_secret)
+	tiles[p] = door_tile(rec)
+	_changed[p] = true
+
+
+## An unexplored door the party can see and walk into (not a hidden secret).
+func is_known_door(p: Vector2i) -> bool:
+	return doors.has(p) and is_closed_door(get_tile(p))
 
 
 func get_tile(p: Vector2i) -> int:
 	return int(tiles.get(p, Tile.VOID))
 
 
-## Heroes may step here (stepping on an unexplored door opens it).
+## Heroes may step here (stepping on an unexplored door opens it, or tries its lock).
 func is_walkable(p: Vector2i) -> bool:
 	var t := get_tile(p)
-	return t == Tile.FLOOR or t == Tile.DOOR_OPEN or t == Tile.DOOR_UNEXPLORED
+	return t == Tile.FLOOR or t == Tile.DOOR_OPEN or t == Tile.STAIRS_DOWN or t in CLOSED_DOORS
 
 
 ## Monsters stay on explored ground.
 func is_open_floor(p: Vector2i) -> bool:
 	var t := get_tile(p)
-	return t == Tile.FLOOR or t == Tile.DOOR_OPEN
+	return t == Tile.FLOOR or t == Tile.DOOR_OPEN or t == Tile.STAIRS_DOWN
 
 
 ## Creatures and light pass through these.
 func is_transparent(p: Vector2i) -> bool:
 	var t := get_tile(p)
-	return t == Tile.FLOOR or t == Tile.DOOR_OPEN
+	return t == Tile.FLOOR or t == Tile.DOOR_OPEN or t == Tile.STAIRS_DOWN
 
 
 ## The room whose floor contains p, or -1 (corridors, walls, doors). O(1).
@@ -106,17 +169,20 @@ func unexplored_door_count() -> int:
 func create_start_room() -> Dictionary:
 	var rng := rng_for("start")
 	var rules := GameData.dungeon
-	var room := _carve_room(rules.start_rect, 0, rules.start_kind)
+	_features = legacy_openings < 0
+	var room := _carve_room(rules.start_rect, start_depth(), rules.start_kind if level == 0 else rules.landing_kind)
 	for d in DIRS:
 		_add_door_on_wall(room, d, rng)
 	return room
 
 
-## Opens the unexplored door at p and builds what lies behind it.
+## Opens the unexplored door at p and builds what lies behind it, whatever its kind
+## (GameState decides who may open it: locks, traps and hidden doors are rules, not map).
 ## Returns the new room, or {} if there was no room to build (the door becomes rubble).
 func open_door(p: Vector2i) -> Dictionary:
-	if get_tile(p) != Tile.DOOR_UNEXPLORED or not doors.has(p):
+	if not doors.has(p):
 		return {}
+	_features = legacy_openings < 0 or opened_doors.size() >= legacy_openings
 	var info: Dictionary = doors[p]
 	var d: Vector2i = info["dir"]
 	var parent: Dictionary = rooms[int(info["room"])]
@@ -134,10 +200,10 @@ func open_door(p: Vector2i) -> Dictionary:
 		var plan := _plan(p, d, length, along, across, offset)
 		if _fits(plan):
 			opened_doors.append(p)
-			return _build(p, d, plan, parent, rng)
+			return _build(p, d, plan, parent, rng, bool(info.get("secret", false)))
 	tiles[p] = Tile.RUBBLE
 	_changed[p] = true
-	doors.erase(p)
+	_erase_door(p)
 	opened_doors.append(p)
 	_ensure_frontier(rng)
 	return {}
@@ -174,8 +240,25 @@ func map_hash() -> String:
 	return ctx.finish().hex_encode()
 
 
-func to_dict() -> Dictionary:
-	return {"seed": world_seed, "tiles": tiles, "revealed": revealed, "rooms": rooms, "doors": doors}
+## peers: the copy sent to other players leaves out what the party hasn't found (hidden
+## secret doors, unfound traps), so a peer's game data holds no more than its screen.
+func to_dict(peers: bool = false) -> Dictionary:
+	var out := {"seed": world_seed, "tiles": tiles, "revealed": revealed, "rooms": rooms, "doors": doors}
+	if level != 0 or stairs != NO_STAIRS:   # left out on a first level without stairs: older shapes stay as they were
+		out["level"] = level
+		out["stairs"] = stairs
+	if peers:
+		var shown := {}
+		for p in doors:
+			var rec: Dictionary = doors[p]
+			if rec.get("secret", false) and not rec.get("found", false):
+				continue
+			if str(rec.get("trap", "")) != "" and not rec.get("trap_found", false):
+				rec = rec.duplicate()
+				rec.erase("trap")
+			shown[p] = rec
+		out["doors"] = shown
+	return out
 
 
 func from_dict(data: Dictionary) -> void:
@@ -184,6 +267,12 @@ func from_dict(data: Dictionary) -> void:
 	revealed = data.get("revealed", {})
 	rooms = data.get("rooms", [])
 	doors = data.get("doors", {})
+	level = int(data.get("level", 0))
+	stairs = data.get("stairs", NO_STAIRS) if typeof(data.get("stairs")) == TYPE_VECTOR2I else NO_STAIRS
+	_secret_doors = 0
+	for p in doors:
+		if doors[p].get("secret", false):
+			_secret_doors += 1
 	_changed.clear()
 	_changed_all = true
 	_room_of.clear()
@@ -219,7 +308,7 @@ func _carve_room(rect: Rect2i, depth: int, kind: String) -> Dictionary:
 	return room
 
 
-func _add_door_on_wall(room: Dictionary, d: Vector2i, rng: RandomNumberGenerator) -> bool:
+func _add_door_on_wall(room: Dictionary, d: Vector2i, rng: RandomNumberGenerator, roll_kind: bool = true) -> bool:
 	var rect: Rect2i = room["rect"]
 	var p := Vector2i.ZERO
 	if d == Vector2i.UP:
@@ -230,12 +319,53 @@ func _add_door_on_wall(room: Dictionary, d: Vector2i, rng: RandomNumberGenerator
 		p = Vector2i(rect.position.x - 1, rng.randi_range(rect.position.y, rect.end.y - 1))
 	else:
 		p = Vector2i(rect.end.x, rng.randi_range(rect.position.y, rect.end.y - 1))
-	if get_tile(p) != Tile.WALL or get_tile(p + d) != Tile.VOID:
+	if get_tile(p) != Tile.WALL or get_tile(p + d) != Tile.VOID or doors.has(p):
 		return false
-	tiles[p] = Tile.DOOR_UNEXPLORED
+	var rec := {"room": room["id"], "dir": d}
+	if _features and roll_kind:
+		_roll_kind(p, rec, int(room["depth"]) - start_depth())
+	doors[p] = rec
+	if rec.get("secret", false):
+		_secret_doors += 1
+	tiles[p] = door_tile(rec)
 	_changed[p] = true
-	doors[p] = {"room": room["id"], "dir": d}
 	return true
+
+
+## A new door's kind, from its own RNG (the layout's RNG is untouched). `depth` is the
+## room's depth on this level plus the level's start depth, as GameData's bands expect.
+func _roll_kind(p: Vector2i, rec: Dictionary, rel_depth: int) -> void:
+	var depth := rel_depth + start_depth()
+	if rel_depth <= 0 and level == 0:
+		return   # the entrance hall's doors are always plain
+	var band := GameData.dungeon.door_band(depth)
+	var rng := rng_for("doorkind:%d,%d" % [p.x, p.y])
+	var r := rng.randf()
+	var locked := float(band["locked"])
+	var trapped := float(band["trapped"])
+	if r < locked:
+		rec["lock"] = true
+	elif r < locked + trapped:
+		var options := GameData.traps_at(depth)
+		if options.is_empty():
+			return
+		var id: String = options[rng.randi() % options.size()]
+		rec["trap"] = id
+		if GameData.trap(id).on_lock:
+			rec["lock"] = true
+	elif r < locked + trapped + float(band["secret"]):
+		rec["secret"] = true
+
+
+func _erase_door(p: Vector2i) -> void:
+	if doors.has(p) and doors[p].get("secret", false):
+		_secret_doors -= 1
+	doors.erase(p)
+
+
+## Unexplored doors that are not secret: the ways on that need no search.
+func plain_way_count() -> int:
+	return doors.size() - _secret_doors
 
 
 ## Lays out a corridor of `length` tiles from the door, then a room whose entrance
@@ -269,7 +399,7 @@ func _fits(plan: Dictionary) -> bool:
 	return true
 
 
-func _build(p: Vector2i, d: Vector2i, plan: Dictionary, parent: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+func _build(p: Vector2i, d: Vector2i, plan: Dictionary, parent: Dictionary, rng: RandomNumberGenerator, secret: bool = false) -> Dictionary:
 	var perp: Vector2i = plan["perp"]
 	for c in plan["corridor"]:
 		tiles[c] = Tile.FLOOR
@@ -282,7 +412,7 @@ func _build(p: Vector2i, d: Vector2i, plan: Dictionary, parent: Dictionary, rng:
 			_changed[side] = true
 	tiles[p] = Tile.DOOR_OPEN
 	_changed[p] = true
-	doors.erase(p)
+	_erase_door(p)
 	var depth: int = int(parent["depth"]) + 1
 	var rules := GameData.dungeon
 	var kind: String = rules.room_kinds[rng.randi() % rules.room_kinds.size()]
@@ -291,7 +421,11 @@ func _build(p: Vector2i, d: Vector2i, plan: Dictionary, parent: Dictionary, rng:
 	tiles[entry] = Tile.DOOR_OPEN
 	_changed[entry] = true
 	room["entry"] = entry
-	var exit_chance := rules.exit_chance if depth < rules.deep_after else rules.exit_chance_deep
+	if secret:
+		room["secret"] = true   # found behind a secret door (GameState puts an item in it)
+	if _features:
+		_maybe_stairs(room)
+	var exit_chance := rules.exit_chance if depth - start_depth() < rules.deep_after else rules.exit_chance_deep
 	for nd in DIRS:
 		if nd == -d:
 			continue
@@ -301,13 +435,29 @@ func _build(p: Vector2i, d: Vector2i, plan: Dictionary, parent: Dictionary, rng:
 	return room
 
 
-## Never let the dungeon close itself off: if no unexplored door is left,
-## punch one into the newest room that has space for it.
+## The level's one stair down, in a room deep enough on its level: by chance, and for
+## certain once the level has enough rooms (own RNG: the layout is untouched).
+func _maybe_stairs(room: Dictionary) -> void:
+	var rules := GameData.dungeon
+	if stairs != NO_STAIRS or int(room["depth"]) - start_depth() < rules.stairs_min_depth:
+		return
+	if rooms.size() < rules.stairs_guarantee_after and rng_for("stairs:%d" % room["id"]).randf() >= rules.stairs_chance:
+		return
+	var c: Vector2i = room["center"]
+	tiles[c] = Tile.STAIRS_DOWN
+	_changed[c] = true
+	room["stairs"] = c
+	stairs = c
+
+
+## Never let the dungeon close itself off: if no unexplored door is left that needs no
+## search (secret doors don't count), punch a plain one into the newest room that has
+## space for it.
 func _ensure_frontier(rng: RandomNumberGenerator) -> void:
-	if not doors.is_empty():
+	if plain_way_count() > 0:
 		return
 	for i in range(rooms.size() - 1, -1, -1):
 		for d in DIRS:
 			for _try in 4:
-				if _add_door_on_wall(rooms[i], d, rng):
+				if _add_door_on_wall(rooms[i], d, rng, false):
 					return

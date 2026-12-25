@@ -64,6 +64,7 @@ func _ready() -> void:
 	_test_intent_spam()
 	WorldTests.run(self)   # settings ("worlds"), secrets, story so far: tests/test_worlds.gd
 	CombatTests.run(self)  # ranged attacks, opportunity attacks, Disengage, Second Wind: tests/test_combat.gd
+	DoorTests.run(self)    # locked, trapped and secret doors, searching, stairs and levels: tests/test_doors.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	_test_hints()
 	_test_hud_party_text()
@@ -1083,11 +1084,11 @@ func _bot_step(id: String) -> Vector2i:
 			for d in DungeonGenerator.DIRS:
 				if not GameState._dying_ally_at(p + d).is_empty() or (combat and not GameState.monster_at(p + d).is_empty()):
 					goal = true
-			if not combat and GameState.dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
+			if not combat and DungeonGenerator.is_closed_door(GameState.dungeon.get_tile(p)):
 				goal = true
 			if goal:
 				return first[p]
-		if GameState.dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
+		if DungeonGenerator.is_closed_door(GameState.dungeon.get_tile(p)):
 			continue
 		for d in DungeonGenerator.DIRS:
 			var q: Vector2i = p + d
@@ -1515,6 +1516,8 @@ func _test_event_stream_complete() -> void:
 				"monster_die":
 					dead[ev["actor"]] = true
 					pos.erase(ev["actor"])
+				"descend":
+					pos.clear()   # a new level: everything above is gone; the heroes are spawned below
 		GameState.game_event.connect(on_event)
 		var result := _bot_game(s, 300)
 		GameState.game_event.disconnect(on_event)
@@ -1926,7 +1929,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0"}
-	check(Net.PROTOCOL == "emberdeep/5", "protocol is emberdeep/5 (combat choices: ranged, second_wind and disengage intents; turn flags on heroes)")
+	check(Net.PROTOCOL == "emberdeep/6", "protocol is emberdeep/6 (doors and levels: search and descend intents, new door and stairs tiles, the level in snapshots)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2246,7 +2249,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 7, "save format 7 holds character creation, the world, Hit Point Dice, the GM's memory and the combat choices")
+	check(SaveGame.FORMAT == 8, "save format 8 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices and the doors and levels")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

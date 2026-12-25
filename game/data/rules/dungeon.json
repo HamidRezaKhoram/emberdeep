@@ -1,6 +1,6 @@
 {
-  "_note": "Map generation. Changing anything here changes the map a seed produces, so bump generator_version: saves made with another version are refused (docs/MAP_GENERATION.md).",
-  "generator_version": 1,
+  "_note": "Map generation. Changing anything here changes the map a seed produces, so bump generator_version: saves made with another version are refused (docs/MAP_GENERATION.md). v2 adds door kinds, stairs down and levels; a v1 save is migrated (save format 8) and its doors stay plain.",
+  "generator_version": 2,
   "start_room": {"position": [-3, -3], "size": [7, 6], "kind": "entrance hall"},
   "max_attempts": 8,
   "shrink_after": 4,
@@ -11,5 +11,24 @@
   "exit_chance": 0.6,
   "exit_chance_deep": 0.4,
   "deep_after": 6,
-  "room_kinds": ["chamber", "hall", "shrine", "crypt", "storeroom", "cavern", "library", "barracks", "well room", "kennel"]
+  "room_kinds": ["chamber", "hall", "shrine", "crypt", "storeroom", "cavern", "library", "barracks", "well room", "kennel"],
+  "_doors_note": "Each new unexplored door rolls one kind from its own RNG (doorkind:x,y), so the layout is the same as without kinds. Odds by the depth of the room the door is on (the last band whose from_depth is at most that depth); locked + trapped + secret is at most 1, the rest are plain. A trapped door gets one trap from data/srd/traps.json allowed at that depth (a trap with on_lock locks the door too). DCs from SRD 5.2.1: Thieves' Tools, Pick a lock (DC 15); forcing open a stuck door is a Strength check, break something is Strength (Athletics), Medium DC 15; finding a secret door is a Wisdom (Perception) check, Medium DC 15. noise_tiles: forcing a door, or failing to pick or force it, wakes sleeping creatures this many steps away (no line of sight needed). secret_item: a room behind a secret door always holds an item. gm_max_per_room: locks and traps the GM may add with secure_door in one room. docs/MAP_GENERATION.md#doors.",
+  "doors": {
+    "kinds_by_depth": [
+      {"from_depth": 0, "locked": 0.0, "trapped": 0.0, "secret": 0.0},
+      {"from_depth": 1, "locked": 0.12, "trapped": 0.06, "secret": 0.08},
+      {"from_depth": 4, "locked": 0.14, "trapped": 0.1, "secret": 0.1},
+      {"from_depth": 8, "locked": 0.16, "trapped": 0.14, "secret": 0.1}
+    ],
+    "lock_dc": 15,
+    "force_dc": 15,
+    "secret_dc": 15,
+    "noise_tiles": 8,
+    "gm_max_per_room": 1,
+    "secret_item": true
+  },
+  "_stairs_note": "Stairs down: a room whose depth on its level (its depth minus the level's start depth) is at least min_depth gets the level's one stair with this chance (RNG stairs:<room id>); once the level has guarantee_after_rooms rooms, the next room deep enough always gets it. The stair is the room's center tile.",
+  "stairs": {"min_depth": 4, "chance": 0.15, "guarantee_after_rooms": 14},
+  "_levels_note": "Taking the stairs starts the next level: a new map from the seed and the level index (RNG keys get L<index>|), its start room at depth index x depth_per_level, so creatures, CR caps and door odds follow the depth bands. landing_kind is the start room's kind below the first level.",
+  "levels": {"depth_per_level": 4, "landing_kind": "stair landing"}
 }
