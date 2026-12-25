@@ -28,6 +28,7 @@ var controlled_id := ""
 var repeater: MoveRepeater
 var audio: AudioDirector
 var debug: DebugTools   # debug builds only
+var dev_mode: Node      # DevMode, debug builds only
 var ui_scale := 1.0
 var save_choices := true   # off for command-line sessions, so test runs don't overwrite settings
 var port_override := 0     # `--port=N` (command line) instead of [net] port
@@ -123,6 +124,13 @@ func _ready() -> void:
 			audio.reload_sounds()
 		add_child(debug)
 	var args := OS.get_cmdline_user_args()
+	if OS.is_debug_build():
+		dev_mode = DevMode.attach(self, args)   # F10 panel, --dev, --dev-shots, --dev-probe (docs/DEBUG.md)
+	elif "--dev" in args or "--dev-probe" in args:
+		print("dev mode needs a debug build")   # a release build: the title starts as usual
+		if "--dev-probe" in args:
+			print("DEV=off")
+			get_tree().quit.call_deferred(0)
 	for a in args:
 		if a.begins_with("--fake-version=") and OS.is_debug_build():
 			Net.version_override = a.trim_prefix("--fake-version=")

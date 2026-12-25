@@ -23,6 +23,8 @@ jobs:
           key: godot-editor-4.6.3
       - run: scripts/fetch-godot.sh
       - run: scripts/run-tests.sh
+      - name: The dev gallery's list of generated stand-ins matches make-placeholders.py
+        run: python3 scripts/list-generated.py --check
       - name: GM eval (offline storyteller; no model or key in CI)
         run: scripts/gm-eval.sh --json=build/gm-eval.json
         env:
@@ -119,6 +121,10 @@ jobs:
           unzip -l build/macos/Emberdeep.zip | grep -q 'Emberdeep.app/Contents/MacOS/Emberdeep$'
           unzip -p build/macos/Emberdeep.zip Emberdeep.app/Contents/MacOS/Emberdeep > /tmp/emberdeep-macos
           file /tmp/emberdeep-macos | grep -q 'Mach-O universal binary with 2 architectures'
+      - name: Dev mode is off in a release build (docs/DEBUG.md)
+        run: |
+          timeout 60 build/linux/emberdeep.x86_64 --headless -- --dev --dev-probe 2>&1 | tee /tmp/probe.log
+          grep -qx 'DEV=off' /tmp/probe.log
       - name: Smoke test the Linux build
         run: |
           sudo apt-get update -q

@@ -4,6 +4,78 @@ Available in **debug builds only**: running from the editor, `"$GODOT" --path ga
 `--export-debug` build. Release exports don't include them, and the rules ignore debug commands
 unless `GameState.debug_enabled` is on.
 
+## Dev mode: see every feature without playing
+
+The dev mode is for looking at the game, not playing it: jump to any world, level or kind of
+room, put any creature, item, lock or trap next to you, make a hero any class and level, fire
+the game master's events, and play every effect and sound in a gallery. Debug builds only (from
+the editor or `.tools/godot --path game`); in a release build `--dev` prints `dev mode needs a
+debug build` and the title starts as usual.
+
+**Start it:**
+
+```bash
+.tools/godot --path game -- --dev                                  # a random world and seed, level 1
+.tools/godot --path game -- --dev --dev-level=3 --world=saltmill --seed=42
+```
+
+You get a local game with one hero of each class (Fighter, Rogue, Cleric, Wizard) at the level
+asked for, standing in the entrance hall with the **dev arena** (the room next to it, opened and
+emptied) beside them, and the dev panel open on the left. In any other debug game, **F10** opens
+it. The badge at the top of the screen says what is switched on (`DEV · GOD · FREE MOVES ·
+AUTOPLAY x4 · F10 panel`).
+
+**Driving it:** mouse, keyboard or pad. The arrows or the d-pad move the focus; in a number
+field left and right change it (Shift: by ten), up and down leave it; Enter / A presses; **Page
+Up / Page Down** or the pad's **shoulder buttons** change tabs; **Esc / B** or **F10** closes the
+panel. While the panel is open the map's centre moves right of it, so the party stays in view.
+
+**A 15-minute tour:** start with `--dev --dev-level=3`; Spawn tab: three goblins, awake, and watch
+the fight; Heroes tab: god mode on, then remake the Rogue as a Wizard; Jump tab: find a `library`,
+then go to level 4; Map tab: room labels and fog off, reveal 3 rooms; Story tab: next portent,
+reveal a secret; Gallery: Effects > "Play them all", then Sounds and Art (what is still a
+stand-in); Bots: autoplay x4 and close the panel to watch; Record: save the replay of it all.
+
+### The tabs
+
+Every button that changes the game sends one `{type: "debug", op: ...}` intent through
+`GameState.handle_intent()` (DebugOps, `scripts/core/debug_ops.gd`), so it is recorded: a replay
+of a dev session reproduces it, and a bug found here comes with its replay (Record > Save replay,
+or F12). The ops in brackets.
+
+| Tab | What it does | Picture (`--dev-shots`) |
+|---|---|---|
+| **Jump** | a new delve for the same party (classes, levels, god mode kept) in any of the five worlds (the four settings and the classic dungeon) on a seed (0: one from this game) [`new_delve`]; go to level N of the deep, built from the seed like the stairs [`goto_level`]; find a room kind (or `stairs`, `secret`): doors open breadth-first, nearest rooms first, until one appears, then the party goes there [`find_room`]; the dev arena [`arena`] | `dev-jump.png` |
+| **Spawn** | any creature, 1-6, awake (a fight starts) or asleep [`spawn`]; heal the party (F3) [`heal`], end the fight (F4) [`clear`]; any item on the floor of your room [`item`]; on one of your room's doors (hidden ones listed too): a lock, a hidden secret door, plain again, or any of the five traps (found) [`door`]; stairs in your room [`stairs`]; every door look at once (`/doors`) [`doors`] | `dev-spawn.png` |
+| **Heroes** | pick a hero; remake it as another class, species or background at the same level [`rebuild`]; level 1-5 through the level-up code, up or down [`set_level`]; HP (0: down and dying) [`set_hp`], XP (out of a fight the levels it reaches follow) [`set_xp`]; Down [`down`], Kill [`kill`], Revive (also after a wipe) [`revive`]; give or take an item [`give`, `take`]; god mode: heroes take no damage [`god`]; free actions and moves: a turn keeps its moves, action and bonus action and doesn't end by itself [`free`] | `dev-heroes.png` |
+| **Map** | open every door within N rooms of yours [`reveal`]; teleport a hero or the whole party to any room [`teleport`]; view only: fog off (no darkness), room ids and kinds drawn on the map | `dev-map.png`, `dev-map-labels.png` |
+| **Story** | send the game master a sample event (room revealed, player words, check result, fight over, short rest, level up) [`gm_event`]; its reply goes through `apply_gm_response()` and is recorded like any reply; advance the threat clock to the next portent [`threat_next`]; reveal one of the world's secrets [`reveal_secret`] and add a person, promise or place to the world memory [`remember`] (both as a GM reply inside the debug intent, so the reply isn't recorded twice); switch the game master provider (this machine only, not a game input) | `dev-story.png` |
+| **Gallery** | view only, never touches the rules. *Effects*: a sample of every event type in [EVENTS.md](EVENTS.md) played on a stage next to your hero through the map's Presenter, with its dice and sound (a natural 20, a natural 1, Advantage and Disadvantage dice, Sneak Attack, Halfling Luck, Fire Bolt, Sacred Flame's column of light, the level-up flourish, every door kind and trap, the threat clock...), or all of them one after another. *Sounds*: every sound name `AudioDirector` can ask for (with each creature's, trap's, weapon's and spell's own names, the level stings, music and ambience per world), with Play and its status: **owner** (your own file), **stand-in** (listed in `audio/STANDINS.json` or `art/STANDINS.json`), **generated** (byte for byte what `make-placeholders.py` writes, from `data/dev/generated.json`), **missing** (silence; most are optional variants with a fallback). *Art*: every tile, token, creature and item picture with its file name and status. *Palette*: every hero, feedback and UI colour beside how it looks with protanopia, deuteranopia and tritanopia. *Screens*: title, Play, Host, Join, the hero creator, Settings, Credits, the character sheet, the Esc menu and its leave confirm, opened over the game (F10 comes back) | `dev-gallery-effects.png`, `dev-gallery-sounds.png`, `dev-gallery-art.png`, `dev-gallery-palette.png`, `dev-gallery-screens.png`, `fx-NN-<effect>.png` |
+| **Bots** | autoplay: the smoke bot plays this game through real key presses (each one a recorded input) at x1-x8 (the animation runs that much faster too); it waits while the panel or a menu has the focus, so close the panel to watch; it stops when the party falls. The balance bot: N seeds (1-25) for parties of 2, 3, 4 or all, in a second Godot process in the background; its table shows below when done | `dev-bots.png` |
+| **Record** | the state hash and view hash, the last 20 inputs (debug ops named), Save replay; and the older tools: stats overlay (F1), slow motion (F7), reload data, art and sound (F8) | `dev-record.png` |
+
+A secret door or stairs made in the dev mode (Spawn) can't be rebuilt from the seed, so a save
+made after one won't load; everything else (jumps, rooms found, levels, locks, traps, god mode)
+keeps saves loadable.
+
+### Pictures of all of it: `--dev-shots`
+
+```bash
+xvfb-run -a .tools/godot --path game --resolution 1280x720 -- --dev --seed=42 --world=hollow_hill --dev-level=3 --dev-shots=$PWD/build/devshots [--ui-scale=1.5]
+```
+
+starts the sandbox, then saves a picture of every tab (`dev-<tab>.png`), every gallery page
+(`dev-gallery-<page>.png`), the room labels with fog off (`dev-map-labels.png`) and every gallery
+effect caught on the map (`fx-01-a-new-game.png` ... `fx-69-the-threat-clock-a-portent.png`), prints
+`DEVSHOT <path>` for each and `DEVSHOTS count=N`, and quits (83 pictures, about 40 s).
+
+`--dev-probe` prints `DEV=on tabs=Jump,Spawn,Heroes,Map,Story,Gallery,Bots,Record ops=28` in a
+debug build and `DEV=off` in a release build, and quits (CI checks the release build).
+
+`scripts/list-generated.py` rewrites `game/data/dev/generated.json` (the SHA-256 of every file
+`make-placeholders.py` writes) after the placeholder script changes; `--check` says whether it
+is in step.
+
 ## Keys
 
 | Key | What |
@@ -14,6 +86,7 @@ unless `GameState.debug_enabled` is on.
 | F4 | Remove every awake monster, ending the fight |
 | F7 | Slow motion (x0.25) for animations, to tune timing |
 | F8 | Reload `game/data/`, the key bindings, art and sound without restarting ([ASSETS.md](ASSETS.md)) |
+| F10 | The dev panel (above) |
 | F12 | Save a replay (works in every build; see [SAVES.md](SAVES.md)) |
 
 ## Commands
@@ -35,6 +108,9 @@ Put these after `--`, e.g. `"$GODOT" --path game -- --play --seed=42 --heroes=2 
 
 | Flag | What |
 |---|---|
+| `--dev [--dev-level=N] [--world=ID] [--seed=N]` | the dev mode's sandbox (above): the four classes at level N (1-5) in the dev arena, the dev panel open |
+| `--dev-shots=DIR [--ui-scale=S]` | in a window: the sandbox, then a picture of every dev tab, gallery page and effect, then quit (above) |
+| `--dev-probe` | print `DEV=on tabs=...` (debug build) or `DEV=off` (release build) and quit |
 | `--play` | skip the menu: start a local game at once |
 | `--seed=N`, `--heroes=N` | with `--play` |
 | `--class=ID`, `--species=ID`, `--background=ID` | pick the menu's hero (ids from `data/rules/heroes.json`; unknown ones fall back), e.g. `--play --class=rogue`; also with `--host` / `--join` |
@@ -87,5 +163,18 @@ Commands that change the game (spawn, heal, clear) are **inputs like any other**
 
 View-only tools (overlay, slow motion, reload) don't touch the rules.
 
-Adding a command: handle a new `op` in `GameState._intent_debug()`, add a `/word` in
-`DebugTools.run()`, and optionally a key in `data/input/bindings.json` (`"debug": true`).
+- only with `debug_enabled` (debug builds) and only from peer 1; any other peer, or debug off, is
+  refused with the state unchanged (`tests/test_dev.gd` checks every op both ways);
+- the four older ops (`spawn`, `heal`, `clear`, `doors`) behave exactly as before and stay refused
+  after a party wipe, so older replays reproduce; every newer op also works after a wipe (revive,
+  a new delve);
+- jumps keep the map rebuildable from the seed, the level and the doors opened (a save after
+  them loads with the same state hash);
+- the dev switches (`god`, `free`) live in `GameState.dev`, saved and hashed only when one is on;
+- a new delve starts a new recording ("new"); the levels and switches carried over are recorded
+  debug intents after it, so its replay reproduces too.
+
+Adding an op: a line in `DebugOps.OPS`, a branch in `DebugOps.run()`, sample arguments and a
+check in `tests/test_dev.gd` (the test fails while an op has none), a control in
+`scripts/debug/dev_panel.gd`, and a row in the table above. A `/word` in `DebugTools.run()` and a
+key in `data/input/bindings.json` (`"debug": true`) are optional.

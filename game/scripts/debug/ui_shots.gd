@@ -168,3 +168,59 @@ static func far_floor(hero_id: String, steps: int) -> Vector2i:
 				dist[q] = dist[p] + 1
 				queue.append(q)
 	return best
+
+
+## `-- --dev-shots=DIR [--ui-scale=S]` (debug builds, in a window): the dev mode's sandbox,
+## then a picture of every dev panel tab (dev-<tab>.png), every gallery page
+## (dev-gallery-<page>.png), every gallery effect played on the map (fx-<nn>-<name>.png),
+## the room labels and fog-off views (dev-map-labels.png), then quits. docs/DEBUG.md.
+static func run_dev(dev: DevMode, dir: String) -> void:
+	var main: Node = dev.main
+	DirAccess.make_dir_recursive_absolute(dir)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ui-scale="):
+			main.ui_scale = clampf(a.trim_prefix("--ui-scale=").to_float(), 0.75, 2.0)
+			main._apply_ui_scale()
+			dev.apply_ui_scale()
+	var tree: SceneTree = main.get_tree()
+	var count := [0]
+	var shot := func(name: String, wait: float = 0.35) -> void:
+		await tree.create_timer(wait).timeout
+		await RenderingServer.frame_post_draw
+		var path := dir.path_join(name + ".png")
+		main.get_viewport().get_texture().get_image().save_png(path)
+		count[0] += 1
+		print("DEVSHOT %s" % path)
+	await tree.create_timer(0.6).timeout
+	var p: DevPanel = dev.panel
+	p.open()
+	for i in DevPanel.TABS.size():
+		p.show_tab(i)
+		if DevPanel.TABS[i] == "Record":
+			p._update_hash()
+		await shot.call("dev-%s" % DevPanel.TABS[i].to_lower())
+	p.show_tab(DevPanel.TABS.find("Gallery"))
+	for page in DevPanel.GALLERY_PAGES:
+		p.show_gallery(page)
+		await shot.call("dev-gallery-%s" % page.to_lower())
+	# the map views: room labels and fog off
+	p.close()
+	p.labels_check.button_pressed = true
+	p.fog_check.button_pressed = true
+	await shot.call("dev-map-labels", 0.5)
+	p.labels_check.button_pressed = false
+	p.fog_check.button_pressed = false
+	# every effect, on the map, caught mid-play
+	var samples := DevGallery.event_samples()
+	for i in samples.size():
+		var s: Dictionary = samples[i]
+		var until := Time.get_ticks_msec() + 3000
+		while main.map_view.presenter.busy() and Time.get_ticks_msec() < until:
+			await tree.process_frame
+		dev.play_sample(s)
+		var slug := str(s["name"]).to_lower().split("(")[0].strip_edges().replace(" ", "-").replace(":", "").replace(",", "")
+		# caught mid-flight for a shot or a spell, else as the effect lands
+		var wait := 0.15 if str(s["event"]["type"]) in ["ranged_attack", "save"] else 0.3
+		await shot.call("fx-%02d-%s" % [i + 1, slug], wait)
+	print("DEVSHOTS count=%d dir=%s" % [count[0], dir])
+	tree.quit(0)
