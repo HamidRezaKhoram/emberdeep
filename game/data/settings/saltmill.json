@@ -1,0 +1,228 @@
+{
+  "_note": "Setting data, not wired into code yet (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
+  "schema": 1,
+  "id": "saltmill",
+  "name": "The Saltmill Under Copperfell",
+  "blurb": "In a northern land of birch woods and nine-month winters there was once a mill that ground three things at once: grain to eat, salt to sell and silver to keep. The Northwife, mistress of the long night, carried it off into Copperfell and shut it behind nine locks, and it grew roots like a tree, down through the mountain and under the sea. It still grinds. The villages of the Birchlands are hungry, the old singers are dying, and someone must go down, past the locks and along the roots, and sing the mill home.",
+  "dungeon": "The dungeon is Copperfell itself, the nine locks and the mill's roots. Each depth band is a lock passed. Near the top are salt stores and root rooms; deeper are the singers' halls and ice graves; at the bottom is the black river, and somewhere beside it the mill.",
+  "tone": [
+    "old",
+    "rhythmic",
+    "frost and hearth",
+    "solemn with humour"
+  ],
+  "gm_tone": "An old song told by the fire. Speak in a slightly formal, rhythmic voice; repeat phrases the way old songs do, but keep it brief. Words have power here: knowing where a thing came from, its origin-tale, gives a hero a hold over it, so reward heroes who ask about origins (an Arcana or History check, or simply telling them). Singing contests and boasts settle quarrels. Contrast cold stone, frost and black water with warmth: sauna-stones, rye bread, birch smoke, a grandmother's charm. Grimness lives at the bottom, where the black river carries the dead and mothers come with rakes. Creatures of the Northwife are proud and keep old courtesies even when they mean you harm.",
+  "sources": [
+    {
+      "title": "Kalevala: the Epic Poem of Finland (1888)",
+      "author": "comp. Elias Lönnrot, trans. John Martin Crawford",
+      "url": "https://www.gutenberg.org/ebooks/5186",
+      "license": "public domain",
+      "used": "a forged mill that grinds grain, salt and money; its mistress of the north locking it in a copper-bearing mountain behind nine locks, with roots grown nine fathoms deep; a singing contest that sinks the loser into a swamp; healing that needs the origin-tale of iron; a mother raking her son from the river of the dead; a harp made from a great pike's jawbone"
+    }
+  ],
+  "room_kinds": [
+    {
+      "kind": "entrance hall",
+      "name": "The Ninth Lock",
+      "lines": [
+        "A copper door stands open on hinges as thick as your arm. Eight more locks wait somewhere below; you can feel them, the way you feel winter coming.",
+        "Frost furs the steps going down, and from far beneath comes a sound like a millstone turning in its sleep."
+      ]
+    },
+    {
+      "kind": "chamber",
+      "name": "Root Room",
+      "lines": [
+        "Roots as thick as barrels have split this room's walls and grown through the floor. They are warm, and very slowly they move.",
+        "A spill of fine salt crunches underfoot. Where the roots run, the stone sweats brine."
+      ]
+    },
+    {
+      "kind": "hall",
+      "name": "Hall of Long Benches",
+      "lines": [
+        "Two long benches face each other across a cold hearth, worn smooth by singers who sat knee to knee and sang until one gave way.",
+        "Old boasts are carved into the benches, each one bigger than the last. A few are crossed out."
+      ]
+    },
+    {
+      "kind": "shrine",
+      "name": "Bear-Skull Shrine",
+      "lines": [
+        "A great bear's skull rests on a birch-bark altar, with honey cakes left for it and a pair of tiny shoes.",
+        "Pine boughs are hung in a circle here, still green, still smelling of the woods above."
+      ]
+    },
+    {
+      "kind": "crypt",
+      "name": "Ice Graves",
+      "lines": [
+        "The dead lie in walls of blue ice, each holding a tool of their trade: a hammer, a fiddle, a net.",
+        "One grave is empty, the ice melted in the shape of someone who climbed out."
+      ]
+    },
+    {
+      "kind": "storeroom",
+      "name": "Salt Store",
+      "lines": [
+        "Salt lies heaped to the ceiling, white and glittering, a winter's worth for every village in the Birchlands.",
+        "Sacks of rye flour are stacked by the salt, ground fine, and a few coins of new silver have spilled among them."
+      ]
+    },
+    {
+      "kind": "cavern",
+      "name": "Copper Vein Cave",
+      "lines": [
+        "Green copper runs through the rock in veins, and the cave breathes cold air that tastes of pennies.",
+        "Ice hangs from the roof in long teeth. When you speak, the cave answers half a word late."
+      ]
+    },
+    {
+      "kind": "library",
+      "name": "Hall of Origins",
+      "lines": [
+        "Every wall is carved with the origin-tales of things: how iron was born, how fire was found, how the first frost was sung.",
+        "Birch-bark scrolls are wedged in cracks in the rock, each tied with red wool and labelled with the name of something you could command if you knew its tale."
+      ]
+    },
+    {
+      "kind": "barracks",
+      "name": "Sauna House",
+      "lines": [
+        "A low timber room with a heap of stones that are, impossibly, still hot. Steam curls up when you breathe on them.",
+        "Benches, birch whisks, a ladle and a bucket: somebody kept this place for travellers, and still does."
+      ]
+    },
+    {
+      "kind": "well room",
+      "name": "Black River Steps",
+      "lines": [
+        "Steps go down to a black river that runs without a sound. On the far bank, something white glides.",
+        "A long iron rake leans against the wall, its teeth worn bright. Someone uses it often."
+      ]
+    },
+    {
+      "kind": "kennel",
+      "name": "Wolf-Pen of the North",
+      "lines": [
+        "Iron rings and frozen bones. The straw is laid in a circle, the way wolves sleep.",
+        "Claw marks on the door are on the inside, and fresh."
+      ]
+    }
+  ],
+  "monster_flavor": {
+    "giant_rat": {
+      "name": "salt rat",
+      "description": "White, crusted rats that live in the salt heaps and lick the roots for brine.",
+      "instinct": "to hoard shiny things in the salt",
+      "voice": "a dry, crackling squeak"
+    },
+    "goblin": {
+      "name": "mill-imp",
+      "description": "Small copper-skinned workers who tend the mill's roots and are paid in salt.",
+      "instinct": "to keep the mill grinding for the Northwife and charge for every favour",
+      "voice": "chants work-songs, haggles in rhyme"
+    },
+    "skeleton": {
+      "name": "sung-down singer",
+      "description": "Singers who lost a contest under the mountain and were sung into bone.",
+      "instinct": "to challenge anyone who enters to a contest they cannot refuse",
+      "voice": "a dry voice that starts a verse and waits for you to answer it"
+    },
+    "zombie": {
+      "name": "the raked",
+      "description": "Dead hauled back out of the black river and patched together badly.",
+      "instinct": "to find the one who raked them out, and to drag the warm back with them",
+      "voice": "the sound of river water over stones"
+    },
+    "wolf": {
+      "name": "Northwife's wolf",
+      "description": "Grey wolves with frost on their muzzles, sent out to bring back what was taken.",
+      "instinct": "to hunt in a pack and herd prey toward the river",
+      "voice": "a howl that makes your breath freeze"
+    },
+    "orc": {
+      "name": "swamp-sunk",
+      "description": "Boasters who were sung into the bog to their waists and have stood there so long they learned to walk with it.",
+      "instinct": "to win back their pride by beating someone, at anything",
+      "voice": "loud boasts, offers of bribes"
+    }
+  },
+  "monster_wishlist": [
+    {
+      "srd_name": "Dire Wolf",
+      "as": "the Northwife's lead wolf",
+      "note": "listed in SRD 5.2.1 Animals"
+    },
+    {
+      "srd_name": "Brown Bear",
+      "as": "a bear woken early from its winter sleep",
+      "note": "listed in SRD 5.2.1 Animals"
+    },
+    {
+      "srd_name": "Ghost",
+      "as": "a drowned singer on the black river",
+      "note": "check it is in SRD 5.2.1 before adding"
+    }
+  ],
+  "items": [
+    "a five-stringed harp of pike bone",
+    "a pinch of mill-salt in a twist of bark",
+    "a copper key, the eighth of nine",
+    "a birch-bark scroll tied with red wool",
+    "a rye loaf baked on hot stones",
+    "a bear's tooth on a leather thong",
+    "a coin of new silver, still warm"
+  ],
+  "potion_name": "a horn of honey-ale from the sauna house",
+  "npcs": [
+    {
+      "name": "Old Väinö-of-the-Ferry",
+      "role": "the last great singer of the Birchlands, too old to go down",
+      "want": "for the mill to come home before he dies",
+      "fear": "being forgotten",
+      "voice": "slow, kind, every answer a little song"
+    },
+    {
+      "name": "The Northwife",
+      "role": "mistress of the long night, who keeps the mill",
+      "want": "to own the plenty of the world, and to be asked politely",
+      "fear": "losing a contest in her own hall",
+      "voice": "icy courtesy, generous with threats"
+    },
+    {
+      "name": "Aile the Raker",
+      "role": "a mother who rakes the black river for her son",
+      "want": "the pieces of her son, and a healer who knows the right tales",
+      "fear": "that the river will take her next",
+      "voice": "tired, stubborn, practical"
+    }
+  ],
+  "secrets": [
+    "The mill's roots run under the sea; cut the right one and the mill can be pulled free.",
+    "Every lock opens to someone who sings the origin-tale of copper.",
+    "The Northwife lost a singing contest once, and has been afraid of singers ever since.",
+    "The raked are not evil; they are cold and want to be warm again.",
+    "The sauna house was built by the Northwife's own daughter, who disagrees with her mother.",
+    "Salt laid in a line stops the Northwife's wolves."
+  ],
+  "portents": [
+    "The mill's grinding grows louder; frost creeps across the floors you have already walked.",
+    "Wolves begin to howl behind you, between you and the Ninth Lock.",
+    "The black river rises up the steps, and white shapes ride on it."
+  ],
+  "offline": {
+    "check_result": [
+      "The mountain listens, and the mill turns once, and it is decided.",
+      "Frost crackles, as if the stone were keeping score."
+    ],
+    "combat_over": [
+      "The echoes settle into the slow grind of the mill. You warm your hands on your breath.",
+      "It is quiet. Somewhere, very far off, someone is singing."
+    ],
+    "idle": [
+      "The mill grinds on below, patient as winter."
+    ]
+  }
+}

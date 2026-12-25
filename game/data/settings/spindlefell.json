@@ -1,0 +1,228 @@
+{
+  "_note": "Setting data, not wired into code yet (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
+  "schema": 1,
+  "id": "spindlefell",
+  "name": "Spindlefell",
+  "blurb": "Spindlefell is a mining town stacked up the side of a mountain, all lamplight, pasties and steep stairs. Its miners sing as they dig, because the goblins who live under the mountain cannot bear a rhyme. In a high room nobody can quite find twice, an old woman spins a thread too fine to see, and anyone carrying it can always find the way home. Lately the singing has grown quieter, the water in the deep drifts has started to rise, and the goblins are planning something.",
+  "dungeon": "The dungeon is the mine and what lies under it. Near the entrance are the miners' own workings, worked out and half remembered; deeper are the goblin warrens, their moot-hall and creature pens; deepest is the sump, where the goblins are holding back the water.",
+  "tone": [
+    "cozy",
+    "wry",
+    "bedtime-story",
+    "rising danger"
+  ],
+  "gm_tone": "A warm, wry bedtime story with teeth. Lamps, songs, packed lunches and grumbling miners make the upper workings homely. The goblins are funny and frightening at once: vain, scheming, soft-footed, and they hate rhyme and song (a hero who sings or rhymes may unsettle them; ask for a Performance check if it matters). Treat the old woman's thread as a quiet, kindly magic that is never explained. Grimness comes from water and dark: flooded drifts, lost shifts, and the goblins' plan to drown the mine. Keep goblins talkative; they boast, bicker and bargain.",
+  "sources": [
+    {
+      "title": "The Princess and the Goblin (1872)",
+      "author": "George MacDonald",
+      "url": "https://www.gutenberg.org/ebooks/708",
+      "license": "public domain",
+      "used": "goblins who once lived above ground and went under the mountain to escape a hard king; who cannot bear verse or singing; their soft, tender feet as their one weak point; their many strange tame creatures; a spun thread that guides the way home; the goblins' scheme to flood the mine"
+    }
+  ],
+  "room_kinds": [
+    {
+      "kind": "entrance hall",
+      "name": "The Lamp-Rack Gallery",
+      "lines": [
+        "Brass lamps hang on hooks by the hundred, one for every miner. A few hooks are empty, and a few lamps have names chalked on them that nobody has come back for.",
+        "Someone has chalked a cheerful rhyme over the arch into the deep. It is badly spelled and very loud."
+      ]
+    },
+    {
+      "kind": "chamber",
+      "name": "Worked-Out Gallery",
+      "lines": [
+        "An old gallery picked clean of ore, its walls scored with pick marks like the lines of a ledger.",
+        "A forgotten lunch tin sits on a ledge. Whatever was in it has long since been eaten by something with small teeth."
+      ]
+    },
+    {
+      "kind": "hall",
+      "name": "Goblin Moot-Hall",
+      "lines": [
+        "A long cave with a stone throne at one end, much too big for anyone small, and benches carved with rude pictures of miners.",
+        "Torches burn with a greenish smoke. The floor is worn smooth by a great many soft, bare feet."
+      ]
+    },
+    {
+      "kind": "shrine",
+      "name": "The Last Lamp",
+      "lines": [
+        "A niche where miners keep one lamp burning for the lost. Pebbles are heaped around it, each with a name scratched on.",
+        "A tiny carved figure of an old woman at a spinning wheel sits in a niche, surrounded by offerings of thread."
+      ]
+    },
+    {
+      "kind": "crypt",
+      "name": "Collapsed Drift",
+      "lines": [
+        "The roof came down here long ago. Boots stick out from under the rubble, still laced.",
+        "Someone has propped the fallen timbers back up with care, and laid helmets in a neat row."
+      ]
+    },
+    {
+      "kind": "storeroom",
+      "name": "Pasty and Powder Store",
+      "lines": [
+        "Crates of candles, coils of fuse, and a shelf of pasties wrapped in cloth, still faintly warm from an oven far above.",
+        "Barrels marked KEEP DRY sit in a puddle. The puddle is getting bigger."
+      ]
+    },
+    {
+      "kind": "cavern",
+      "name": "Glimmer Cave",
+      "lines": [
+        "A natural cave crusted with crystals that catch your lamp and throw it back in a hundred tiny moons.",
+        "Water drips from the crystals in a slow, steady tune, like a clock that is counting down."
+      ]
+    },
+    {
+      "kind": "library",
+      "name": "Tally Room",
+      "lines": [
+        "Notched sticks fill racks to the ceiling: the mine's tallies of ore, going back further than the town.",
+        "Goblin scratch-maps cover one wall, the mine drawn from below, with the water channels marked in careful red."
+      ]
+    },
+    {
+      "kind": "barracks",
+      "name": "Goblin Bunk-Warren",
+      "lines": [
+        "Heaps of moss and rags fill hollows in the rock, each with a pair of tiny stone shoes set neatly beside it.",
+        "The warren smells of mushrooms, old socks and somebody's supper burning."
+      ]
+    },
+    {
+      "kind": "well room",
+      "name": "The Sump",
+      "lines": [
+        "A deep pit where the mine's water gathers. A goblin-made sluice gate holds back far more water than it should.",
+        "The water here is black and very still, and much higher than the old tide-marks on the wall."
+      ]
+    },
+    {
+      "kind": "kennel",
+      "name": "Creature Pens",
+      "lines": [
+        "Pens of piled stone hold the goblins' pets: things with too many legs, or too few, or legs where heads should be.",
+        "Gnawed boots and a chewed lamp lie in the straw. Something in the next pen is breathing heavily."
+      ]
+    }
+  ],
+  "monster_flavor": {
+    "giant_rat": {
+      "name": "pit rat",
+      "description": "Grey rats the size of terriers that live on miners' crusts and candle ends.",
+      "instinct": "to steal lunches and gnaw rope",
+      "voice": "squeaks like a rusty pulley"
+    },
+    "goblin": {
+      "name": "under-folk goblin",
+      "description": "Goblins with hard heads and soft bare feet, vain about their looks and bitter about the sunlit folk above.",
+      "instinct": "to scheme, boast, and get the upper hand by any trick",
+      "voice": "boastful, squabbling, flinches at any rhyme"
+    },
+    "skeleton": {
+      "name": "lost shift",
+      "description": "Miners from a shift that never came up, still in their helmets, still swinging their picks.",
+      "instinct": "to finish the shift and stop anyone leaving before the whistle",
+      "voice": "the scrape of a pick, a whistle that never sounds"
+    },
+    "zombie": {
+      "name": "drowned miner",
+      "description": "Miners taken by a flood, water still running out of their boots.",
+      "instinct": "to drag the living down to the deep drifts",
+      "voice": "a gurgle, and the drip of water"
+    },
+    "wolf": {
+      "name": "goblin hound",
+      "description": "One of the goblins' long-legged pets, part dog, part something that should have stayed in a pond.",
+      "instinct": "to hunt whatever its master points at, and play with it first",
+      "voice": "a wet, delighted bark"
+    },
+    "orc": {
+      "name": "burrow-brute",
+      "description": "A great goblin of the royal guard, half again the height of a miner and very proud of it.",
+      "instinct": "to protect the goblin court and crush anything that sings",
+      "voice": "slow, pompous, covers its ears at a rhyme"
+    }
+  },
+  "monster_wishlist": [
+    {
+      "srd_name": "Giant Centipede",
+      "as": "a goblin pet that lives in the crystals",
+      "note": "listed in SRD 5.2.1 Animals"
+    },
+    {
+      "srd_name": "Swarm of Bats",
+      "as": "the deep drifts' bats, stirred by lamplight",
+      "note": "listed in SRD 5.2.1 Animals"
+    },
+    {
+      "srd_name": "Goblin Boss",
+      "as": "a goblin prince with ideas above his station",
+      "note": "check it is in SRD 5.2.1 before adding"
+    }
+  ],
+  "items": [
+    "a ball of thread you can feel but not see",
+    "a miner's lamp with a cracked glass",
+    "a slate with a rhyme scratched on it",
+    "a pick with a name burned into the haft",
+    "a cold pasty wrapped in cloth",
+    "a pigeon feather, whiter than snow",
+    "a tiny stone shoe"
+  ],
+  "potion_name": "a flask of the old woman's nettle tonic",
+  "npcs": [
+    {
+      "name": "Granny Spindle",
+      "role": "the old woman who spins in the high room",
+      "want": "for the heroes to carry her thread and trust it",
+      "fear": "nothing, apparently",
+      "voice": "warm, amused, answers questions with better questions"
+    },
+    {
+      "name": "Wat Copperhand",
+      "role": "foreman of the night shift, loud singer",
+      "want": "to find his son, who went down after the lost shift",
+      "fear": "the rising water",
+      "voice": "gruff, sings when nervous"
+    },
+    {
+      "name": "Prince Glumrock",
+      "role": "goblin heir with a plan",
+      "want": "the mountain to himself and the town drowned out",
+      "fear": "songs, sunlight, his mother",
+      "voice": "grand, whiny, easily flattered"
+    }
+  ],
+  "secrets": [
+    "The goblins were once people who went underground long ago to escape a hard king, and never came back up.",
+    "The goblins mean to break the sump walls and flood every working at once.",
+    "A goblin's feet are its one weak point; boots matter down here.",
+    "The thread always leads home, but home is not always where you started.",
+    "The lost shift found something in the deep drift and chose to stay with it.",
+    "Granny Spindle has been spinning since before the town was built."
+  ],
+  "portents": [
+    "Water starts to run along the floor of every gallery, ankle deep.",
+    "The miners' singing above falls silent; the goblins begin a war-chant.",
+    "The sluice in the sump creaks open a hand's width."
+  ],
+  "offline": {
+    "check_result": [
+      "The mountain creaks, considering it.",
+      "A drip, a pause, and the answer."
+    ],
+    "combat_over": [
+      "The last echo dies away. Far above, faint as a dream, you hear the miners singing.",
+      "Quiet again, but for the drip of water. You check your thread is still there. It is."
+    ],
+    "idle": [
+      "The mine hums with dripping water and distant picks."
+    ]
+  }
+}

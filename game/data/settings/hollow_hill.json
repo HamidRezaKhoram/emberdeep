@@ -1,0 +1,235 @@
+{
+  "_note": "Setting data, not wired into code yet (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
+  "schema": 1,
+  "id": "hollow_hill",
+  "name": "The Hollow Hill",
+  "blurb": "On the moor above the village of Lowmoss stands a green hill where the Fair Court once kept its feast. A hundred years ago its doors shut. Now they open again, one by one, and the village sends its bravest down with bread, iron nails and good manners. Inside, the feast is still warm, the candles have not burned down, and nobody who stayed has aged a day.",
+  "dungeon": "The dungeon is the inside of the hill: the Court's halls, bowers and cellars near the Green Door, the root hollows and barrows further in, and the Cauldron Pool in the deep. Depth is time: the further from the door, the longer ago it feels, and the less the hill's rules bend for mortals.",
+  "tone": [
+    "mystic",
+    "courteous",
+    "uncanny",
+    "warm-lit"
+  ],
+  "gm_tone": "Folk-tale mystery. The hill is old, polite and dangerous: its people keep strict courtesy and expect it back. Food and drink are offered often and are always a test. Time runs strangely: candles that never shorten, guests who stayed a century and think it was one night. Describe soft light, birdsong, honey, moss and cold stone. Creatures bargain before they fight and keep their word to the letter. Let warmth come from the village above (bread from home, a grandmother's charm) and grimness from the cauldron in the deep, which returns the dead without their voices. Never explain the magic; show its rules.",
+  "sources": [
+    {
+      "title": "The Mabinogion (Pwyll; Branwen)",
+      "author": "trans. Lady Charlotte Guest",
+      "url": "https://www.gutenberg.org/ebooks/5160",
+      "license": "public domain",
+      "used": "the cauldron that returns slain warriors who cannot speak; the feast at Gwales that lasts eighty years until a forbidden door is opened; white hounds with red ears; a mound where whoever sits sees a wonder or takes blows"
+    },
+    {
+      "title": "Fairy and Folk Tales of the Irish Peasantry",
+      "author": "ed. W. B. Yeats (1888)",
+      "url": "https://www.gutenberg.org/ebooks/33887",
+      "license": "public domain",
+      "used": "trooping fairies, changelings, fairy doctors, the otherworld where time runs differently"
+    }
+  ],
+  "room_kinds": [
+    {
+      "kind": "entrance hall",
+      "name": "The Green Door",
+      "lines": [
+        "Turf steps lead down under a lintel furred with moss. The air smells of new bread, which it should not.",
+        "The hill's door stands open behind you, and the daylight beyond it already looks a little older."
+      ]
+    },
+    {
+      "kind": "chamber",
+      "name": "Guest Bower",
+      "lines": [
+        "A small round room hung with faded green cloth. A bed is turned down, as if someone is expected tonight.",
+        "Pressed flowers line a windowsill with no window. They are still fragrant."
+      ]
+    },
+    {
+      "kind": "hall",
+      "name": "Feasting Hall",
+      "lines": [
+        "Long tables run the length of the hall, laid for a feast. The candles are tall and lit and have not dripped at all.",
+        "Cups stand half full of honey-coloured mead. A chair at the high table is pushed back, as though its owner only just rose."
+      ]
+    },
+    {
+      "kind": "shrine",
+      "name": "Wonder Mound",
+      "lines": [
+        "A low grassy mound rises in the middle of the floor, a stone seat on its top. Old rhyme says whoever sits there sees a wonder, or takes a beating.",
+        "Three empty birdcages hang over a mossy altar. When you are still, you think you hear singing that makes the ache in your feet go away."
+      ]
+    },
+    {
+      "kind": "crypt",
+      "name": "Barrow Niche",
+      "lines": [
+        "Long-boned dead lie in niches, each with a cup by its hand and a coin on its tongue.",
+        "Someone has left a fresh posy of meadowsweet on the oldest grave. The petals are still damp."
+      ]
+    },
+    {
+      "kind": "storeroom",
+      "name": "Honey Cellar",
+      "lines": [
+        "Great clay jars of honey line the walls, sealed with wax and a thumbprint each.",
+        "Wheels of cheese wrapped in nettle leaves sit on slate shelves, untouched by mould in a hundred years."
+      ]
+    },
+    {
+      "kind": "cavern",
+      "name": "Root Hollow",
+      "lines": [
+        "The worked stone gives way to earth, and pale roots hang from the ceiling like the hair of something asleep.",
+        "Glow-worms spell out something on the wet earth wall. They rearrange themselves when you look away."
+      ]
+    },
+    {
+      "kind": "library",
+      "name": "Hall of Tellings",
+      "lines": [
+        "Instead of books, knotted cords hang from pegs, hundreds of them. Every knot is a story, if you know how to read with your fingers.",
+        "A harp with no strings leans in a corner. The air near it hums the end of a tune you almost remember."
+      ]
+    },
+    {
+      "kind": "barracks",
+      "name": "Changeling Nursery",
+      "lines": [
+        "Small cots stand in rows, each with a carved wooden doll in it that looks very much like a human child.",
+        "A lullaby is scratched into the cradle-boards in a script that moves when you are not reading it."
+      ]
+    },
+    {
+      "kind": "well room",
+      "name": "Cauldron Pool",
+      "lines": [
+        "A black iron cauldron as wide as a cart squats over a cold spring. Its rim is warm to the touch.",
+        "Water rises in the pool, then sinks, like slow breathing. At the bottom something glints, and something else is waiting."
+      ]
+    },
+    {
+      "kind": "kennel",
+      "name": "Hound Run",
+      "lines": [
+        "Silver collars hang from hooks along a long low room. The straw is pressed into the shapes of very large dogs.",
+        "White hairs drift in the air here, and a single bell on a collar still swings."
+      ]
+    }
+  ],
+  "monster_flavor": {
+    "giant_rat": {
+      "name": "mead-rat",
+      "description": "Fat, sleek rats grown huge on a century of spilled feast.",
+      "instinct": "to steal food and flee with it",
+      "voice": "chitters and burps"
+    },
+    "goblin": {
+      "name": "hob of the hill",
+      "description": "Small, bright-eyed servants of the Court in green coats too big for them; they collect names and bargains.",
+      "instinct": "to trade, trick and keep a bargain to the letter",
+      "voice": "fast, flattering, full of 'if it please you'"
+    },
+    "skeleton": {
+      "name": "lingering guest",
+      "description": "Guests who stayed at the feast too long and did not notice their flesh leave; they still raise their cups.",
+      "instinct": "to keep the party going and stop anyone leaving early",
+      "voice": "clicks a toast, insists you stay"
+    },
+    "zombie": {
+      "name": "the unspeaking",
+      "description": "The dead returned by the cauldron: strong, cold and without a word left in them.",
+      "instinct": "to guard the cauldron that made them",
+      "voice": "silence; their mouths open and nothing comes out"
+    },
+    "wolf": {
+      "name": "hill-hound",
+      "description": "Hunting hounds white as frost, with ears red as a fresh cut.",
+      "instinct": "to run down whatever their master has not named a guest",
+      "voice": "a belling cry that echoes after it stops"
+    },
+    "orc": {
+      "name": "bogle",
+      "description": "A big, lumpen bogey of the hill's back corridors, wrapped in moss and spite.",
+      "instinct": "to frighten trespassers, and eat the ones who stay frightened",
+      "voice": "grumbles, sulks, enjoys a riddle it can win"
+    }
+  },
+  "monster_wishlist": [
+    {
+      "srd_name": "Will-o'-Wisp",
+      "as": "corpse-candle that leads guests astray",
+      "note": "check it is in SRD 5.2.1 before adding"
+    },
+    {
+      "srd_name": "Green Hag",
+      "as": "the Court's housekeeper, who wants a servant for another hundred years",
+      "note": "check it is in SRD 5.2.1 before adding"
+    },
+    {
+      "srd_name": "Swarm of Ravens",
+      "as": "the hill's tale-bearers",
+      "note": "listed in SRD 5.2.1 Animals"
+    }
+  ],
+  "items": [
+    "an iron horseshoe nail",
+    "a twist of rowan bound with red thread",
+    "a feast-cake that is still warm",
+    "a silver hound collar with one bell",
+    "a knotted story-cord",
+    "a guest's cup with a name worn off it",
+    "a lock of changeling hair in a locket"
+  ],
+  "potion_name": "a stoppered cup of hill-mead",
+  "npcs": [
+    {
+      "name": "Old Mother Brannock",
+      "role": "fairy doctor of Lowmoss, above the hill",
+      "want": "to bring back her brother, who went in a century ago",
+      "fear": "that he will not know her",
+      "voice": "brisk, kind, full of rules: 'never thank them, never eat first'"
+    },
+    {
+      "name": "Teague of the Green Coat",
+      "role": "a hob who keeps the Court's ledger",
+      "want": "a true name to add to his book",
+      "fear": "the cauldron",
+      "voice": "fawning, then sly"
+    },
+    {
+      "name": "The Steward Who Stayed",
+      "role": "a lingering guest who still remembers being alive",
+      "want": "for someone to open the last door so the feast can end",
+      "fear": "the grief that will come back when it does",
+      "voice": "gentle, sorrowful, very old-fashioned"
+    }
+  ],
+  "secrets": [
+    "The feast lasts as long as one particular door stays shut; opening it brings back every sorrow the guests forgot.",
+    "The cauldron returns the dead, but takes their voices as payment.",
+    "Iron does not hurt the hill-folk; it reminds them of the bargain they broke.",
+    "The hounds will not harm anyone who has been named a guest by the Steward.",
+    "Some of the children in the village above were swapped long ago, and the hill wants its own back.",
+    "Food from home is safe to eat in the hill; food from the hill is not."
+  ],
+  "portents": [
+    "The candles begin, for the first time in a century, to drip.",
+    "Birdsong stops; the hounds start to bell somewhere below.",
+    "The unspeaking leave the cauldron and walk up toward the Green Door."
+  ],
+  "offline": {
+    "check_result": [
+      "The hill seems to weigh what you did, and decides.",
+      "Somewhere a bell rings once, then stops."
+    ],
+    "combat_over": [
+      "The candles burn on as if nothing happened. Somewhere above, a bird starts singing again.",
+      "Quiet returns, and the smell of bread with it. You breathe."
+    ],
+    "idle": [
+      "The hill listens politely. It does not answer yet."
+    ]
+  }
+}
