@@ -41,7 +41,7 @@ run() {
 
 run host --host --port="$PORT" --seed=42 --heroes=2 --name=Host --class=fighter --bot="$STEPS" --wait-friends=2 --restart --hold=4
 sleep 2
-run ann --join="127.0.0.1:$PORT" --name=Ann --class=wizard --species=dwarf --background=soldier --bot="$STEPS" --restart
+run ann --join="127.0.0.1:$PORT" --name=Ann --class=wizard --species=dwarf --background=soldier --bot="$STEPS" --restart --bot-mouse
 run bob --join="localhost:$PORT" --name=Bob --class=cleric --bot="$STEPS" --restart
 run old --join="127.0.0.1:$PORT" --name=Old --bot --fake-version=0.0.0-old
 
@@ -97,6 +97,11 @@ for round in 1 2; do
   [[ "|$(field "$h" heroes)|" == *"|Dwarf-Wizard|"* && "|$(field "$h" heroes)|" == *"|Dwarf-Cleric|"* ]] \
     || fail "round $round: friends didn't get the heroes they chose [$(field "$h" heroes)]"
 done
+
+# Ann plays by mouse: her click-to-move walks crossed the network a step at a time.
+m="$(line ann "NETMOUSE round=1 ")"
+echo "ann: $m"
+[[ -n "$m" && "$(field "$m" steps)" -gt 0 ]] || fail "Ann's clicks walked no steps over the network [$m]"
 
 # The host's HUD tells friends where to join.
 hud="$(line host "NETHUD round=1 ")"

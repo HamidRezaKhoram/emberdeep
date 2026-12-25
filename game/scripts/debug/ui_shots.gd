@@ -5,7 +5,9 @@ extends RefCounted
 ## window size (Godot's own `--resolution 1920x1080`) and UI scale without clicking
 ## through by hand. Nothing is saved to settings. docs/DEBUG.md.
 ##   title, play, host, join, settings, settings-display (sound, display and hints),
-##   settings-bottom, credits, credits-bottom (the engine's components), game (hint showing), combat,
+##   settings-bottom, credits, credits-bottom (the engine's components), game (hint showing),
+##   mouse-path (a hovered path and its tooltip), sheet, sheet-bottom, combat, mouse-foe (a
+##   hovered creature), mouse-combat-path (moves left in a fight),
 ##   pause, pause-leave (the confirm), title-after-leave, hosting (4 heroes; on --port or
 ##   24860), hosting-leave
 
@@ -51,6 +53,17 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	main.provider_option.select(0)
 	main._start_local()
 	await shot.call("game")
+	# the mouse: a path preview with its tooltip, then the character sheet
+	await tree.create_timer(0.4).timeout
+	var far := far_floor(main._acting_id(), 7)
+	hover(main, far)
+	await shot.call("mouse-path")
+	hover(main, GameState.players[main._acting_id()]["pos"])
+	main._open_sheet(main._acting_id())
+	await shot.call("sheet")
+	main.sheet.scroll.scroll_vertical = 100000
+	await shot.call("sheet-bottom")
+	main.sheet.close()
 	for i in 6:
 		main._smoke_press(KEY_D if i % 2 == 0 else KEY_S)
 		await tree.process_frame
@@ -64,6 +77,15 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	while main.dice_roller and not main.dice_roller.showing() and Time.get_ticks_msec() < until:
 		await tree.process_frame
 	await shot.call("combat")
+	var foe := ""
+	for mid in GameState.monsters:
+		if main.mouse.visible_monster_at(GameState.monsters[mid]["pos"]) != "":
+			foe = mid
+	if foe != "":
+		hover(main, GameState.monsters[foe]["pos"])
+		await shot.call("mouse-foe")
+	hover(main, far_floor(main._acting_id(), 9))
+	await shot.call("mouse-combat-path")
 	main._open_pause()
 	await shot.call("pause")
 	main.pause_menu._on_leave()
@@ -84,3 +106,32 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		await shot.call("hosting-leave")
 		main._leave_game()
 	tree.quit(0)
+
+
+## Moves the pointer over map square p, as a real mouse would.
+static func hover(main: Node, p: Vector2i) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = main.map_view.tile_to_screen(p)
+	ev.global_position = ev.position
+	main.get_viewport().push_input(ev)
+
+
+## An explored floor square about `steps` steps from the hero (fewer if the room is small).
+static func far_floor(hero_id: String, steps: int) -> Vector2i:
+	var start: Vector2i = GameState.players[hero_id]["pos"]
+	var dist := {start: 0}
+	var queue: Array = [start]
+	var best := start
+	while not queue.is_empty():
+		var p: Vector2i = queue.pop_front()
+		if dist[p] > dist[best]:
+			best = p
+		if dist[p] >= steps:
+			break
+		for d in DungeonGenerator.DIRS:
+			var q: Vector2i = p + d
+			if not dist.has(q) and GameState.dungeon.revealed.has(q) and GameState.dungeon.get_tile(q) == DungeonGenerator.Tile.FLOOR \
+					and GameState.monster_at(q) == "" and GameState.player_at(q) == "":
+				dist[q] = dist[p] + 1
+				queue.append(q)
+	return best

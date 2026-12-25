@@ -111,7 +111,7 @@ func _build_banner() -> void:
 	banner_holder.add_child(center)
 	banner = PanelContainer.new()
 	banner.theme_type_variation = "Banner"
-	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.mouse_filter = Control.MOUSE_FILTER_STOP   # a click on the banner is not a click on the map
 	center.add_child(banner)
 	banner_label = Label.new()
 	banner_label.theme_type_variation = "BannerLabel"
@@ -135,6 +135,7 @@ func _build_hint() -> void:
 	hint_holder.add_child(center)
 	hint_panel = PanelContainer.new()
 	hint_panel.theme_type_variation = "HintPanel"
+	hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP   # nor is a click on the hint
 	center.add_child(hint_panel)
 	var row := HBoxContainer.new()
 	hint_panel.add_child(row)

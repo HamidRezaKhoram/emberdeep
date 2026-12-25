@@ -50,7 +50,7 @@ var hud_width := 420:
 	set(v):
 		hud_width = v
 		if camera:
-			camera.offset = Vector2(v / 2.0, 0)
+			camera.offset = _base_offset()
 
 ## Calmer feedback: no screen shake, no token nudges, steady torches (settings: ui.reduce_motion).
 var reduce_motion := false:
@@ -69,6 +69,18 @@ var targeting: Dictionary = {}:
 		targeting = v
 		if _effects:
 			_effects.queue_redraw()
+
+## The mouse's path preview (MouseController.plan()), or {}: drawn under the targeting overlay.
+var path_preview: Dictionary = {}:
+	set(v):
+		path_preview = v
+		if _effects:
+			_effects.queue_redraw()
+
+## Mouse wheel zoom (main.gd): the camera eases to this, within ZOOM_MIN..ZOOM_MAX.
+const ZOOM_MIN := 0.75
+const ZOOM_MAX := 2.0
+var zoom_level := 1.0
 
 var tile_layer := TileMapLayer.new()
 var light := LightOverlay.new()
@@ -93,7 +105,7 @@ func _ready() -> void:
 	add_child(light)
 	add_child(_effects)
 	camera = Camera2D.new()
-	camera.offset = Vector2(hud_width / 2.0, 0)
+	camera.offset = _base_offset()
 	add_child(camera)
 	camera.make_current()
 	GameState.game_event.connect(presenter.push)
@@ -129,12 +141,40 @@ func _process(delta: float) -> void:
 		if at != null:
 			var target: Vector2 = at * TILE + Vector2(TILE, TILE) / 2
 			camera.position = camera.position.lerp(target, 1.0 - exp(-CAMERA_SHARPNESS * delta))
-	var base := Vector2(hud_width / 2.0, 0)
+	if not is_equal_approx(camera.zoom.x, zoom_level):
+		var z := zoom_level if reduce_motion else lerpf(camera.zoom.x, zoom_level, 1.0 - exp(-CAMERA_SHARPNESS * delta))
+		if absf(z - zoom_level) < 0.002:
+			z = zoom_level
+		camera.zoom = Vector2(z, z)
+	var base := _base_offset()
 	if presenter.shake > 0.0:
 		# view-only wobble from the clock, never from the game's dice
 		camera.offset = base + Vector2(sin(_clock * 93.0), cos(_clock * 71.0)) * presenter.shake * 24.0
 	else:
 		camera.offset = base
+
+
+## The camera's offset that centres the hero in the part of the screen left of the HUD.
+## Camera2D offsets are in world units, so the HUD's half width shrinks as the view zooms in.
+func _base_offset() -> Vector2:
+	var z := camera.zoom.x if camera else 1.0
+	return Vector2(hud_width / 2.0 / z, 0)
+
+
+## Mouse wheel: zoom in (steps > 0) or out, within ZOOM_MIN..ZOOM_MAX. View only.
+func zoom_by(steps: float) -> void:
+	zoom_level = clampf(snappedf(zoom_level * pow(1.15, steps), 0.01), ZOOM_MIN, ZOOM_MAX)
+
+
+## The map square under a point on the screen (a mouse position).
+func screen_to_tile(screen: Vector2) -> Vector2i:
+	var world: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * screen
+	return Vector2i((world / TILE).floor())
+
+
+## The screen point at the centre of map square p (tests and the smoke bot click there).
+func tile_to_screen(p: Vector2i) -> Vector2:
+	return get_viewport().get_canvas_transform() * (Vector2(p) * TILE + Vector2(TILE, TILE) / 2)
 
 
 ## Shades the map for what the heroes see now (cheap unless a hero changed tile, the map
@@ -424,6 +464,8 @@ class _EffectsLayer:
 		var pr: Presenter = view.presenter
 		var font := ThemeDB.fallback_font
 		var half := Vector2(TILE, TILE) / 2
+		if not view.path_preview.is_empty() and view.targeting.is_empty():
+			MouseController.draw_preview(self, view.path_preview, TILE)
 		if not view.targeting.is_empty():
 			_draw_targeting(view.targeting, half)
 		for p in pr.projectiles:

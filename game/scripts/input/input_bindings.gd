@@ -126,7 +126,7 @@ static func help_text() -> String:
 			if str(b).begins_with("key:"):
 				return str(b).trim_prefix("key:")
 		return "?"
-	return "Move: %s/%s/%s/%s (into a foe: attack)  %s: shoot/cast  %s: class  %s: disengage\n%s: end turn  %s: hero  %s: potion  %s: short rest  %s: talk  %s: menu" % [
+	return "Move: %s/%s/%s/%s (into a foe: attack)  %s: shoot/cast  %s: class  %s: disengage\n%s: end turn  %s: hero  %s: potion  %s: short rest  %s: sheet  %s: talk  %s: menu" % [
 		first.call("move_up"), first.call("move_left"), first.call("move_down"), first.call("move_right"),
 		first.call("fire"), first.call("class_action"), first.call("disengage"),
-		first.call("end_turn"), first.call("switch_hero"), first.call("use_item"), first.call("rest"), first.call("talk"), first.call("cancel")]
+		first.call("end_turn"), first.call("switch_hero"), first.call("use_item"), first.call("rest"), first.call("sheet"), first.call("talk"), first.call("cancel")]

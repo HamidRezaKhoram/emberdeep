@@ -9,7 +9,7 @@ extends RefCounted
 ## ConfigFile and a context dictionary (see `pick()`).
 
 ## In the order they are offered when several apply at once.
-const ORDER := ["move", "attack", "end_turn", "fire", "class_action", "potion", "disengage", "talk", "switch_hero"]
+const ORDER := ["move", "attack", "end_turn", "fire", "class_action", "potion", "disengage", "talk", "switch_hero", "click", "sheet"]
 
 ## The action that completes each hint (an attack is done by walking into a foe).
 const DONE_BY := {
@@ -22,6 +22,8 @@ const DONE_BY := {
 	"fire": ["fire"],
 	"class_action": ["class_action"],
 	"disengage": ["disengage"],
+	"click": ["mouse_click"],   # main.gd: a left click on the map
+	"sheet": ["sheet"],         # the sheet key, or a click on your own hero
 }
 
 var cfg: ConfigFile
@@ -101,6 +103,10 @@ static func _applies(id: String, ctx: Dictionary) -> bool:
 			return not combat and int(ctx.get("steps", 0)) >= 8
 		"switch_hero":
 			return not combat and int(ctx.get("own_heroes", 1)) > 1 and int(ctx.get("steps", 0)) >= 4
+		"click":
+			return not combat and int(ctx.get("steps", 0)) >= 12
+		"sheet":
+			return not combat and int(ctx.get("steps", 0)) >= 20
 	return false
 
 
@@ -126,6 +132,10 @@ static func text(id: String) -> String:
 			return "%s lets you speak to the game master: say what you do, or ask what you see." % keys_for("talk")
 		"switch_hero":
 			return "%s passes the candle to your next hero." % keys_for("switch_hero")
+		"click":
+			return "You can play with the mouse too: click a square to walk there (the dots show the way), click a foe to attack or aim, right-click to stop. Hover a creature to see how it fares."
+		"sheet":
+			return "%s (or a click on your hero) opens the character sheet: abilities, attacks, skills and what you carry." % keys_for("sheet")
 	return ""
 
 

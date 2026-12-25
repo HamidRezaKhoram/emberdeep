@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Plays a seeded 2-hero game through the real input pipeline in a real window,
 # saves a screenshot and prints a one-line summary. Needs a display.
-#   scripts/smoke.sh [screenshot.png] [steps]
+#   scripts/smoke.sh [screenshot.png] [steps] [--mouse]
+# --mouse: the bot clicks doors to walk to them and clicks foes to strike them (mouse play)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="${GODOT:-}"
@@ -16,4 +17,4 @@ SHOT="$(cd "$(dirname "$SHOT")" && pwd)/$(basename "$SHOT")"
 TIMEOUT=()
 if command -v timeout >/dev/null; then TIMEOUT=(timeout 300)
 elif command -v gtimeout >/dev/null; then TIMEOUT=(gtimeout 300); fi
-${TIMEOUT[@]+"${TIMEOUT[@]}"} "$GODOT" --path "$ROOT/game" -- --smoke --shot="$SHOT" --steps="${2:-400}" 2>&1 | grep -E "SMOKE|SCRIPT ERROR|ERROR"
+${TIMEOUT[@]+"${TIMEOUT[@]}"} "$GODOT" --path "$ROOT/game" -- --smoke --shot="$SHOT" --steps="${2:-400}" ${3:-} 2>&1 | grep -E "SMOKE|SCRIPT ERROR|ERROR"
