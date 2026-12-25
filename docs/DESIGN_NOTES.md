@@ -14,7 +14,8 @@ to the code: [AI_GAME_MASTER.md](AI_GAME_MASTER.md), [CONTENT_PLAN.md](CONTENT_P
 
 Contents: 1. What the tone means, concretely. 2. GM principles and how each maps to Emberdeep.
 3. Recommendations, ranked. 4. Worldbuilding principles. 5. Changes to the GM prompt (proposal).
-6. Sources. 7. Open questions.
+6. Sources. 7. Open questions. 8. Research for 1.0 beta (how great games of this kind look and
+behave, co-op essentials, the SRD 5.2.1 mechanics we pick; the plan is in [ROADMAP.md](ROADMAP.md#plan-to-100-beta)).
 
 ---
 
@@ -679,3 +680,219 @@ translations (Kalevala runes III, IX and X; Grettir chapters XVIII and XXXV).
   shared tension rather than a GM secret.
 - The settings' NPCs are written but nothing places them yet; they need the world-memory work in
   AI_GAME_MASTER.md ("Next").
+
+---
+
+## 8. Research for 1.0 beta
+
+December 2026, for the owner's ask: "get it to version 1.0 beta: figure out what essential features
+are missing, improve visuals, audio and controls, and play test", "research the way a great game
+like this should look and behave", "a dev mode to explore all the features without playing", and
+"research the fifth-edition mechanics". The plan that follows from it is
+[ROADMAP.md: Plan to 1.0.0-beta](ROADMAP.md#plan-to-100-beta).
+
+What was read: reviews, developer talks and interviews about well-regarded games of this kind
+(Baldur's Gate 3, Solasta, Pathfinder: Wrath of the Righteous, Divinity: Original Sin 2,
+Gloomhaven's digital edition, Into the Breach, Darkest Dungeon, Wildermyth, Hades), the Game
+Accessibility Guidelines, Valve's Steam Deck review criteria, writing on adaptive music and on
+ping systems, and the SRD 5.2.1 itself (as converted at rules.omnisgm.com; dndbeyond.com is blocked
+from the machine that did the reading). Sources are in [8.7](#87-sources). We take
+**principles, never looks**: no game's art, layout, names, icons or sounds are copied, and the
+trademark stays out of game text (CLAUDE.md, [LEGAL.md](LEGAL.md)).
+
+### 8.1 How Emberdeep looks today (0.6.0)
+
+From `--ui-shots` at 1280x720 (title, game, combat, sheet, settings):
+
+| Looks good | Needs work |
+|---|---|
+| The title screen and the serif type (IM FELL) already say "old and cozy"; the warm-on-black palette fits the tone | The map is small in the middle of a large black area (one 9x7 room at 32 px fills about a fifth of the window); tokens are tiny recoloured figures that read mostly by colour |
+| The tooltip says what a click does and warns about a free swing (a readable, honest UI) | Initiative is a line in the log: no turn order on screen, no "who is next" |
+| The banner names whose turn it is and what is left (moves, attack) | Hit chance shows only in the ranged targeting banner; melee odds, a foe's health state and its tricks show nowhere at a glance |
+| The character sheet is clear, in plain words, every number explained | Party rows are dense text with three identical red bars; no portraits, no status icons (there are no conditions yet) |
+| Dice roller, floaters, light and remembered tiles exist | Hero colours (blue, green, pink, yellow, cyan, orange) are told apart by hue alone; the help line is twelve key pairs |
+| Settings explain what leaves the computer | Key rebinding only in `settings.cfg`; glyphs are text ("A", "RB"), not the pad's pictures |
+| | Most sounds are generated stand-ins; no UI sounds; music is two loops with no layers |
+
+### 8.2 Principles, with sources, and how each maps to Emberdeep
+
+"Have" is what 0.6.0 already does; "Plan" is the version in [ROADMAP.md](ROADMAP.md#plan-to-100-beta)
+that brings the rest.
+
+| # | Principle | Learned from | Emberdeep: have | Emberdeep: plan |
+|---|---|---|---|---|
+| B1 | **Clarity beats a cool idea.** Keep a mechanic only if it can be shown clearly; cut or redesign what playtesters can't read. | Into the Breach (Subset Games' UI talk: "sacrifice cool ideas for the sake of clarity every time") | the tooltip and banner say what will happen | a rule of the plan: every new mechanic in 0.8 lands with its picture (icon, overlay, tooltip line) or it doesn't land; the dev gallery shows each one |
+| B2 | **Show, don't tell.** A short animated preview teaches better than three sentences of text. | Into the Breach (animated weapon tooltips, "the most important decision we made" for its UI) | floaters, projectiles, dice | the dev mode's effect gallery (0.7) doubles as the source of tiny previews in spell and feature tooltips (0.8) |
+| B3 | **Telegraph threat before it lands.** Show who will be hit and from where; show where danger will appear. | Into the Breach (enemy intent shown in advance), Hades (spawn rings before enemies arrive), our own P3 | opportunity-attack warning on a path; sleeping creatures are seen first | foe reach and threat squares on hover (0.7); AoE previews that mark allies in the blast (0.8); a growl caption for a creature that wakes out of sight (1.0-beta) |
+| B4 | **Show the odds as the numbers really compared.** A percentage on hover; the roll shown as die + modifiers = total against the target, not the bare die beside a DC. | Baldur's Gate 3 (hit chance on hover), Pathfinder: WotR review (criticised: unmodified rolls next to the DC), Solasta review ("I always knew what was happening and why") | odds in the ranged banner; the dice roller shows the d20 | hit chance for every attack and save, the full sum on the dice roller, a "why?" line naming each Advantage/Disadvantage source (0.7); cover and conditions in the same sum (0.8) |
+| B5 | **Turn order on screen.** Initiative as a strip, left to right, current one marked. | Baldur's Gate 3 (initiative across the top of the screen) | the log line "Roll for initiative!" and the banner | a turn bar over the map (0.7), with status icons on it (0.8) |
+| B6 | **Status in peripheral vision.** Health, resources and conditions readable without looking away from the fight; a pulse when health is low; a free "examine" of a creature. | Hades (HUD at the edge, health bar pulses below a threshold), Baldur's Gate 3 (right-click examine costs no action) | party rows with HP bars | Bloodied (an SRD term) on foes and a low-HP pulse (0.7); status icons on tokens, rows and turn bar, and an examine panel (0.8) |
+| B7 | **Physical, fair dice the player watches.** Seeing the roll and the modifiers applied is part of the thrill. | Baldur's Gate 3 review (skill-check rolls "often pleasing"), our pillar "fair dice" | the d20 tumbles and lands, crit/fumble flair | saves, spell attacks and concentration on the roller too (0.8) |
+| B8 | **Every hit gets distinct feedback, picture and sound together.** | Hades (each hit distinct; layered sound-and-picture feedback) | hits, misses, crits, heals, doors, turns | per damage type and per condition (0.8); stand-in sounds for all of them (0.7 for the top ten, 1.0-beta for the rest) |
+| B9 | **One identity, every system pushing it.** A strong, narrow identity widened its audience. Limited palette with one dominant hue per area, warm parchment cast, a touch of cuteness so grimness doesn't crush. | Darkest Dungeon (design talk: every system says "you're weak, think"; art direction: woodcut ink, warm yellowed palette, a dominant hue per dungeon) | the tone statement, light and dark, the worlds | Emberdeep's identity is "a lamp in a dark place": the light radius, havens and warmth are the systems that carry it. A dominant hue per world in the stand-in art (1.0-beta); a palette test (0.7) |
+| B10 | **A narrator who reacts, and saves its excitement for big moments.** Lines chosen to fit the run's state. | Darkest Dungeon (narrator excited only by big hits and kills), Hades (events picked by run state, e.g. low health) | the AI GM narrates events; offline lines per world | milestone events for the GM (a crit that kills, a hero up from 0 HP, the last foe) and the end-of-run recap (0.9) |
+| B11 | **A death or a wipe is never wasted time.** Story moves on across runs; the fallen come back as legend. | Hades (narrative progress tied to each run), Wildermyth (legacy heroes, folklore retold and garbled) | world memory remembers the fallen within a delve | a chronicle of past delves that the next delve's GM can draw on; the end screen (0.9) |
+| B12 | **Less waiting in co-op.** Waiting through other turns is the main co-op complaint; let players plan and talk while others act. | Baldur's Gate 3 (shared turns "because you're constantly discussing combos"; review criticised waiting through enemy turns), Divinity: Original Sin 2 (players idle until their turn), Gloomhaven review (AI pauses after you move) | free movement outside fights | fast/instant monster turns and skippable animation (0.7); pings, chat and path previews while waiting (0.9). We keep the SRD's one-creature-at-a-time initiative: it is the tabletop feel |
+| B13 | **Talk without a microphone.** One button marks a thing with context; the marker and a voice line reach everyone. | Apex Legends (Respawn tested it by playing with muted mics for a month) | the text box goes to the GM only | context pings (foe: "this one", door: "open here", square: "go here", "help me") and chat between players (0.9) |
+| B14 | **Players may split up and react to each other.** | Divinity: Original Sin 2 (each player follows their own lead; the table feel comes from reacting to each other) | free exploration, any hero may talk to the GM | spectate the others when down (0.9) |
+| B15 | **Guard against misclicks.** No undo and no confirmation are the reviewers' irritants. | Gloomhaven review (no undo), Wildermyth review (no order confirmation) | click shows the path before it walks; free-swing warning | confirm a click that provokes an opportunity attack, ends the turn with moves and an action left, or catches an ally in an area (0.7/0.8) |
+| B16 | **Teach the rules by playing; pop-ups are good.** | Solasta review (the first hours teach the fifth-edition rules), Pathfinder: WotR review (tutorial pop-ups and stacking warnings help) | first-run hints | "why?" on every roll and a glossary from the rules data (0.8); a guided first delve (1.0-beta) |
+| B17 | **Let the table pick the challenge.** Story, balanced, brutal, and custom. | Baldur's Gate 3 review (custom difficulty), Wildermyth review (low settings for roleplay, high for a bloody war), Game Accessibility Guidelines (wide choice of difficulty) | one balance | difficulty presets and sliders (0.9) |
+| B18 | **Accessibility basics.** Remap every control, all menus with the same input as play, readable default font, no information by colour alone, separate volumes, subtitles, settings remembered, no flicker. On a handheld: glyphs match the device, smallest text at least 9 px at 1280x800 (12 recommended), 30 fps at 800p, text entry with a pad. | Game Accessibility Guidelines (basic level), Steam Deck compatibility criteria | volumes, UI scale, reduce motion, pad everywhere, narration as text | rebinding screen, device glyphs, colour-safe palette with a second cue, font-size test (0.7); captions for important sounds and a checklist pass (1.0-beta) |
+| B19 | **Music that follows the game in layers.** Stems that play in sync, added and removed by intensity, location or progress, rather than hard switches. | Game Developer, GDC 2021 "Pure vertical layering" (Spyder examples) | explore/combat crossfade, ambience per room kind | layers per world: base, a tension layer when something wakes nearby, a combat layer; the deep thins the melody (1.0-beta) |
+| B20 | **A session has a shape: start, depth, climax, an ending that sums up.** | Hades (after a boss: where you are, what you used, what you got), our G3 step | levels and stairs, but no goal and no end but a wipe | a goal and a lair per world, an end screen with stats from the event stream (0.9) |
+
+### 8.3 Co-op crawler essentials for a 1.0 beta
+
+What a group of friends expects from a co-op crawl before they'd call it a beta, checked against
+Emberdeep (sources: the reviews above, [NETWORKING.md](NETWORKING.md), [TESTING.md](TESTING.md)).
+
+| Essential | Why | Emberdeep 0.6.0 | Plan |
+|---|---|---|---|
+| Save and resume with friends | an evening ends before a delve does | host-only quick save; loading makes every hero local | host saves and autosaves per level; friends rejoin and reclaim their heroes (0.9) |
+| Reconnect | Wi-Fi drops; a friend's game crashes | a dropped friend loses the hero and rejoins as a new one | keep the hero 10 minutes, reclaim by name and machine token (0.9) |
+| Lobby and ready-up | everyone sees the party, the world and the rules before the first door | join and play at once | lobby with hero cards, world, run length, difficulty, ready (0.9) |
+| Chat and pings | not everyone talks on voice; the GM box is for the story | text box to the GM only | chat between players, context pings (0.9) |
+| Spectate when dead | a fallen friend shouldn't stare at nothing | the HUD dims the fallen | follow any living hero, still chat and ping (0.9) |
+| Run structure | a goal, a climax, an end screen | levels go on until a wipe | goal + lair + end screen + chronicle (0.9) |
+| Meta goals | a reason for a second evening | none | a chronicle and legacy titles, cosmetic only (0.9); no power creep, to keep fairness |
+| Difficulty options | groups differ | one balance | Story, Standard, Grim + sliders (0.9) |
+| Settings coverage | nothing only in a config file | bindings only in `settings.cfg` | rebinding screen (0.7); audit (1.0-beta) |
+| Accessibility | B18 | partial | 0.7 and 1.0-beta |
+| Performance targets | handhelds and old laptops | budgets on a 300-room map, 1-hour soak flat at ~60 MB | 60 fps on an Intel UHD 630 at 720p, 30 fps worst case on a Steam Deck at 800p, title in under 3 s (1.0-beta) |
+| Crash reporting | bugs from friends need logs and a replay | F12 replay, logs kept | after a crash, the next start offers a bug-report zip (1.0-beta); a hosted service (Sentry has a Godot SDK) only if the owner wants an account, opt-in |
+| Dev mode | the owner wants to see every feature without playing | `/spawn`, F2-F4, `/doors`, `--ui-shots` | a dev panel for everything (0.7) |
+
+### 8.4 SRD 5.2.1 mechanics: what Emberdeep has, what to add, what to cut
+
+Read in the SRD 5.2.1 (Rules Glossary, Spells, Classes: Cleric and Wizard, Equipment, Magic Items,
+Gameplay Toolbox, and the stat blocks of the Zombie, Goblin Warrior, Kobold Warrior, Ghoul and
+Bugbear Warrior). Numbers go into `game/data/` with an `_srd` note when each lands, re-read from
+the SRD then (as [LEGAL.md](LEGAL.md) asks), never from this table.
+
+**Already in the game (0.6.0):** ability scores and modifiers, Proficiency Bonus, all 18 skills,
+checks with Advantage/Disadvantage, attack rolls with critical hits (19-20 for the Champion),
+damage dice, AC, Hit Points, initiative (Dexterity breaks ties; Alert; Remarkable Athlete), Speed,
+death saving throws, Stabilize (Medicine DC 10), Potion of Healing as a Bonus Action, short rests
+with Hit Point Dice, ranged attacks with range and line of sight, Disadvantage at long range or
+with a foe within 5 ft, Opportunity Attacks and Reactions, Disengage, Dash, Bonus Actions, the
+Search action and passive Perception, Thieves' Tools (locks, traps), five traps with saving throws
+(ability modifier only), XP and levels 1-5 with the Ability Score Improvement, point buy and the
+standard array, four classes (Second Wind, Action Surge, Improved Critical, Extra Attack; Sneak
+Attack, Expertise, Cunning Action, Steady Aim, Uncanny Dodge; Divine Spark; Scholar, Potent
+Cantrip), Fire Bolt and Sacred Flame with their Cantrip Upgrade, four species and backgrounds with
+their traits and Origin feats, 23 creatures of CR 1/8 to 2, each reduced to one melee and an
+optional ranged attack.
+
+**Not in the game:** saving throws for heroes with proficiency, conditions, damage types and
+resistances, spell slots and levelled spells, concentration, cover, Help, Grapple and Shove,
+Hide, Ready, Influence, long rests, Heroic Inspiration, surprise, Weapon Mastery, Fighting
+Styles other than Defense, Divine Order, Turn Undead, subclasses for the Cleric and Wizard,
+Arcane Recovery, every creature trait (Pack Tactics, Nimble Escape, Undead Fortitude,
+Multiattack, riders), magic items, gold, shops and gear, Exhaustion, light and obscurement rules.
+
+Ranked by fun and impact for the effort, and by how well each shows on a top-down grid:
+
+| Mechanic (SRD 5.2.1) | Fun / impact | Effort | Shows on screen as | Decision |
+|---|---|---|---|---|
+| Saving throws with class proficiency (Fighter Str/Con, Rogue Dex/Int, Cleric Wis/Cha, Wizard Int/Wis) | needed by everything below | small | the dice roller's sum vs DC; the sheet | **0.8** |
+| Damage types; resistance, vulnerability, immunity (from the stat blocks) | Skeletons fear maces, Zombies shrug off poison: choices matter | small | coloured damage numbers, "resisted" floater | **0.8** |
+| Conditions: Prone, Poisoned, Frightened, Grappled, Restrained, Incapacitated, Paralyzed, Unconscious, Blinded, Invisible | high: the language every spell and trait speaks | medium (one data-driven engine) | status icons on tokens, rows and the turn bar; one-line rule in tooltips | **0.8**. Charmed, Stunned, Deafened, Petrified: **cut** (nothing in the curated lists causes them) |
+| Spell slots + curated levelled spells (below), prepared spells by the class table | very high: the Cleric and the Wizard become themselves | large | spell bar / pad radial, area previews, slot pips | **0.8** |
+| Concentration (Con save DC 10 or half the damage, max 30; one at a time) | medium: the caster's tension | small after conditions | an icon and a thin line to the effect | **0.8** |
+| Cover: half (+2 AC and Dex saves), three-quarters (+5), total (no target) | medium: positioning on the grid | medium (line tests on the map) | a shield mark in targeting; part of the hit chance | **0.8** (G7's open item) |
+| Help action (Advantage on an ally's next attack against a foe within 5 ft of you, or a check) | high for co-op: the glue between friends | small | a hand icon on the helped ally; the roller shows the Advantage reason | **0.8** |
+| Shove (save DC 8 + Str + PB: push 5 ft or knock Prone) | medium: push foes into pits, off allies | small after Prone | push arrow preview | **0.8**; hero **Grapple cut** (monsters still grapple: the Bugbear) |
+| Weapon Mastery (Fighter 3, Rogue 2: Topple, Push, Vex, Sap, Slow, Graze, Cleave, Nick) | high: martial heroes get choices every swing | medium | a mastery tag on the attack line and its floater | **0.8** (M1's open item) |
+| Fighting Styles (Archery, Great Weapon Fighting besides Defense), Divine Order (Protector, Thaumaturge) | small but expected at level 1 | small | sheet | **0.8** |
+| Turn Undead (Wis save: Frightened + Incapacitated, flees; Sear Undead at 5) | high in these worlds (barrows, revenants) | small after conditions | a fear icon, the undead turning away | **0.8** |
+| Subclass features at 3: Life Domain (Disciple of Life, domain spells), Evoker (Evocation Savant; Potent Cantrip exists) | medium | small | sheet, heal numbers | **0.8** |
+| Arcane Recovery (short rest: slots up to half Wizard level, once per long rest) | medium | small | rest panel | **0.8** |
+| Long rest (all HP and Hit Point Dice, slots; interrupted by a fight; once per level of the deep, at a haven or the stair landing) | high: needed by slots; a breath between levels | medium | a camp scene beat, the GM's quiet narration | **0.8** |
+| Heroic Inspiration (reroll one die; the Human's Resourceful gives it on a long rest; the GM may award it) | high with an AI GM: rewards good play and roleplay | small | a candle icon on the hero; the reroll on the roller | **0.8**, with a new validated GM action `inspire`. Adaptation for online play: the owner arms "reroll my next failed d20" ahead of time instead of a prompt after each roll (a prompt would stall the host) |
+| Surprise (a surprised creature has Disadvantage on Initiative) | medium: sneaking up on sleepers pays | small | "surprised!" floater on the turn bar | **0.8** |
+| Creature traits: Pack Tactics, Nimble Escape, the Goblin's extra damage with Advantage, Undead Fortitude, Multiattack (Ghoul, Animated Armor), Ghoul's paralysing Claw (DC 10 Con, elves and undead immune), Wolf's Bite knocks Prone, Giant Centipede's poison, Bugbear's Grab (Grappled, escape DC 12), Skeleton's vulnerability | very high: creatures stop being bags of HP; each fight has a trick to read | medium | trait icon in the examine panel, a named floater ("Pack Tactics") the first time | **0.8**. Stirge's attach, Shadow's Strength drain, Gelatinous Cube's Engulf, Darkmantle's darkness, Gray Ooze's corrosion, Sunlight Sensitivity: **cut** for the beta (each needs a one-off system) |
+| Magic items, Common and Uncommon (Potion of Healing variants, Spell Scroll, Ammunition +1, Cloak of Protection, Bracers of Archery, Brooch of Shielding, Circlet of Blasting, Boots of Striding and Springing, Adamantine Armor, Bag of Holding), attunement (3) | high: loot is half the fun of a crawl | medium | item icons, "new!" on pickup, the sheet | **0.9** |
+| Gold and gear at SRD prices (Potion of Healing 50 GP, Healer's Kit, Holy Water, Alchemist's Fire, Oil, Caltrops, Ball Bearings, Antitoxin), a peddler on each stair landing | high: choices between levels (G2's open item "gold to buy gear") | medium | a shop screen; thrown items with area previews | **0.9** |
+| Influence / a reaction roll for creatures that talk (Willing, Hesitant, Unwilling) | high with an AI GM: fights can be talked out of | medium (engine owns the roll; GM narrates) | an attitude word in the tooltip | **0.9** (our recommendation 9) |
+| Hide (DC 15 Stealth when heavily obscured or behind cover; Invisible while hidden) | medium | medium-large (needs obscurement) | | **cut** to after 1.0 (Invisibility the spell covers the feeling) |
+| Ready action | low on a grid with free exploration; heavy UI | medium | | **cut** to after 1.0 |
+| Exhaustion (−2 per level on d20 tests, −5 ft Speed; death at 6) | grim long delves | small | | **cut** to after 1.0 (no source in the beta's content) |
+| Light and obscurement (dim light, darkness, Darkvision) | high for the tone | large (touches sight, waking, AI) | | **cut** to after 1.0; the Light cantrip still widens the light radius on screen in 0.8 |
+| Grapple for heroes, Charm Person, Command, Counterspell, Haste and other complex spells | low per effort | | | **cut** |
+
+**Curated spell list** (each a short entry in `spells.json`; numbers re-read from the SRD 5.2.1
+when entered; the ones marked * were not on the pages read for this research and need reading first):
+
+| Class | Cantrips (3 at level 1, 4 at level 4) | Level 1 | Level 2 (character level 3) | Level 3 (character level 5) |
+|---|---|---|---|---|
+| Cleric | Sacred Flame (have), Guidance, Spare the Dying, Light | Bless, Cure Wounds, Guiding Bolt, Healing Word, Shield of Faith, Inflict Wounds | Aid, Hold Person, Lesser Restoration, Prayer of Healing (out of a fight), Spiritual Weapon* | Spirit Guardians*, Mass Healing Word*, Revivify* |
+| Wizard | Fire Bolt (have), Ray of Frost, Shocking Grasp, Light | Magic Missile, Shield (a Reaction), Sleep, Burning Hands, Thunderwave, Mage Armor, Ray of Sickness | Misty Step, Scorching Ray, Hold Person, Web*, Shatter* | Fireball*, Lightning Bolt* |
+
+Slots follow the class tables (Cleric and Wizard alike: 2 first-level slots at level 1, 3 at 2,
+4 + 2 at 3, 4 + 3 at 4, 4 + 3 + 2 at 5); prepared spells 4, 5, 6, 7, 9. Five area shapes cover them:
+a cone (Burning Hands), a cube (Thunderwave), spheres (Sleep, Fireball, Shatter, Spirit Guardians
+around the caster), a line (Lightning Bolt), and a square area (Web).
+
+### 8.5 Assets: open licences, stand-ins the owner swaps
+
+The owner makes the final art and audio. Until then, stand-ins may come from open packs if each
+file's licence is read on its own page when it is downloaded, credited in `CREDITS.md` and
+`credits.json`, and recorded in a manifest so the dev gallery and `make-placeholders.py --list`
+can say which files are stand-ins. The owner replaces one by saving over it under the same name
+([ASSETS.md](ASSETS.md)). Checked so far:
+
+| Source | Licence (as stated on its page) | Fits | Note |
+|---|---|---|---|
+| Kenney (kenney.nl): 1-Bit Pack (16 px, 1,078 files), Tiny Dungeon, Input Prompts (Xbox, PlayStation, Switch, Steam Deck, keyboard and mouse; 64 px), Interface Sounds (100 OGG), RPG Audio (50 files) | CC0; credit optional, don't use Kenney's logo | stand-in tiles and tokens (16 px scaled 2x, nearest, recoloured to our palette by a script), pad glyphs, UI and foley sounds | we credit Kenney anyway |
+| game-icons.net | CC BY 3.0: credit each icon's author ("Icons made by {author}. Available on https://game-icons.net") | status and condition icons, item icons | the credit list is per author: the manifest records the author of each icon |
+| Freesound | per sound: CC0, CC BY 4.0, or CC BY-NC 4.0 | ambience, foley | **never NC** (we may sell the game); credit title, user, link, licence |
+| OpenGameArt | per item: CC0, CC-BY, OGA-BY, CC-BY-SA, GPL... | music loops, ambience | CC0 and CC-BY only for files we ship; OGA-BY may be relicensed as CC-BY 3.0; no SA or GPL in art/audio (it would bind the files) |
+| Okabe-Ito colour set (#E69F00, #56B4E9, #009E73, #F0E442, #0072B2, #D55E00, #CC79A7) | a published palette, not a work to license | hero colours and UI states that stay distinct for colour-blind players | always with a second cue (a letter badge, a ring shape) |
+
+### 8.6 What this changes in how we work
+
+- **The look is judged from pictures each version**: `--ui-shots` grows with every screen and
+  effect, and the dev mode's `--dev-shots` takes the rest; a design review compares them with
+  section 8.2 before a tag.
+- **Mechanics land with their picture** (B1): a rule without an icon, overlay or tooltip line waits.
+- **Numbers in tooltips come from the same functions as the rules** (`Rules.hit_chance()`), so the
+  screen can't lie, and a test proves it against many rolls.
+- **Every dev-panel change is a debug intent** (CLAUDE.md), so a session explored in dev mode
+  replays, and a bug found there comes with its replay.
+
+### 8.7 Sources
+
+Read in December 2026. Reviews and talks were read for what they say, never copied; no art, sound
+or text from these games is used.
+
+| Source | URL | Used for |
+|---|---|---|
+| Game Developer, "Into the Breach dev on UI design: sacrifice cool ideas for the sake of clarity every time" | https://gamedeveloper.com/design/-i-into-the-breach-i-dev-on-ui-design-sacrifice-cool-ideas-for-the-sake-of-clarity-every-time- | B1, B2, B3 |
+| GamesRadar, "The complete guide to combat in Baldur's Gate 3" | https://gamesradar.com/baldurs-gate-3-combat | B4, B5, B6 |
+| PC Gamer, "Baldur's Gate 3's simultaneous turn-based combat is a blessing for multiplayer" | https://www.pcgamer.com/baldurs-gate-3s-simultaneous-turn-based-combat-is-a-blessing-for-multiplayer/ | B12 |
+| RPGamer, Baldur's Gate III review | https://rpgamer.com/review/baldurs-gate-iii-review/ | B7, B12, B17 (dice, radial menus, waiting, custom difficulty, Steam Deck) |
+| PC Gamer, Solasta: Crown of the Magister review | https://www.pcgamer.com/solasta-crown-of-the-magister-review | B4, B16 (rules taught by play; lighting matters) |
+| PC Gamer, Pathfinder: Wrath of the Righteous review | https://www.pcgamer.com/pathfinder-wrath-of-the-righteous-review | B4, B16 (unmodified rolls criticised; tutorial pop-ups praised) |
+| PC Gamer, "Divinity: Original Sin 2 is the best tabletop RPG that doesn't require a table" | https://pcgamer.com/divinity-original-sin-2-is-the-best-tabletop-rpg-that-doesnt-require-a-table | B14 |
+| PC Gamer, Gloomhaven review | https://www.pcgamer.com/gloomhaven-review/ | B12, B15 (no undo, AI pauses) |
+| Game Developer, "Darkest Dungeon: designing for despair" | https://gamedeveloper.com/business/-i-darkest-dungeon-i-designing-for-despair-and-kicking-you-when-you-re-down | B9, B10 |
+| GameSpot, "The gothic sensibilities of Darkest Dungeon" | https://www.gamespot.com/articles/the-gothic-sensibilities-of-darkest-dungeon/1100-6424880/ | B9 (palette, a dominant hue per area, a touch of cuteness) |
+| PC Gamer, Wildermyth review | https://www.pcgamer.com/wildermyth-review/ | B11, B15, B17 |
+| Nat Rowley, "How Hades creates a responsive underworld" | https://medium.com/@Nat.Rowley/how-hades-creates-a-responsive-underworld-915715a7c2a | B3, B6, B8, B20 |
+| Game Developer, "How Supergiant weaves narrative rewards into Hades' cycle of perpetual death" | https://gamedeveloper.com/design/how-supergiant-weaves-narrative-rewards-into-i-hades-i-cycle-of-perpetual-death | B10, B11 |
+| Game Developer, "Respawn played with muted mics to get Apex Legends' smart comms system just right" | https://gamedeveloper.com/design/respawn-played-with-muted-mics-to-get-i-apex-legends-i-smart-comms-system-just-right | B13 |
+| Game Developer, "Pure vertical layering for game music composers" (GDC 2021) | https://www.gamedeveloper.com/game-platforms/pure-vertical-layering-for-game-music-composers-from-spyder-to-sackboy-gdc-2021- | B19 |
+| Game Accessibility Guidelines, basic level | https://gameaccessibilityguidelines.com/?p=21 | B18 |
+| Steamworks, Steam Deck compatibility review | https://partner.steamgames.com/doc/steamdeck/compat | B18, performance targets |
+| Sentry for Godot (docs) | https://docs.sentry.io/platforms/godot/ | crash reporting option (needs an account and a DSN; opt-in) |
+| SRD 5.2.1 as converted at rules.omnisgm.com: Rules Glossary, Spells, Cleric, Wizard, Equipment, Magic Items, Gameplay Toolbox, stat blocks (Zombie, Goblin Warrior, Kobold Warrior, Ghoul; Bugbear Warrior in Monsters A-Z) | https://rules.omnisgm.com/en/dnd/srd-5.2/rules-glossary/ and the section pages linked from https://rules.omnisgm.com/en/dnd/srd-5.2/legal/ | 8.4 (CC-BY-4.0; attribution in LEGAL.md; recheck against the PDF before release) |
+| Kenney support page (licence) and asset pages: 1-Bit Pack, Tiny Dungeon (itch.io), Input Prompts, RPG Audio; Interface Sounds (on OpenGameArt) | https://kenney.nl/support, https://kenney.nl/assets/1-bit-pack, https://kenney-assets.itch.io/tiny-dungeon, https://kenney.nl/assets/input-prompts, https://kenney.nl/assets/rpg-audio, https://opengameart.org/content/interface-sounds | 8.5 |
+| game-icons.net, About (licence) | https://game-icons.net/about.html | 8.5 |
+| Freesound FAQ (licences, how to credit) | https://freesound.org/help/faq | 8.5 |
+| OpenGameArt, OGA-BY 3.0 FAQ | https://opengameart.org/content/oga-by-30-faq | 8.5 |
+| Okabe-Ito palette, hex reference | https://conceptviz.app/blog/okabe-ito-palette-hex-codes-complete-reference | 8.5, B18 |
+
+Checked and not used: Pillars of Eternity's turn-based mode (search results only, nothing read in
+depth); OpenGameArt pages for dungeon music (the site refuses automated reading, so each file is
+checked by hand when picked); dndbeyond.com (blocked from this machine).

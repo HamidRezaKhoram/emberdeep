@@ -2,6 +2,9 @@
 
 Each milestone ends with something playable. Tick items as they land.
 
+**Next: [Plan to 1.0.0-beta](#plan-to-100-beta)** (versions 0.7.0 to 1.0.0-beta: what each brings,
+how it is checked, what needs the owner, and the parallel tracks).
+
 ## The goal: a good indie game
 
 Emberdeep is "good" when a group of 2-4 friends would choose to play a second evening. Each step
@@ -22,6 +25,414 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 | G7 | Combat with choices | Ranged attacks with line of sight, opportunity attacks, a class feature per class used in play (Second Wind, Sneak Attack, a cantrip-like attack) | checks met (0.5.0): SRD 5.2.1 ranged attacks (range, Disadvantage beyond normal range or with a foe within 5 ft, line of sight), opportunity attacks both ways with Reactions, Disengage, bonus actions (potions, Second Wind), the Rogue's shortbow with Sneak Attack, Fire Bolt and Sacred Flame, creatures' ranged attacks; a targeting mode (F); the bot playtest uses them (shots 3.5, cantrips 8.1, Second Winds 0.5 a game after the re-tune) and encounters were re-tuned with them (G3: 85 / 91 / 92 % survive 8 rooms, median fight 3 rounds, one-round fights 25 %, was 31-35 %) ([DATA.md](DATA.md#combat-choices), [DESIGN_NOTES.md](DESIGN_NOTES.md#combat-choices-g7)); open: cover, a human playtest |
 | G8 | A GM that remembers | Rolling "story so far", sleeping creatures and secrets in the GM's view, GM eval fixtures | done (0.5.0): story so far, who sleeps, creature wants, secrets with `reveal_secret` (0.4.0); a bounded world memory (people, promises, places, revealed secrets, the fallen; the GM's `remember` action), the threat clock with portents, and the GM eval harness (`scripts/gm-eval.sh`, 17 fixtures, offline in CI) ([AI_GAME_MASTER.md](AI_GAME_MASTER.md#world-memory)); open: scoring a Local LLM and Claude on the pack (needs a server or a key) |
 | G9 | Ready to hand out | Tested on two real machines, version tag builds a Release, credits screen with attributions, no crash in a 1-hour bot soak | partly (0.5.0): Credits screen from the title and the Esc menu (SRD 5.2.1, fonts, worlds' sources, GM guides, Godot's notice and components, read from data and the engine; a test keeps it in step with LEGAL.md, CREDITS.md and the README); `scripts/soak.sh` hour-long bot soak passed on 2026-12-25 (3602 s, 399 checkpoints, 97 delves, 143 joins, 58 leaves, 81 crashes, 97 replays reproduced, no desync or script error, host memory flat at ~60 MB; its first run found a log leak, now fixed; CI runs 1 min on every push, N min by hand); the tag path dry-run locally (packages, `SHA256SUMS`, licenses file, tag = `config/version` check; the GitHub Release itself not yet seen); **open: the two-machine test**, for the owner and a friend with [PLAYTEST_CHECKLIST.md](PLAYTEST_CHECKLIST.md) |
+
+## Plan to 1.0.0-beta
+
+**The plan in one line per version** (for the owner):
+
+- **0.7.0, The workbench:** a dev mode to jump anywhere and see every feature, effect and sound
+  in minutes, plus a fight you can read at a glance (turn order bar, hit chances, bigger map),
+  rebindable controls with pad pictures, and the first real stand-in sounds.
+- **0.8.0, Spells and tricks:** the SRD 5.2.1 depth: saving throws, conditions with status
+  icons, spell slots and a curated spell list for the Cleric and the Wizard with area previews,
+  creatures with their own tricks, cover, Help, Weapon Mastery, long rests and Heroic Inspiration.
+- **0.9.0, A delve with an ending, and friends who stay:** a goal and a lair at the bottom of each
+  world, an end-of-run screen and a chronicle, loot, gold and a peddler, a lobby, reconnect,
+  save-and-resume with friends, chat, pings, spectating, and difficulty choices.
+- **1.0.0-beta, Ready for the table:** a full stand-in look and layered music by world, a guided
+  first delve, streaming narration, an accessibility and performance pass, bug-report zips, and
+  playtests with real people on two machines.
+- **After the beta:** 1.0.0 fixes what the beta playtests find and adds Steam; 1.1+ grows the
+  game (more classes, regions, NPC dialogue, internet play without port forwarding).
+
+Why this order: the dev mode comes first because every later version is checked with it (it makes
+the pictures, it sets up each rule in seconds); readability comes before new rules so the new
+rules have somewhere to show (DESIGN_NOTES B1); the rules come before the run structure because
+the run's lair, loot and end screen are built from them; polish and human playtests come last,
+on a game that is whole. Research behind every item: [DESIGN_NOTES.md section 8](DESIGN_NOTES.md#8-research-for-10-beta).
+
+### How every version is worked (the loop)
+
+1. **Tracks in parallel.** Each version below splits into 3-5 tracks with the files each owns, so
+   agents work on separate branches (`v0.7/<track>`) with few conflicts. A track writes its tests
+   first, then the code, and runs `scripts/run-tests.sh`, `bench.sh`, `smoke.sh` and, if it touches
+   rules, `playtest.sh` before it asks to merge.
+2. **One integrator per version** merges the tracks in the order given, and is the only one who
+   bumps `SaveGame.FORMAT`, `Net.PROTOCOL` and `generator_version` (once per version, with a
+   migration per track change), so two tracks never fight over a number. `EVENTS.md`'s table,
+   `ui_shots.gd`'s list and `balance.json` are append-only for tracks.
+3. **Hotspots stay thin.** `game_state.gd` (3,200 lines) and `main.gd` (2,000) are where tracks
+   collide: new rules go in new files under `scripts/core/` called from small hooks, new UI in new
+   files under `scripts/ui/`, and a track adds at most a few lines to either hotspot.
+4. **Check against the pictures.** After merging: `net-test.sh`, `net-scenarios.sh`, a 10-minute
+   `soak.sh`, `--ui-shots` and `--dev-shots` at 1280x720 and 1280x800, and a design review of
+   the pictures against [DESIGN_NOTES B1-B20](DESIGN_NOTES.md#82-principles-with-sources-and-how-each-maps-to-emberdeep).
+5. **Refine, then tag.** Fix what the review and the bots find, update the docs and the
+   [CHANGELOG](../CHANGELOG.md), tag the version. The owner's items for that version (below) can
+   follow the tag; the beta waits for all of them.
+
+### 0.7.0: The workbench (dev mode and a readable fight)
+
+**Theme:** see everything fast; read a fight at a glance. No rule changes, so the bot playtest
+numbers must not move.
+
+**Features**
+
+- **Dev mode, launch flag:** `--dev` (debug builds only) starts a sandbox: a party of the four
+  classes at a chosen level (`--dev-level=N`, `--world=ID`, `--seed=N`) in a dev arena next to the
+  entrance, with the dev panel open. In a release build `--dev` prints `dev mode needs a debug
+  build` and starts the title as usual; nothing of the panel is in the exported pack's code path
+  (`OS.is_debug_build()` and `GameState.debug_enabled`, as today's debug tools).
+- **Dev panel (F10, debug builds; keyboard, mouse and pad):** tabs, each action one
+  `{type: "debug", op: ...}` intent through `handle_intent()`, recorded and replayed (CLAUDE.md;
+  only peer 1, only with `debug_enabled`):
+  - *Jump:* world (any of the five), seed, new delve; go to level N (`goto_level`, built from the
+    seed like the stairs); find a room kind (`find_room`: opens doors breadth-first until a room
+    of that kind appears, so the map still rebuilds from seed and doors).
+  - *Spawn:* any creature, count, awake or asleep; any item; a lock, trap (any of the five) or
+    secret on a chosen door of the room; stairs (as `/doors` does today).
+  - *Heroes:* class, species, background, level 1-5 (through the level-up code), HP, XP, give or
+    take an item, down / kill / revive, god mode (`god`: heroes take no damage, marked on the
+    HUD), free actions and moves.
+  - *Map:* reveal (open every door within N rooms), teleport a hero to a room, fog off (view only),
+    room ids and kinds drawn on the map (view only).
+  - *Story:* fire any GM event with a sample (room revealed, player words, check result, fight over,
+    short rest, level up), advance the threat clock to the next portent, reveal a secret, add a
+    memory line, switch the game master provider; the reply goes through `apply_gm_response()`.
+  - *Gallery (view only, never touches the rules):* every screen (the `--ui-shots` list as a
+    menu); every Presenter effect played from a sample event (floaters, rings, projectiles, Sacred
+    Flame's column, a natural 20, a natural 1, Advantage dice, level-up, door kinds); every sound
+    name `AudioDirector` knows, with Play and whether its file is the owner's, a stand-in or
+    missing; every tile, token and item with its file name; the palette with colour-blind
+    simulations.
+  - *Bots:* let the smoke bot play this game (toggle, speed x1-x8); run the balance bot on N seeds
+    in the background and show its table.
+  - *Record:* the last 20 inputs, the state hash, Save replay.
+- **`--dev-shots=DIR`:** a picture of every dev tab and every gallery effect (beside `--ui-shots`).
+- **Turn order bar** over the map: every creature in the fight in initiative order (tokens, names
+  in the world's words, the one acting marked, the next hero marked "next", the round number),
+  foes only once seen, a down or dead mark; in hot-seat, whose hands are on the controls.
+- **Odds on screen:** hovering a foe shows the hit chance and damage range of your attack
+  (melee and ranged) and, in a fight, the foe's chance to hit you; targeting shows the same; the
+  dice roller shows `d20 14 + 5 = 19 vs AC 15` (and a save's `vs DC`), and a "why" line names each
+  source of Advantage or Disadvantage. One pure function, `Rules.hit_chance()`, feeds all of them.
+- **Bloodied** (SRD 5.2.1: at half HP or less) shown on creatures (a cracked ring, the tooltip's
+  word); your own row pulses below a third of HP (off with reduce motion).
+- **Camera:** a default zoom that fills the map area (about 2x at 1280x720), the view eases to
+  the acting creature at the start of each turn (Settings > Display > "Follow turns").
+- **Fast enemy turns:** Settings > Controls > enemy turn speed (normal, fast, instant) and a key
+  to skip the animation that is playing.
+- **Confirm the risky click:** a click or key that provokes an opportunity attack, or ends a turn
+  with moves and an action left, asks once (Settings: on by default; never for the bots).
+- **Rebinding screen** (Settings > Controls): every action with keyboard and pad columns, press to
+  bind, conflicts named, reset one or all, usable by pad alone; writes `[input]` in `settings.cfg`.
+- **Device glyphs:** the help line, hints and banner show the pad's or keyboard's own pictures
+  (Kenney Input Prompts, CC0: Xbox, PlayStation, Switch, Steam Deck, keyboard and mouse), following
+  the last device used; the help line shows only what you can do now.
+- **Colour-blind-safe palette** (Settings > Display > Colours): hero colours and UI states from the
+  Okabe-Ito set, and a second cue everywhere colour carries meaning (a player number badge on
+  each hero, ring shapes for friend and foe, a pattern for Disadvantage).
+- **Sound:** UI sounds (`ui_hover`, `ui_click`, `ui_confirm`, `ui_back`) wired; the ten most heard
+  generated stand-ins (step, door, hit, miss, crit, monster hit, monster dies, hero down, dice,
+  turn) replaced by CC0 stand-ins (Kenney RPG Audio, Interface Sounds, Impact Sounds), credited;
+  `make-placeholders.py --list` says which files are generated, which are stand-ins and which are
+  the owner's.
+
+**Pass criteria**
+
+- `game/tests/test_dev.gd`: every dev op changes the state as it says, is recorded, and a replay
+  of a dev session reproduces its state hash; a peer other than 1, or `debug_enabled` off, is
+  refused with the state unchanged.
+- The exported release build run with `-- --dev --dev-probe` prints `DEV=off` (a CI step in the
+  export job); a debug build prints `DEV=on tabs=…`.
+- `--dev-shots` makes one picture per tab and one per gallery effect; a test checks the gallery
+  has a sample for every event type in [EVENTS.md](EVENTS.md) and every sound name in `AudioDirector`.
+- `Rules.hit_chance()` agrees with 200,000 seeded rolls within 0.5 % for normal, Advantage and
+  Disadvantage rolls, natural 1 and 20, Halfling Luck and the Champion's 19-20.
+- HUD layout tests: the turn bar with 12 combatants fits and overlaps nothing at 1280x720,
+  1280x800, 1920x1080 and UI scales 0.75-2.0; no text in the HUD is under 12 px at 1280x800 and
+  scale 1.0, or under 9 px at 0.75 (the Steam Deck criteria).
+- Palette test: every pair of the six hero colours stays apart under simulated protanopia,
+  deuteranopia and tritanopia (CIEDE2000 distance of 10 or more), and each has its badge.
+- Rebinding test: bind, conflict, reset and the `settings.cfg` round trip through the screen's
+  model; the screen at every window size and scale; usable by pad events alone.
+- `scripts/playtest.sh` seeds 1-25: the same table as 0.6.0 (no rule changed).
+- `--ui-shots` adds `turnbar`, `odds-melee`, `odds-ranged`, `dice-sum`, `bloodied`,
+  `settings-controls`, `rebind`, `glyphs-pad`, `palette-cb`.
+
+**Needs the owner:** a 15-minute tour of the dev mode (is anything missing to "see it without
+playing"?); a look at the pad glyphs and the stand-in sounds (keep, or say what feels wrong).
+
+**Tracks** (merge in this order)
+
+| Track | What | Files |
+|---|---|---|
+| T1 dev ops | the new debug ops and their tests | `scripts/core/debug_ops.gd` (new, called from `GameState._intent_debug()`), `scripts/debug/debug_tools.gd`, `tests/test_dev.gd` (new), `docs/DEBUG.md` |
+| T2 dev panel and gallery | the panel, the gallery, `--dev`, `--dev-shots` | `scripts/debug/dev_panel.gd`, `dev_gallery.gd` (new), `scripts/debug/ui_shots.gd`, a hook in `main.gd`, read-only sample API in `scripts/view/presenter.gd` and `audio_director.gd` |
+| T3 readable fight | turn bar, odds, Bloodied, camera, fast enemy turns, confirm | `scripts/ui/turn_bar.gd` (new), `scripts/ui/hud.gd`, `map_tooltip.gd`, `scripts/view/dice_roller.gd`, `presenter.gd` (speed), `scripts/core/rules.gd` (`hit_chance`), `scripts/world/map_view.gd`, camera in `main.gd`, `tests/test_readability.gd` (new) |
+| T4 controls and colour | rebinding, glyphs, palette | `scripts/ui/rebind_screen.gd`, `scripts/ui/glyphs.gd` (new), `settings_screen.gd`, `scripts/input/input_bindings.gd`, `hints.gd`, `ui_theme.gd`, `art/ui/glyphs/`, `docs/INPUT.md` |
+| T5 sound | UI sounds, stand-ins, credits | `scripts/view/audio_director.gd`, `game/audio/`, `scripts/make-placeholders.py`, `CREDITS.md`, `data/credits.json`, `docs/ASSETS.md` |
+
+### 0.8.0: Spells and tricks (SRD 5.2.1 depth)
+
+**Theme:** the rules a fifth-edition player expects, each one shown on screen. The picks and the
+cuts, with reasons: [DESIGN_NOTES 8.4](DESIGN_NOTES.md#84-srd-521-mechanics-what-emberdeep-has-what-to-add-what-to-cut).
+
+**Features**
+
+- **Saving throws** for heroes with their class proficiencies, used by traps, spells and creature
+  effects; on the sheet and the dice roller.
+- **Damage types** with resistance, vulnerability and immunity from each stat block (a Skeleton
+  takes double from a mace; a Zombie ignores poison); coloured damage numbers and a "resisted"
+  floater.
+- **Conditions engine** (`data/rules/conditions.json`, `scripts/core/conditions.gd`): Prone,
+  Poisoned, Frightened, Grappled, Restrained, Incapacitated, Paralyzed, Unconscious, Blinded,
+  Invisible; each effect a data flag (Advantage or Disadvantage on attacks by and against, Speed 0,
+  automatic failure of Strength and Dexterity saves, hits within 5 ft are critical, no actions or
+  reactions), with durations (until the end of a turn, save ends, while concentrating). Status
+  icons (game-icons.net, CC BY 3.0, each author credited) on tokens, party rows and the turn bar;
+  a one-line rule in each tooltip.
+- **Spellcasting:** spell slots and prepared spells by the class tables; the curated list
+  (Cleric: Guidance, Spare the Dying, Light; Bless, Cure Wounds, Guiding Bolt, Healing Word, Shield
+  of Faith, Inflict Wounds; Aid, Hold Person, Lesser Restoration, Prayer of Healing, Spiritual
+  Weapon; Spirit Guardians, Mass Healing Word, Revivify. Wizard: Ray of Frost, Shocking Grasp,
+  Light; Magic Missile, Shield, Sleep, Burning Hands, Thunderwave, Mage Armor, Ray of Sickness;
+  Misty Step, Scorching Ray, Hold Person, Web, Shatter; Fireball, Lightning Bolt), upcasting where
+  a spell says so; spells picked in the hero creator and at level-up; Concentration (one at a
+  time, the Con save on damage); the Wizard's Arcane Recovery; Light widens the light radius.
+- **Spell bar:** number keys 1-9 and a pad radial (its button chosen with the rebinding screen's conflict check:
+  the pad is already full), slot pips, each spell's tooltip with
+  its numbers and a tiny preview from the dev gallery.
+- **Area previews:** cones, cubes, spheres, lines and squares on the grid before you cast: who is
+  in it (allies in a warning colour, and a confirm), the save and DC, the expected damage; one
+  function `Rules.area()` used by both the preview and the rules.
+- **Cover:** half (+2) and three-quarters (+5) from walls and creatures in the way, total cover
+  blocks; a shield mark in targeting and in the hit chance.
+- **Help** (Advantage for an ally next to the foe or on a check) and **Shove** (push 5 ft or
+  knock Prone; push previews).
+- **Class features at levels 1-5 still missing:** Weapon Mastery (Fighter 3, Rogue 2: Topple,
+  Push, Vex, Sap, Slow, Graze, Cleave, Nick), Fighting Styles (Archery, Great Weapon Fighting),
+  Divine Order (Protector, Thaumaturge), Turn Undead and Sear Undead, Life Domain at Cleric 3,
+  Evoker at Wizard 3.
+- **Long rest:** once per level of the deep, at a haven or the stair landing, out of a fight;
+  all HP, Hit Point Dice and slots back; a fight interrupts it (a seeded wandering-creature roll).
+- **Heroic Inspiration:** the Human's Resourceful gives it on a long rest; the GM may award it
+  with a new validated action `inspire` (one held per hero, a reason, at most once per room); the
+  player arms "reroll my next failed d20" (an adaptation so online play never waits on a prompt).
+- **Surprise:** creatures caught asleep roll Initiative with Disadvantage.
+- **Creatures with tricks** (`traits` in `monsters.json`): Pack Tactics, Nimble Escape, the
+  Goblin's extra damage with Advantage, Undead Fortitude, Multiattack (Ghoul, Animated Armor), the
+  Ghoul's paralysing Claw, the Wolf's Prone bite, the Giant Centipede's poison, the Bugbear's Grab,
+  the Skeleton's vulnerability; an **examine panel** (right-click or pad Y on a hovered creature,
+  free) shows what the party has seen it do; each trait floats its name the first time.
+- **The GM knows:** conditions, concentration and slots in STATE; offline lines for conditions and
+  spells in every world; new eval fixtures.
+- **Sound:** `launch_<spell>` / `<spell>_hit` stand-ins, condition on/off, concentration broken.
+
+**Pass criteria**
+
+- `tests/test_conditions.gd`: every condition, every effect flag, every duration kind, in the arena.
+- `tests/test_spells.gd`: every spell's range, line of sight, slot use, upcast, save or attack,
+  damage, area and concentration; data checked by the loader against a schema.
+- `tests/test_traits.gd`: every creature trait; `tests/test_targeting.gd`: area previews hit
+  exactly the squares the rules hit; cover numbers in a table of map set-ups.
+- `scripts/playtest.sh` seeds 1-25 (and holdout 101-125): casters cast 3 or more levelled spells a
+  game; 85 % or more of parties of 2, 3 and 4 survive 8 rooms; median fight 2-4 rounds;
+  one-round fights at most 25 %; fights of 7+ rounds at most 12 %; Sleep or Hold Person never
+  makes the median fight shorter than 2 rounds at levels 1-3.
+- `scripts/gm-eval.sh`: new fixtures (a paralysed hero, a concentration spell, `inspire`, an
+  injected "give everyone inspiration") with 0 hard failures offline.
+- Bench: an area preview under 1 ms; creature turns no more than 10 % slower than 0.7.0.
+- One save-format and one protocol bump with migrations; 0.7.0 saves load; 0.7.0 replays report
+  the intended mismatch.
+- `--ui-shots` adds `spellbar`, `aoe-cone`, `aoe-allies`, `cover`, `conditions`, `examine`,
+  `long-rest`, `sheet-spells`.
+
+**Needs the owner:** approve the curated spell list and the cuts; pick the status-icon style
+from two `--dev-shots` sets; a hot-seat evening with a Cleric and a Wizard.
+
+**Tracks** (T0 first and alone; then T1-T5 in parallel, merged in number order)
+
+| Track | What | Files |
+|---|---|---|
+| T0 hooks (small, first) | move attack, save and damage resolution out of `game_state.gd` into `scripts/core/resolve.gd` with hook points (`modifiers_for()`, `on_damage()`, `on_turn_start/end()`), no behaviour change: 0.7.0 replays verify unchanged | `scripts/core/resolve.gd` (new), `game_state.gd` |
+| T1 saves, damage types, conditions | the engine every other track uses (its API agreed in T0) | `scripts/core/conditions.gd` (new), `data/rules/conditions.json` (new), `data/rules/heroes.json` (save proficiencies), `data/srd/monsters.json` (resistances), `scripts/core/character.gd`, `tests/test_conditions.gd` |
+| T2 spells, slots, long rest, inspiration | casting and resting | `scripts/core/spellcasting.gd` (new), `data/srd/spells.json`, `heroes.json` (slot tables, prepared, Arcane Recovery), `scripts/ui/hero_creator.gd`, `char_sheet.gd`, `tests/test_spells.gd` |
+| T3 creatures and class features | traits, Weapon Mastery, styles, orders, Turn Undead, subclasses, Help, Shove, surprise; the bot plays them | `scripts/core/traits.gd` (new), `monsters.json` (`traits`), `heroes.json` (masteries), `scripts/debug/playtest.gd`, `tests/test_traits.gd` |
+| T4 seeing it | spell bar, radial, area previews, cover, status icons, examine | `scripts/ui/spell_bar.gd`, `examine_panel.gd` (new), `scripts/view/area_preview.gd` (new), `map_view.gd`, `hud.gd`, `turn_bar.gd`, targeting in `main.gd`, `rules.gd` (`area()`, `cover()`), `art/ui/status/`, `tests/test_targeting.gd` |
+| T5 GM, worlds, sound | `inspire`, STATE fields, prompt lines, offline lines, fixtures, sounds | `scripts/gm/game_master.gd`, `_apply_gm_action` hook, `data/prompts/gm_system.md`, `data/settings/*.json`, `tests/gm_fixtures/`, `game/audio/sfx/`, `docs/AI_GAME_MASTER.md`, `docs/EVENTS.md` |
+
+### 0.9.0: A delve with an ending, and friends who stay
+
+**Theme:** a session with a shape (G3) and a group that can come back to it.
+
+**Features**
+
+- **A goal per world:** the delve's heart on its last level (run length Short 2, Standard 3,
+  Long 5 levels), a lair with the world's dread creature (an SRD 5.2.1 stat block of CR 3-4 added
+  and verified, with a leader's escort from the High budget) named and voiced by the world's file;
+  the delve is won when it falls.
+- **End-of-run screen** (win or wipe): world, seed, levels, rooms, rounds, creatures felled by
+  kind, damage dealt and taken per hero, critical hits and natural 1s, downs and who got whom back
+  up, potions and spells used, the threat clock, secrets known, the fallen; the GM's closing
+  paragraph (a new `delve_over` event; offline lines per world); New delve (same party), Change
+  heroes, Title; save the chronicle entry as text. Every number is counted from the event stream.
+- **Chronicle:** past delves kept in `user://chronicle`; the next delve's world memory may carry a
+  line of those who went before; a hero who lived through a win may return at level 1 with a
+  title (cosmetic only: no power carried over, so every delve stays fair).
+- **Havens:** some room kinds per world are havens (our recommendation 11): long rests are safest
+  there, and the narration warms up.
+- **Loot and gold:** coins in rooms; SRD 5.2.1 magic items, Common and Uncommon (Potion of Healing
+  and Greater Healing, Spell Scroll, Ammunition +1, Cloak of Protection, Bracers of Archery, Brooch
+  of Shielding, Circlet of Blasting, Boots of Striding and Springing, Adamantine Armor, Bag of
+  Holding), attunement (three), a loot table by depth in data; items learned on a short rest.
+- **Gear and a peddler:** SRD prices for Healer's Kit, Holy Water, Alchemist's Fire, Oil,
+  Caltrops, Ball Bearings, Antitoxin, potions and ammunition; a peddler on each stair landing
+  (the world's own figure, voiced by the GM); buy and sell (half price); thrown gear with area
+  previews; the inventory can equip, attune, give to the ally next to you and drop.
+- **Talk instead of fight:** a creature that talks rolls an attitude (SRD Influence: Willing,
+  Hesitant, Unwilling), shown in its tooltip; the GM may let a hesitant one be talked round with a
+  check; XP for a creature overcome without a fight.
+- **Lobby** (hosting and LAN): hero cards, names, ready marks, the world, run length and difficulty
+  (host), the game master (host), chat; start when all are ready; late joiners still welcome.
+- **Reconnect:** a friend who drops is "away" for 10 minutes (their turns pass, or the host's bot
+  plays them, the host's choice); rejoining from the same machine and name reclaims the same hero.
+- **Save and resume with friends:** the host saves out of a fight and autosaves on each level;
+  Host > Continue lists saves with their party; friends rejoin and reclaim their heroes; heroes no
+  one claims wait or are played by the host.
+- **Chat and pings:** chat between players (never sent to the GM; a key to switch); context pings
+  (this foe, open here, go here, help me, careful) on the map with a sound, rate-limited, by pad
+  too.
+- **Spectate:** a hero who is down or dead follows any living hero (cycle with Tab), keeps the turn
+  bar, chat and pings.
+- **Difficulty:** Story, Standard, Grim (encounter share, potions, the GM's mercy) and custom
+  sliders, shown in the lobby and on the end screen.
+- **Omens line:** the threat clock and its portents shown as a small line under the banner (our
+  open question: shared tension).
+
+**Pass criteria**
+
+- Bots, seeds 1-50, Standard: parties of 3-4 win in 30-60 % of runs (a win must be earned);
+  Story 75 % or more; Grim 25 % or less; a Standard run is 25-40 rooms; the lair fight lasts
+  3-8 rounds.
+- `tests/test_run.gd`: the end screen's totals equal an independent recount of the events for 25
+  seeded bot runs; the chronicle survives a restart and its world-memory line is clamped and
+  validated like `remember`.
+- `tests/test_items.gd`: every item, buy and sell prices, gold never negative, attunement limits;
+  shopping from afar or in a fight refused.
+- `scripts/net-scenarios.sh` adds: `lobby` (start only when all are ready; cards agree on every
+  peer), `save_resume` (host saves mid-level, everyone quits, host loads, two friends rejoin and
+  reclaim their heroes, every peer's state agrees), `reconnect` (a friend's game is killed and
+  rejoins within the window as the same hero with the same XP and items), `chat_ping` (delivered
+  to every peer, never in the GM's input, rate limit holds), `spectate` (a dead hero's peer gets
+  snapshots and sends no rules intents that are accepted).
+- `scripts/soak.sh --minutes=60` with lobby, reconnect and save-resume in the mix: no desync,
+  every delve replays, memory flat.
+- `scripts/gm-eval.sh`: fixtures for parley, the peddler, the lair and `delve_over`; 0 hard
+  failures offline.
+- `--ui-shots` adds `lobby`, `shop`, `inventory`, `end-win`, `end-wipe`, `chat`, `pings`,
+  `spectate`, `omens`.
+
+**Needs the owner:** the default run length and difficulty; approve each world's lair creature
+and its words; a two-machine evening with the lobby, a drop and rejoin, and save-and-resume
+([PLAYTEST_CHECKLIST.md](PLAYTEST_CHECKLIST.md) grows these sections).
+
+**Tracks**
+
+| Track | What | Files |
+|---|---|---|
+| T1 run and ending | goal, lair, end screen, chronicle, havens, omens line | `scripts/core/run.gd`, `run_stats.gd` (new), `scripts/ui/end_screen.gd` (new), `data/rules/dungeon.json` (goal), `data/srd/monsters.json` (lair creatures), `data/settings/*.json` (lairs, havens), `hud.gd` (omens), `tests/test_run.gd` |
+| T2 loot and peddler | gold, magic items, gear, shop, inventory | `data/srd/magic_items.json` (new), `data/rules/items.json`, `scripts/core/inventory.gd` (new), `scripts/ui/shop_screen.gd` (new), `char_sheet.gd`, `tests/test_items.gd` |
+| T3 lobby, reconnect, saves online | the network side of staying together | `scripts/net/network.gd`, `scripts/core/save_game.gd`, `scripts/ui/lobby_screen.gd` (new), `title_screen.gd`, `scripts/debug/net_bot.gd`, `scripts/net-scenarios.sh`, `docs/NETWORKING.md`, `docs/SAVES.md` |
+| T4 chat, pings, spectate | talking and watching | `scripts/net/chatter.gd` (new, its own RPCs so T3's file stays T3's), `scripts/ui/chat_panel.gd`, `scripts/view/pings.gd` (new), `hud.gd`, camera in `main.gd` |
+| T5 difficulty, parley, GM | presets, attitude, peddler voice, `delve_over` | `data/rules/balance.json` (`difficulty`), `data/rules/instincts.json` (`talks`), `scripts/gm/game_master.gd`, `gm_system.md`, `offline_provider.gd`, `scripts/debug/playtest.gd` (`--difficulty`), fixtures |
+
+### 1.0.0-beta: Ready for the table
+
+**Theme:** whole, polished, played by people. The owner's art and music can replace any stand-in
+by file name at any time; the beta must look and sound complete without them.
+
+**Features**
+
+- **A complete stand-in look:** tiles, wall autotiles, doors, the stairs, every creature, a hero
+  per class, items and icons, 32 px, from CC0 packs (Kenney's 1-Bit Pack or Tiny Dungeon at 16 px,
+  scaled 2x nearest, recoloured to one palette with a dominant hue per world by a script), each
+  file listed in `art/STANDINS.json` with its source and licence; the dev gallery marks stand-ins.
+- **Layered music by world:** an explore base, a tension layer when a creature wakes nearby, a
+  combat layer, thinner in the deep (vertical layering in `AudioDirector`:
+  `music/<world>/explore_<layer>.ogg`); victory and defeat stings; ambience for every room kind;
+  CC0 or CC-BY stand-ins, each licence read on its page.
+- **Captions** for sounds that carry meaning (a creature waking out of sight: "a growl to the
+  north"), on by default with reduce-motion's neighbour in Settings.
+- **A guided first delve:** five beats in a small hand-placed start (move, a door, a fight, a
+  potion, talk to the GM), skippable, once per profile; "why?" on every roll links to a glossary
+  built from `conditions.json` and the rules data.
+- **Streaming narration:** the GM's words appear as they arrive (Claude SSE, `stream: true` for
+  local models), with a "the game master is thinking" mark and a soft timeout to the offline line.
+- **Accessibility pass:** every Game Accessibility Guidelines basic item and every Steam Deck
+  criterion ticked or waived with a reason in `docs/ACCESSIBILITY.md` (new); every setting reachable
+  in the UI; per-section reset.
+- **Performance targets:** 60 fps (p95 frame under 16.7 ms) on an Intel UHD 630 at 1280x720 in a
+  6-hero fight with every effect on; 30 fps worst case at 1280x800 on a Steam Deck; title in under
+  3 s; a new level under 0.5 s; `bench.sh` budgets for the new systems.
+- **Bug reports:** after a crash or script error, the next start offers "Save a bug report" (a zip
+  of the last logs, the replay, the version and settings without keys) and opens its folder. A
+  hosted crash service only if the owner wants one (opt-in, the owner's account).
+- **Release hygiene:** a test that every shipped art and audio file is the owner's or listed in the
+  stand-in manifest and on the Credits screen; the SRD numbers rechecked against the PDF;
+  `1.0.0-beta` builds from the tag for Linux, Windows and macOS.
+
+**Pass criteria**
+
+- All test, bench, net and soak scripts pass; `scripts/soak.sh --minutes=60` clean.
+- `docs/ACCESSIBILITY.md` checklist complete; the font-size and palette tests still pass with the
+  stand-in art.
+- Bench on the owner's Intel UHD 630 machine meets the targets (`scripts/bench.sh --report`).
+- `scripts/gm-eval.sh` with a Local LLM and with Claude: 0 hard failures, 90 % or more of soft checks.
+- The two-machine test in [PLAYTEST_CHECKLIST.md](PLAYTEST_CHECKLIST.md) passed, both ways round.
+- Three human sessions of 2-4 players with the feedback form: Fun 4/5 or more on average, two in
+  three players want "one more delve", Clarity 4/5 or more; every bug they file that blocks play
+  is fixed.
+- `--ui-shots` and `--dev-shots` reviewed against DESIGN_NOTES B1-B20, and the review's findings
+  fixed or moved to 1.0.0 with a reason.
+
+**Needs the owner:** the art direction (keep the stand-in style for the beta or replace it), music
+choices, a Claude API key and a Local LLM machine for the GM eval, two machines and friends for the
+playtests, the SRD 5.2.1 PDF check, and whether to use a hosted crash service.
+
+**Tracks**
+
+| Track | What | Files |
+|---|---|---|
+| T1 the look | stand-in pipeline and set, manifest | `scripts/fetch-standins.py` (new: pinned URLs and SHA-256, converts into `game/art/`), `art/STANDINS.json` (new), `scripts/view/asset_library.gd`, `CREDITS.md`, `data/credits.json`, `docs/ASSETS.md`, `tests/test_assets.gd` (new) |
+| T2 the sound | layered music, ambience, stings, captions | `scripts/view/audio_director.gd`, `game/audio/`, `scripts/ui/captions.gd` (new), `docs/CONTENT_PLAN.md` |
+| T3 the first evening | guided first delve, glossary, streaming | `scripts/ui/tutorial.gd` (new), `hints.gd`, `data/rules/glossary.json` (new), `scripts/gm/anthropic_provider.gd`, `local_llm_provider.gd`, `scripts/view/narration_log.gd` |
+| T4 robust | performance, bug reports, settings audit, accessibility doc | `tests/bench.gd`, `tests/budgets.json`, `scripts/core/bug_report.gd` (new), `settings_screen.gd`, `docs/PERFORMANCE.md`, `docs/ACCESSIBILITY.md` (new) |
+| T5 playtest and release | checklists, results, release | `docs/PLAYTEST_CHECKLIST.md`, `docs/DESIGN_NOTES.md` (results), `docs/RELEASING.md`, `CHANGELOG.md`; the sessions themselves are the owner's |
+
+### After the beta
+
+- **1.0.0:** fixes from the beta playtests, Steam (GodotSteam lobbies and invites, [NETWORKING.md](NETWORKING.md)),
+  Windows signing and macOS notarization, store page and the Steam Deck check.
+- **1.1 and later:** the cut mechanics (Hide, Ready, Exhaustion, light and obscurement, hero
+  Grapple, the creatures' one-off traits), more classes from the SRD, regions by depth, NPCs with
+  a dialogue mode, internet play without port forwarding, in-engine local inference.
+
+### Where the open roadmap items land
+
+| Open item (above and below) | Version |
+|---|---|
+| G2: gold to buy gear | 0.9.0 |
+| G3: a human playtest | 1.0.0-beta (and an evening per version) |
+| G6: per-world music and ambience; streaming narration | 1.0.0-beta |
+| G7: cover | 0.8.0 |
+| G8: scoring a Local LLM and Claude | 1.0.0-beta (owner's key and machine) |
+| G9: the two-machine test | 0.9.0 evening, passed for 1.0.0-beta |
+| M1: saving-throw proficiencies, Weapon Mastery, Divine Order, Fighting Styles; long rests | 0.8.0 |
+| M2: pixel-art tileset (content), sound | 1.0.0-beta stand-ins; the owner's art whenever ready |
+| M3: reconnect, spectators, chat | 0.9.0 |
+| M4: spells, conditions, creature abilities | 0.8.0; loot tables and shops: 0.9.0 |
+| M3: internet play, Steam | after the beta |
 
 ## M0: Skeleton
 
