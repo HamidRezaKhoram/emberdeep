@@ -1,0 +1,60 @@
+class_name UiShots
+extends RefCounted
+## `-- --ui-shots=DIR [--ui-scale=S]` (debug builds, needs a window): opens every screen
+## in turn and saves a picture of each to DIR, then quits. For judging the layout at a
+## window size (Godot's own `--resolution 1920x1080`) and UI scale without clicking
+## through by hand. Nothing is saved to settings. docs/DEBUG.md.
+##   title, play, host, join, settings, settings-bottom, game (hint showing), combat,
+##   pause, pause-leave (the confirm)
+
+
+static func run(main: Node, dir: String, scale: float) -> void:
+	main.save_choices = false
+	DirAccess.make_dir_recursive_absolute(dir)
+	if scale > 0:
+		main.ui_scale = scale
+		main._apply_ui_scale()
+	var tree: SceneTree = main.get_tree()
+	var shot := func(name: String) -> void:
+		await tree.create_timer(0.35).timeout
+		await RenderingServer.frame_post_draw
+		var path := dir.path_join(name + ".png")
+		main.get_viewport().get_texture().get_image().save_png(path)
+		print("UISHOT %s" % path)
+	main.title.show_main()
+	await shot.call("title")
+	for mode in ["play", "host", "join"]:
+		main.title.show_sub(mode)
+		if mode == "join":
+			main.title.add_lan_game({"address": "192.168.1.20", "name": "Ann", "players": 2, "max": 6})
+			main.title.add_lan_game({"address": "192.168.1.31:24600", "name": "Bartholomew the Unready", "players": 5, "max": 6})
+		await shot.call(mode)
+	main.title.show_main()
+	main._open_settings(false)
+	await shot.call("settings")
+	main.settings_screen.scroll.scroll_vertical = 100000
+	await shot.call("settings-bottom")
+	main.settings_screen.close()
+	# a game, with a fresh set of hints (in memory only)
+	main.hints.reset()
+	main.seed_edit.text = "4242"
+	main.heroes_spin.value = 3
+	main.provider_option.select(0)
+	main._start_local()
+	await shot.call("game")
+	for i in 6:
+		main._smoke_press(KEY_D if i % 2 == 0 else KEY_S)
+		await tree.process_frame
+	if main.debug:
+		main.debug.run("/spawn goblin 2")
+	var until := Time.get_ticks_msec() + 3000
+	while GameState.mode != "combat" and Time.get_ticks_msec() < until:
+		await tree.process_frame
+	await shot.call("combat")
+	main._open_pause()
+	await shot.call("pause")
+	main.pause_menu._on_leave()
+	await shot.call("pause-leave")
+	main.pause_menu._cancel_confirm()
+	main._close_pause()
+	tree.quit(0)

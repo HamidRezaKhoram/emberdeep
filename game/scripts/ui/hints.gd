@@ -1,0 +1,140 @@
+class_name Hints
+extends RefCounted
+## First-run hints: the game's first five minutes, one small note at a time. Each hint
+## shows when it becomes useful (the attack hint in your first fight, the potion hint
+## the first time you are hurt and carry one) and stays until you do the thing it
+## describes, or dismiss it. Then it is marked done in settings ([hints] <id>=true) and
+## never comes back for this profile. Settings > "Show hints" turns them all off;
+## "Show the hints again" clears the marks. Pure logic, no nodes: tests drive it with a
+## ConfigFile and a context dictionary (see `pick()`).
+
+## In the order they are offered when several apply at once.
+const ORDER := ["move", "attack", "end_turn", "potion", "talk", "switch_hero"]
+
+## The action that completes each hint (an attack is done by walking into a foe).
+const DONE_BY := {
+	"move": ["move_up", "move_down", "move_left", "move_right"],
+	"talk": ["talk"],
+	"switch_hero": ["switch_hero"],
+	"end_turn": ["end_turn"],
+	"potion": ["use_item"],
+	"attack": [],
+}
+
+var cfg: ConfigFile
+
+
+func _init(config: ConfigFile) -> void:
+	cfg = config
+
+
+func enabled() -> bool:
+	return bool(cfg.get_value("hints", "enabled", true))
+
+
+func set_enabled(on: bool) -> void:
+	cfg.set_value("hints", "enabled", on)
+
+
+func is_done(id: String) -> bool:
+	return bool(cfg.get_value("hints", id, false))
+
+
+func mark_done(id: String) -> void:
+	if ORDER.has(id):
+		cfg.set_value("hints", id, true)
+
+
+## Every hint shows again (and hints are switched on).
+func reset() -> void:
+	set_enabled(true)
+	for id in ORDER:
+		cfg.set_value("hints", id, false)
+
+
+## The hint an action completes, or "".
+static func hint_for_action(action: String) -> String:
+	for id in DONE_BY:
+		if DONE_BY[id].has(action):
+			return id
+	return ""
+
+
+## The hint to show now, or "" for none. `ctx` describes this player's moment:
+##   combat (bool), my_turn (bool: one of our heroes acts now), own_heroes (int),
+##   steps (int: moves made this session), hurt_with_potion (bool: the acting hero is
+##   below half HP and carries a potion), game_over (bool).
+func pick(ctx: Dictionary) -> String:
+	if not enabled() or ctx.get("game_over", false):
+		return ""
+	for id in ORDER:
+		if not is_done(id) and _applies(id, ctx):
+			return id
+	return ""
+
+
+static func _applies(id: String, ctx: Dictionary) -> bool:
+	var combat: bool = ctx.get("combat", false)
+	var my_turn: bool = ctx.get("my_turn", false)
+	match id:
+		"move":
+			return true
+		"attack":
+			return combat and my_turn
+		"end_turn":
+			return combat and my_turn
+		"potion":
+			return ctx.get("hurt_with_potion", false)
+		"talk":
+			return not combat and int(ctx.get("steps", 0)) >= 8
+		"switch_hero":
+			return not combat and int(ctx.get("own_heroes", 1)) > 1 and int(ctx.get("steps", 0)) >= 4
+	return false
+
+
+## The hint's words, naming the player's own bindings.
+static func text(id: String) -> String:
+	match id:
+		"move":
+			return "Walk with %s (or the arrow keys, D-pad or stick). Step through a closed door to see what lies beyond it." % _moves()
+		"attack":
+			return "A fight! On your turn, walk into a foe to strike it. Walk into a fallen friend to help them up."
+		"end_turn":
+			return "Done for this round? %s ends your turn and passes it on." % keys_for("end_turn")
+		"potion":
+			return "You're hurt. %s drinks a potion; standing next to a fallen friend, it gives the potion to them." % keys_for("use_item")
+		"talk":
+			return "%s lets you speak to the game master: say what you do, or ask what you see." % keys_for("talk")
+		"switch_hero":
+			return "%s passes the candle to your next hero." % keys_for("switch_hero")
+	return ""
+
+
+## "Space (pad A)": the first key and first controller button of an action.
+static func keys_for(action: String) -> String:
+	var key := ""
+	var pad := ""
+	for b in InputBindings.bindings.get(action, []):
+		var s := str(b)
+		if key == "" and s.begins_with("key:"):
+			key = s.trim_prefix("key:")
+		elif pad == "" and s.begins_with("joy_button:"):
+			var button := s.trim_prefix("joy_button:").replace("_", " ")
+			pad = "pad " + (button.to_upper() if button.length() == 1 else button)
+	if key == "" and pad == "":
+		return "(unbound)"
+	if pad == "":
+		return key
+	if key == "":
+		return pad
+	return "%s (%s)" % [key, pad]
+
+
+static func _moves() -> String:
+	var out: Array[String] = []
+	for action in ["move_up", "move_left", "move_down", "move_right"]:
+		for b in InputBindings.bindings.get(action, []):
+			if str(b).begins_with("key:"):
+				out.append(str(b).trim_prefix("key:"))
+				break
+	return " ".join(out) if out.size() == 4 else "the move keys"
