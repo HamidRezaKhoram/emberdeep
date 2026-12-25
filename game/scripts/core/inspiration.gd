@@ -25,6 +25,15 @@ const WHY := "Heroic Inspiration"
 static func install() -> void:
 	Hooks.add("d20", "inspiration", _d20, 100, "inspiration_armed")   # only heroes who armed it: other rolls keep the fast path
 	Hooks.add("d20_rerolled", "inspiration", _rerolled)
+	Hooks.add("long_rest", "inspiration", _long_rest)   # the Human's Resourceful (Spellcasting.long_rest runs the point)
+
+
+## "long_rest": a hero whose species is Resourceful (SRD 5.2.1 Human) wakes with Heroic Inspiration.
+static func _long_rest(gs: Node, ctx: Dictionary) -> void:
+	var h: Dictionary = ctx["hero"]
+	var sp: GameData.SpeciesSpec = GameData.species.get(str(h.get("species", "")))
+	if sp != null and sp.resourceful and grant(gs, h, "rest", "Resourceful"):
+		(ctx["told"] as Array).append("%s wakes with Heroic Inspiration (Resourceful)" % h["name"])
 
 
 static func has(hero: Dictionary) -> bool:

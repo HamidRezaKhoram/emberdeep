@@ -358,7 +358,10 @@ static func hero_state(h: Dictionary) -> Dictionary:
 		spell = str(conc)
 	if spell != "":
 		out["concentrating"] = display("spell", spell.to_lower())
-	var slots := slots_text(_first(h, "slots"), _first(h, "slots_max"))
+	var most: Variant = _first(h, "slots_max")
+	if most == null and h.has("slots"):
+		most = Spellcasting.slots_max(h)   # the spellcasting engine keeps only what is left: the class table gives the rest
+	var slots := slots_text(_first(h, "slots"), most)
 	if slots != "":
 		out["slots"] = slots
 	if h.get("inspiration", false):

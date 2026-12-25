@@ -65,7 +65,7 @@ static func of(c: Dictionary) -> Array:
 			seen[id] = true
 			out.append(_item(id, src, dur))
 	var conc = c.get("concentration", null)
-	if conc != null and str(conc) != "" and str(conc) != "{}":
+	if StatusIcons.concentrating(conc):
 		var spell := str(conc.get("spell", conc.get("id", ""))) if typeof(conc) == TYPE_DICTIONARY else str(conc)
 		var it := _item("concentration", spell, "")
 		if spell != "":
@@ -73,6 +73,13 @@ static func of(c: Dictionary) -> Array:
 			it["words"] = "%s: %s" % [it["name"], it["rule"]]
 		out.append(it)
 	return out
+
+
+## Whether a hero's `concentration` value says it concentrates (T2 keeps {} when it doesn't).
+static func concentrating(conc: Variant) -> bool:
+	if typeof(conc) == TYPE_DICTIONARY:
+		return not (conc as Dictionary).is_empty() and str(conc.get("spell", conc.get("id", ""))) != ""
+	return conc != null and typeof(conc) in [TYPE_STRING, TYPE_STRING_NAME] and str(conc) != ""
 
 
 static func _item(id: String, src: String, dur: String) -> Dictionary:

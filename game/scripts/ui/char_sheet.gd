@@ -196,6 +196,10 @@ func _pair(parent: Control, left: String, right: String, left_variation: String 
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var r := label(row, right)
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if right.length() > 18:   # a long value ("6500 XP (the highest level played)") wraps beside its name, never the name letter by letter
+		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.size_flags_stretch_ratio = 1.6
+		r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func _abilities_card(m: Dictionary) -> void:

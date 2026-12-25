@@ -9,8 +9,10 @@ extends RefCounted
 ##   cover (the Rogue's shot past a goblin: the shield mark, Half Cover in the odds),
 ##   conditions (status icons on tokens, the turn bar and the party rows; a hovered Prone,
 ##   Poisoned goblin's tooltip), examine (that goblin), examine-hero (Iso).
-## Until the spellcasting engine (0.8.0 T2) gives heroes spells, the pictures use FIXTURES
-## (the spell UI contract's shape, docs/ARCHITECTURE.md); with it, the hero's own.
+## The pictures use the spellcasting engine's own spells (0.8.0 T2): Iso is made a level 5
+## Wizard with the shots' spells prepared; FIXTURES (the contract's shape) are for tests.
+##   sheet-spells (Iso's character sheet: the Spells card) and long-rest (a party's long rest at
+##   the landing: the log, the rows and the bar after it) follow.
 ## `-- --ui-shots=DIR --ui-shots-only=spells` takes only these.
 
 ## Wizard spells in the contract's shape (SRD 5.2.1 numbers; docs/ARCHITECTURE.md, "Spell UI
@@ -54,6 +56,7 @@ static func run(main: Node, shot: Callable) -> void:
 	FightShots.stage(main)
 	var at := FightShots.AT
 	var iso := str(GameState.player_order[3])
+	make_caster(GameState.players[iso])
 	var fixtures := SpellUi.entries(GameState.players[iso]).is_empty()
 	if fixtures:
 		use_fixtures()
@@ -121,20 +124,26 @@ static func run(main: Node, shot: Callable) -> void:
 	main._end_aim()
 	# conditions: statuses on tokens, the turn bar, the party rows, a hovered goblin's tooltip
 	FightShots.stage(main)
+	make_caster(GameState.players[iso])
 	foes = FightShots.foes_by_place()
 	var gob := str(foes[Vector2i(6, 7)])
-	GameState.monsters[gob]["conditions"] = [{"id": "prone", "source": "", "duration": ""}, {"id": "poisoned", "source": "", "duration": {"kind": "save_ends", "save": "con"}}]
-	GameState.monsters[str(foes[Vector2i(10, 8)])]["conditions"] = [{"id": "frightened", "source": "", "duration": {"kind": "rounds", "rounds": 1}}]
-	GameState.monsters[str(foes[Vector2i(8, 5)])]["conditions"] = [{"id": "restrained", "source": "web", "duration": "concentration"}]
-	GameState.players[iso]["concentration"] = "web"
-	GameState.players[str(GameState.player_order[2])]["conditions"] = [{"id": "unconscious"}, {"id": "prone"}]
-	GameState.players[tobin]["conditions"] = [{"id": "poisoned", "duration": {"kind": "rounds", "rounds": 10}}]
+	var src := {"id": iso, "name": GameState.players[iso]["name"]}
+	Conditions.apply(GameState, GameState.monsters[gob], "prone", {"id": tobin, "name": GameState.players[tobin]["name"]})
+	Conditions.apply(GameState, GameState.monsters[gob], "poisoned", src, {"until": "save_end", "save": {"ability": "con", "dc": 13}})
+	Conditions.apply(GameState, GameState.monsters[str(foes[Vector2i(10, 8)])], "frightened", {"id": str(GameState.player_order[2]), "name": "Turn Undead"}, {"until": "rounds", "rounds": 10})
+	GameState.players[iso]["concentration"] = {"spell": "web", "level": 2, "rounds": 600, "targets": [str(foes[Vector2i(8, 5)])]}
+	Conditions.apply(GameState, GameState.monsters[str(foes[Vector2i(8, 5)])], "restrained", {"id": iso, "name": "Web", "spell": "web"}, {"until": "concentration", "owner": iso})
+	Conditions.apply(GameState, GameState.players[tobin], "poisoned", {"id": gob, "name": "Goblin"}, {"until": "rounds", "rounds": 10})
+	Conditions.apply(GameState, GameState.players[str(GameState.player_order[2])], "unconscious", Conditions.DYING, {"until": "permanent"})   # Wren at 0 HP
+	main.map_view.presenter.clear()   # the conditions' rings and floaters: the picture is of the state after them
+	main.map_view.refresh()
 	main._on_state_changed()
 	main.fight.refresh()
 	UiShots.hover(main, GameState.monsters[gob]["pos"])
 	await shot.call("conditions")
-	# the examine panel: the goblin (with what the party saw: resisting nothing, a trait if any)
-	main.hud.examine.note_event({"type": "attack", "target": gob, "adjust": "resisted", "damage_type": "poison"})
+	# the examine panel: the goblin (with what the party saw: a trait if any)
+	# the skeleton seen to take double from a mace (its real vulnerability, monsters.json defenses)
+	main.hud.examine.note_event({"type": "attack", "target": str(foes[Vector2i(10, 8)]), "adjust": "vulnerable", "damage_type": "bludgeoning"})
 	var traits := ExaminePanel.traits_of(str(GameState.monsters[gob]["key"]))
 	if not traits.is_empty():
 		main.hud.examine.note_event({"type": "trait", "actor": gob, "trait": traits[0]["id"]})
@@ -147,6 +156,65 @@ static func run(main: Node, shot: Callable) -> void:
 	main.hud.examine.known.clear()
 	if fixtures:
 		off()
+	# the character sheet's Spells card (Iso: slots, prepared, Concentration on Web)
+	main._open_sheet(iso)
+	for i in 3:
+		await tree.process_frame
+	for card in main.sheet._cards:   # scroll to the Spells card
+		var head = (card as Control).get_child(0).get_child(0) if (card as Control).get_child_count() > 0 else null
+		if head is Label and (head as Label).text == "Spells":
+			main.sheet.scroll.scroll_vertical = int((card as Control).global_position.y - main.sheet.scroll.global_position.y) + main.sheet.scroll.scroll_vertical - 8
+	await tree.process_frame
+	await shot.call("sheet-spells")
+	main.sheet.close()
+	# a long rest: the fight over, the party rests (Iso's slots back), the log and the bar after it
+	await long_rest_shot(main, shot, iso)
+
+
+## Iso for the pictures: a level 5 Wizard (the engine's own level-ups: slots 4, 3, 2) with the
+## shots' spells prepared and one cantrip, so all nine fit on the bar.
+static func make_caster(h: Dictionary) -> void:
+	while int(h.get("level", 1)) < 5:
+		h["xp"] = Character.xp_for_level(int(h["level"]) + 1)
+		Character.level_up(h)
+	h["cantrips"] = ["fire_bolt"]
+	h["prepared"] = ["magic_missile", "burning_hands", "thunderwave", "shield", "web", "misty_step", "fireball", "lightning_bolt"]
+	h["slots"] = Spellcasting.slots_max(h).duplicate()
+	h["slots"][0] = 3   # one 1st-level slot spent: the pips show it
+
+
+## long-rest: a new delve of a Wizard and three friends at the landing (room 0, where a long rest
+## is allowed), everyone hurt and the Wizard's slots spent, then the party's long rest through the
+## real intent (Spellcasting.long_rest; balance.json's seeded roll may bring something out of the
+## dark: the next seed is tried, at most six). The log, the party rows and the spell bar after it.
+static func long_rest_shot(main: Node, shot: Callable, _iso: String) -> void:
+	var tree: SceneTree = main.get_tree()
+	var opt: OptionButton = main.title.class_option
+	for i in opt.item_count:
+		if str(opt.get_item_metadata(i)) == "wizard":
+			opt.select(i)
+	main.heroes_spin.value = 4
+	var id := ""
+	for k in 6:
+		main.seed_edit.text = str(7171 + k)
+		main._start_local()
+		for i in 4:
+			await tree.process_frame
+		id = str(GameState.player_order[0])
+		var h: Dictionary = GameState.players[id]
+		h["slots"] = Spellcasting.slots_max(h).map(func(_n): return 0)
+		for hid in GameState.player_order:
+			var p: Dictionary = GameState.players[hid]
+			@warning_ignore("integer_division")
+			p["hp"] = maxi(1, int(p["max_hp"]) / 3)
+		main._on_state_changed()
+		GameState.handle_intent(int(h["owner"]), {"type": "long_rest", "actor": id})
+		if GameState.mode != "combat" and int(h.get("long_rest_level", -1)) == GameState.dungeon_level:
+			break
+	main._on_state_changed()
+	for i in 4:
+		await tree.process_frame
+	await shot.call("long-rest")   # the log's long rest, everyone whole, the bar's slots back
 
 
 ## Makes it `id`'s turn in the staged fight, with its action, bonus action and moves.

@@ -1759,7 +1759,7 @@ static func ui_entries(hero: Dictionary) -> Array:
 		var e := {"id": id, "name": sp.name, "level": sp.level, "range_tiles": _range_squares(sp, hero),
 			"target": "creature" if sp.target in ["foe", "ally", "dying", "dead"] else ("point" if sp.target in ["point", "space"] else "self"),
 			"count": sp.count_at(sp.level), "time": sp.casting if sp.casting != "minutes" else "action",
-			"dc": save_dc(hero), "bonus": attack_bonus(hero), "concentration": sp.concentration, "summary": describe(hero, id, sp.level)}
+			"dc": save_dc(hero), "bonus": attack_bonus(hero), "concentration": sp.concentration, "summary": ui_summary(sp)}
 		if sp.target in ["ally", "dying", "dead"]:
 			e["ally"] = true
 		if not sp.area.is_empty():
@@ -1796,6 +1796,21 @@ static func ui_slots(hero: Dictionary) -> Dictionary:
 		if most[i] > 0:
 			out[i + 1] = [slot_left(hero, i + 1), most[i]]
 	return out
+
+
+## The spell bar's second tooltip line (what SpellUi.numbers_line() doesn't say): the casting
+## time and how long it lasts ("a Bonus Action", "Concentration, 1 minute"; Shield: cast for you).
+static func ui_summary(sp: GameData.SpellSpec) -> String:
+	var parts := PackedStringArray()
+	if sp.casting == "reaction":
+		parts.append("a Reaction: cast for you when it turns a hit into a miss")
+	else:
+		parts.append({"action": "an action", "bonus": "a Bonus Action", "minutes": "10 minutes, out of a fight"}.get(sp.casting, "an action"))
+	if sp.concentration:
+		parts.append("Concentration, %s" % _duration_words(sp.duration))
+	elif sp.duration > 1:
+		parts.append(_duration_words(sp.duration))
+	return "  ·  ".join(parts)
 
 
 ## One line about a spell for a tooltip, the sheet and the keyboard's cast banner: its level,

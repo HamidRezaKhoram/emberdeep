@@ -1426,11 +1426,13 @@ class SpeciesSpec:
 	var lucky: bool                  # Halfling Luck
 	var resistances: Array[String] = []      # damage types (Dwarven Resilience)
 	var save_advantage: Array[String] = []   # conditions: Advantage on saves to avoid or end them (Dwarven Resilience, Brave)
+	var resourceful := false                 # Heroic Inspiration on every Long Rest (the Human's Resourceful; 0.8.0)
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "Folk")
 		resistances = r.damage_types("resistances")
 		save_advantage = r.condition_ids("save_advantage")
+		resourceful = r.bool_("resourceful", false) if r.data.has("resourceful") else false
 		speed = r.int_("speed", 30, 5, 120)
 		if speed % 5 != 0:
 			r.fail("speed", "%d is not a multiple of 5 feet" % speed)

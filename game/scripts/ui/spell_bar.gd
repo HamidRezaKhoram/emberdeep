@@ -59,7 +59,7 @@ func show_hero(hero: Dictionary, list: Array = []) -> void:
 	slot_line = SpellUi.slots(hero)
 	var conc = hero.get("concentration", null)
 	concentration = ""
-	if conc != null and str(conc) != "" and str(conc) != "{}":
+	if StatusIcons.concentrating(conc):
 		concentration = StatusIcons.info("concentration")["name"]
 		var items := StatusIcons.of({"concentration": conc})
 		if not items.is_empty():

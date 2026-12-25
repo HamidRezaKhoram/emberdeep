@@ -72,6 +72,7 @@ func _ready() -> void:
 	TraitTests.run(self)   # creature traits, Weapon Mastery, styles, orders, Turn Undead, Help, Shove (0.8.0 T3): tests/test_traits.gd
 	SpellTests.run(self)   # spells, slots, Concentration, long rests, Arcane Recovery (0.8.0 T2): tests/test_spells.gd
 	StoryTests.run(self)   # Heroic Inspiration, the GM's inspire, world lines, STATE, sounds (0.8.0 T5): tests/test_story.gd
+	IntegrationTests.run(self)   # the 0.8.0 tracks together (conditions, spells, traits, the spell UI, the storyteller): tests/test_integration.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd
 	_test_hints()

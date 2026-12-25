@@ -15,10 +15,11 @@ extends RefCounted
 ##   24860), hosting-leave; controls: settings-colours, settings-controls, rebind (the rebinding screen),
 ##   rebind-capture, rebind-conflict, rebind-pad (Xbox pictures), glyphs-pad (the game as a
 ##   PlayStation pad shows it), palette-cb (the game in the deuteranopia colour set);
-##   0.8.0 T1: conditions (status icons on the turn bar, a hovered creature's conditions and
+##   0.8.0 T1: conditions-live (status icons in a real fight, a hovered creature's conditions and
 ##   their rules in the tooltip), sheet-conditions (the sheet's saves and conditions)
 ##   0.8.0 T4 (scripts/debug/spell_shots.gd): spellbar, radial, aoe-cone, aoe-allies, aoe-line,
-##   cast-creature, cover, conditions, examine, examine-hero (`--ui-shots-only=spells`: just these)
+##   cast-creature, cover, conditions, examine, examine-hero, sheet-spells, long-rest
+##   (`--ui-shots-only=spells`: just these)
 
 
 static func run(main: Node, dir: String, scale: float) -> void:
@@ -137,7 +138,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	hover(main, far_floor(main._acting_id(), 9))
 	await shot.call("mouse-combat-path")
 	await FightShots.run(main, shot)   # turnbar, odds-melee, odds-ranged, dice-sum, bloodied, confirm (T3)
-	await condition_shots(main, shot)   # conditions, sheet-conditions (0.8.0 T1)
+	await condition_shots(main, shot)   # conditions-live, sheet-conditions (0.8.0 T1)
 	await SpellShots.run(main, shot)   # spellbar, radial, aoe-cone, aoe-allies, aoe-line, cast-creature, cover, conditions, examine, examine-hero (0.8.0 T4)
 	main._open_pause()
 	await shot.call("pause")
@@ -304,7 +305,7 @@ static func condition_shots(main: Node, shot: Callable) -> void:
 			foe = mid
 	if foe != "":
 		hover(main, GameState.monsters[foe]["pos"])
-	await shot.call("conditions")
+	await shot.call("conditions-live")
 	main._open_sheet(me)
 	for i in 3:
 		await main.get_tree().process_frame
