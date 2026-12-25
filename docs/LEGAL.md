@@ -27,8 +27,15 @@ Before release, compare this text with the legal page of the SRD 5.2.1 PDF and u
 
 ## Data files
 
-`game/data/srd/`, `game/data/rules/heroes.json` and the `consumables` in `game/data/rules/items.json` hold rules data derived from the SRD. Each file says where it came from. The
-current monster stats are **placeholders**; check every value against the SRD 5.2.1 before release.
+`game/data/srd/`, `game/data/rules/heroes.json` and the `consumables` in `game/data/rules/items.json` hold rules data derived from the SRD. Each file says where it came from.
+
+`game/data/srd/monsters.json` holds only creatures in the SRD 5.2.1's index of stat blocks, under
+their SRD names; each entry records its SRD 5.2.1 page in `_srd`. The numbers were checked in
+December 2026 against the stat blocks Wizards of the Coast publishes on D&D Beyond for the same
+creatures, which the SRD 5.2.1 reproduces (the SRD PDF's own creature pages could not be read from
+the machine that did the check); recheck against the PDF before release. The SRD 5.2.1 has no
+Orc stat block, so the earlier placeholder `orc` was removed. The engine simplifies each creature
+to its main melee attack; that is our adaptation, not SRD text.
 
 ## AI-generated text
 

@@ -50,7 +50,7 @@ Each milestone ends with something playable. Tick items as they land.
 - [x] Replay files: record every input, verify or watch from the command line, F12 for bug reports
 - [ ] Rolling "story so far" summary and world memory for the GM
 - [ ] Settings screen: provider, model, effort, local URL; privacy note
-- [ ] Verified SRD 5.2.1 stat blocks for ~20 low-CR monsters
+- [x] Verified SRD 5.2.1 stat blocks for ~20 low-CR monsters: 23 creatures of CR 1/8 to 2, each with its SRD page; groups capped by total CR ([DATA.md](DATA.md#monsters))
 
 ## M2: Looks and feels like a game
 

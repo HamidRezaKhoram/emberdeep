@@ -22,7 +22,7 @@ Type these in the GM text box (Enter):
 
 | Command | What |
 |---|---|
-| `/spawn <monster> [count]` | e.g. `/spawn orc 3`, in your room |
+| `/spawn <monster> [count]` | e.g. `/spawn skeleton 3`, in your room (keys: `data/srd/monsters.json`) |
 | `/heal`, `/clear` | as F3, F4 |
 | `/slowmo`, `/reload` | as F7, F8 |
 | `/hash` | print the state hash (compare two runs; host or local game only) and the view hash (the same on every peer of one online game) |

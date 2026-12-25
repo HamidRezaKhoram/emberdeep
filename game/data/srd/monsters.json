@@ -1,11 +1,28 @@
 {
-  "_note": "PLACEHOLDER stat blocks for the skeleton, simplified to one attack each. Before release, check every number against the SRD 5.2.1 (CC-BY-4.0) and keep the attribution in docs/LEGAL.md. speed is in 5-ft squares.",
+  "_note": "Stat blocks from the System Reference Document 5.2.1 (SRD 5.2.1) by Wizards of the Coast LLC, CC-BY-4.0 (attribution: docs/LEGAL.md). Each entry's _srd gives the SRD 5.2.1 page and what was simplified. The engine models one melee attack per turn: 'damage' is the main melee attack's damage; extra damage of the same die is folded in, other riders (conditions, Multiattack, different extra dice) are left out and named in _srd. speed is in 5-ft squares (feet / 5), using the creature's fastest movement since the map has no flying or climbing yet. cr is the Challenge Rating as a number (1/8 = 0.125). How the numbers were checked: docs/LEGAL.md (Data files) and docs/DATA.md (Monsters).",
   "monsters": [
-    {"key": "giant_rat", "name": "Giant Rat", "cr": 0.125, "ac": 13, "hp": "2d6", "speed": 6, "dex": 15, "attack_bonus": 4, "damage": "1d4+2"},
-    {"key": "goblin", "name": "Goblin Warrior", "cr": 0.25, "ac": 15, "hp": "3d6", "speed": 6, "dex": 15, "attack_bonus": 4, "damage": "1d6+2"},
-    {"key": "skeleton", "name": "Skeleton", "cr": 0.25, "ac": 14, "hp": "2d8+4", "speed": 6, "dex": 16, "attack_bonus": 5, "damage": "1d6+3"},
-    {"key": "zombie", "name": "Zombie", "cr": 0.25, "ac": 8, "hp": "2d8+6", "speed": 4, "dex": 6, "attack_bonus": 3, "damage": "1d8+1"},
-    {"key": "wolf", "name": "Wolf", "cr": 0.25, "ac": 12, "hp": "2d8+2", "speed": 8, "dex": 15, "attack_bonus": 4, "damage": "1d6+2"},
-    {"key": "orc", "name": "Orc", "cr": 0.5, "ac": 13, "hp": "2d8+6", "speed": 6, "dex": 12, "attack_bonus": 5, "damage": "1d12+3"}
+    {"key": "giant_rat", "name": "Giant Rat", "cr": 0.125, "ac": 13, "hp": "2d6", "speed": 6, "dex": 16, "attack_bonus": 5, "damage": "1d4+3", "_srd": "p. 353; Bite. Speed 30 ft (climb 30 ft). Pack Tactics not modelled."},
+    {"key": "goblin", "name": "Goblin Warrior", "cr": 0.25, "ac": 15, "hp": "3d6", "speed": 6, "dex": 15, "attack_bonus": 4, "damage": "1d6+2", "_srd": "p. 290; Scimitar. Extra 1d4 on Advantage and Nimble Escape not modelled."},
+    {"key": "skeleton", "name": "Skeleton", "cr": 0.25, "ac": 14, "hp": "2d8+4", "speed": 6, "dex": 16, "attack_bonus": 5, "damage": "1d6+3", "_srd": "p. 325; Shortsword. Bludgeoning vulnerability not modelled."},
+    {"key": "zombie", "name": "Zombie", "cr": 0.25, "ac": 8, "hp": "2d8+6", "speed": 4, "dex": 6, "attack_bonus": 3, "damage": "1d8+1", "_srd": "p. 343; Slam. Undead Fortitude not modelled."},
+    {"key": "wolf", "name": "Wolf", "cr": 0.25, "ac": 12, "hp": "2d8+2", "speed": 8, "dex": 15, "attack_bonus": 4, "damage": "1d6+2", "_srd": "p. 364; Bite. Speed 40 ft. Prone rider and Pack Tactics not modelled."},
+    {"key": "kobold_warrior", "name": "Kobold Warrior", "cr": 0.125, "ac": 14, "hp": "3d6-3", "speed": 6, "dex": 15, "attack_bonus": 4, "damage": "1d4+2", "_srd": "p. 302; Dagger. Pack Tactics, Sunlight Sensitivity not modelled."},
+    {"key": "stirge", "name": "Stirge", "cr": 0.125, "ac": 13, "hp": "2d4", "speed": 8, "dex": 16, "attack_bonus": 5, "damage": "1d6+3", "_srd": "p. 329; Proboscis. Fly 40 ft used (walk 10 ft). Attach and 2d4 necrotic drain not modelled."},
+    {"key": "cultist", "name": "Cultist", "cr": 0.125, "ac": 12, "hp": "2d8", "speed": 6, "dex": 12, "attack_bonus": 3, "damage": "1d4+2", "_srd": "p. 278; Ritual Sickle: 1d4+1 slashing plus 1 necrotic, folded into +2."},
+    {"key": "bandit", "name": "Bandit", "cr": 0.125, "ac": 12, "hp": "2d8+2", "speed": 6, "dex": 12, "attack_bonus": 3, "damage": "1d6+1", "_srd": "p. 261; Scimitar (Light Crossbow not modelled)."},
+    {"key": "giant_centipede", "name": "Giant Centipede", "cr": 0.25, "ac": 14, "hp": "2d6+2", "speed": 6, "dex": 14, "attack_bonus": 4, "damage": "1d4+2", "_srd": "p. 349; Bite. Speed 30 ft (climb 30 ft). Poisoned rider not modelled."},
+    {"key": "giant_bat", "name": "Giant Bat", "cr": 0.25, "ac": 13, "hp": "4d10", "speed": 12, "dex": 16, "attack_bonus": 5, "damage": "1d6+3", "_srd": "p. 349; Bite. Fly 60 ft used (walk 10 ft)."},
+    {"key": "grimlock", "name": "Grimlock", "cr": 0.25, "ac": 11, "hp": "2d8+2", "speed": 6, "dex": 12, "attack_bonus": 5, "damage": "1d6+3", "_srd": "p. 296; Bone Cudgel. Extra 1d4 psychic not modelled."},
+    {"key": "hobgoblin_warrior", "name": "Hobgoblin Warrior", "cr": 0.5, "ac": 18, "hp": "2d8+2", "speed": 6, "dex": 12, "attack_bonus": 3, "damage": "2d10+1", "_srd": "p. 298; Longsword. Pack Tactics and Longbow not modelled."},
+    {"key": "shadow", "name": "Shadow", "cr": 0.5, "ac": 12, "hp": "5d8+5", "speed": 8, "dex": 14, "attack_bonus": 4, "damage": "1d6+2", "_srd": "p. 322; Draining Swipe (necrotic). Speed 40 ft. Strength drain, Amorphous, Sunlight Weakness, Shadow Stealth not modelled."},
+    {"key": "gray_ooze", "name": "Gray Ooze", "cr": 0.5, "ac": 9, "hp": "3d8+9", "speed": 2, "dex": 6, "attack_bonus": 3, "damage": "2d8+1", "_srd": "p. 293; Pseudopod (acid). Speed 10 ft (climb 10 ft). Corrosive Form and armor damage not modelled."},
+    {"key": "darkmantle", "name": "Darkmantle", "cr": 0.5, "ac": 11, "hp": "5d6+5", "speed": 6, "dex": 12, "attack_bonus": 5, "damage": "1d6+3", "_srd": "p. 278; Crush. Fly 30 ft used (walk 10 ft). Attach, blinding and Darkness Aura not modelled."},
+    {"key": "ghoul", "name": "Ghoul", "cr": 1.0, "ac": 12, "hp": "5d8", "speed": 6, "dex": 15, "attack_bonus": 4, "damage": "2d6+2", "_srd": "p. 288; Bite: 1d6+2 piercing plus 1d6 necrotic, folded into 2d6+2. Multiattack and paralyzing Claw not modelled."},
+    {"key": "giant_spider", "name": "Giant Spider", "cr": 1.0, "ac": 14, "hp": "4d10+4", "speed": 6, "dex": 16, "attack_bonus": 5, "damage": "1d8+3", "_srd": "p. 353; Bite. Speed 30 ft (climb 30 ft). Extra 2d6 poison, Web, Spider Climb not modelled."},
+    {"key": "animated_armor", "name": "Animated Armor", "cr": 1.0, "ac": 18, "hp": "6d8+6", "speed": 5, "dex": 11, "attack_bonus": 4, "damage": "1d6+2", "_srd": "p. 259; Slam. Speed 25 ft. Multiattack (two Slams) not modelled."},
+    {"key": "bugbear_warrior", "name": "Bugbear Warrior", "cr": 1.0, "ac": 14, "hp": "6d8+6", "speed": 6, "dex": 14, "attack_bonus": 4, "damage": "2d6+2", "_srd": "p. 272; Grab. 10-ft reach, grapple, Light Hammer and Abduct not modelled."},
+    {"key": "ghast", "name": "Ghast", "cr": 2.0, "ac": 13, "hp": "8d8", "speed": 6, "dex": 17, "attack_bonus": 5, "damage": "3d8+3", "_srd": "p. 287; Bite: 1d8+3 piercing plus 2d8 necrotic, folded into 3d8+3. Stench and paralyzing Claw not modelled."},
+    {"key": "gelatinous_cube", "name": "Gelatinous Cube", "cr": 2.0, "ac": 6, "hp": "6d10+30", "speed": 3, "dex": 3, "attack_bonus": 4, "damage": "3d6+2", "_srd": "p. 286; Pseudopod (acid). Speed 15 ft. Engulf, Transparent, Ooze Cube not modelled."},
+    {"key": "ogre", "name": "Ogre", "cr": 2.0, "ac": 11, "hp": "8d10+24", "speed": 8, "dex": 8, "attack_bonus": 6, "damage": "2d8+4", "_srd": "p. 312; Greatclub. Speed 40 ft. Javelin not modelled."}
   ]
 }

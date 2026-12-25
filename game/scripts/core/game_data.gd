@@ -157,6 +157,7 @@ class Balance:
 	var cr_budget_base: float
 	var cr_budget_per_depth: float
 	var max_group: int
+	var group_cr_factor: float   # a room's monster group totals at most this x the depth's CR budget
 
 	func _init(r: _Reader) -> void:
 		speed_tiles = r.int_("speed_tiles", 6, 1, 40)
@@ -188,6 +189,7 @@ class Balance:
 		cr_budget_base = enc.float_("cr_budget_base", 0.25, 0.0, 30.0)
 		cr_budget_per_depth = enc.float_("cr_budget_per_depth", 0.125, 0.0, 30.0)
 		max_group = enc.int_("max_group", 4, 1, 20)
+		group_cr_factor = enc.float_("group_cr_factor", 2.0, 0.1, 100.0)
 
 
 class DungeonRules:

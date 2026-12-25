@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bke78wibkgicx"
-path="res://.godot/imported/orc.png-ba1f727078cda4f1c4d5e335a3d9d3f7.ctex"
+uid="uid://5f57yd8otpuy"
+path="res://.godot/imported/giant_bat.png-70030356154e70e88d75d809994fc612.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/monsters/orc.png"
-dest_files=["res://.godot/imported/orc.png-ba1f727078cda4f1c4d5e335a3d9d3f7.ctex"]
+source_file="res://art/monsters/giant_bat.png"
+dest_files=["res://.godot/imported/giant_bat.png-70030356154e70e88d75d809994fc612.ctex"]
 
 [params]
 

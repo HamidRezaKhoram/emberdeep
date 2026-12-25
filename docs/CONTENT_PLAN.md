@@ -23,7 +23,8 @@ Keep it short and usable. The AI game master reads it, so write facts and tone, 
 4. **Named NPCs:** five to ten, each with a want, a fear and a way of speaking.
 5. **Room kinds:** the game has `chamber, hall, shrine, crypt, storeroom, cavern, library, barracks,
    well room, kennel`. Give each one a line or two of description per region, and add new kinds.
-6. **Monsters' roles:** why each of `giant_rat, goblin, skeleton, zombie, wolf, orc` is down there.
+6. **Monsters' roles:** why each creature in `game/data/srd/monsters.json` (23 SRD creatures, from
+   `giant_rat` and `goblin` to `ghast` and `ogre`) is down there, and which regions it lives in.
 7. **Tone rules for the GM:** what's in bounds and what isn't (the current prompt says grim,
    mysterious, small moments of warmth and humor).
 
@@ -97,7 +98,7 @@ Each step gives you something visible in the game.
 1. **Palette.**
 2. **Floor, wall, door (closed), door (open), rubble.** That's the whole dungeon today.
 3. **Hero token**, drawn in greys so the game can tint it per player (keep the current 6 hero colors readable).
-4. **Six monster tokens**, one per monster key.
+4. **Monster tokens**, one per monster key (23 now; start with the six shallow ones the party meets first: `giant_rat`, `goblin`, `kobold_warrior`, `skeleton`, `zombie`, `wolf`).
 5. **Item icon** (a generic one is enough to start).
 6. **Floor and wall variants** (2-4 each) so rooms don't look tiled.
 7. **Region tile sets:** a different floor and wall look per region.
@@ -244,7 +245,7 @@ What you can do now, and when the game starts using it.
 |---|---|---|---|
 | 1 | pitch, regions list, tone rules | palette, floor, wall | footstep, door, hit, miss (jsfxr) |
 | 2 | region details, factions | doors, rubble, hero token | crit, monster die, hero down |
-| 3 | NPCs, room descriptions for region 1 | six monster tokens | exploration loop |
+| 3 | NPCs, room descriptions for region 1 | first six monster tokens | exploration loop |
 | 4 | `world.md` + `regions.json` for region 1 | variants, item icon | combat loop, one ambience |
 
 Keep everything in git. Commit small: "art: floor and wall", "story: region list".

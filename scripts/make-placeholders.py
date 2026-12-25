@@ -187,14 +187,127 @@ def monsters():
     zombie.rect(2, 16, 8, 3, rgb("8fa58a"))         # outstretched arm
     zombie.rect(17, 19, 4, 4, rgb("6e2a2a"))
     zombie.outline()
-    orc = person("5d7f4a", "59393a", "ff5040")
-    orc.rect(12, 13, 2, 3, rgb("f2ead0"))           # tusks
-    orc.rect(18, 13, 2, 3, rgb("f2ead0"))
-    orc.rect(27, 8, 2, 20, rgb("7a5030"))           # axe
-    orc.rect(23, 8, 7, 7, rgb("b8bcc4"))
-    orc.outline()
     return {"giant_rat": rat, "goblin": goblin, "skeleton": skeleton, "zombie": zombie,
-            "wolf": beast("7d828c", "c4c8d0", "ffd94a", 6), "orc": orc}
+            "wolf": beast("7d828c", "c4c8d0", "ffd94a", 6), **more_monsters()}
+
+
+def crawler(shell, leg, eye, segments, legs):
+    # a long many-legged body seen from above: centipedes, spiders
+    im = Img()
+    for i in range(segments):
+        x = 6 + i * (20 / max(segments - 1, 1))
+        for dy in (-1, 1):
+            for k in range(legs):
+                im.rect(int(x) - 1 + k, 16 + dy * 6 - (1 if dy < 0 else 0), 1, 4 if dy > 0 else 4, rgb(leg))
+        im.oval(x, 16, 4.5 if segments > 2 else 8, 4.5 if segments > 2 else 7, rgb(shell))
+    eyes(im, 25, 25, 13, eye)
+    im.rect(25, 18, 2, 2, rgb(eye))
+    im.outline()
+    return im
+
+
+def spider():
+    im = Img()
+    leg = rgb("6a6270")
+    for i, y in enumerate((9, 13, 18, 22)):
+        for side in (-1, 1):
+            x0 = 16 + side * 5
+            for k in range(9):
+                im.rect(x0 + side * k, y + (k // 3) * (1 if i > 1 else -1), 1, 2, leg)
+    im.oval(16, 20, 7, 8, rgb("2e2a30"))
+    im.oval(16, 10, 5, 4, rgb("3a3440"))
+    im.rect(12, 23, 8, 2, rgb("8a2a2a"))             # red mark
+    eyes(im, 13, 17, 9, "ff3030")
+    im.outline((120, 110, 130, 255))
+    return im
+
+
+def flyer(body, wing, eye, span=13):
+    # wings spread wide: bats, stirges, darkmantles
+    im = Img()
+    im.oval(16, 16, span, 5, rgb(wing))
+    for x in range(16 - span + 2, 16 + span - 1, 4):
+        im.rect(x, 19, 2, 3, CLEAR)
+    im.oval(16, 16, 5, 7, rgb(body))
+    eyes(im, 13, 17, 13, eye)
+    im.outline()
+    return im
+
+
+def blob(body, core, eye, square=False):
+    # oozes and cubes
+    im = Img()
+    if square:
+        im.rect(3, 4, 26, 25, rgb(body))
+        im.rect(8, 10, 6, 5, rgb(core))              # a swallowed bone
+        im.rect(18, 18, 7, 3, rgb(core))
+    else:
+        im.oval(16, 21, 13, 8, rgb(body))
+        im.oval(13, 14, 7, 6, rgb(body))
+        im.oval(20, 22, 4, 3, rgb(core))
+        eyes(im, 11, 15, 13, eye)
+    im.outline()
+    return im
+
+
+def more_monsters():
+    kobold = person("b0603a", "6b4a2b", "ffd94a")
+    kobold.rect(6, 6, 4, 4, rgb("b0603a"))           # horns
+    kobold.rect(22, 6, 4, 4, rgb("b0603a"))
+    kobold.rect(23, 20, 2, 8, rgb("b8bcc4"))         # dagger
+    kobold.outline()
+    cultist = person("d8b090", "5a1f2a", "201418")
+    cultist.rect(8, 2, 16, 6, rgb("5a1f2a"))         # hood
+    cultist.rect(24, 12, 5, 2, rgb("b8bcc4"))        # sickle
+    cultist.outline()
+    bandit = person("c89878", "4f5a3a", "201418")
+    bandit.rect(9, 11, 14, 3, rgb("2a2a2a"))         # mask
+    bandit.rect(25, 10, 2, 16, rgb("b8bcc4"))
+    bandit.outline()
+    grimlock = person("9aa0a8", "4a4038", "9aa0a8")  # no eyes to speak of
+    grimlock.rect(24, 12, 4, 14, rgb("e6e0cc"))      # bone cudgel
+    grimlock.outline()
+    hobgoblin = person("c0603a", "3a4a6a", "ffd94a")
+    hobgoblin.rect(9, 2, 14, 4, rgb("8a8f98"))       # helm
+    hobgoblin.rect(26, 4, 2, 22, rgb("d0d4dc"))      # longsword
+    hobgoblin.outline()
+    ghoul = person("8a9a8a", "3a3430", "e83a3a")
+    ghoul.rect(4, 22, 4, 4, rgb("e6e0cc"))           # claws
+    ghoul.rect(24, 22, 4, 4, rgb("e6e0cc"))
+    ghoul.outline()
+    ghast = person("6a7a6e", "2a2420", "ff7a2a")
+    ghast.rect(12, 14, 8, 2, rgb("6e2a2a"))
+    ghast.outline()
+    bugbear = person("a07040", "5a3a24", "ffd94a")
+    bugbear.oval(16, 10, 9, 8, rgb("a07040"))        # big shaggy head
+    eyes(bugbear, 12, 18, 9)
+    bugbear.rect(26, 6, 3, 10, rgb("8a8f98"))        # hammer
+    bugbear.outline()
+    ogre = person("b09a6a", "6a5030", "201418")
+    ogre.rect(6, 15, 20, 13, rgb("6a5030"))          # wide body
+    ogre.rect(26, 4, 4, 18, rgb("7a5030"))           # greatclub
+    ogre.outline()
+    armor = person("8a8f98", "6a707a", "40c8ff")
+    armor.rect(9, 3, 14, 12, rgb("8a8f98"))          # empty helm
+    armor.rect(12, 8, 8, 2, rgb("101014"))
+    armor.outline()
+    shadow = Img()
+    shadow.oval(16, 16, 10, 13, rgb("1c1a26"))
+    shadow.rect(6, 24, 20, 6, rgb("1c1a26"))
+    eyes(shadow, 12, 18, 11, "c0c8ff")
+    shadow.outline((90, 90, 120, 255))
+    return {
+        "kobold_warrior": kobold, "cultist": cultist, "bandit": bandit, "grimlock": grimlock,
+        "hobgoblin_warrior": hobgoblin, "ghoul": ghoul, "ghast": ghast, "bugbear_warrior": bugbear,
+        "ogre": ogre, "animated_armor": armor, "shadow": shadow,
+        "stirge": flyer("a04a3a", "7a3a30", "ffd94a", 10),
+        "giant_bat": flyer("4a3a3a", "2e2424", "ff5040"),
+        "darkmantle": flyer("3a3048", "2a2234", "c0c8ff", 11),
+        "giant_centipede": crawler("8a4a2a", "c07a3a", "ffd94a", 5, 1),
+        "giant_spider": spider(),
+        "gray_ooze": blob("7a7e84", "a0a4aa", "e8e8c0"),
+        "gelatinous_cube": blob("7ac8b4", "e6e0cc", "e8e8c0", square=True),
+    }
 
 
 def items():

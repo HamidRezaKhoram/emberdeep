@@ -17,7 +17,8 @@
 6. **Frontier guarantee:** if no unexplored door is left anywhere, one is punched into the newest
    room that has space. The dungeon never seals itself.
 7. The engine **populates** the room (`GameState._populate_room`, seeded by room id): 45% chance
-   of a monster group within a depth-based CR budget, 30% chance of an item.
+   of a monster group within a depth-based CR budget (`roll_monster_group`, [DATA.md](DATA.md#monsters)),
+   30% chance of an item.
 8. The GM gets the room's facts and describes it.
 
 Properties (covered by `game/tests/test_main.gd`): deterministic per seed and door order, no
