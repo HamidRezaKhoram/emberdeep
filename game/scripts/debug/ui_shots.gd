@@ -11,7 +11,7 @@ extends RefCounted
 ##   doors locked, trapped and secret, and stairs: /doors), mouse-doors (a hovered locked door),
 ##   combat, mouse-foe (a hovered creature), mouse-combat-path (moves left in a fight),
 ##   pause, pause-leave (the confirm), title-after-leave, hosting (4 heroes; on --port or
-##   24860), hosting-leave; controls: settings-controls, rebind (the rebinding screen),
+##   24860), hosting-leave; controls: settings-colours, settings-controls, rebind (the rebinding screen),
 ##   rebind-capture, rebind-conflict, rebind-pad (Xbox pictures), glyphs-pad (the game as a
 ##   PlayStation pad shows it), palette-cb (the game in the deuteranopia colour set)
 
@@ -177,6 +177,10 @@ static func far_floor(hero_id: String, steps: int) -> Vector2i:
 ## Settings > Controls, the rebinding screen (capture, a conflict, a pad's pictures).
 static func controls_shots(main: Node, shot: Callable) -> void:
 	var st: SettingsScreen = main.settings_screen
+	st.scroll.scroll_vertical = 0
+	await main.get_tree().process_frame
+	st.scroll.ensure_control_visible(st.hints_reset_button)
+	await shot.call("settings-colours")
 	st.scroll.ensure_control_visible(st.rebind_button)
 	await shot.call("settings-controls")
 	st.open_rebind()

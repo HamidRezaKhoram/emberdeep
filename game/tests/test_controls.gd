@@ -422,8 +422,11 @@ static func _test_rebind_by_pad(t: Node) -> void:
 	main._open_settings(false)
 	await t._settle()
 	var st: SettingsScreen = main.settings_screen
-	st.rebind_button.grab_focus()
-	await t._settle()
+	for i in 80:   # the D-pad down through Settings to Change controls
+		if _focus_text(t) == "Change controls…":
+			break
+		await _pad(t, JOY_BUTTON_DPAD_DOWN)
+	t.check(_focus_text(t) == "Change controls…", "the D-pad reaches Settings > Controls > Change controls (%s)" % _focus_text(t))
 	await _pad(t, JOY_BUTTON_A)
 	var rb: RebindScreen = st.rebind
 	t.check(rb.visible and not st.panel.visible and _slot_of(t) == ["move_up", "key", 0], "pad A on Change controls opens the screen, focus on the first slot (%s)" % str(_slot_of(t)))

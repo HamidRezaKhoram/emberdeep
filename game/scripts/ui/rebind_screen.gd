@@ -27,6 +27,8 @@ var scroll: ScrollContainer
 var list: VBoxContainer
 var header_line: HBoxContainer
 var pad_header: Label
+var key_header: Label
+var header_gap: Label
 var legend: RichTextLabel
 var reset_all_button: Button
 var back_button: Button
@@ -69,12 +71,11 @@ func _init(config: ConfigFile) -> void:
 	outer.add_child(header_line)
 	var what := label(header_line, "Action", "Subheading")
 	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var kb := label(header_line, "Keyboard", "Subheading")
-	sized(kb, Vector2(SLOTS * 104, 0))
+	key_header = label(header_line, "Keyboard", "Subheading")
 	pad_header = label(header_line, "Controller", "Subheading")
-	sized(pad_header, Vector2(SLOTS * 104, 0))
-	var gap := label(header_line, "")
-	sized(gap, Vector2(84, 0))
+	header_gap = label(header_line, "")
+	key_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pad_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
@@ -241,6 +242,11 @@ func _relayout() -> void:
 			for b in r["slots"][kind]:
 				b.custom_minimum_size = Vector2(floorf(slot_w), roundf(34 * ui_scale))
 	header_line.visible = not stacked
+	# the column headings sit over their slots
+	var sep := float(rows[0]["line"].get_theme_constant("separation")) if not rows.is_empty() else 8.0 * ui_scale
+	for hdr in [key_header, pad_header]:
+		hdr.custom_minimum_size.x = SLOTS * _slot_w + (SLOTS - 1) * sep
+	header_gap.custom_minimum_size.x = maxf(0.0, rows[0]["reset"].get_combined_minimum_size().x - sep) if not rows.is_empty() else 0.0
 
 
 ## Opens over whatever is behind (the settings screen).
@@ -323,10 +329,10 @@ func start_capture(action: String, kind: String, index: int) -> void:
 	var what := _short_label(action)
 	overlay_title.text = "New %s for \u201c%s\u201d" % ["key" if kind == "key" else "controller button", what]
 	if kind == "key":
-		overlay_text.text = "Press a key.   [color=#b3a68c]%s cancels   %s clears this slot   any pad button cancels[/color]" % [
+		overlay_text.text = "Press a key.\n[color=#b3a68c]%s cancels  ·  %s clears this slot  ·  a pad button cancels[/color]" % [
 			Glyphs.binding_bbcode("key:Escape", "keyboard"), Glyphs.binding_bbcode("key:Backspace", "keyboard")]
 	else:
-		overlay_text.text = "Press a button, push a stick or pull a trigger.   [color=#b3a68c]Hold any button for a second to cancel   %s cancels   %s clears this slot[/color]" % [
+		overlay_text.text = "Press a button, push a stick or pull a trigger.\n[color=#b3a68c]Hold any button for a second to cancel  ·  %s cancels  ·  %s clears this slot[/color]" % [
 			Glyphs.binding_bbcode("key:Escape", "keyboard"), Glyphs.binding_bbcode("key:Backspace", "keyboard")]
 	overlay_bar.visible = true
 	overlay_bar.value = CAPTURE_SECONDS

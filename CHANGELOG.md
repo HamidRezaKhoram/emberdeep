@@ -25,7 +25,7 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   rings for heroes and square ones for foes, hollow dots for the path past your moves, a dotted line
   and hatched square for a shot with Disadvantage, "failed 7" for a failed save. Settings > Display
   > *Colours* picks a set tuned for deuteranopia, protanopia or tritanopia.
-- `--ui-shots` adds `settings-controls`, `rebind`, `rebind-capture`, `rebind-conflict`,
+- `--ui-shots` adds `settings-colours`, `settings-controls`, `rebind`, `rebind-capture`, `rebind-conflict`,
   `rebind-pad`, `glyphs-pad` and `palette-cb`.
 - Tests (`tests/test_controls.gd`): CIEDE2000 against Sharma's test pairs; every pair of the six
   hero colours (every set) and of the states at least 10 apart under simulated protanopia,
