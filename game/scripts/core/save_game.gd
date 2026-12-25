@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 2
+const FORMAT := 3
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -113,7 +113,8 @@ static func load_slot(slot: String) -> Dictionary:
 
 
 ## Upgrades older save layouts one format at a time. Add a case per format bump:
-##   1: initial layout; 2 adds each hero's skill proficiencies
+##   1: initial layout; 2 adds each hero's skill proficiencies; 3 adds character
+##   creation (class_id, species, background, expertise, speed per hero)
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -126,8 +127,17 @@ static func _migrate(data: Dictionary) -> Dictionary:
 						for id in heroes:
 							if typeof(heroes[id]) == TYPE_DICTIONARY and not heroes[id].has("skills"):
 								# Format 1 had only the pregenerated Fighter.
-								heroes[id]["skills"] = GameData.hero_class(GameData.default_class).skills.duplicate()
+								heroes[id]["skills"] = Character.LEGACY_SKILLS.duplicate()
 				data["format"] = 2
+			2:
+				GameData.ensure_loaded()
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY and typeof(state.get("players")) == TYPE_DICTIONARY:
+					for id in state["players"]:
+						if typeof(state["players"][id]) == TYPE_DICTIONARY:
+							# The pregenerated Fighter keeps its numbers; it has no species or background.
+							Character.upgrade_hero(state["players"][id])
+				data["format"] = 3
 			_:
 				break
 	return data

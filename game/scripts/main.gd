@@ -21,6 +21,10 @@ var host_addresses: Array = []   # while hosting: what friends can type (read on
 # menu widgets
 var menu: Control
 var name_edit: LineEdit
+var class_option: OptionButton
+var species_option: OptionButton
+var background_option: OptionButton
+var build_label: Label
 var heroes_spin: SpinBox
 var seed_edit: LineEdit
 var provider_option: OptionButton
@@ -76,6 +80,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--fake-version=") and OS.is_debug_build():
 			Net.version_override = a.trim_prefix("--fake-version=")
+	_apply_choice_args(args)
 	if "--play" in args:
 		_quick_play.call_deferred(args)
 	if "--smoke" in args:
@@ -105,11 +110,16 @@ func _build_menu(ui: CanvasLayer) -> void:
 
 	name_edit = _labeled(box, "Your name", LineEdit.new())
 	name_edit.text = str(cfg.get_value("player", "name"))
-	heroes_spin = _labeled(box, "Heroes on this screen (hot-seat, also when hosting)", SpinBox.new())
+	_build_hero_picker(box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	heroes_spin = _labeled(_column(row), "Heroes on this screen", SpinBox.new())
+	heroes_spin.tooltip_text = "Hot-seat: more heroes played on this computer (also when hosting)."
 	heroes_spin.min_value = 1
 	heroes_spin.max_value = 4
 	heroes_spin.value = 1
-	seed_edit = _labeled(box, "World seed (blank = random)", LineEdit.new())
+	seed_edit = _labeled(_column(row), "World seed (blank = random)", LineEdit.new())
 	provider_option = _labeled(box, "Game master", OptionButton.new())
 	provider_option.add_item("Offline storyteller (no AI)")
 	provider_option.add_item("Local LLM (Ollama / llama.cpp / LM Studio)")
@@ -124,19 +134,96 @@ func _build_menu(ui: CanvasLayer) -> void:
 	_button(box, "Play on this computer", _start_local)
 	_button(box, "Host a game for friends (LAN or direct IP)", _host_lan)
 	box.add_child(HSeparator.new())
-	ip_edit = _labeled(box, "Join by address", LineEdit.new())
-	ip_edit.placeholder_text = "192.168.1.20  or  host:port  or  [IPv6]:port"
-	_button(box, "Join", func(): _join(ip_edit.text.strip_edges()))
+	var join_row := HBoxContainer.new()
+	box.add_child(join_row)
+	ip_edit = LineEdit.new()
+	ip_edit.placeholder_text = "Join by address: 192.168.1.20, host:port, [IPv6]:port"
+	ip_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ip_edit.text_submitted.connect(func(t): _join(t.strip_edges()))
+	join_row.add_child(ip_edit)
+	_button(join_row, "Join", func(): _join(ip_edit.text.strip_edges()))
 	var found := Label.new()
 	found.text = "Games on your network (double-click to join):"
 	box.add_child(found)
 	lan_list = ItemList.new()
-	lan_list.custom_minimum_size = Vector2(0, 90)
+	lan_list.custom_minimum_size = Vector2(0, 72)
 	lan_list.item_activated.connect(func(i): _join(str(lan_list.get_item_metadata(i))))
 	box.add_child(lan_list)
 	menu_status = Label.new()
 	menu_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(menu_status)
+
+
+## Class, species and background (SRD 5.2.1, level 1), remembered in settings
+## ([player] class, species, background). Picking a class also picks its suggested
+## species and background; change them after. The line below shows the hero you get.
+func _build_hero_picker(box: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	class_option = _picker(row, "Class", GameData.classes)
+	species_option = _picker(row, "Species", GameData.species)
+	background_option = _picker(row, "Background", GameData.backgrounds)
+	build_label = Label.new()
+	build_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	build_label.add_theme_color_override("font_color", Color("c9bfa8"))
+	build_label.add_theme_font_size_override("font_size", roundi(13 * ui_scale))
+	box.add_child(build_label)
+	_select_choice(Character.choice({"class": cfg.get_value("player", "class", ""),
+		"species": cfg.get_value("player", "species", ""), "background": cfg.get_value("player", "background", "")}))
+	class_option.item_selected.connect(func(_i): _select_choice(Character.suggested(_my_choice()["class"])))
+	species_option.item_selected.connect(func(_i): _update_build_label())
+	background_option.item_selected.connect(func(_i): _update_build_label())
+
+
+func _column(row: HBoxContainer) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	return col
+
+
+func _picker(row: HBoxContainer, text: String, entries: Dictionary) -> OptionButton:
+	var option: OptionButton = _labeled(_column(row), text, OptionButton.new())
+	for id in entries:
+		option.add_item(entries[id].name)
+		option.set_item_metadata(option.item_count - 1, id)
+	return option
+
+
+func _select_choice(choice: Dictionary) -> void:
+	for pair in [[class_option, "class"], [species_option, "species"], [background_option, "background"]]:
+		var option: OptionButton = pair[0]
+		for i in option.item_count:
+			if str(option.get_item_metadata(i)) == str(choice[pair[1]]):
+				option.select(i)
+	_update_build_label()
+
+
+## The hero this player picked in the menu: {class, species, background}.
+func _my_choice() -> Dictionary:
+	return Character.choice({
+		"class": class_option.get_item_metadata(class_option.selected),
+		"species": species_option.get_item_metadata(species_option.selected),
+		"background": background_option.get_item_metadata(background_option.selected),
+	})
+
+
+func _update_build_label() -> void:
+	build_label.text = Character.describe(_my_choice())
+
+
+## `--class=X --species=Y --background=Z` on the command line pick the menu's hero.
+func _apply_choice_args(args: PackedStringArray) -> void:
+	var raw := {}
+	for a in args:
+		for key in ["class", "species", "background"]:
+			if a.begins_with("--%s=" % key):
+				raw[key] = a.trim_prefix("--%s=" % key)
+	if raw.is_empty():
+		return
+	var ch := Character.choice(raw.merged({"class": _my_choice()["class"]}))
+	_select_choice(ch)
 
 
 func _labeled(parent: Control, text: String, control: Control) -> Control:
@@ -158,6 +245,9 @@ func _save_menu_choices() -> void:
 	if not save_choices:
 		return
 	cfg.set_value("player", "name", name_edit.text.strip_edges())
+	var ch := _my_choice()
+	for key in ch:
+		cfg.set_value("player", key, ch[key])
 	cfg.set_value("gm", "provider", PROVIDERS[provider_option.selected])
 	Settings.save_config(cfg)
 
@@ -165,11 +255,13 @@ func _save_menu_choices() -> void:
 func _start_local() -> void:
 	_save_menu_choices()
 	_start_gm()
-	GameState.new_game(seed_edit.text.to_int(), _local_hero_names(), 1)
+	var names := _local_hero_names()
+	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_my_choice(), names.size()))
 	_show_game()
 
 
-## The heroes played on this screen: you, plus companions for hot-seat players.
+## The heroes played on this screen: you, plus companions for hot-seat players
+## (each companion the next class, so a hot-seat party is varied; Character.party_choices()).
 func _local_hero_names() -> Array:
 	var names: Array = [name_edit.text]
 	for i in range(1, int(heroes_spin.value)):
@@ -210,7 +302,8 @@ func _host_lan() -> void:
 		return
 	host_addresses = Net.lan_addresses().slice(0, 2)
 	_start_gm()
-	GameState.new_game(seed_edit.text.to_int(), _local_hero_names(), 1)
+	var names := _local_hero_names()
+	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_my_choice(), names.size()))
 	_show_game()
 
 
@@ -225,7 +318,7 @@ func _join(address: String) -> void:
 	if address.is_empty():
 		return
 	_save_menu_choices()
-	Net.join(address, name_edit.text, _net_port())
+	Net.join(address, name_edit.text, _net_port(), _my_choice())
 
 
 func _on_lan_found(info: Dictionary) -> void:
@@ -473,7 +566,7 @@ func _on_state_changed() -> void:
 		var h: Dictionary = GameState.players[id]
 		var marker := ">" if id == _acting_id() else " "
 		var cond := GameState.hero_condition(h)
-		lines.append("%s %s  HP %d/%d  AC %d  Potions %d%s" % [marker, h["name"], h["hp"], h["max_hp"], h["ac"], GameState.potion_count(h), "" if cond == "ok" else "  (" + cond + ")"])
+		lines.append("%s %s (%s)  HP %d/%d  AC %d  Potions %d%s" % [marker, h["name"], Character.title(h), h["hp"], h["max_hp"], h["ac"], GameState.potion_count(h), "" if cond == "ok" else "  (" + cond + ")"])
 	var header := "Exploring" if GameState.mode == "explore" else "COMBAT, round %d" % GameState.round_num
 	var cur := GameState.current_actor()
 	if GameState.players.has(cur):
@@ -637,9 +730,10 @@ func _print_netbot(round_no: int) -> void:
 		party.append("%s/%d" % [GameState.players[id]["name"], int(GameState.players[id]["owner"])])
 	_ensure_controlled()
 	var own := GameState.players.has(controlled_id) and int(GameState.players[controlled_id]["owner"]) == Net.local_peer_id()
-	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s party=[%s]" % [
+	var heroes: Array = GameState.player_order.map(func(id): return Character.title(GameState.players[id]).replace(" ", "-"))
+	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s heroes=%s party=[%s]" % [
 		round_no, Net.local_peer_id(), Net.is_authority(), in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0,
-		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), "|".join(party)])
+		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), "|".join(heroes), "|".join(party)])
 	print("NETHUD round=%d %s" % [round_no, status_label.text.get_slice("\n", 0)])
 	if _bot_shot != "" and DisplayServer.get_name() != "headless":
 		var path := _bot_shot.get_basename() + "-%d.png" % round_no
@@ -698,6 +792,7 @@ func _run_smoke() -> void:
 			steps = a.trim_prefix("--steps=").to_int()
 	seed_edit.text = "4242"
 	heroes_spin.value = 2
+	_select_choice(Character.suggested(GameData.default_class))   # Fighter + a Rogue companion, whatever the settings say
 	provider_option.select(0)
 	_start_local()
 	var keys := {Vector2i.UP: KEY_W, Vector2i.DOWN: KEY_S, Vector2i.LEFT: KEY_A, Vector2i.RIGHT: KEY_D}

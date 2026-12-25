@@ -3,6 +3,7 @@
 # headless friends on 127.0.0.1, each played by the smoke bot (main.gd --bot; docs/DEBUG.md).
 # Checks that
 #   - every peer ends each round with the same party (names, owners), map and view hash;
+#   - each friend gets the class, species and background it asked for in its hello;
 #   - the host's new delve (as R after a wipe) reaches both friends, who keep a hero each;
 #   - a friend with another version is turned away with a readable reason;
 #   - friends land back in the menu, saying why, when the host quits.
@@ -38,10 +39,10 @@ run() {
   eval "PID_$name=$!"
 }
 
-run host --host --port="$PORT" --seed=42 --heroes=2 --name=Host --bot="$STEPS" --wait-friends=2 --restart --hold=4
+run host --host --port="$PORT" --seed=42 --heroes=2 --name=Host --class=fighter --bot="$STEPS" --wait-friends=2 --restart --hold=4
 sleep 2
-run ann --join="127.0.0.1:$PORT" --name=Ann --bot="$STEPS" --restart
-run bob --join="localhost:$PORT" --name=Bob --bot="$STEPS" --restart
+run ann --join="127.0.0.1:$PORT" --name=Ann --class=wizard --species=dwarf --background=soldier --bot="$STEPS" --restart
+run bob --join="localhost:$PORT" --name=Bob --class=cleric --bot="$STEPS" --restart
 run old --join="127.0.0.1:$PORT" --name=Old --bot --fake-version=0.0.0-old
 
 FAILS=0
@@ -81,7 +82,7 @@ for round in 1 2; do
   [[ "$(field "$h" authority)" == "true" && "$(field "$a" authority)" == "false" ]] || fail "round $round: wrong authority"
   ann_peer="$(field "$a" peer)"
   bob_peer="$(field "$b" peer)"
-  for key in rooms mode game_over view; do
+  for key in rooms mode game_over view heroes; do
     hv="$(field "$h" $key)"
     [[ "$hv" == "$(field "$a" $key)" && "$hv" == "$(field "$b" $key)" ]] || fail "round $round: peers disagree on $key"
   done
@@ -91,6 +92,10 @@ for round in 1 2; do
   [[ "$(echo "$hp" | tr '|' '\n' | sort | tr '\n' '|')" == "$(printf 'Ann/%s\nBob/%s\nCompanion 2/1\nHost/1\n' "$ann_peer" "$bob_peer" | sort | tr '\n' '|')" ]] \
     || fail "round $round: unexpected party [$hp]"
   [[ "$hp" == "Host/1|Companion 2/1|"* ]] || fail "round $round: host's heroes should come first [$hp]"
+  # The host's Fighter and its Rogue companion, then the heroes the friends asked for.
+  [[ "$(field "$h" heroes)" == "Human-Fighter|Halfling-Rogue|"* ]] || fail "round $round: host's heroes are not Fighter + Rogue [$(field "$h" heroes)]"
+  [[ "|$(field "$h" heroes)|" == *"|Dwarf-Wizard|"* && "|$(field "$h" heroes)|" == *"|Dwarf-Cleric|"* ]] \
+    || fail "round $round: friends didn't get the heroes they chose [$(field "$h" heroes)]"
 done
 
 # The host's HUD tells friends where to join.

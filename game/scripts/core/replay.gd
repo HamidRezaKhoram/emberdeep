@@ -51,7 +51,7 @@ static func begin(rec: Dictionary) -> String:
 		return "replay made with dungeon generator v%s, this game uses v%d" % [str(start.get("generator_version")), GameData.dungeon.generator_version]
 	match start.get("kind"):
 		"new":
-			GameState.new_game(int(start["seed"]), start["heroes"], int(start.get("owner", 1)))
+			GameState.new_game(int(start["seed"]), start["heroes"], int(start.get("owner", 1)), start.get("choices", []))
 		"save":
 			var err := GameState.load_save(start["save"], 1)
 			if err != "":
@@ -68,8 +68,8 @@ static func step(op: Array) -> void:
 			GameState.handle_intent(int(op[1]), op[2])
 		"gm":
 			GameState.apply_gm_response(op[1], op[2])
-		"join":
-			GameState.add_player(str(op[1]), int(op[2]))
+		"join":   # [join, name, owner, choice]; recordings from before character creation have no choice
+			GameState.add_player(str(op[1]), int(op[2]), op[3] if op.size() > 3 else {})
 		"leave":
 			GameState.remove_players_of(int(op[1]))
 

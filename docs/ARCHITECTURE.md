@@ -43,6 +43,7 @@
 | `game/scripts/core/game_data.gd` | `GameData`: loads and validates every file in `game/data/` into typed rules (balance, dungeon, classes, monsters, items); data fingerprint. See [DATA.md](DATA.md). |
 | `game/scripts/core/dice.gd` | `Dice`: seeded roller, `NdM+K` parser, d20 with advantage. |
 | `game/scripts/core/rules.gd` | `Rules`: SRD math (modifiers, checks, attacks, damage). Pure functions. |
+| `game/scripts/core/character.gd` | `Character`: character creation. Clamps an untrusted {class, species, background} choice, builds a level-1 hero's numbers from it, hot-seat defaults, and the origin features played at the table (Luck, Alert, Savage Attacker, Sneak Attack). See [DATA.md](DATA.md#character-creation). |
 | `game/scripts/core/save_game.gd` | `SaveGame`: versioned save files, checks, migrations. See [SAVES.md](SAVES.md). |
 | `game/scripts/core/replay.gd` | `Replay`: write, read, run and verify recordings of every input. |
 | `game/scripts/core/settings.gd` | `Settings`: `user://settings.cfg`, API key from env. |
@@ -65,9 +66,11 @@
 
 ## State shapes
 
-Hero: `{id, name, owner, class, level, abilities{str..cha}, skills[], hp, max_hp, ac, attack_bonus,
-damage, weapon, pos: Vector2i, moves_left, has_action, inventory[] (item names), color,
-death_successes, death_failures, stable, dead}`
+Hero: `{id, name, owner, class (display name), class_id, species, background, level,
+abilities{str..cha}, skills[], expertise[], hp, max_hp, ac, attack_bonus, damage, weapon, speed
+(squares), pos: Vector2i, moves_left, has_action, inventory[] (item names), color,
+death_successes, death_failures, stable, dead}` (made by `Character.build()`; `species` and
+`background` are "" for heroes from saves before character creation)
 
 Monster: `{id, key, name, pos, hp, max_hp, ac, attack_bonus, damage, speed, dex, awake, room, lost_turns}`
 

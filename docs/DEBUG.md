@@ -36,12 +36,13 @@ Put these after `--`, e.g. `"$GODOT" --path game -- --play --seed=42 --heroes=2 
 |---|---|
 | `--play` | skip the menu: start a local game at once |
 | `--seed=N`, `--heroes=N` | with `--play` |
+| `--class=ID`, `--species=ID`, `--background=ID` | pick the menu's hero (ids from `data/rules/heroes.json`; unknown ones fall back), e.g. `--play --class=rogue`; also with `--host` / `--join` |
 | `--overlay` | start with the F1 overlay on (handy for performance screenshots) |
 | `--smoke [--steps=N] [--shot=file.png] [--record=file.replay]` | a bot plays through real key events |
 | `--replay=file [--watch]` | verify or watch a replay |
 | `--host [--seed=N] [--heroes=N] [--name=X] [--port=N]` | host an online game at once (`--heroes` = hot-seat heroes on the host) |
 | `--join=ADDRESS [--name=X] [--port=N]` | join one; ADDRESS as in the join box (`1.2.3.4`, `host:port`, `[IPv6]:port`, a name); `--port` is the default when ADDRESS has none |
-| `--bot[=steps]` | with `--host`/`--join`: the smoke bot plays this machine's heroes (default 300 steps), waits until the game is quiet for 2 s, then prints `NETBOT round=N peer=… authority=… in_game=… rooms=… mode=… game_over=… controls_own=… delves=… view=<view hash> party=[name/owner\|…]` |
+| `--bot[=steps]` | with `--host`/`--join`: the smoke bot plays this machine's heroes (default 300 steps), waits until the game is quiet for 2 s, then prints `NETBOT round=N peer=… authority=… in_game=… rooms=… mode=… game_over=… controls_own=… delves=… view=<view hash> heroes=Species-Class\|… party=[name/owner\|…]` |
 | `--wait-friends=N` | host bot: wait (up to 30 s) for N friends before playing |
 | `--restart` | bot: a second round; the host starts a new delve as R does after a party wipe, friends follow it |
 | `--hold=S` | host bot: stay S seconds (default 3) after the last NETBOT, then leave and quit |

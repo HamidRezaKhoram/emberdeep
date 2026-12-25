@@ -16,8 +16,9 @@ a message saying which versions met.
 
 ## 2. The host starts a game
 
-1. Type your name, optionally a world seed and a game master, and how many heroes sit at your
-   screen ("Heroes on this screen", for a couch group).
+1. Type your name, pick your hero (class, species, background), optionally a world seed and a
+   game master, and how many heroes sit at your screen ("Heroes on this screen", for a couch
+   group; each extra hero takes the next class).
 2. Click **Host a game for friends (LAN or direct IP)**.
 3. The first line of the side panel says what friends should type, e.g.
    `Hosting on port 24565 · friends join at 192.168.1.20 (0 friends connected)`.
@@ -26,10 +27,10 @@ a message saying which versions met.
 
 ## 3. Friends join
 
-1. Type your name.
+1. Type your name and pick your hero's class, species and background.
 2. Double-click the host's game under **Games on your network**, or type the host's address in
-   **Join by address** (e.g. `192.168.1.20`, or `192.168.1.20:25000` for another port) and
-   click **Join**.
+   the **Join by address** box (e.g. `192.168.1.20`, or `192.168.1.20:25000` for another port) and
+   click **Join** (or press Enter).
 3. You appear next to the party. If nothing happens after about 12 seconds, the menu says what
    to check: the address, that the host's game is open, and the host's firewall.
 

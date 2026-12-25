@@ -35,7 +35,7 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `lost_track` | `actor` | a monster gives up and goes back to sleep |
 | `combat_start` / `combat_end` | | |
 | `turn_start` | `actor, round` | a hero's turn begins |
-| `attack` | `attacker, attacker_key?, target, hit, crit, damage, natural` | any attack roll |
+| `attack` | `attacker, attacker_key?, target, hit, crit, damage, natural, sneak_attack?, lucky?` | any attack roll; a hero's carries `sneak_attack` (extra damage, 0 if none, included in `damage`) and `lucky` (Halfling Luck rerolled a 1) |
 | `monster_die` | `actor, key, name, pos` | |
 | `hero_down` | `actor` | a hero drops to 0 HP |
 | `death_save` | `actor, natural, success` | |

@@ -62,7 +62,9 @@ func _ready() -> void:
 
 # --- setup -----------------------------------------------------------------
 
-func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1) -> void:
+## choices: one {class, species, background} per hero (Character.choice()); missing
+## or unknown entries get the default class and its suggestions.
+func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: Array = []) -> void:
 	world_seed = seed_value if seed_value != 0 else randi_range(1, 2000000000)
 	dice = Dice.new(world_seed)
 	dungeon = DungeonGenerator.new(world_seed)
@@ -86,15 +88,17 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1) -> void:
 	game_over = false
 	_next_id = 1
 	var names: Array = []
-	for n in hero_names:
-		names.append(str(n))
+	var picks: Array = []
+	for i in hero_names.size():
+		names.append(str(hero_names[i]))
+		picks.append(Character.choice(choices[i] if i < choices.size() else {}))
 	_debug_ops = 0
-	_start_recording({"kind": "new", "seed": world_seed, "heroes": names, "owner": owner_peer})
+	_start_recording({"kind": "new", "seed": world_seed, "heroes": names, "choices": picks, "owner": owner_peer})
 	var start := dungeon.create_start_room()
 	map_version += 1
 	_record_paused = true   # these joins are part of "new", not separate inputs
-	for n in names:
-		add_player(n, owner_peer)
+	for i in names.size():
+		add_player(names[i], owner_peer, picks[i])
 	_record_paused = false
 	add_log("system", "A new delve begins (seed %d). Arrow keys or WASD to move, Enter to speak to the GM." % world_seed)
 	if not player_order.is_empty():
@@ -105,20 +109,23 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1) -> void:
 ## A new delve for the same party: the host's own heroes (owner 1) start it, then
 ## everyone else rejoins as a fresh hero with the same name and owner. Each rejoin is
 ## a recorded "join" input after the "new" start, so replays reproduce the restart.
-## party: [{name, owner}] in order, as party_for_restart() makes it.
+## party: [{name, owner, choice}] in order, as party_for_restart() makes it.
 func new_game_with_party(seed_value: int, party: Array) -> void:
 	var host_names: Array = []
+	var host_choices: Array = []
 	for p in party:
 		if int(p.get("owner", 1)) == 1:
 			host_names.append(str(p.get("name", "")))
-	new_game(seed_value, host_names, 1)
+			host_choices.append(p.get("choice", {}))
+	new_game(seed_value, host_names, 1, host_choices)
 	for p in party:
 		if int(p.get("owner", 1)) != 1:
-			add_player(str(p.get("name", "")), int(p["owner"]))
+			add_player(str(p.get("name", "")), int(p["owner"]), p.get("choice", {}))
 
 
 ## Who comes back for a new delve: every hero of the host (peer 1), and one hero for
-## each other peer in `connected` (friends who left are dropped). [{name, owner}].
+## each other peer in `connected` (friends who left are dropped), each with the class,
+## species and background they had. [{name, owner, choice}].
 func party_for_restart(connected: Array) -> Array:
 	var party: Array = []
 	var seen := {}
@@ -128,29 +135,30 @@ func party_for_restart(connected: Array) -> Array:
 			continue
 		if owner != 1:
 			seen[owner] = true
-		party.append({"name": str(players[id]["name"]), "owner": owner})
+		var h: Dictionary = players[id]
+		party.append({"name": str(h["name"]), "owner": owner, "choice": Character.choice(
+			{"class": h.get("class_id", ""), "species": h.get("species", ""), "background": h.get("background", "")})})
 	return party
 
 
-func add_player(hero_name: String, owner_peer: int) -> String:
-	_record(["join", hero_name, owner_peer])
+## A new level-1 hero. `choice` ({class, species, background}) is untrusted (a
+## friend's hello): Character.choice() keeps only known ids.
+func add_player(hero_name: String, owner_peer: int, choice: Variant = {}) -> String:
+	var pick := Character.choice(choice)
+	_record(["join", hero_name, owner_peer, pick])
 	var id := "h%d" % _next_id
 	_next_id += 1
-	var cls := GameData.hero_class(GameData.default_class)
 	var inventory: Array = []
 	for item_name in GameData.balance.starting_items:
 		inventory.append(item_name)
-	var hero := {
+	var hero := Character.build(pick)
+	hero.merge({
 		"id": id, "name": hero_name.strip_edges().left(24), "owner": owner_peer,
-		"class": cls.name, "level": cls.level, "abilities": cls.abilities.duplicate(),
-		"skills": cls.skills.duplicate(),
-		"hp": cls.hp, "max_hp": cls.hp, "ac": cls.ac, "attack_bonus": cls.attack_bonus,
-		"damage": cls.damage, "weapon": cls.weapon,
-		"pos": Vector2i.ZERO, "moves_left": GameData.balance.speed_tiles, "has_action": true,
+		"pos": Vector2i.ZERO, "moves_left": int(hero["speed"]), "has_action": true,
 		"inventory": inventory, "color": player_order.size(),
 		# at 0 HP: dying until 3 successes (stable) or 3 failures (dead); see _death_save()
 		"death_successes": 0, "death_failures": 0, "stable": false, "dead": false,
-	}
+	})
 	if hero["name"] == "":
 		hero["name"] = "Hero %d" % (player_order.size() + 1)
 	hero["pos"] = _free_tile_near(dungeon.rooms[0]["center"] if dungeon and not dungeon.rooms.is_empty() else Vector2i.ZERO)
@@ -159,7 +167,7 @@ func add_player(hero_name: String, owner_peer: int) -> String:
 	_emit("spawned", {"actor": id, "pos": hero["pos"]})
 	if mode == "combat":
 		_join_initiative(id)
-	add_log("system", "%s joins the party." % hero["name"])
+	add_log("system", "%s the %s joins the party." % [hero["name"], Character.title(hero)])
 	changed.emit()
 	return id
 
@@ -295,7 +303,10 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 	var party: Array = []
 	for id in player_order:
 		var h: Dictionary = players[id]
-		party.append({"id": id, "name": h["name"], "class": h["class"], "level": h["level"], "hp": "%d/%d" % [h["hp"], h["max_hp"]], "condition": hero_condition(h), "skills": h.get("skills", [])})
+		var sp: GameData.SpeciesSpec = GameData.species_of(str(h.get("species", "")))
+		var bg: GameData.BackgroundSpec = GameData.background_of(str(h.get("background", "")))
+		party.append({"id": id, "name": h["name"], "class": h["class"], "species": sp.name if sp else "", "background": bg.name if bg else "",
+			"level": h["level"], "hp": "%d/%d" % [h["hp"], h["max_hp"]], "condition": hero_condition(h), "skills": h.get("skills", [])})
 	var room_info := {}
 	if players.has(actor_id):
 		var rid := dungeon.room_at(players[actor_id]["pos"])
@@ -480,9 +491,8 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 	players = d["players"].duplicate(true)
 	for id in players:
 		players[id]["owner"] = owner_peer
-		if not players[id].has("skills"):
-			# Replays that start from a format-1 save don't pass through SaveGame._migrate().
-			players[id]["skills"] = GameData.hero_class(GameData.default_class).skills.duplicate()
+		# Replays that start from an old save don't pass through SaveGame._migrate().
+		Character.upgrade_hero(players[id])
 	player_order = d["player_order"].duplicate()
 	monsters = d["monsters"].duplicate(true)
 	items = d["items"].duplicate(true)
@@ -689,17 +699,31 @@ func _intent_use_item(hero: Dictionary, intent: Dictionary) -> void:
 		_maybe_auto_end(hero)
 
 
+## A hero's melee attack. Origin and class features (SRD 5.2.1) that apply:
+## Halfling Luck rerolls a natural 1; Savage Attacker rolls the weapon's damage twice
+## and keeps the higher; Sneak Attack adds its dice when another conscious hero
+## stands within 5 feet (next to, diagonals too) of the target. A hero attacks at
+## most once per turn, so "once per turn" holds for both.
 func _hero_attacks(hero: Dictionary, m: Dictionary) -> void:
-	var r := Rules.attack_roll(dice, int(hero["attack_bonus"]), int(m["ac"]))
+	var r := Rules.attack_roll(dice, int(hero["attack_bonus"]), int(m["ac"]), 0, Character.is_lucky(hero))
 	var dmg := 0
+	var sneak := 0
+	var luck_text := " after a lucky reroll" if r["rerolled"] else ""
 	if r["hit"]:
 		dmg = Rules.damage(dice, str(hero["damage"]), r["crit"])
+		if Character.rerolls_damage(hero):
+			dmg = maxi(dmg, Rules.damage(dice, str(hero["damage"]), r["crit"]))
+		var sneak_dice := Character.sneak_attack_dice(hero)
+		if sneak_dice != "" and _ally_next_to(m["pos"], str(hero["id"])):
+			sneak = Rules.damage(dice, sneak_dice, r["crit"])
+			dmg += sneak
 		m["hp"] = int(m["hp"]) - dmg
-		add_log("combat", "%s %s the %s with a %s: %d damage (rolled %d, total %d vs AC %d)." % [
-			hero["name"], "CRITS" if r["crit"] else "hits", m["name"], hero["weapon"], dmg, r["natural"], r["total"], m["ac"]])
+		add_log("combat", "%s %s the %s with a %s: %d damage%s (rolled %d%s, total %d vs AC %d)." % [
+			hero["name"], "CRITS" if r["crit"] else "hits", m["name"], hero["weapon"], dmg,
+			" including %d from a Sneak Attack" % sneak if sneak > 0 else "", r["natural"], luck_text, r["total"], m["ac"]])
 	else:
-		add_log("combat", "%s misses the %s (rolled %d, total %d vs AC %d)." % [hero["name"], m["name"], r["natural"], r["total"], m["ac"]])
-	_emit("attack", {"attacker": hero["id"], "target": m["id"], "hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"]})
+		add_log("combat", "%s misses the %s (rolled %d%s, total %d vs AC %d)." % [hero["name"], m["name"], r["natural"], luck_text, r["total"], m["ac"]])
+	_emit("attack", {"attacker": hero["id"], "target": m["id"], "hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"], "sneak_attack": sneak, "lucky": r["rerolled"]})
 	if int(m["hp"]) <= 0:
 		add_log("combat", "The %s falls." % m["name"])
 		_emit("monster_die", {"actor": m["id"], "key": m["key"], "name": m["name"], "pos": m["pos"]})
@@ -751,9 +775,14 @@ func _start_combat() -> void:
 	_advance_turn()
 
 
+## Heroes add Character.initiative_bonus() (Dexterity, plus proficiency with Alert).
 func _roll_initiative(id: String) -> void:
-	var dex := int(players[id]["abilities"]["dex"]) if players.has(id) else int(monsters[id]["dex"])
-	_init_order[id] = [dice.roll_die(20) + Rules.ability_modifier(dex), dex]
+	if players.has(id):
+		var h: Dictionary = players[id]
+		_init_order[id] = [dice.roll_die(20) + Character.initiative_bonus(h), int(h["abilities"]["dex"])]
+	else:
+		var dex := int(monsters[id]["dex"])
+		_init_order[id] = [dice.roll_die(20) + Rules.ability_modifier(dex), dex]
 
 
 func _goes_before(a: String, b: String) -> bool:
@@ -810,7 +839,7 @@ func _advance_turn() -> void:
 				_death_save(hero)
 				if int(hero["hp"]) <= 0:
 					continue   # still down: the turn passes on
-			hero["moves_left"] = GameData.balance.speed_tiles
+			hero["moves_left"] = int(hero.get("speed", GameData.balance.speed_tiles))
 			hero["has_action"] = true
 			_emit("turn_start", {"actor": id, "round": round_num})
 			add_log("system", "Round %d: %s's turn (move %d, attack by walking into a foe, Space to end)." % [round_num, hero["name"], hero["moves_left"]])
@@ -981,7 +1010,7 @@ func _sleep(id: String) -> void:
 ## lower a failure, a natural 1 counts as two failures, a natural 20 brings the hero
 ## back with 1 HP. Three successes: stable. Three failures: dead.
 func _death_save(hero: Dictionary) -> void:
-	var n := int(dice.d20()["natural"])
+	var n := int(dice.d20(0, Character.is_lucky(hero))["natural"])
 	_emit("death_save", {"actor": hero["id"], "natural": n, "success": n >= 10})
 	if n == 20:
 		_revive(hero, 1)
@@ -1005,6 +1034,16 @@ func _death_save(hero: Dictionary) -> void:
 		_emit("stabilized", {"actor": hero["id"]})
 
 
+## Another conscious hero within 5 feet (one square, diagonals too) of `p`.
+func _ally_next_to(p: Vector2i, except_id: String) -> bool:
+	for id in player_order:
+		var h: Dictionary = players[id]
+		var d: Vector2i = h["pos"] - p
+		if id != except_id and int(h["hp"]) > 0 and maxi(absi(d.x), absi(d.y)) == 1:
+			return true
+	return false
+
+
 func _dying_ally_at(p: Vector2i) -> String:
 	for id in player_order:
 		if players[id]["pos"] == p and is_dying(players[id]):
@@ -1021,10 +1060,10 @@ func _try_stabilize(hero: Dictionary, ally: Dictionary) -> void:
 			return
 		hero["has_action"] = false
 	var mod := Rules.check_modifier(hero, "wis", "medicine")
-	var proficient: bool = "medicine" in hero.get("skills", [])
-	var proficiency := Rules.proficiency_bonus(int(hero["level"])) if proficient else 0
+	var proficiency := Rules.skill_proficiency(hero, "medicine")
+	var proficient := proficiency > 0
 	var dc := GameData.balance.stabilize_dc
-	var r := Rules.ability_check(dice, mod, dc)
+	var r := Rules.ability_check(dice, mod, dc, 0, Character.is_lucky(hero))
 	_emit("check_success" if r["success"] else "check_fail", {
 		"actor": hero["id"], "ability": "wis", "skill": "medicine", "modifier": mod, "target": ally["id"],
 		"mode": "normal", "proficient": proficient, "proficiency": proficiency,
@@ -1165,9 +1204,9 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 					return
 			var dc := clampi(int(a.get("dc", 10)), GameData.balance.gm_dc_min, GameData.balance.gm_dc_max)
 			var mod := Rules.check_modifier(hero, ab, skill_id)
-			var proficient: bool = skill_id != "" and skill_id in hero.get("skills", [])
-			var proficiency := Rules.proficiency_bonus(int(hero["level"])) if proficient else 0
-			var r := Rules.ability_check(dice, mod, dc, d20_mode)
+			var proficiency := Rules.skill_proficiency(hero, skill_id)
+			var proficient := proficiency > 0
+			var r := Rules.ability_check(dice, mod, dc, d20_mode, Character.is_lucky(hero))
 			var check_name: String = Rules.ABILITY_NAMES[ab]
 			if skill_id != "":
 				check_name += " (%s)" % GameData.skill(skill_id).name
@@ -1176,7 +1215,9 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 			if d20_mode != 0:
 				dice_text = "%s, keeping %d" % [str(r["rolls"]), r["natural"]]
 				mode_text = " with " + roll_mode
-			var proficiency_text := " (proficient)" if proficient else ""
+			var proficiency_text := (" (expertise)" if proficiency > Rules.proficiency_bonus(int(hero["level"])) else " (proficient)") if proficient else ""
+			if r["rerolled"]:
+				dice_text += " after a lucky reroll"
 			var text := "%s makes a %s check%s%s (DC %d) for \"%s\": rolled %s%+d = %d, %s." % [
 				hero["name"], check_name, proficiency_text, mode_text, dc, str(a.get("reason", "")).left(80),
 				dice_text, mod, r["total"], "SUCCESS" if r["success"] else "FAILURE"]

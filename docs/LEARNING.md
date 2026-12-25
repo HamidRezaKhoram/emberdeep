@@ -63,7 +63,8 @@ Run `scripts/run-tests.sh` after every change.
 **Read:** [SRD 5.2.1](https://www.dndbeyond.com/srd), free and CC-BY-4.0:
 - "Playing the Game": d20 tests, advantage/disadvantage, proficiency, ability checks, saving throws.
 - "Combat": initiative, turns, actions, attack rolls, damage, dropping to 0 HP, death saving throws.
-- The Fighter class page (the only class in the game today).
+- "Character Creation", "Character Origins" and the Fighter, Rogue, Cleric and Wizard class
+  pages (the four classes in the game; `data/rules/heroes.json`).
 - A few monster stat blocks (Giant Rat, Goblin Warrior, Skeleton, Zombie).
 
 **Do:** compare every number in `game/data/srd/monsters.json` with the SRD. It says

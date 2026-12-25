@@ -55,11 +55,22 @@ func roll(expr: String) -> Dictionary:
 
 
 ## Rolls a d20. mode: 1 = advantage, -1 = disadvantage, 0 = straight.
-## Returns {natural, rolls}.
-func d20(mode: int = 0) -> Dictionary:
-	var a := roll_die(20)
+## lucky (Halfling Luck, SRD 5.2.1): when the d20 that counts shows a 1, that die is
+## rolled again once and the new roll is used. Returns {natural, rolls, rerolled}.
+func d20(mode: int = 0, lucky: bool = false) -> Dictionary:
+	var rolls: Array = [roll_die(20)]
+	if mode != 0:
+		rolls.append(roll_die(20))
+	var pick := _keep(rolls, mode)
+	var rerolled := false
+	if lucky and pick == 1:
+		rolls[rolls.find(1)] = roll_die(20)
+		pick = _keep(rolls, mode)
+		rerolled = true
+	return {"natural": pick, "rolls": rolls, "rerolled": rerolled}
+
+
+static func _keep(rolls: Array, mode: int) -> int:
 	if mode == 0:
-		return {"natural": a, "rolls": [a]}
-	var b := roll_die(20)
-	var pick: int = maxi(a, b) if mode > 0 else mini(a, b)
-	return {"natural": pick, "rolls": [a, b]}
+		return int(rolls[0])
+	return maxi(int(rolls[0]), int(rolls[1])) if mode > 0 else mini(int(rolls[0]), int(rolls[1]))
