@@ -12,6 +12,7 @@ const DEFAULTS := {
 		"move_repeat_delay": 0.22,      # seconds before a held move repeats
 		"move_repeat_interval": 0.11,   # seconds between repeats while held
 		"click_to_move": true,          # left click on the floor walks there (clicks on creatures act either way)
+		"glyphs": "auto",               # button pictures: auto (follow the pad's name), xbox, playstation, switch, steamdeck
 	},
 	"audio": {                          # volumes, 0.0 to 1.0
 		"master": 1.0,
@@ -22,6 +23,7 @@ const DEFAULTS := {
 	"ui": {
 		"scale": 1.0,                   # text and HUD size, 0.75 to 2.0 (e.g. 1.25 on a Steam Deck)
 		"reduce_motion": false,         # no screen shake, tumbling dice, flicker or typed-out text
+		"colours": "default",           # hero colours: default (Okabe-Ito), deuteranopia, protanopia, tritanopia
 	},
 	"hints": {                          # first-run hints (game/scripts/ui/hints.gd): each is shown until done once
 		"enabled": true,

@@ -18,7 +18,7 @@ const INK := Color("efe3c8")          # parchment text
 const MUTED := Color("b3a68c")        # notes, hints of hints
 const CANDLE := Color("f0c070")       # highlights, focus, headings
 const EMBER := Color("d9743a")        # combat accents
-const BLOOD := Color("b5443a")        # hit points
+const BLOOD := Color("b5443a")        # blood accents (HP bars use Palette.HP)
 const WOOD := Color("1d1712")         # panels
 const WOOD_LIGHT := Color("3a2c20")   # buttons, fields
 const WOOD_HOVER := Color("4c3a28")
@@ -113,6 +113,16 @@ static func build(s: float) -> Theme:
 	t.set_font_size("font_size", "Status", px(14, s))
 	t.set_color("font_color", "Status", Color("e8b27a"))
 	t.set_color("default_color", "RichTextLabel", INK)
+	# rich text with button pictures (Glyphs): the help line as a note, the turn banner
+	t.set_type_variation("NoteRich", "RichTextLabel")
+	t.set_font_size("normal_font_size", "NoteRich", px(SMALL, s))
+	t.set_font_size("bold_font_size", "NoteRich", px(SMALL, s))
+	t.set_color("default_color", "NoteRich", MUTED)
+	t.set_type_variation("BannerRich", "RichTextLabel")
+	t.set_font("normal_font", "BannerRich", font(HEADING_FONT))
+	t.set_font_size("normal_font_size", "BannerRich", px(BANNER, s))
+	t.set_font_size("bold_font_size", "BannerRich", px(BANNER, s))
+	t.set_color("default_color", "BannerRich", INK)
 	t.set_font("italics_font", "RichTextLabel", font(STORY_ITALIC_FONT))
 	t.set_font_size("italics_font_size", "RichTextLabel", px(FONT + 2, s))
 	t.set_font_size("normal_font_size", "RichTextLabel", px(FONT, s))
@@ -225,7 +235,7 @@ static func build(s: float) -> Theme:
 	slider_focus.set_expand_margin_all(px(4, s))
 	t.set_stylebox("focus", "HSlider", slider_focus)
 	t.set_stylebox("background", "ProgressBar", box(Color("15110d"), Color(EDGE, 0.8), b, px(3, s), 0))
-	t.set_stylebox("fill", "ProgressBar", box(BLOOD, Color.TRANSPARENT, 0, px(3, s), 0))
+	t.set_stylebox("fill", "ProgressBar", box(Palette.HP, Color.TRANSPARENT, 0, px(3, s), 0))   # Palette: one place for meaning
 	t.set_color("font_color", "ProgressBar", INK)
 	t.set_font_size("font_size", "ProgressBar", px(11, s))
 

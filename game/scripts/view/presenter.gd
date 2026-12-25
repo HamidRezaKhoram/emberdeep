@@ -58,10 +58,10 @@ const FLOATER_SECONDS := 0.9
 const TITLE_SECONDS := 1.8    # a room's name over its door
 const RING_SECONDS := 0.45
 ## Feedback colors (warm lamplight palette, docs/DESIGN_NOTES.md).
-const HIT_COLOR := Color("ff6b5a")
+const HIT_COLOR := Palette.HIT
 const CRIT_COLOR := Color("ffd166")
-const MISS_COLOR := Color("b8b8c8")
-const HEAL_COLOR := Color("7be08a")
+const MISS_COLOR := Palette.MISS
+const HEAL_COLOR := Palette.HEAL
 const DOOR_COLOR := Color("f0c27a")
 const TURN_COLOR := Color("ffe9a8")
 const ARROW_COLOR := Color("e8dcc0")
@@ -348,7 +348,7 @@ func _finish(ev: Dictionary) -> void:
 				_ring(visual[ev["actor"]], TURN_COLOR, 0.9, 0.5, 2.0)
 		"death_save":
 			if visual.has(ev["actor"]):
-				_float({"pos": visual[ev["actor"]], "text": "save %d" % int(ev["natural"]), "color": Color("9be07a") if ev["success"] else Color("ff9f8a"), "t": FLOATER_SECONDS})
+				_float({"pos": visual[ev["actor"]], "text": ("save %d" if ev["success"] else "failed %d") % int(ev["natural"]), "color": Palette.GOOD if ev["success"] else Palette.BAD, "t": FLOATER_SECONDS})
 		"door_locked":
 			_ring(Vector2(ev["pos"]), MISS_COLOR, 0.3, 0.9, 2.0)
 			_float({"pos": Vector2(ev["pos"]), "text": "locked", "color": MISS_COLOR, "t": FLOATER_SECONDS})

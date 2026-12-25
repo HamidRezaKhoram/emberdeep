@@ -11,7 +11,9 @@ extends RefCounted
 ##   doors locked, trapped and secret, and stairs: /doors), mouse-doors (a hovered locked door),
 ##   combat, mouse-foe (a hovered creature), mouse-combat-path (moves left in a fight),
 ##   pause, pause-leave (the confirm), title-after-leave, hosting (4 heroes; on --port or
-##   24860), hosting-leave
+##   24860), hosting-leave; controls: settings-controls, rebind (the rebinding screen),
+##   rebind-capture, rebind-conflict, rebind-pad (Xbox pictures), glyphs-pad (the game as a
+##   PlayStation pad shows it), palette-cb (the game in the deuteranopia colour set)
 
 
 static func run(main: Node, dir: String, scale: float) -> void:
@@ -60,6 +62,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	await shot.call("settings-display")
 	main.settings_screen.scroll.scroll_vertical = 100000
 	await shot.call("settings-bottom")
+	await controls_shots(main, shot)
 	main.settings_screen.close()
 	main._open_credits(false)
 	await shot.call("credits")
@@ -73,6 +76,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	main.provider_option.select(0)
 	main._start_local()
 	await shot.call("game")
+	await game_glyph_shots(main, shot)
 	# the mouse: a path preview with its tooltip, then the character sheet
 	await tree.create_timer(0.4).timeout
 	var far := far_floor(main._acting_id(), 7)
@@ -168,3 +172,43 @@ static func far_floor(hero_id: String, steps: int) -> Vector2i:
 				dist[q] = dist[p] + 1
 				queue.append(q)
 	return best
+
+
+## Settings > Controls, the rebinding screen (capture, a conflict, a pad's pictures).
+static func controls_shots(main: Node, shot: Callable) -> void:
+	var st: SettingsScreen = main.settings_screen
+	st.scroll.ensure_control_visible(st.rebind_button)
+	await shot.call("settings-controls")
+	st.open_rebind()
+	await shot.call("rebind")
+	st.rebind.start_capture("end_turn", "key", 0)
+	await shot.call("rebind-capture")
+	st.rebind.capture = {}
+	var saved: Dictionary = InputBindings.bindings.duplicate(true)
+	var scratch := ConfigFile.new()   # nothing reaches settings.cfg
+	st.rebind.cfg = scratch
+	st.rebind.start_capture("end_turn", "key", 0)
+	st.rebind._offer("key:Tab")   # Tab is Switch hero: the conflict question
+	await shot.call("rebind-conflict")
+	st.rebind._close_overlay()
+	Glyphs._set_device("xbox", "xbox")
+	st.rebind.refresh()
+	await shot.call("rebind-pad")
+	Glyphs._set_device("keyboard", "xbox")
+	st.rebind.cfg = main.cfg
+	InputBindings._register(saved)
+	st.rebind.close()
+
+
+## The game as a pad player sees it (PlayStation pictures), and in a colour-blind set.
+static func game_glyph_shots(main: Node, shot: Callable) -> void:
+	Glyphs._set_device("playstation", "playstation")
+	await shot.call("glyphs-pad")
+	Glyphs._set_device("keyboard", "playstation")
+	Palette.set_mode("deuteranopia")
+	main.map_view.queue_redraw()
+	main._on_state_changed()
+	await shot.call("palette-cb")
+	Palette.apply(main.cfg)
+	main.map_view.queue_redraw()
+	main._on_state_changed()
