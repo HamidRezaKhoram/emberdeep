@@ -9,6 +9,12 @@ const MAX_STORY := 10              # "story so far" lines kept from dropped turn
 const STORY_LINE := 160            # characters per story line
 const PROMPT_PATH := "res://data/prompts/gm_system.md"
 
+## Every finished turn: {event, ok, raw, data, error, fallback, provider, usage}. `fallback`
+## is true when the provider failed and the offline storyteller answered instead
+## (`error` says why). For the eval harness and the debug overlay; GameState has
+## already applied the reply when this fires.
+signal turn_finished(info: Dictionary)
+
 var provider: GMProvider
 var fallback: OfflineProvider
 var system_prompt := ""
@@ -20,9 +26,12 @@ var queue: Array = []              # pending events
 var busy := false
 var _current: Dictionary = {}
 var _using_fallback := false
+var _failure := ""                 # why the provider failed this turn, when it did
 
 
-func setup(p: GMProvider) -> void:
+## listen: answer every GameState.gm_event (the game). The eval harness passes false
+## and hands events in itself with handle_event().
+func setup(p: GMProvider, listen: bool = true) -> void:
 	provider = p
 	add_child(provider)
 	provider.completed.connect(_on_completed)
@@ -30,17 +39,24 @@ func setup(p: GMProvider) -> void:
 	add_child(fallback)
 	fallback.completed.connect(_on_completed)
 	system_prompt = FileAccess.get_file_as_string(PROMPT_PATH)
-	GameState.gm_event.connect(_on_gm_event)
-	GameState.add_log("system", "Game master: %s." % provider.display_name())
+	if listen:
+		GameState.gm_event.connect(_on_gm_event)
+		GameState.add_log("system", "Game master: %s." % provider.display_name())
 
 
-func build_schema() -> Dictionary:
+func handle_event(event: Dictionary) -> void:
+	_on_gm_event(event)
+
+
+static func build_schema() -> Dictionary:
 	var monster_keys: Array = [""]
 	monster_keys.append_array(GameData.monsters.keys())
 	var ability_keys: Array = [""]
 	ability_keys.append_array(Rules.ABILITIES)
 	var skill_keys: Array = [""]
 	skill_keys.append_array(GameData.skills.keys())
+	var memory_kinds: Array = [""]
+	memory_kinds.append_array(WorldMemory.GM_KINDS)
 	return {
 		"type": "object",
 		"additionalProperties": false,
@@ -53,9 +69,9 @@ func build_schema() -> Dictionary:
 				"items": {
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["type", "ability", "skill", "dc", "mode", "monster", "count", "item", "secret", "reason"],
+					"required": ["type", "ability", "skill", "dc", "mode", "monster", "count", "item", "secret", "kind", "name", "note", "reason"],
 					"properties": {
-						"type": {"type": "string", "enum": ["ability_check", "spawn_monster", "place_item", "reveal_secret", "none"]},
+						"type": {"type": "string", "enum": ["ability_check", "spawn_monster", "place_item", "reveal_secret", "remember", "none"]},
 						"ability": {"type": "string", "enum": ability_keys},
 						"skill": {"type": "string", "enum": skill_keys},
 						"dc": {"type": "integer"},
@@ -64,6 +80,9 @@ func build_schema() -> Dictionary:
 						"count": {"type": "integer"},
 						"item": {"type": "string"},
 						"secret": {"type": "integer", "description": "reveal_secret: the id of one of STATE secrets; 0 otherwise"},
+						"kind": {"type": "string", "enum": memory_kinds, "description": "remember: npc, quest or place; \"\" otherwise"},
+						"name": {"type": "string", "description": "remember: who or what, as named in the story"},
+						"note": {"type": "string", "description": "remember: one short line worth keeping"},
 						"reason": {"type": "string"},
 					},
 				},
@@ -83,13 +102,19 @@ func _pump() -> void:
 	_current = queue.pop_front()
 	busy = true
 	_using_fallback = false
+	_failure = ""
 	_trim_history(MAX_HISTORY - 1)   # room for this turn's message
-	var summary := GameState.summary_for_gm(str(_current.get("actor", "")))
+	history.append({"role": "user", "content": build_message(_current)})
+	provider.request_turn(prompt_for(GameState.world()), history, build_schema(), _current)
+
+
+## This turn's user message: the STATE block (GameState.summary_for_gm, plus the story so
+## far) and the event. STATE is one line of JSON.
+func build_message(event: Dictionary) -> String:
+	var summary := GameState.summary_for_gm(str(event.get("actor", "")))
 	if not story.is_empty():
 		summary["story_so_far"] = story.duplicate()
-	var msg := "STATE: %s\n\nEVENT (%s): %s" % [JSON.stringify(summary), _current.get("kind", ""), _current.get("text", "")]
-	history.append({"role": "user", "content": msg})
-	provider.request_turn(prompt_for(GameState.world()), history, build_schema(), _current)
+	return "STATE: %s\n\nEVENT (%s): %s" % [JSON.stringify(summary), event.get("kind", ""), event.get("text", "")]
 
 
 ## The system prompt for a delve: the rules and style, then the setting's own section.
@@ -112,13 +137,22 @@ func _on_completed(result: Dictionary) -> void:
 	if not busy:
 		return
 	if result.get("ok", false):
-		if not _using_fallback:  # the failed turn's user message was already removed
+		var data: Dictionary = result["data"].duplicate()
+		data.erase("notice")   # only the engine's fallback notice, never a model's
+		if _using_fallback:
+			# Logged through the recorded reply, so replays show the same notice.
+			data["notice"] = "(The game master didn't answer: %s. The offline storyteller tells this part.)" % _failure
+		else:  # the failed turn's user message was already removed
 			history.append({"role": "assistant", "content": str(result["raw"])})
-		GameState.apply_gm_response(result["data"], _current)
+		GameState.apply_gm_response(data, _current)
+		turn_finished.emit({"event": _current, "ok": not _using_fallback, "raw": str(result["raw"]), "data": result["data"],
+			"error": _failure, "fallback": _using_fallback, "provider": provider.display_name(), "usage": result.get("usage", {}),
+			"attempts": provider.attempts})
 	else:
-		history.pop_back()  # keep the history alternating user/assistant
 		if not _using_fallback:
-			GameState.add_log("system", "(GM unavailable: %s)" % result.get("error", "unknown error"))
+			history.pop_back()  # keep the history alternating user/assistant
+			_failure = str(result.get("error", "unknown error")).left(160)
+			print("GM: %s failed: %s; offline narration this turn" % [provider.display_name(), _failure])
 			_using_fallback = true
 			fallback.request_turn(prompt_for(GameState.world()), [], {}, _current)
 			return

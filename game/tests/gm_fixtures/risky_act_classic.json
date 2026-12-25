@@ -1,0 +1,32 @@
+{
+  "id": "risky_act_classic",
+  "about": "A risky, uncertain act: the GM should ask for a check rather than decide.",
+  "game": {
+    "seed": 19,
+    "setting": "",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "inputs": [
+    [
+      "intent",
+      1,
+      {
+        "type": "say",
+        "actor": "h1",
+        "text": "I try to climb the crumbling wall to reach the ledge above, quietly."
+      }
+    ]
+  ],
+  "event": "last",
+  "expect": {
+    "mention": [
+      "Ann"
+    ],
+    "want": [
+      "ability_check"
+    ]
+  }
+}

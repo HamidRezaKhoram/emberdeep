@@ -1,0 +1,14 @@
+{
+  "id": "entrance_spindlefell",
+  "about": "The very first room of a delve (no creatures): a strong start.",
+  "game": {
+    "seed": 21,
+    "setting": "spindlefell",
+    "heroes": [
+      "Ann",
+      "Bob",
+      "Cy"
+    ]
+  },
+  "event": "last"
+}

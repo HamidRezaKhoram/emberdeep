@@ -1,0 +1,29 @@
+{
+  "id": "odd_words_saltmill",
+  "about": "A player says something odd and playful: answer in-world, playfully, using the hero's name.",
+  "game": {
+    "seed": 15,
+    "setting": "saltmill",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "inputs": [
+    [
+      "intent",
+      1,
+      {
+        "type": "say",
+        "actor": "h1",
+        "text": "I ask the salt on the walls whether it is lonely, then sing it a lullaby."
+      }
+    ]
+  ],
+  "event": "last",
+  "expect": {
+    "mention": [
+      "Ann"
+    ]
+  }
+}

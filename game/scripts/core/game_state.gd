@@ -43,6 +43,13 @@ var _gm_actions: int = 0             # GM actions applied this game; seeds GM pl
 ## classic dungeon. Words only: names, room lines, the GM's tone (docs/settings/README.md).
 var setting_id: String = ""
 var secrets_known: Array = []        # indexes into the setting's secrets the GM has revealed, in order
+## The GM's world memory: named people, promises, places, revealed secrets and the fallen
+## (WorldMemory; docs/AI_GAME_MASTER.md). Host-side: saved and hashed, not in snapshots.
+var memory: Array = []
+## What the last GM reply did: {applied: [action types], refused: [action types]}. Not
+## game state (never saved or hashed); for the eval harness and the debug overlay.
+var last_gm_result: Dictionary = {}
+var _gm_took := false                # set by _apply_gm_action when an action takes effect
 # Indexes, so lookups stay O(1) however many creatures the dungeon holds.
 # Derived from `monsters`: kept in step by _place_monster/_remove_monster/_wake/_sleep
 # and rebuilt by _rebuild_indexes() after a snapshot. Never sent over the network.
@@ -76,6 +83,7 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 	GameData.ensure_loaded()
 	setting_id = resolve_setting(setting, dungeon)
 	secrets_known = []
+	memory = []
 	players.clear()
 	player_order.clear()
 	monsters.clear()
@@ -350,18 +358,25 @@ func move_monster(id: String, p: Vector2i) -> void:
 ## here: unknown monsters, out-of-range DCs and over-budget spawns are dropped.
 func apply_gm_response(data: Dictionary, event: Dictionary) -> void:
 	_record(["gm", data.duplicate(true), event.duplicate(true)])
+	if typeof(data.get("notice")) == TYPE_STRING:   # GameMaster's note when its provider failed
+		add_log("system", str(data["notice"]).left(240))
 	var narration := str(data.get("narration", "")).strip_edges()
 	if not narration.is_empty():
 		add_log("gm", narration.left(1500))
 	var actions = data.get("actions", [])
+	last_gm_result = {"applied": [], "refused": []}
 	if typeof(actions) == TYPE_ARRAY:
 		var applied := 0
 		for a in actions:
-			if applied >= GameData.balance.gm_max_actions_per_turn:
-				break
-			if typeof(a) == TYPE_DICTIONARY:
-				_apply_gm_action(a, event)
-				applied += 1
+			var kind := str(a.get("type", "none")) if typeof(a) == TYPE_DICTIONARY else "?"
+			if applied >= GameData.balance.gm_max_actions_per_turn or typeof(a) != TYPE_DICTIONARY:
+				last_gm_result["refused"].append(kind)
+				continue
+			_gm_took = false
+			_apply_gm_action(a, event)
+			applied += 1
+			if kind != "none":
+				last_gm_result["applied" if _gm_took else "refused"].append(kind)
 	changed.emit()
 
 
@@ -395,7 +410,17 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 		var secrets := offered_secrets()
 		if not secrets.is_empty():
 			out["secrets"] = secrets
+	if not memory.is_empty():
+		var here := dungeon.room_at(players[actor_id]["pos"]) if players.has(actor_id) else -1
+		out["memory"] = WorldMemory.state_lines(memory, here, _room_label)
 	return out
+
+
+## A room's name for memory lines ("Honey Cellar"), "" if there is no such room.
+func _room_label(room_id: int) -> String:
+	if dungeon == null or room_id < 0 or room_id >= dungeon.rooms.size():
+		return ""
+	return room_name(dungeon.rooms[room_id])
 
 
 # --- network snapshots ----------------------------------------------------------
@@ -498,6 +523,8 @@ func _intent_debug(hero: Dictionary, intent: Dictionary) -> void:
 func state_hash() -> String:
 	var snap := to_snapshot(true)
 	snap.erase("map_version")
+	if not memory.is_empty():   # left out when empty, so hashes from before world memory still match
+		snap["memory"] = memory
 	var texts: Array = []
 	for e in log_entries:
 		texts.append([e["kind"], e["text"]])
@@ -547,6 +574,7 @@ func to_save() -> Dictionary:
 		"gm_spawned": _gm_spawned.duplicate(), "gm_actions": _gm_actions, "init_order": _init_order.duplicate(true),
 		"dice_state": dice.rng.state, "debug_ops": _debug_ops,
 		"setting": setting_id, "secrets_known": secrets_known.duplicate(),
+		"memory": memory.duplicate(true),
 	}
 
 
@@ -599,6 +627,7 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 		missing_world = setting_id
 		setting_id = ""
 	secrets_known = d.get("secrets_known", []).duplicate() if typeof(d.get("secrets_known")) == TYPE_ARRAY else []
+	memory = WorldMemory.sanitize(d.get("memory", []))   # saves before format 6 have none
 	dice = Dice.new(world_seed)
 	dice.rng.state = int(d["dice_state"])
 	_rebuild_indexes()
@@ -653,6 +682,29 @@ func _emit(type: String, data: Dictionary) -> void:
 	if recent_events.size() > MAX_EVENTS:
 		recent_events.pop_front()
 	game_event.emit(data)
+	_remember_event(type, data)
+
+
+## Automatic world-memory entries from the engine's own events (trusted text): secrets
+## that came to light and heroes who fell. Deterministic, so replays rebuild the memory.
+func _remember_event(type: String, data: Dictionary) -> void:
+	match type:
+		"secret_revealed":
+			WorldMemory.add(memory, "secret", "", str(data.get("text", "")), _actor_room(str(data.get("actor", ""))), "engine")
+		"hero_die":
+			var id := str(data.get("actor", ""))
+			if players.has(id):
+				var room := _actor_room(id)
+				var where := _room_label(room)
+				if where == "":
+					where = "a corridor"
+				elif not where.to_lower().begins_with("the "):
+					where = "the " + where
+				WorldMemory.add(memory, "fallen", players[id]["name"], "fell in " + where, room, "engine")
+
+
+func _actor_room(id: String) -> int:
+	return dungeon.room_at(players[id]["pos"]) if players.has(id) and dungeon != null else -1
 
 
 func add_log(kind: String, text: String) -> void:
@@ -1433,6 +1485,7 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 				hero["name"], check_name, proficiency_text, mode_text, dc, str(a.get("reason", "")).left(80),
 				dice_text, mod, r["total"], "SUCCESS" if r["success"] else "FAILURE"]
 			add_log("roll", text)
+			_gm_took = true
 			_emit("check_success" if r["success"] else "check_fail", {
 				"actor": actor_id, "ability": ab, "skill": skill_id, "modifier": mod, "mode": roll_mode,
 				"proficient": proficient, "proficiency": proficiency,
@@ -1453,6 +1506,7 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 				if _spawn_monster(key, dungeon.rooms[rid], rng, true):   # an alarm: they come ready
 					spawned += 1
 			_gm_spawned[rid] = int(_gm_spawned.get(rid, 0)) + spawned
+			_gm_took = spawned > 0
 			if spawned > 0 and mode == "explore":
 				_start_combat()
 		"place_item":
@@ -1460,7 +1514,9 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 			var rid := dungeon.room_at(hero["pos"])
 			if item_name.is_empty() or rid < 0:
 				return
+			var before := items.size()
 			_place_item(item_name, dungeon.rooms[rid], dungeon.rng_for("gm-item:%d:%d" % [rid, _gm_actions]))
+			_gm_took = items.size() > before
 		"reveal_secret":
 			# Only one of the secrets STATE offered this turn, each once.
 			var w := world()
@@ -1471,9 +1527,19 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 			if not offered_secrets().any(func(e): return int(e["id"]) == index):
 				return
 			secrets_known.append(index)
+			_gm_took = true
 			add_log("system", "A secret of %s comes to light (%d of %d known)." % [w.name, secrets_known.size(), w.secrets.size()])
 			_emit("secret_revealed", {"actor": actor_id, "index": index, "text": w.secrets[index],
 				"known": secrets_known.size(), "of": w.secrets.size()})
+		"remember":
+			# The GM notes a person, promise or place it established. Only the GM's kinds
+			# (secrets and the fallen are the engine's); names and notes cleaned and clipped.
+			var kind := str(a.get("kind", ""))
+			if not kind in WorldMemory.GM_KINDS:
+				return
+			if WorldMemory.add(memory, kind, a.get("name", ""), a.get("note", ""), dungeon.room_at(hero["pos"]), "gm"):
+				_gm_took = true
+				_emit("remembered", {"actor": actor_id, "kind": kind, "name": WorldMemory.clean(a.get("name", ""), WorldMemory.MAX_NAME)})
 
 
 # --- helpers ---------------------------------------------------------------------

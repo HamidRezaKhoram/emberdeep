@@ -61,6 +61,7 @@ func _ready() -> void:
 	_test_leave_and_join_in_combat()
 	_test_intent_spam()
 	WorldTests.run(self)   # settings ("worlds"), secrets, story so far: tests/test_worlds.gd
+	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	_test_hints()
 	_test_hud_party_text()
 	_test_theme_check_icons()
@@ -959,7 +960,7 @@ func _test_short_rest_saves_and_replays() -> void:
 	var m := SaveGame.check(old)
 	var mh: Dictionary = m["data"]["state"]["players"][ab[0]["id"]]
 	var mw: Dictionary = m["data"]["state"]["players"][ab[1]["id"]]
-	check(m["error"] == "" and int(m["data"]["format"]) == 5, "a format-3 save migrates through 4 to format 5 (%s)" % m["error"])
+	check(m["error"] == "" and int(m["data"]["format"]) == SaveGame.FORMAT, "a format-3 save migrates through 4 and 5 to the current format (%s)" % m["error"])
 	check(m["data"]["state"]["setting"] == "" and m["data"]["state"]["secrets_known"] == [], "the format-3 save also gets format 4's world: the classic dungeon, no secrets known")
 	check(int(mh["hit_die"]) == 10 and int(mh["hit_dice"]) == 1 and int(mw["hit_die"]) == 6 and int(mw["hit_dice"]) == 1, "migrated heroes get their class's die and a full pool")
 	check(int(mh["hp"]) == int(saved["players"][ab[0]["id"]]["hp"]), "migration keeps HP as it was")
@@ -2077,7 +2078,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 5, "save format 5 holds character creation, the world and Hit Point Dice")
+	check(SaveGame.FORMAT >= 5, "save formats from 5 hold character creation, the world and Hit Point Dice")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

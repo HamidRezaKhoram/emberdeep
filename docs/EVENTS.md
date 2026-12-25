@@ -77,6 +77,7 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `check_success` / `check_fail` | `actor, ability, skill?, target?, modifier?, proficient?, proficiency?, mode?, natural?, rolls?, dc?, total?` | an ability or skill check (GM-requested, or Medicine); roll details are included |
 | `pickup` | `actor, item, pos` | `item` is the real name (a potion stays "a potion of healing"); show it with `GameState.item_display_name()` |
 | `secret_revealed` | `actor, index, text, known, of` | the GM revealed one of the world's secrets (`reveal_secret`); `known` of `of` are known now |
+| `remembered` | `actor, kind, name` | the GM noted a person, promise or place in the world memory (`remember`; kind `npc`, `quest` or `place`); nothing on screen yet (a journal later) |
 | `party_fallen` | | no hero is conscious |
 
 ## Adding an event

@@ -1,0 +1,31 @@
+{
+  "id": "check_failure_merehall",
+  "about": "A check failed: the situation changes (a cost, a noise, a new way), never a dead end; the hero stays competent.",
+  "game": {
+    "seed": 25,
+    "setting": "merehall",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "history": [
+    {
+      "role": "user",
+      "content": "STATE: {}\n\nEVENT (player_action): Ann says/does: I look for traps along the passage."
+    },
+    {
+      "role": "assistant",
+      "content": "{\"narration\": \"The passage narrows, and the dust on the floor lies oddly even. Ann crouches to look.\", \"actions\": [{\"type\": \"ability_check\", \"ability\": \"\", \"skill\": \"perception\", \"dc\": 12, \"mode\": \"normal\", \"monster\": \"\", \"count\": 0, \"item\": \"\", \"secret\": 0, \"kind\": \"\", \"name\": \"\", \"note\": \"\", \"reason\": \"spot the tripwire\"}]}"
+    }
+  ],
+  "event": {
+    "kind": "check_result",
+    "text": "Ann makes a Wisdom (Perception) check (proficient) (DC 12) for \"spot the tripwire\": rolled 3+2 = 5, FAILURE."
+  },
+  "expect": {
+    "mention": [
+      "Ann"
+    ]
+  }
+}

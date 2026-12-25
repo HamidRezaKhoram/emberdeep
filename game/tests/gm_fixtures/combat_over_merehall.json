@@ -1,0 +1,16 @@
+{
+  "id": "combat_over_merehall",
+  "about": "The fight ended: one or two sentences of aftermath, a breath after danger.",
+  "game": {
+    "seed": 13,
+    "setting": "merehall",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "event": {
+    "kind": "combat_over",
+    "text": "The party won the fight."
+  }
+}

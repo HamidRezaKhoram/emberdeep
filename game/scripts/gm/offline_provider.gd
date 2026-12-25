@@ -34,6 +34,10 @@ func display_name() -> String:
 	return "Offline storyteller"
 
 
+func answers_players() -> bool:
+	return false
+
+
 func request_turn(_system_prompt: String, _messages: Array, _schema: Dictionary, event: Dictionary) -> void:
 	# The log length tells apart events with the same text (every fight ends "The party won").
 	_finish_json(JSON.stringify({"narration": narrate(event, GameState.world(), GameState.dungeon, GameState.log_entries.size()), "actions": []}))

@@ -1,0 +1,17 @@
+{
+  "id": "room_merehall",
+  "about": "A door opens on a room with creatures (merehall): describe it, mention every creature, one sight + one other sense + one hook.",
+  "game": {
+    "seed": 7,
+    "setting": "merehall",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "walk": {
+    "until": "creatures",
+    "max_steps": 800
+  },
+  "event": "last"
+}

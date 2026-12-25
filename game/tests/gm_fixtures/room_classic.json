@@ -1,0 +1,17 @@
+{
+  "id": "room_classic",
+  "about": "A door opens on a room with creatures (the classic dungeon): describe it, mention every creature, one sight + one other sense + one hook.",
+  "game": {
+    "seed": 3,
+    "setting": "",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "walk": {
+    "until": "creatures",
+    "max_steps": 800
+  },
+  "event": "last"
+}
