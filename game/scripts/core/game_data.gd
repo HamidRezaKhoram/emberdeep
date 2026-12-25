@@ -124,6 +124,7 @@ class Balance:
 	var chase_range: int     # beyond this grid distance a creature doesn't even search for a path
 	var stabilize_dc: int
 	var max_log: int
+	var max_party: int       # heroes in one game, hot-seat and online together; joins beyond it are refused
 	var gm_max_spawns_per_room: int
 	var gm_max_actions_per_turn: int
 	var gm_max_chain: int
@@ -144,6 +145,7 @@ class Balance:
 		chase_range = r.int_("chase_range", 30, 2, 1000)
 		stabilize_dc = r.int_("stabilize_dc", 10, 1, 30)
 		max_log = r.int_("max_log", 200, 10, 10000)
+		max_party = r.int_("max_party", 6, 1, 8)
 		var gm := r.child("gm")
 		gm_max_spawns_per_room = gm.int_("max_spawns_per_room", 3, 0, 20)
 		gm_max_actions_per_turn = gm.int_("max_actions_per_turn", 4, 0, 20)

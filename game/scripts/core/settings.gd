@@ -21,6 +21,9 @@ const DEFAULTS := {
 	"ui": {
 		"scale": 1.0,                   # text and HUD size, 0.75 to 2.0 (e.g. 1.25 on a Steam Deck)
 	},
+	"net": {
+		"port": 24565,                  # UDP port to host on, and the default when joining (open it in the host's firewall)
+	},
 	# [input] holds optional per-action overrides, e.g. end_turn="key:Enter, joy_button:a"
 	# (defaults: data/input/bindings.json, formats: docs/INPUT.md)
 	"gm": {
@@ -46,6 +49,12 @@ static func load_config() -> ConfigFile:
 
 static func ui_scale(cfg: ConfigFile) -> float:
 	return clampf(float(cfg.get_value("ui", "scale", 1.0)), 0.75, 2.0)
+
+
+## The UDP port to host on and to try when a typed address has none (1024 to 65535).
+static func net_port(cfg: ConfigFile) -> int:
+	var p := int(cfg.get_value("net", "port", 24565))
+	return p if p >= 1024 and p <= 65535 else 24565
 
 
 static func save_config(cfg: ConfigFile) -> void:

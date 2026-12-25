@@ -7,6 +7,8 @@
   "chase_range": 30,
   "stabilize_dc": 10,
   "max_log": 200,
+  "max_party": 6,
+  "_max_party_note": "Most heroes in one game (hot-seat heroes plus online friends, 1 to 8). Joins beyond it are turned away.",
   "gm": {
     "max_spawns_per_room": 3,
     "max_actions_per_turn": 4,
