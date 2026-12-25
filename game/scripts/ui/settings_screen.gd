@@ -303,8 +303,8 @@ func _build_controls(content: Control) -> void:
 	click_to_move_check.text = "Click to move"
 	click_to_move_check.toggled.connect(func(on: bool): _put("controls", "click_to_move", on))
 	box.add_child(click_to_move_check)
-	fight.add_controls(self, box, _put)
 	note(box, "Mouse: click a square to walk there along the dotted path (in a fight, as far as your moves go), click a foe to attack or aim, a dying friend next to you to help them, your hero for the sheet. Right-click or Esc stops a walk; the wheel zooms. With this off, clicks on creatures still act. The view follows your hero, so there is no edge scrolling.")
+	fight.add_controls(self, box, _put)
 	glyphs_option = _row(box, "Button pictures", OptionButton.new())
 	for o in Glyphs.OVERRIDES:
 		glyphs_option.add_item(o[1])

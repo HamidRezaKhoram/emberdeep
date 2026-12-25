@@ -50,7 +50,7 @@ or F12). The ops in brackets.
 | **Heroes** | pick a hero; remake it as another class, species or background at the same level [`rebuild`]; level 1-5 through the level-up code, up or down [`set_level`]; HP (0: down and dying) [`set_hp`], XP (out of a fight the levels it reaches follow) [`set_xp`]; Down [`down`], Kill [`kill`], Revive (also after a wipe) [`revive`]; give or take an item [`give`, `take`]; god mode: heroes take no damage [`god`]; free actions and moves: a turn keeps its moves, action and bonus action and doesn't end by itself [`free`] | `dev-heroes.png` |
 | **Map** | open every door within N rooms of yours [`reveal`]; teleport a hero or the whole party to any room [`teleport`]; view only: fog off (no darkness), room ids and kinds drawn on the map | `dev-map.png`, `dev-map-labels.png` |
 | **Story** | send the game master a sample event (room revealed, player words, check result, fight over, short rest, level up) [`gm_event`]; its reply goes through `apply_gm_response()` and is recorded like any reply; advance the threat clock to the next portent [`threat_next`]; reveal one of the world's secrets [`reveal_secret`] and add a person, promise or place to the world memory [`remember`] (both as a GM reply inside the debug intent, so the reply isn't recorded twice); switch the game master provider (this machine only, not a game input) | `dev-story.png` |
-| **Gallery** | view only, never touches the rules. *Effects*: a sample of every event type in [EVENTS.md](EVENTS.md) played on a stage next to your hero through the map's Presenter, with its dice and sound (a natural 20, a natural 1, Advantage and Disadvantage dice, Sneak Attack, Halfling Luck, Fire Bolt, Sacred Flame's column of light, the level-up flourish, every door kind and trap, the threat clock...), or all of them one after another. *Sounds*: every sound name `AudioDirector` can ask for (with each creature's, trap's, weapon's and spell's own names, the level stings, music and ambience per world), with Play and its status: **owner** (your own file), **stand-in** (listed in `audio/STANDINS.json` or `art/STANDINS.json`), **generated** (byte for byte what `make-placeholders.py` writes, from `data/dev/generated.json`), **missing** (silence; most are optional variants with a fallback). *Art*: every tile, token, creature and item picture with its file name and status. *Palette*: every hero, feedback and UI colour beside how it looks with protanopia, deuteranopia and tritanopia. *Screens*: title, Play, Host, Join, the hero creator, Settings, Credits, the character sheet, the Esc menu and its leave confirm, opened over the game (F10 comes back) | `dev-gallery-effects.png`, `dev-gallery-sounds.png`, `dev-gallery-art.png`, `dev-gallery-palette.png`, `dev-gallery-screens.png`, `fx-NN-<effect>.png` |
+| **Gallery** | view only, never touches the rules. *Effects*: a sample of every event type in [EVENTS.md](EVENTS.md) played on a stage next to your hero through the map's Presenter, with its dice and sound (a natural 20, a natural 1, Advantage and Disadvantage dice, Sneak Attack, Halfling Luck, Fire Bolt, Sacred Flame's column of light, the level-up flourish, every door kind and trap, the threat clock...), or all of them one after another. *Sounds*: every sound name `AudioDirector` can ask for (with each creature's, trap's, weapon's and spell's own names, the level stings, music and ambience per world), with Play, its variants and their status from the sound manifest (`audio/STANDINS.json`, read by `SoundManifest`): **owner** (your own file, or a file whose bytes no longer match the manifest), **standin** (an open-licence file from `scripts/fetch-standins.py`, with its source, author and licence), **generated** (what `make-placeholders.py` writes), **mixed** (variants of more than one kind), **missing** (silence; most are optional variants with a fallback). *Art*: every tile, token, creature and item picture with its file name and status (**standin** if listed in `art/STANDINS.json`, **generated** if byte for byte what `make-placeholders.py` writes, from `data/dev/generated.json`, else **owner**). *Palette*: the six hero colours in the set Settings > Display > Colours picked, `Palette`'s states and the other feedback and UI colours, each beside how it looks with protanopia, deuteranopia and tritanopia. *Screens*: title, Play, Host, Join, the hero creator, Settings, Credits, the character sheet, the Esc menu and its leave confirm, opened over the game (F10 comes back) | `dev-gallery-effects.png`, `dev-gallery-sounds.png`, `dev-gallery-art.png`, `dev-gallery-palette.png`, `dev-gallery-screens.png`, `fx-NN-<effect>.png` |
 | **Bots** | autoplay: the smoke bot plays this game through real key presses (each one a recorded input) at x1-x8 (the animation runs that much faster too); it waits while the panel or a menu has the focus, so close the panel to watch; it stops when the party falls. The balance bot: N seeds (1-25) for parties of 2, 3, 4 or all, in a second Godot process in the background; its table shows below when done | `dev-bots.png` |
 | **Record** | the state hash and view hash, the last 20 inputs (debug ops named), Save replay; and the older tools: stats overlay (F1), slow motion (F7), reload data, art and sound (F8) | `dev-record.png` |
 
@@ -72,9 +72,10 @@ effect caught on the map (`fx-01-a-new-game.png` ... `fx-69-the-threat-clock-a-p
 `--dev-probe` prints `DEV=on tabs=Jump,Spawn,Heroes,Map,Story,Gallery,Bots,Record ops=28` in a
 debug build and `DEV=off` in a release build, and quits (CI checks the release build).
 
-`scripts/list-generated.py` rewrites `game/data/dev/generated.json` (the SHA-256 of every file
-`make-placeholders.py` writes) after the placeholder script changes; `--check` says whether it
-is in step.
+`scripts/list-generated.py` rewrites `game/data/dev/generated.json` (the SHA-256 of every picture
+`make-placeholders.py` writes; sounds are in the sound manifest, `game/audio/STANDINS.json`, which
+`make-placeholders.py` refreshes itself) after the placeholder script changes; `--check` says
+whether it is in step.
 
 ## Keys
 
@@ -86,8 +87,13 @@ is in step.
 | F4 | Remove every awake monster, ending the fight |
 | F7 | Slow motion (x0.25) for animations, to tune timing |
 | F8 | Reload `game/data/`, the key bindings, art and sound without restarting ([ASSETS.md](ASSETS.md)) |
-| F10 | The dev panel (above) |
+| F10 | The dev panel (above; the `debug_dev_panel` action) |
 | F12 | Save a replay (works in every build; see [SAVES.md](SAVES.md)) |
+
+The debug keys are actions in `game/data/input/bindings.json` marked `"debug": true`. The
+rebinding screen does not list them, and a debug key gives way to a game action bound to the
+same input: if you bind End turn to F2, F2 ends the turn and spawns nothing
+(`InputBindings.player_action_for()`).
 
 ## Commands
 

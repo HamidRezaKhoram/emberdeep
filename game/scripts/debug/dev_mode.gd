@@ -177,7 +177,12 @@ func _process(delta: float) -> void:
 		parts.append("F10 panel")
 	badge.text = "  ·  ".join(parts)
 	badge.visible = not parts.is_empty()
-	badge.position = Vector2((get_viewport().get_visible_rect().size.x - badge.size.x) / 2.0, BADGE_PAD)
+	# centred on the screen (clear of the turn banner, which centres on the map area), and
+	# just right of the panel while it is open
+	var x := (get_viewport().get_visible_rect().size.x - badge.size.x) / 2.0
+	if panel.visible:
+		x = maxf(x, panel.window_rect().end.x + BADGE_PAD)
+	badge.position = Vector2(x, BADGE_PAD)
 	if main == null:
 		return
 	# a gallery screen closed by its own Back / Esc: the panel comes back

@@ -5,95 +5,38 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+0.7.0 "The workbench" (docs/ROADMAP.md): a dev mode to see every feature in minutes, a fight you
+can read at a glance, rebindable controls with button pictures, a colour-blind-safe palette and
+menu sounds. No rule changed: `scripts/playtest.sh` prints the same table as 0.6.0.
+
 ### Added
-- Menu sounds (roadmap 0.7.0 T5): every button, check box and slider sounds on focus, pointer
-  and press (`ui_hover`, `ui_click`, `ui_confirm` for the main button, `ui_back` for Back and
-  Close), screens sound as they open and close, a refused action sounds `ui_error`, a friend
-  joining or a save `ui_ping`, and your own hero's turn has its own cue (`your_turn`; a friend's
-  turn keeps the quieter `turn_start`). Wired by `UiSounds` with no change to the screens; a new
-  UI bus with Settings > Sound > Menu sounds. Generated stand-ins for all of them.
-- The sound manifest `game/audio/STANDINS.json`: every audio file's source, licence and levels,
-  with owner / stand-in / generated / missing status (`SoundManifest`, for the dev gallery);
-  `make-placeholders.py --list` prints it per file. `AudioDirector.sound_names()` lists every
-  sound name.
-- `scripts/sound-census.sh`: bots play seeded games and rank the sounds heard most (step is
-  over half of them).
-- `scripts/fetch-standins.py`: fetches CC0 stand-ins from Kenney's packs reproducibly (licence
-  read on each page and in each pack, ffmpeg conversion, levelling, manifest, `--self-test`).
-  Not yet run: kenney.nl was not reachable from the machine that built this.
-
-### Changed
-- The ten most-heard sounds have 2-3 variants and every sound plays with a little pitch jitter
-  (steps ±9 %, turn cues none), from a view-only RNG.
-- Every sound effect is levelled to a loudness by group (quiet and frequent, menu, most, big
-  moments), peaks at most -1 dBFS; tests check no file clips.
-- `make-placeholders.py` no longer writes a `.wav` where an `.ogg` of that name exists, and
-  never tops up a stand-in's or the owner's variants.
-- **Dev mode** (0.7.0 "The workbench", tracks T1 and T2; debug builds only): `--dev
-  [--dev-level=N] [--world=ID] [--seed=N]` starts a sandbox with one hero of each class at level N
-  in the dev arena by the entrance and the dev panel open; **F10** opens the panel in any debug
-  game. Eight tabs, by mouse, keys or pad: *Jump* (a new delve in any world and seed for the same
-  party, go to level N, find a room kind breadth-first, the dev arena), *Spawn* (any creature
-  awake or asleep, items, a lock, trap or secret on a door, stairs), *Heroes* (remake as any
-  class, species or background, level 1-5 through the level-up code, HP, XP, items, down / kill
-  / revive, god mode, free actions and moves), *Map* (reveal N rooms, teleport, fog off and room
-  labels, view only), *Story* (sample GM events, the next portent, a secret, a memory line, the
-  GM provider), *Gallery* (view only: every event type in EVENTS.md played on the map with its
-  dice and sound, every sound name with its file's status: owner, stand-in, generated or
-  missing, every picture, the palette under three colour-blind simulations, every screen),
-  *Bots* (autoplay x1-x8 through real key presses; the balance bot in the background) and
-  *Record* (the last 20 inputs, the state hash, Save replay, the F1/F7/F8 tools). Every change
-  is a recorded `{type: "debug", op}` intent (`scripts/core/debug_ops.gd`), only from peer 1 and
-  only with debug on, so a dev session replays exactly. `--dev-shots=DIR` takes a picture of
-  every tab, gallery page and effect (83); `--dev-probe` prints `DEV=on tabs=...` or, in a
-  release build, `DEV=off` (a CI step); `scripts/list-generated.py` keeps the gallery's list of
-  generated stand-ins in step. docs/DEBUG.md has the tour.
-
-### Changed
-- The debug commands (`/spawn`, `/heal`, `/clear`, `/doors`) moved from `GameState` to
-  `DebugOps`, unchanged: the same log lines in the same order, refused after a wipe as before,
-  so older replays reproduce. A save keeps the dev switches (god mode, free moves) only when one
-  is on.
-- **Rebinding screen** (roadmap 0.7.0 T4): Settings > Controls > *Change controls…* lists every
-  action with two keyboard and two controller slots. Choose a slot and press the new key, button,
-  stick push or trigger pull; a binding another action uses is named, with *Swap them*, *Clear it
-  there* or *Cancel*. Reset a row or everything. Saved to `[input]` in settings.cfg at once (only
-  what differs from the defaults) and working at once. Usable by pad alone (A change, Y clear,
-  X reset the row, hold any button to cancel, B back), by keys (Enter, Esc, Backspace, Delete)
-  and by mouse (click, right-click clears). docs/INPUT.md "Rebinding".
-- **Button pictures**: hints, the help line, the turn and aiming banners and the rebinding screen
-  show the keyboard's keys or the pad's buttons, whichever was used last; Xbox, PlayStation,
-  Nintendo Switch and Steam Deck are told apart by the pad's name (Settings > Controls > *Button
-  pictures* overrides it), in pictures and in words ("Cross ends your turn"). Until
-  `scripts/fetch-glyphs.py` brings Kenney's Input Prompts (CC0), the game draws pixel-font key caps
-  and pad buttons itself. The help line shows only what you can do now (no "end turn" while
-  exploring, no "rest" in a fight).
-- **Colour-blind-safe palette** (`Palette`): hero colours and the game's states from the Okabe-Ito
-  set, with a second cue for each: a player number badge on every hero token and party row, round
-  rings for heroes and square ones for foes, hollow dots for the path past your moves, a dotted line
-  and hatched square for a shot with Disadvantage, "failed 7" for a failed save. Settings > Display
-  > *Colours* picks a set tuned for deuteranopia, protanopia or tritanopia.
-- `--ui-shots` adds `settings-colours`, `settings-controls`, `rebind`, `rebind-capture`, `rebind-conflict`,
-  `rebind-pad`, `glyphs-pad` and `palette-cb`.
-- Tests (`tests/test_controls.gd`): CIEDE2000 against Sharma's test pairs; every pair of the six
-  hero colours (every set) and of the states at least 10 apart under simulated protanopia,
-  deuteranopia and tritanopia (Machado 2009); pad families and labels; a picture for every binding
-  in every family; tagged text; the device following input; the help line; bind, conflict, swap,
-  clear, reset and the settings.cfg round trip; the rebinding screen at five window sizes and four
-  UI scales; the whole screen driven by pad events alone, and by keys and clicks.
-
-### Changed
-- Menus press with pad A and go back with pad B everywhere (Godot's `ui_accept` / `ui_cancel`
-  had only keys).
-- Hero colours are Okabe-Ito (sky blue, bluish green, reddish purple, yellow, blue, vermillion)
-  instead of six hues told apart by hue alone; HP bars are vermillion.
-- A fight you can read at a glance (roadmap 0.7.0, track T3; DESIGN_NOTES B3-B6, B12, B15, B18):
+- **Dev mode** (tracks T1 and T2; debug builds only): `--dev [--dev-level=N] [--world=ID]
+  [--seed=N]` starts a sandbox with one hero of each class at level N in the dev arena by the
+  entrance and the dev panel open; **F10** opens the panel in any debug game. Eight tabs, by
+  mouse, keys or pad: *Jump* (a new delve in any world and seed for the same party, go to level
+  N, find a room kind breadth-first, the dev arena), *Spawn* (any creature awake or asleep, items,
+  a lock, trap or secret on a door, stairs), *Heroes* (remake as any class, species or
+  background, level 1-5 through the level-up code, HP, XP, items, down / kill / revive, god mode,
+  free actions and moves), *Map* (reveal N rooms, teleport, fog off and room labels, view only),
+  *Story* (sample GM events, the next portent, a secret, a memory line, the GM provider),
+  *Gallery* (view only: every event type in EVENTS.md played on the map with its dice and sound;
+  every sound name with its variants and their status from the sound manifest: owner, standin,
+  generated, mixed or missing; every picture; the palette in the chosen colour set and under three
+  colour-blind simulations; every screen), *Bots* (autoplay x1-x8 through real key presses; the
+  balance bot in the background) and *Record* (the last 20 inputs, the state hash, Save replay,
+  the F1/F7/F8 tools). Every change is a recorded `{type: "debug", op}` intent
+  (`scripts/core/debug_ops.gd`), only from peer 1 and only with debug on, so a dev session
+  replays exactly. `--dev-shots=DIR` takes a picture of every tab, gallery page and effect;
+  `--dev-probe` prints `DEV=on tabs=...` or, in a release build, `DEV=off` (a CI step);
+  `scripts/list-generated.py` keeps the gallery's list of generated pictures in step.
+  docs/DEBUG.md has the tour.
+- **A fight you can read at a glance** (track T3; DESIGN_NOTES B3-B6, B12, B15, B18):
   - **Turn bar** over the map: every creature in initiative order (foes once seen), the round,
     the one acting lit ("now", or "you" in hot-seat), the next hero "next", Bloodied, down and
-    dead marked, round tokens for heroes and square ones for foes, an empty status-icon slot per
-    chip (0.8). It follows a creature's turn as it plays back. Hover a chip to light its
-    creature on the map, click it to centre the view there. Fits 12 at every window size and UI
-    scale.
+    dead marked, round tokens with the player's number badge for heroes and square ones for foes,
+    an empty status-icon slot per chip (0.8). It follows a creature's turn as it plays back.
+    Hover a chip to light its creature on the map, click it to centre the view there. Fits 12 at
+    every window size and UI scale.
   - **Odds on screen** from one function, `Rules.hit_chance()` (with `Rules.fail_chance()` for
     saves), through `Odds` (`scripts/core/odds.gd`): hovering a foe shows your chance to hit, the
     damage and its range (Sneak Attack's dice when they'd apply), any Advantage or Disadvantage
@@ -104,8 +47,9 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
     `vs DC`) and a "why" line: the bonus's parts (`+3 Str, +2 prof`), Advantage or Disadvantage
     and their reasons, Halfling Luck, natural 20s and 1s. Attack events carry `bonus`, `total`,
     `ac` and `why` (docs/EVENTS.md).
-  - **Bloodied** (SRD 5.2.1: half its Hit Points or fewer): a cracked ring on the token, the word
-    in the tooltip and on the turn bar. A hero's row pulses and says "low!" below a third of HP.
+  - **Bloodied** (SRD 5.2.1: half its Hit Points or fewer): a crack across the token and an open
+    ring, the word in the tooltip and on the turn bar. A hero's row pulses and says "low!" below
+    a third of HP (still with reduce motion).
   - **Camera:** a default zoom that fills the map area (2x at 1280x720); in a fight the view eases
     to whoever acts and back (Settings > Display > "Follow turns"; cuts with reduce motion); the
     hero sits below the turn bar; a new level cuts instead of flying across the map.
@@ -113,15 +57,79 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
     creature's turn as it plays.
   - **Ask before a risky move** (Settings > Controls, on by default): a step or walk that gives a
     foe a free swing, leaves a dying friend alone, or End turn with moves and the action left asks
-    once; the same key again goes, Esc stays, "Don't ask again" turns it off. Never for the bots.
-  - `--ui-shots` adds `turnbar`, `odds-melee`, `odds-ranged`, `dice-sum`, `bloodied` and `confirm`
-    (a set-piece fight of 12: `scripts/debug/fight_shots.gd`).
-  - Tests (`tests/test_readability.gd`): the 200k-roll check, the odds, the event sums, the turn
-    bar's entries and its fit at 4 sizes x 5 UI scales with the banner, question, hint and dice,
-    no HUD text under 12 px at 1280x800 (9 px at 0.75), fast and instant playback, the
-    risky-move question, the settings, and the real game by keys. Bench: `turn_bar_entries_ms`,
-    `odds_hover_ms`. No rule changed: `scripts/playtest.sh` (seeds 1-20 and 1-25) prints the same
-    table as before.
+    once, naming Disengage's button in the device's own picture; the same key again goes, Esc
+    stays, "Don't ask again" turns it off. Never for the bots.
+- **Rebinding screen** (track T4): Settings > Controls > *Change controls…* lists every action
+  with two keyboard and two controller slots. Choose a slot and press the new key, button, stick
+  push or trigger pull; a binding another action uses is named, with *Swap them*, *Clear it there*
+  or *Cancel*. Reset a row or everything. Saved to `[input]` in settings.cfg at once (only what
+  differs from the defaults) and working at once. Usable by pad alone (A change, Y clear, X reset
+  the row, hold any button to cancel, B back), by keys (Enter, Esc, Backspace, Delete) and by
+  mouse (click, right-click clears). docs/INPUT.md "Rebinding".
+- **Button pictures**: hints, the help line, the turn and aiming banners, the risky-move question
+  and the rebinding screen show the keyboard's keys or the pad's buttons, whichever was used last;
+  Xbox, PlayStation, Nintendo Switch and Steam Deck are told apart by the pad's name (Settings >
+  Controls > *Button pictures* overrides it), in pictures and in words ("Cross ends your turn").
+  Until `scripts/fetch-glyphs.py` brings Kenney's Input Prompts (CC0), the game draws pixel-font
+  key caps and pad buttons itself. The help line shows only what you can do now (no "end turn"
+  while exploring, no "rest" in a fight).
+- **Colour-blind-safe palette** (`Palette`): hero colours and the game's states from the Okabe-Ito
+  set, with a second cue for each: a player number badge on every hero token, party row and turn
+  bar chip, round rings for heroes and square ones for foes, hollow dots for the path past your
+  moves, a dotted line and hatched square for a shot with Disadvantage, "failed 7" for a failed
+  save, a crack for Bloodied and a cross for down. Settings > Display > *Colours* picks a set
+  tuned for deuteranopia, protanopia or tritanopia; the map, the turn bar and the dev gallery all
+  read it.
+- **Menu sounds** (track T5): every button, check box and slider sounds on focus, pointer and
+  press (`ui_hover`, `ui_click`, `ui_confirm` for the main button, `ui_back` for Back and Close),
+  screens sound as they open and close, a refused action sounds `ui_error`, a friend joining or
+  a save `ui_ping`, and your own hero's turn has its own cue (`your_turn`; a friend's turn keeps
+  the quieter `turn_start`). Wired by `UiSounds` with no change to the screens; a new UI bus with
+  Settings > Sound > Menu sounds. Generated stand-ins for all of them.
+- **The sound manifest** `game/audio/STANDINS.json`: every audio file's source, licence and
+  levels, with owner / standin / generated / missing status (`SoundManifest`, which the dev
+  gallery reads); `make-placeholders.py --list` prints it per file. `AudioDirector.sound_names()`
+  lists every sound name, `sound_patterns()` the templated ones.
+- `scripts/sound-census.sh`: bots play seeded games and rank the sounds heard most (step is over
+  half of them).
+- `scripts/fetch-standins.py` (CC0 sounds from Kenney's packs: licence read on each page and in
+  each pack, ffmpeg conversion, levelling, manifest, `--self-test`) and `scripts/fetch-glyphs.py`
+  (Kenney Input Prompts). **Not yet run:** kenney.nl, OpenGameArt, itch.io and freesound were
+  blocked by the network of the machine that built 0.7.0, so the sounds are still the generated
+  stand-ins and the button pictures are drawn by the game. Run both scripts on the owner's
+  machine (docs/ASSETS.md).
+- `--ui-shots` adds `turnbar`, `odds-melee`, `odds-ranged`, `dice-sum`, `bloodied`, `confirm` (a
+  set-piece fight of 12: `scripts/debug/fight_shots.gd`), `settings-colours`, `settings-controls`,
+  `rebind`, `rebind-capture`, `rebind-conflict`, `rebind-pad`, `glyphs-pad` and `palette-cb`.
+- Tests: `tests/test_dev.gd` (every dev op, recorded and replayed to the same hash, refused for
+  peers other than 1 and with debug off; the gallery's samples against EVENTS.md and its sounds
+  against `AudioDirector` and the sound manifest; the panel at every size and scale and by pad
+  alone), `tests/test_readability.gd` (the 200k-roll check, the odds, the event sums, the turn
+  bar's fit at 4 sizes x 5 UI scales, no HUD text under 12 px at 1280x800 or 9 px at 0.75, fast
+  and instant playback, the risky-move question), `tests/test_controls.gd` (CIEDE2000 against
+  Sharma's test pairs; every pair of hero colours and states at least 10 apart under three
+  simulations; pictures for every binding in every pad family; bind, conflict, swap, clear,
+  reset and the settings.cfg round trip; the rebinding screen at every size and scale and by pad
+  events alone), `tests/test_sound.gd` (names, the manifest, levels, credits, menu sounds,
+  buses). Bench: `turn_bar_entries_ms`, `odds_hover_ms`.
+
+### Changed
+- Hero colours are Okabe-Ito (sky blue, bluish green, reddish purple, yellow, blue, vermillion)
+  instead of six hues told apart by hue alone; HP bars are vermillion.
+- Menus press with pad A and go back with pad B everywhere (Godot's `ui_accept` / `ui_cancel`
+  had only keys).
+- The ten most-heard sounds have 2-3 variants and every sound plays with a little pitch jitter
+  (steps ±9 %, turn cues none), from a view-only RNG; every sound effect is levelled to a
+  loudness by group (quiet and frequent, menu, most, big moments), peaks at most -1 dBFS.
+- `make-placeholders.py` no longer writes a `.wav` where an `.ogg` of that name exists, and never
+  tops up a stand-in's or the owner's variants.
+- The debug commands (`/spawn`, `/heal`, `/clear`, `/doors`) moved from `GameState` to
+  `DebugOps`, unchanged: the same log lines in the same order, refused after a wipe as before, so
+  older replays reproduce. A save keeps the dev switches (god mode, free moves) only when one is
+  on.
+- The dev panel's F10 is a debug action in `bindings.json` (`debug_dev_panel`), and every debug
+  key gives way to a game action the player binds to the same input (so the rebinding screen,
+  which lists no debug keys, never leaves two things on one key).
 
 ## [0.6.0] - 2026-12-25 - Levels, doors, your own hero, mouse play
 

@@ -110,7 +110,10 @@ numbers must not move.
     in the background and show its table.
   - *Record:* the last 20 inputs, the state hash, Save replay.
   **Done (T1/T2):** all eight tabs; god mode is marked by the dev mode's badge at the top of the
-  screen (`GOD`), not in `hud.gd` (T3's file).
+  screen (`GOD`), not in `hud.gd` (T3's file). F10 is the debug action `debug_dev_panel` in
+  `bindings.json`; debug keys give way to a game action bound to the same input. The gallery's
+  sounds come from the sound manifest (`SoundManifest`: owner / standin / generated / mixed /
+  missing, with every variant) and its palette from `Palette` (integration).
 - **`--dev-shots=DIR`:** a picture of every dev tab and every gallery effect (beside `--ui-shots`).
   **Done (T2):** 83 pictures (8 tabs, 5 gallery pages, the map labels, 69 effects).
 - **Turn order bar** (done, T3) over the map: every creature in the fight in initiative order (tokens, names
@@ -128,14 +131,20 @@ numbers must not move.
   to skip the animation that is playing.
 - **Confirm the risky click** (done, T3; also walking away from a dying friend): a click or key that provokes an opportunity attack, or ends a turn
   with moves and an action left, asks once (Settings: on by default; never for the bots).
-- **Rebinding screen** (Settings > Controls): every action with keyboard and pad columns, press to
+- **Rebinding screen** (done, T4; Settings > Controls): every action with keyboard and pad columns, press to
   bind, conflicts named, reset one or all, usable by pad alone; writes `[input]` in `settings.cfg`.
-- **Device glyphs:** the help line, hints and banner show the pad's or keyboard's own pictures
+- **Device glyphs** (done, T4, with drawn pictures; the risky-move question uses them too): the
+  help line, hints and banner show the pad's or keyboard's own pictures
   (Kenney Input Prompts, CC0: Xbox, PlayStation, Switch, Steam Deck, keyboard and mouse), following
   the last device used; the help line shows only what you can do now.
-- **Colour-blind-safe palette** (Settings > Display > Colours): hero colours and UI states from the
-  Okabe-Ito set, and a second cue everywhere colour carries meaning (a player number badge on
-  each hero, ring shapes for friend and foe, a pattern for Disadvantage).
+  **Open:** Kenney's picture files: kenney.nl, OpenGameArt, itch.io and freesound are blocked by
+  the build machine's network proxy, so until the owner runs `scripts/fetch-glyphs.py` the game
+  draws its own pixel-font key caps and pad buttons (the file-name lookup is in place).
+- **Colour-blind-safe palette** (done, T4 and integration; Settings > Display > Colours): hero
+  colours and UI states from the Okabe-Ito set, and a second cue everywhere colour carries meaning
+  (a player number badge on each hero's token, party row and turn bar chip, ring shapes for friend
+  and foe, a pattern for Disadvantage, a crack and an open ring for Bloodied, a cross for down);
+  the map, the turn bar and the dev gallery read the chosen set.
 - **Sound:** UI sounds (`ui_hover`, `ui_click`, `ui_confirm`, `ui_back`) wired; the ten most heard
   generated stand-ins (step, door, hit, miss, crit, monster hit, monster dies, hero down, dice,
   turn) replaced by CC0 stand-ins (Kenney RPG Audio, Interface Sounds, Impact Sounds), credited;
@@ -150,8 +159,11 @@ numbers must not move.
   `game/audio/STANDINS.json` (owner / stand-in / generated / missing, read by the dev gallery
   through `SoundManifest`); `--list` per file; `scripts/fetch-standins.py` (licence checked on
   each page and in each pack, ffmpeg conversion and levelling, manifest, `--self-test`).
-  **Open:** the CC0 files themselves: kenney.nl could not be reached from the build machine, so
-  `fetch-standins.py` still has to be run where it can (then credit the packs; the tests insist).
+  **Open:** the CC0 files themselves: kenney.nl, OpenGameArt, itch.io and freesound are blocked
+  by the build machine's network proxy, so the ten most heard are still generated stand-ins (with
+  variants and levels). The owner runs `scripts/fetch-standins.py` (and `scripts/fetch-glyphs.py`
+  for the button pictures) on their own machine; the scripts write the manifest, and the tests
+  then insist the packs are credited in CREDITS.md and on the Credits screen.
 
 **Pass criteria**
 

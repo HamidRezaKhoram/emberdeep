@@ -135,7 +135,8 @@ keeping the edits (back to the hero card, not the title). Done keeps them.
 ## Rebinding
 
 Settings > Controls > **Change controls…** opens the rebinding screen (`game/scripts/ui/rebind_screen.gd`):
-every action of `bindings.json` (debug keys aside, see [DEBUG.md](DEBUG.md)) with two keyboard
+every action of `bindings.json` (debug keys aside: they give way to any game action you bind to
+the same input, see [DEBUG.md](DEBUG.md#keys)) with two keyboard
 slots and two controller slots, each showing its button's picture.
 
 | Do | Keyboard | Pad | Mouse |

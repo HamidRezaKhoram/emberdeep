@@ -5,7 +5,7 @@ extends RefCounted
 ## `t` is the test node: t.check(cond, what). No network beyond 127.0.0.1: a tiny fake
 ## HTTP server (FakeServer, ports 25200-25300) stands in for Claude and for a local model.
 
-const PORT := 25231
+const PORT := 25231   # the first port tried; the fake server takes the next free one (two runs at once)
 
 
 static func run(t: Node) -> void:
@@ -358,11 +358,16 @@ static func _wait_for(t: Node, box: Array, seconds: float) -> void:
 static func _test_fake_server(t: Node) -> void:
 	var srv := FakeServer.new()
 	t.add_child(srv)
-	if not srv.start(PORT):
-		t.check(false, "the fake HTTP server could not listen on port %d" % PORT)
+	var port := -1
+	for p in range(PORT, PORT + 40):
+		if srv.start(p):
+			port = p
+			break
+	if port < 0:
+		t.check(false, "the fake HTTP server could not listen on any port %d-%d" % [PORT, PORT + 39])
 		srv.queue_free()
 		return
-	var url := "http://127.0.0.1:%d/v1/messages" % PORT
+	var url := "http://127.0.0.1:%d/v1/messages" % port
 	var reply := JSON.stringify({"narration": "The hob grins.", "actions": []})
 	# Claude: overloaded once (retry-after), then an answer.
 	srv.responses = [{"code": 529, "body": JSON.stringify({"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}), "headers": ["retry-after: 0.5"]},
