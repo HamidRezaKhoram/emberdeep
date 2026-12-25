@@ -11,12 +11,24 @@ extends RefCounted
 
 const DIRS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 
+## Microseconds spent searching since the game started (every find_path() and the mouse's
+## flood, MouseController._flood()). View-only bookkeeping for PerfCounters' "path_ms":
+## never read by the rules, so paths and replays are unchanged.
+static var spent_usec := 0
+
 
 ## Shortest path from `start` to `goal`, not including `start`, ending with `goal`.
 ## `passable(p: Vector2i) -> bool` says which tiles may be entered; `goal` is always
 ## enterable (it is usually the tile of the creature being chased).
 ## Returns [] when start == goal, or when no path is found within `max_expanded` tiles.
 static func find_path(start: Vector2i, goal: Vector2i, passable: Callable, max_expanded: int = 512) -> Array[Vector2i]:
+	var t0 := Time.get_ticks_usec()
+	var path := _search(start, goal, passable, max_expanded)
+	spent_usec += Time.get_ticks_usec() - t0
+	return path
+
+
+static func _search(start: Vector2i, goal: Vector2i, passable: Callable, max_expanded: int) -> Array[Vector2i]:
 	var path: Array[Vector2i] = []
 	if start == goal:
 		return path

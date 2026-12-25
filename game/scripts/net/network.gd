@@ -48,6 +48,21 @@ var _connect_deadline := 0
 var _reject_reason := ""
 var _accepted: Dictionary = {}       # host: peer id -> player name, for peers whose hello passed
 
+## Payload counts for PerfCounters, the dev overlay and --perf-log (view only; docs/PERFORMANCE.md).
+## A payload is the var_to_bytes() size of an RPC's argument, which is what Godot's RPC
+## encodes (without its few header bytes and ENet's own), so the host's "out" to a friend and
+## that friend's "in" from the host count the same bytes. Reset when hosting or joining starts.
+## peer id -> {in, out, intents_in, intents_out, snapshots} (a friend's only peer is the host, 1).
+## Bytes are counted only while `count_payload` is on (encoding a big snapshot once more costs
+## about 1 ms at 300 rooms): PerfCounters turns it on for good the first time anyone reads the
+## network numbers, and at start for --perf-log and the bots. Intents and snapshots are always counted.
+var count_payload := false
+var traffic: Dictionary = {}
+var snapshot_last_bytes := 0         # the last snapshot counted, sent (host) or received (friend)
+var snapshot_bytes_total := 0        # of the snapshots counted this session (a broadcast counts once)
+var snapshot_count := 0              # snapshots whose bytes were counted
+var my_peer_id := 0                  # this machine's peer id in the session (kept after leaving)
+
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -104,6 +119,7 @@ func host(host_name: String, host_port: int = GAME_PORT) -> Error:
 	(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.multiplayer_peer = peer
 	port = host_port
+	_reset_traffic(1)
 	_host_name = host_name
 	_beacon = PacketPeerUDP.new()
 	_beacon.set_broadcast_enabled(true)
@@ -130,6 +146,7 @@ func join(address: String, player_name: String, default_port: int = GAME_PORT, c
 		status.emit("Could not start connecting to %s (error %d). If it is a computer name, try its IP address instead." % [_join_address, err])
 		return err
 	multiplayer.multiplayer_peer = peer
+	_reset_traffic(0)
 	_join_name = player_name
 	_join_choice = Character.choice(choice)
 	_has_joined = false
@@ -160,6 +177,37 @@ func send_intent(intent: Dictionary) -> void:
 		GameState.handle_intent(local_peer_id(), intent)
 	elif _has_joined:
 		_rpc_intent.rpc_id(1, intent)
+		_count(1, "out", _size(intent))
+		_count(1, "intents_out", 1)
+
+
+# --- payload counts (PerfCounters) ------------------------------------------------------
+
+func _reset_traffic(self_id: int) -> void:
+	traffic = {}
+	snapshot_last_bytes = 0
+	snapshot_bytes_total = 0
+	snapshot_count = 0
+	my_peer_id = self_id
+
+
+func _count(peer_id: int, key: String, n: int) -> void:
+	if not traffic.has(peer_id):
+		traffic[peer_id] = {"in": 0, "out": 0, "intents_in": 0, "intents_out": 0, "snapshots": 0}
+	traffic[peer_id][key] += n
+
+
+## The payload size of an RPC argument, or 0 while bytes aren't counted.
+func _size(v: Variant) -> int:
+	return var_to_bytes(v).size() if count_payload else 0
+
+
+func _count_snapshot(bytes: int) -> void:
+	if not count_payload:
+		return
+	snapshot_last_bytes = bytes
+	snapshot_bytes_total += bytes
+	snapshot_count += 1
 
 
 func start_discovery() -> void:
@@ -272,6 +320,7 @@ static func hello_choice(info: Variant) -> Dictionary:
 func _reject(peer_id: int, reason: String) -> void:
 	status.emit("Turned away peer %d: %s" % [peer_id, reason])
 	_rpc_rejected.rpc_id(peer_id, reason)
+	_count(peer_id, "out", _size(reason))
 	get_tree().create_timer(REJECT_GRACE_S).timeout.connect(func():
 		if is_hosting() and multiplayer.get_peers().has(peer_id) and not _accepted.has(peer_id):
 			multiplayer.multiplayer_peer.disconnect_peer(peer_id))
@@ -296,8 +345,13 @@ func _process(delta: float) -> void:
 	if _dirty and is_hosting():
 		var include_map := GameState.map_version != _last_map_sent
 		var snap := GameState.to_snapshot(include_map, _last_event_sent)
+		var bytes := _size(snap) if not _accepted.is_empty() else 0
 		for peer_id in _accepted:   # only peers whose hello passed see the game
 			_rpc_snapshot.rpc_id(peer_id, snap)
+			_count(peer_id, "out", bytes)
+			_count(peer_id, "snapshots", 1)
+		if not _accepted.is_empty():
+			_count_snapshot(bytes)
 		_last_map_sent = GameState.map_version
 		_last_event_sent = GameState.event_seq
 	_dirty = false
@@ -348,7 +402,10 @@ func _on_peer_disconnected(id: int) -> void:
 func _on_connected_to_server() -> void:
 	status.emit("Connected. Joining the party...")
 	_set_peer_timeout(1)   # notice a host that vanished (crash, cable) in ~12 s
-	_rpc_hello.rpc_id(1, {"name": _join_name, "proto": PROTOCOL, "version": my_version(), "hero": _join_choice})
+	my_peer_id = multiplayer.get_unique_id()
+	var hello := {"name": _join_name, "proto": PROTOCOL, "version": my_version(), "hero": _join_choice}
+	_rpc_hello.rpc_id(1, hello)
+	_count(1, "out", _size(hello))
 
 
 func _on_server_disconnected() -> void:
@@ -366,6 +423,7 @@ func _rpc_hello(info: Variant) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender := multiplayer.get_remote_sender_id()
+	_count(sender, "in", _size(info))
 	if _accepted.has(sender):
 		return
 	var problem := hello_problem(info, PROTOCOL, my_version(), GameState.player_order.size(), GameData.balance.max_party)
@@ -375,23 +433,36 @@ func _rpc_hello(info: Variant) -> void:
 	var player_name := str(info.get("name", "")).strip_edges().left(24)
 	_accepted[sender] = player_name
 	GameState.add_player(player_name, sender, hello_choice(info))
-	_rpc_snapshot.rpc_id(sender, GameState.to_snapshot(true))
+	var snap := GameState.to_snapshot(true)
+	_rpc_snapshot.rpc_id(sender, snap)
+	var bytes := _size(snap)
+	_count(sender, "out", bytes)
+	_count(sender, "snapshots", 1)
+	_count_snapshot(bytes)
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_intent(intent: Dictionary) -> void:
+	if is_hosting():
+		_count(multiplayer.get_remote_sender_id(), "in", _size(intent))
+		_count(multiplayer.get_remote_sender_id(), "intents_in", 1)
 	if is_hosting() and _accepted.has(multiplayer.get_remote_sender_id()):
 		GameState.handle_intent(multiplayer.get_remote_sender_id(), intent)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_rejected(reason: String) -> void:
+	_count(1, "in", _size(reason))
 	_reject_reason = str(reason).left(300)
 	_end_session.call_deferred(_reject_reason)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_snapshot(snapshot: Dictionary) -> void:
+	var bytes := _size(snapshot)   # before apply_snapshot() can touch it
+	_count(1, "in", bytes)
+	_count(1, "snapshots", 1)
+	_count_snapshot(bytes)
 	GameState.apply_snapshot(snapshot, not _has_joined)
 	if not _has_joined and snapshot.has("map"):
 		_has_joined = true

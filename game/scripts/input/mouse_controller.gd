@@ -211,6 +211,7 @@ func _flood(start: Vector2i, actor_id: String) -> void:
 	if key == _flood_key:
 		return
 	_flood_key = key
+	var t0 := Time.get_ticks_usec()   # counted as pathfinding (PerfCounters' path_ms; view only)
 	_came_from = {start: start}
 	_dist = {start: 0}
 	var d: DungeonGenerator = GameState.dungeon
@@ -244,6 +245,7 @@ func _flood(start: Vector2i, actor_id: String) -> void:
 			_came_from[q] = p
 			_dist[q] = next
 			queue.append(q)
+	Pathfinder.spent_usec += Time.get_ticks_usec() - t0
 
 
 ## The first index of `path` whose step leaves a visible awake foe's reach (the foe then

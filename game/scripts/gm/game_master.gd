@@ -27,6 +27,23 @@ var busy := false
 var _current: Dictionary = {}
 var _using_fallback := false
 var _failure := ""                 # why the provider failed this turn, when it did
+## What the dev overlay and --perf-log show (PerfCounters; view only): turns answered, the
+## last and total request time (event handed to the provider until the reply is applied,
+## retries and an offline fallback included), provider failures, turns the offline
+## storyteller answered instead.
+var perf := {"turns": 0, "last_ms": 0.0, "total_ms": 0.0, "failures": 0, "fallbacks": 0}
+var _turn_usec := 0
+## The game's GameMaster (the one that listens to GameState), for PerfCounters.
+static var _active: WeakRef = null
+
+
+static func active() -> GameMaster:
+	return _active.get_ref() as GameMaster if _active != null else null
+
+
+## Requests waiting: queued events plus the one being answered.
+func pending() -> int:
+	return queue.size() + (1 if busy else 0)
 
 
 ## listen: answer every GameState.gm_event (the game). The eval harness passes false
@@ -40,6 +57,7 @@ func setup(p: GMProvider, listen: bool = true) -> void:
 	fallback.completed.connect(_on_completed)
 	system_prompt = FileAccess.get_file_as_string(PROMPT_PATH)
 	if listen:
+		_active = weakref(self)
 		GameState.gm_event.connect(_on_gm_event)
 		GameState.add_log("system", "Game master: %s." % provider.display_name())
 
@@ -112,6 +130,7 @@ func _pump() -> void:
 	if GameState.portent_pending >= 0:
 		_current["portent"] = GameState.portent_pending   # STATE shows it this turn (recorded with the reply)
 	history.append({"role": "user", "content": build_message(_current)})
+	_turn_usec = Time.get_ticks_usec()
 	provider.request_turn(prompt_for(GameState.world()), history, build_schema(), _current)
 
 
@@ -178,10 +197,12 @@ func _on_completed(result: Dictionary) -> void:
 		else:  # the failed turn's user message was already removed
 			history.append({"role": "assistant", "content": str(result["raw"])})
 		GameState.apply_gm_response(data, _current)
+		_count_turn()
 		turn_finished.emit({"event": _current, "ok": not _using_fallback, "raw": str(result["raw"]), "data": result["data"],
 			"error": _failure, "fallback": _using_fallback, "provider": provider.display_name(), "usage": result.get("usage", {}),
 			"attempts": provider.attempts})
 	else:
+		perf["failures"] += 1
 		if not _using_fallback:
 			history.pop_back()  # keep the history alternating user/assistant
 			_failure = str(result.get("error", "unknown error")).left(160)
@@ -191,6 +212,15 @@ func _on_completed(result: Dictionary) -> void:
 			return
 	busy = false
 	_pump()
+
+
+func _count_turn() -> void:
+	var ms := (Time.get_ticks_usec() - _turn_usec) / 1000.0
+	perf["turns"] += 1
+	perf["last_ms"] = ms
+	perf["total_ms"] += ms
+	if _using_fallback:
+		perf["fallbacks"] += 1
 
 
 ## Drops the oldest exchanges until at most `limit` messages are left. Because we only

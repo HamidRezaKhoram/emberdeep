@@ -95,6 +95,7 @@ func _ready() -> void:
 	await SoundTests.run(self)   # sound names, the manifest, levels, credits, menu sounds, buses: tests/test_sound.gd
 	await ReadabilityTests.run(self)   # hit chance, odds, turn bar, Bloodied, enemy speed, risky moves: tests/test_readability.gd
 	await TargetingTests.run(self)   # areas, cover, the spell bar and radial, cast mode, examine, status icons (0.8.0 T4): tests/test_targeting.gd
+	await PerfCounterTests.run(self)   # the gauges' numbers: monitors, frames, RSS, CSV, net and GM counts (0.8.1 T2): tests/test_perf_counters.gd
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 

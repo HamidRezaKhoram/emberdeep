@@ -145,6 +145,25 @@ var _dur := 0.0
 var _from := Vector2.ZERO
 
 
+## The Presenter made last (the map's; tests make their own), for PerfCounters' read.
+static var _latest: WeakRef = null
+
+
+func _init() -> void:
+	_latest = weakref(self)
+
+
+## Events waiting to play (not counting the one playing now).
+func queue_size() -> int:
+	return queue.size()
+
+
+## The latest Presenter's queue_size(), 0 when there is none (PerfCounters' presenter_queue).
+static func live_queue_size() -> int:
+	var p: Presenter = _latest.get_ref() if _latest != null else null
+	return p.queue.size() if p != null else 0
+
+
 func push(ev: Dictionary) -> void:
 	if ev.get("type") == "reset":
 		clear()

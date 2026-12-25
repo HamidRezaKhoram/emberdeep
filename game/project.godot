@@ -17,6 +17,7 @@ config/icon="res://icon.svg"
 
 GameState="*res://scripts/core/game_state.gd"
 Net="*res://scripts/net/network.gd"
+PerfCounters="*res://scripts/core/perf_counters.gd"
 
 [display]
 

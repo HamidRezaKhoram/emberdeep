@@ -12,6 +12,9 @@ const TILE := 32
 const TORCH_ENERGY := 0.6
 const TORCH_RADIUS_TILES := 4.5
 const TORCH_COLOR := Color(1.0, 0.72, 0.42)
+## Microseconds spent in update() since the game started, every overlay together.
+## View-only bookkeeping for PerfCounters' "lighting_ms".
+static var spent_usec := 0
 
 var reduce_motion := false
 ## Tiles the party sees now (Lighting.visible_from); the map view reads it to hide
@@ -61,6 +64,12 @@ func mark_dirty() -> void:
 ## `glow`: {hero id: torch radius in tiles} for a hero whose light is larger than a torch's
 ## (the Light cantrip: 40 ft; Spellcasting.light_feet()); others carry a torch.
 func update(d: DungeonGenerator, lights: Dictionary, area: Rect2i, sight: int, delta: float, glow: Dictionary = {}) -> void:
+	var t0 := Time.get_ticks_usec()
+	_update(d, lights, area, sight, delta, glow)
+	spent_usec += Time.get_ticks_usec() - t0
+
+
+func _update(d: DungeonGenerator, lights: Dictionary, area: Rect2i, sight: int, delta: float, glow: Dictionary) -> void:
 	_clock += delta
 	var eyes: Array = []
 	var points: Array = []
