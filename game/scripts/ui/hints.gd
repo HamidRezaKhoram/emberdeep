@@ -9,7 +9,7 @@ extends RefCounted
 ## ConfigFile and a context dictionary (see `pick()`).
 
 ## In the order they are offered when several apply at once.
-const ORDER := ["move", "attack", "end_turn", "potion", "talk", "switch_hero"]
+const ORDER := ["move", "attack", "end_turn", "fire", "class_action", "potion", "disengage", "talk", "switch_hero"]
 
 ## The action that completes each hint (an attack is done by walking into a foe).
 const DONE_BY := {
@@ -19,6 +19,9 @@ const DONE_BY := {
 	"end_turn": ["end_turn"],
 	"potion": ["use_item"],
 	"attack": [],
+	"fire": ["fire"],
+	"class_action": ["class_action"],
+	"disengage": ["disengage"],
 }
 
 var cfg: ConfigFile
@@ -63,7 +66,10 @@ static func hint_for_action(action: String) -> String:
 ## The hint to show now, or "" for none. `ctx` describes this player's moment:
 ##   combat (bool), my_turn (bool: one of our heroes acts now), own_heroes (int),
 ##   steps (int: moves made this session), hurt_with_potion (bool: the acting hero is
-##   below half HP and carries a potion), game_over (bool).
+##   below half HP and carries a potion), game_over (bool), can_shoot (bool: the acting
+##   hero has a ranged option and a foe in sight and range), second_wind (bool: a hurt
+##   Fighter with a Second Wind left and a bonus action), caster_in_melee (bool: a hero
+##   with a ranged option stands next to an awake foe with its action left).
 func pick(ctx: Dictionary) -> String:
 	if not enabled() or ctx.get("game_over", false):
 		return ""
@@ -85,6 +91,12 @@ static func _applies(id: String, ctx: Dictionary) -> bool:
 			return combat and my_turn
 		"potion":
 			return ctx.get("hurt_with_potion", false)
+		"fire":
+			return combat and my_turn and ctx.get("can_shoot", false)
+		"class_action":
+			return combat and my_turn and ctx.get("second_wind", false)
+		"disengage":
+			return combat and my_turn and ctx.get("caster_in_melee", false)
 		"talk":
 			return not combat and int(ctx.get("steps", 0)) >= 8
 		"switch_hero":
@@ -102,7 +114,14 @@ static func text(id: String) -> String:
 		"end_turn":
 			return "Done for this round? %s ends your turn and passes it on." % keys_for("end_turn")
 		"potion":
-			return "You're hurt. %s drinks a potion; standing next to a fallen friend, it gives the potion to them." % keys_for("use_item")
+			return "You're hurt. %s drinks a potion (a bonus action: you can still attack); next to a fallen friend, it gives the potion to them." % keys_for("use_item")
+		"fire":
+			return "A foe in sight! %s aims your shot or cantrip; the move keys or %s pick the foe, %s again lets fly, %s puts it away." % [
+				keys_for("fire"), keys_for("switch_hero"), keys_for("fire").get_slice(" ", 0), keys_for("cancel").get_slice(" ", 0)]
+		"class_action":
+			return "Hard pressed? %s: Second Wind, a bonus action, gives back 1d10 + your level in HP. Twice a delve; a short rest gives one back." % keys_for("class_action")
+		"disengage":
+			return "Stepping away from a foe gives it a free swing (an opportunity attack). %s Disengages, using your action, so you can slip away and shoot from afar." % keys_for("disengage")
 		"talk":
 			return "%s lets you speak to the game master: say what you do, or ask what you see." % keys_for("talk")
 		"switch_hero":
@@ -121,6 +140,8 @@ static func keys_for(action: String) -> String:
 		elif pad == "" and s.begins_with("joy_button:"):
 			var button := s.trim_prefix("joy_button:").replace("_", " ")
 			pad = "pad " + (button.to_upper() if button.length() == 1 else button)
+		elif pad == "" and s.begins_with("joy_axis:") and "trigger" in s:
+			pad = "pad " + s.trim_prefix("joy_axis:").trim_suffix("+").trim_suffix("-").replace("_", " ")
 	if key == "" and pad == "":
 		return "(unbound)"
 	if pad == "":

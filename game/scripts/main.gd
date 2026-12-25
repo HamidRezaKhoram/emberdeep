@@ -36,6 +36,10 @@ var pause_menu: PauseMenu
 var hints: Hints
 var _settings_over_game := false
 var _hint_steps := 0       # moves made this session, for the hints that wait a little
+## The targeting mode (fire, F): {actor, targets: [creature ids], index}, or {} when not
+## aiming. View state only: nothing changes in the game until the shot is sent.
+var _aim: Dictionary = {}
+var _axis_down: Dictionary = {}   # action -> true while a trigger or stick holds it (edges for _just())
 
 # menu widgets (inside the TitleScreen)
 var menu: Control
@@ -434,6 +438,8 @@ func _return_to_menu(reason: String) -> void:
 	log_label.clear()
 	title.clear_lan_games()   # stale entries; live hosts re-announce within a second
 	controlled_id = ""
+	_aim = {}
+	map_view.targeting = {}
 	if was_in_game:
 		title.mode = ""
 	title.reopen(reason)
@@ -562,6 +568,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			input_line.release_focus()
 			get_viewport().set_input_as_handled()
 		return
+	if not _aim.is_empty():
+		_aim_input(event)
+		return
+	if event is InputEventJoypadMotion:
+		# triggers (fire, class feature) act once per pull, not on every motion event
+		var pulled := ""
+		for action in ["fire", "class_action"]:
+			if _just(event, action):
+				pulled = action
+		if pulled == "fire":
+			_start_aim()
+		elif pulled == "class_action":
+			_note_action("class_action")
+			Net.send_intent({"type": "second_wind", "actor": _acting_id()})
+		if pulled != "":
+			get_viewport().set_input_as_handled()
+			return
 	for action in InputBindings.MOVES:
 		if event.is_action_released(action):
 			repeater.release(InputBindings.MOVES[action])
@@ -573,10 +596,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			_note_action(action)
 			get_viewport().set_input_as_handled()
 			return
-	for action in ["end_turn", "switch_hero", "use_item", "talk"]:
+	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "disengage"]:
 		if event.is_action_pressed(action):
 			_note_action(action)
-	if event.is_action_pressed("pause"):
+	if event.is_action_pressed("fire"):
+		_start_aim()
+	elif event.is_action_pressed("class_action"):
+		Net.send_intent({"type": "second_wind", "actor": _acting_id()})
+	elif event.is_action_pressed("disengage"):
+		Net.send_intent({"type": "disengage", "actor": _acting_id()})
+	elif event.is_action_pressed("pause"):
 		_open_pause()
 	elif event.is_action_pressed("end_turn"):
 		Net.send_intent({"type": "end_turn", "actor": _acting_id()})
@@ -639,6 +668,132 @@ func _acting_id() -> String:
 	return controlled_id
 
 
+# --- targeting mode (fire) ------------------------------------------------------------
+
+## F: aim the acting hero's ranged weapon or cantrip. The map shows the squares in reach
+## and sight; the move keys or Tab pick a foe; F, Enter or Space lets fly; Esc puts it away.
+## With no foe in reach the mode still opens, so the player sees the range and why.
+func _start_aim() -> void:
+	var id := _acting_id()
+	if not GameState.players.has(id) or int(GameState.players[id]["hp"]) <= 0:
+		return
+	_new_repeater()   # a held move must not carry into the aim
+	_aim = {"actor": id, "targets": GameState.ranged_targets(GameState.players[id]), "index": 0}
+	_update_aim()
+
+
+func _aim_input(event: InputEvent) -> void:
+	var handled := true
+	if _just(event, "cancel") or _just(event, "pause"):
+		_end_aim()
+	elif _just(event, "fire") or _just(event, "end_turn") or _just(event, "talk"):
+		_aim_fire()
+	elif _just(event, "switch_hero") or _just(event, "move_right") or _just(event, "move_down"):
+		_aim_step(1)
+	elif _just(event, "move_left") or _just(event, "move_up"):
+		_aim_step(-1)
+	else:
+		handled = event is InputEventKey or event is InputEventJoypadButton   # other game keys wait until the aim is put away
+	if handled:
+		get_viewport().set_input_as_handled()
+
+
+## The event presses `action` now: a key or button press (no echo), or a trigger or stick
+## crossing into the action (once per pull: Godot sends a motion event every frame).
+func _just(event: InputEvent, action: String) -> bool:
+	if event is InputEventJoypadMotion:
+		if not InputMap.event_is_action(event, action):
+			return false   # another axis: says nothing about this action
+		var down := event.is_action_pressed(action)
+		var was: bool = _axis_down.get(action, false)
+		_axis_down[action] = down
+		return down and not was
+	return event.is_action_pressed(action)
+
+
+func _aim_step(by: int) -> void:
+	var targets: Array = _aim.get("targets", [])
+	if targets.is_empty():
+		return
+	_aim["index"] = posmod(int(_aim["index"]) + by, targets.size())
+	_update_aim()
+
+
+func _aim_fire() -> void:
+	var target := aim_target()
+	var actor := str(_aim.get("actor", ""))
+	_end_aim()
+	if target != "":
+		_note_action("fire")
+		Net.send_intent({"type": "ranged", "actor": actor, "target": target})
+
+
+func _end_aim() -> void:
+	_aim = {}
+	map_view.targeting = {}
+	_on_state_changed()
+
+
+## The creature being aimed at, or "".
+func aim_target() -> String:
+	var targets: Array = _aim.get("targets", [])
+	if targets.is_empty():
+		return ""
+	return str(targets[clampi(int(_aim.get("index", 0)), 0, targets.size() - 1)])
+
+
+## Re-reads the targets after any change (a foe fell, a snapshot came in) and redraws the
+## overlay and the banner. The aim closes when its hero can no longer act.
+func _update_aim() -> void:
+	var id := str(_aim.get("actor", ""))
+	if not GameState.players.has(id) or int(GameState.players[id]["hp"]) <= 0 or id != _acting_id() or GameState.game_over:
+		_aim = {}
+		map_view.targeting = {}
+		return
+	var hero: Dictionary = GameState.players[id]
+	var keep := aim_target()
+	var targets := GameState.ranged_targets(hero)
+	_aim["targets"] = targets
+	_aim["index"] = maxi(0, targets.find(keep)) if keep != "" else 0
+	var opt := Character.ranged_option(hero)
+	var t := {"origin": hero["pos"], "normal": int(opt.get("normal", 0)), "long": int(opt.get("long", 0)), "kind": str(opt.get("kind", "")),
+		"targets": targets.map(func(mid): return GameState.monsters[mid]["pos"])}
+	var sel := aim_target()
+	if sel != "":
+		t["selected"] = GameState.monsters[sel]["pos"]
+		t["mode"] = int(GameState.ranged_check(hero, sel)["mode"])
+	map_view.targeting = t
+	hud.show_banner(aim_text(hero, sel), GameState.mode == "combat")
+
+
+## The banner while aiming: what, at whom, how far, the odds and any Disadvantage, and the keys.
+func aim_text(hero: Dictionary, target: String) -> String:
+	var opt := Character.ranged_option(hero)
+	if opt.is_empty():
+		return "%s has no way to attack from a distance.  ·  %s: back" % [hero["name"], Hints.keys_for("cancel").get_slice(" ", 0)]
+	var keys := "%s: let fly  ·  %s / move keys: next  ·  %s: back" % [
+		Hints.keys_for("fire").get_slice(" ", 0), Hints.keys_for("switch_hero").get_slice(" ", 0), Hints.keys_for("cancel").get_slice(" ", 0)]
+	if target == "":
+		var reach := "%d ft" % int(opt["normal_ft"]) if int(opt["normal_ft"]) == int(opt["long_ft"]) else "%d/%d ft" % [opt["normal_ft"], opt["long_ft"]]
+		return "%s (%s): no foe in sight and reach.  ·  %s: back" % [opt["name"], reach, Hints.keys_for("cancel").get_slice(" ", 0)]
+	var chk := GameState.ranged_check(hero, target)
+	var m: Dictionary = GameState.monsters[target]
+	var ft := int(chk["squares"]) * GameData.heroes.feet_per_square
+	var odds := ""
+	if str(opt["kind"]) == "save":
+		odds = "DC %d %s save, %s %s" % [opt["dc"], Rules.ABILITY_NAMES.get(str(opt["save"]), "Dexterity"), opt["damage"], opt["damage_type"]]
+	else:
+		odds = "%+d to hit vs AC %d, %s%s" % [opt["bonus"], m["ac"], opt["damage"], (" " + str(opt["damage_type"])) if str(opt["damage_type"]) != "" else ""]
+		if int(chk["mode"]) < 0:
+			odds += "  ·  Disadvantage: " + ", ".join(chk["reasons"])
+	var busy := ""
+	if GameState.mode == "combat" and GameState.current_actor() != hero["id"]:
+		busy = "  ·  not your turn"
+	elif GameState.mode == "combat" and not hero["has_action"]:
+		busy = "  ·  action already used"
+	return "%s at the %s, %d ft  ·  %s%s\n%s" % [opt["name"], m["name"], ft, odds, busy, keys]
+
+
 ## Drink the first potion, or give it to a dying ally standing next to the hero.
 func _use_potion() -> void:
 	var id := _acting_id()
@@ -685,6 +840,7 @@ func _on_state_changed() -> void:
 		lines.append("%s %s (%s)  HP %d/%d  AC %d  Potions %d%s" % [marker, h["name"], Character.title(h), h["hp"], h["max_hp"], h["ac"], GameState.potion_count(h), "" if cond == "ok" else "  (" + cond + ")"])
 		party.append({"name": h["name"], "title": Character.title(h), "hp": h["hp"], "max_hp": h["max_hp"], "ac": h["ac"],
 			"potions": GameState.potion_count(h), "potion_name": potion_name, "hit_dice": int(h.get("hit_dice", -1)),
+			"second_wind": int(h.get("second_wind", 0)) if Character.second_wind_max(h) > 0 else -1, "second_wind_max": Character.second_wind_max(h),
 			"cond": cond, "acting": id == acting,
 			"mine": int(h["owner"]) == Net.local_peer_id()})
 	var header := "Exploring" if GameState.mode == "explore" else "COMBAT, round %d" % GameState.round_num
@@ -695,6 +851,8 @@ func _on_state_changed() -> void:
 	if GameState.game_over:
 		header = "The party has fallen. " + ("Press R to start a new delve." if Net.is_authority() else "The host can start a new delve.")
 	hud.show_banner(_banner_text(acting), GameState.mode == "combat" and not GameState.game_over)
+	if not _aim.is_empty():
+		_update_aim()   # after the banner: the aim's own line replaces it
 	hud.show_host(_hosting_line() if Net.is_hosting() else "")
 	hud.show_party(party)
 	if Net.is_hosting():
@@ -726,7 +884,8 @@ func _banner_text(acting: String) -> String:
 		var ours := int(h["owner"]) == Net.local_peer_id()
 		var moves := int(h["moves_left"])
 		text += ("Your turn, %s" if ours else "%s's turn") % h["name"]
-		text += ": %d move%s%s" % [moves, "" if moves == 1 else "s", ", attack ready" if h["has_action"] else ""]
+		text += ": %d move%s%s%s" % [moves, "" if moves == 1 else "s", ", attack ready" if h["has_action"] else "",
+			", bonus action ready" if ours and GameState.bonus_action_useful(h) else ""]
 	elif GameState.monsters.has(cur):
 		text += "%s moves" % GameState.monsters[cur]["name"]
 	else:
@@ -743,11 +902,20 @@ func _hint_context() -> Dictionary:
 	var combat := GameState.mode == "combat"
 	var mine: Array = GameState.player_order.filter(func(p): return int(GameState.players[p]["owner"]) == Net.local_peer_id())
 	var hurt := false
+	var can_shoot := false
+	var second_wind := false
+	var caster_in_melee := false
 	if GameState.players.has(id):
 		var h: Dictionary = GameState.players[id]
 		hurt = int(h["hp"]) > 0 and int(h["hp"]) * 2 < int(h["max_hp"]) and GameState.potion_count(h) > 0
+		var ranged := not Character.ranged_option(h).is_empty()
+		if combat and int(h["hp"]) > 0 and h["has_action"] and ranged:
+			can_shoot = not GameState.ranged_targets(h).is_empty()
+			caster_in_melee = GameState.foe_within_5ft(h["pos"]) != ""
+		second_wind = combat and int(h["hp"]) > 0 and int(h["hp"]) * 2 < int(h["max_hp"]) and int(h.get("second_wind", 0)) > 0 and h.get("has_bonus_action", true)
 	return {"combat": combat, "my_turn": combat and GameState.players.has(cur) and int(GameState.players[cur]["owner"]) == Net.local_peer_id(),
-		"own_heroes": mine.size(), "steps": _hint_steps, "hurt_with_potion": hurt, "game_over": GameState.game_over}
+		"own_heroes": mine.size(), "steps": _hint_steps, "hurt_with_potion": hurt, "game_over": GameState.game_over,
+		"can_shoot": can_shoot, "second_wind": second_wind, "caster_in_melee": caster_in_melee}
 
 
 func _update_hint() -> void:
@@ -947,6 +1115,16 @@ func _bot_play(steps: int) -> void:
 		if _bot_spam:
 			for intent in NetBot.spam_intents(Net.local_peer_id(), i):
 				Net.send_intent(intent)
+		if _smoke_wants_second_wind():
+			_smoke_press(KEY_C)
+			await get_tree().create_timer(0.03).timeout
+			continue
+		if _smoke_wants_shot():
+			_smoke_press(KEY_F)   # aim, then let fly: the real targeting mode, over the network
+			await get_tree().create_timer(0.03).timeout
+			_smoke_press(KEY_F)
+			await get_tree().create_timer(0.03).timeout
+			continue
 		var d := _smoke_next_step()
 		_smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
 		await get_tree().create_timer(0.03).timeout
@@ -1125,9 +1303,30 @@ func _run_smoke() -> void:
 	_start_local()
 	var keys := {Vector2i.UP: KEY_W, Vector2i.DOWN: KEY_S, Vector2i.LEFT: KEY_A, Vector2i.RIGHT: KEY_D}
 	var potions_used := 0
+	var shots := 0
+	var second_winds := 0
 	for i in steps:
 		if GameState.game_over:
 			break
+		if _smoke_wants_second_wind():
+			_smoke_press(KEY_C)   # Second Wind, through the real class_action binding
+			await get_tree().process_frame
+			second_winds += 1
+			continue
+		if _smoke_wants_shot():
+			_smoke_press(KEY_F)   # open the targeting mode
+			await get_tree().process_frame
+			if shots == 0:
+				# a picture of the targeting mode, beside the run's own screenshot
+				await get_tree().create_timer(0.4).timeout
+				var aim_shot := shot.get_basename() + "-targeting.png"
+				get_viewport().get_texture().get_image().save_png(aim_shot)
+				print("SMOKE targeting_shot=%s banner=%s" % [ProjectSettings.globalize_path(aim_shot), hud.banner_label.text.replace("\n", " | ")])
+			_smoke_press(KEY_F)   # let fly
+			await get_tree().process_frame
+			await get_tree().process_frame
+			shots += 1
+			continue
 		if _smoke_wants_potion():
 			var drinker := _acting_id()
 			var before := GameState.potion_count(GameState.players[drinker])
@@ -1140,7 +1339,7 @@ func _run_smoke() -> void:
 		_smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
 		await get_tree().process_frame
 		await get_tree().process_frame
-	print("SMOKE potions_used=%d" % potions_used)
+	print("SMOKE potions_used=%d shots=%d second_winds=%d" % [potions_used, shots, second_winds])
 	await get_tree().create_timer(0.5).timeout
 	get_viewport().get_texture().get_image().save_png(shot)
 	if record != "":
@@ -1170,9 +1369,33 @@ func _smoke_wants_potion() -> bool:
 	if not GameState.players.has(id):
 		return false
 	var h: Dictionary = GameState.players[id]
-	var may_act: bool = GameState.mode != "combat" or (GameState.current_actor() == id and h["has_action"])
+	var may_act: bool = GameState.mode != "combat" or (GameState.current_actor() == id and h.get("has_bonus_action", true))
 	var needed: bool = int(h["hp"]) * 2 < int(h["max_hp"]) or not GameState.dying_ally_next_to(h["pos"]).is_empty()
 	return int(h["hp"]) > 0 and needed and GameState.potion_count(h) > 0 and may_act
+
+
+## The acting hero should shoot or cast: its turn in a fight, its action left, a ranged
+## option with a foe in sight and reach without Disadvantage, and no foe next to it.
+func _smoke_wants_shot() -> bool:
+	var id := _acting_id()
+	if GameState.mode != "combat" or GameState.current_actor() != id or not GameState.players.has(id):
+		return false
+	var h: Dictionary = GameState.players[id]
+	if int(h["hp"]) <= 0 or not h["has_action"] or GameState.foe_within_5ft(h["pos"]) != "":
+		return false
+	for mid in GameState.ranged_targets(h):
+		if int(GameState.ranged_check(h, mid)["mode"]) == 0:
+			return true
+	return false
+
+
+## A hurt Fighter on its turn, below half HP, with a Second Wind and a bonus action left.
+func _smoke_wants_second_wind() -> bool:
+	var id := _acting_id()
+	if GameState.mode != "combat" or GameState.current_actor() != id or not GameState.players.has(id):
+		return false
+	var h: Dictionary = GameState.players[id]
+	return int(h["hp"]) > 0 and int(h["hp"]) * 2 < int(h["max_hp"]) and int(h.get("second_wind", 0)) > 0 and h.get("has_bonus_action", true)
 
 
 ## First step of a shortest path to a goal (a foe to hit in combat, else an unexplored
@@ -1190,6 +1413,9 @@ func _smoke_next_step() -> Vector2i:
 				return d
 		if int(hero["moves_left"]) <= 0:
 			return Vector2i.ZERO
+		for d in DungeonGenerator.DIRS:
+			if not GameState.monster_at(start + d).is_empty():
+				return Vector2i.ZERO   # stepping away would provoke an opportunity attack: end the turn
 	var first := {start: Vector2i.ZERO}
 	var queue: Array = [start]
 	while not queue.is_empty():

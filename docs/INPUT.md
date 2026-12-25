@@ -15,6 +15,9 @@ Defaults live in `game/data/input/bindings.json`.
 | `switch_hero` | Tab | X |
 | `use_item` (drink a potion; next to a dying ally, give it to them) | Q | RB (`right_shoulder`) |
 | `rest` (short rest: spend Hit Point Dice; out of a fight, with no creature near) | Z | LB (`left_shoulder`) |
+| `fire` (aim the ranged weapon or cantrip: the targeting mode, below) | F | right trigger (`joy_axis:right_trigger+`) |
+| `class_action` (the class feature: a Fighter's Second Wind, a bonus action) | C | left trigger (`joy_axis:left_trigger+`) |
+| `disengage` (your action: step away from foes without opportunity attacks this turn) | X | right stick click (`right_stick`) |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
 | `pause` (the in-game menu: Resume, Settings, Leave game) | Escape | Back / View |
@@ -23,6 +26,22 @@ Defaults live in `game/data/input/bindings.json`.
 | `save_replay` (for bug reports, see [SAVES.md](SAVES.md)) | F12 | |
 
 Letters are bound by **physical position**, so WASD stays where it is on AZERTY or Dvorak keyboards.
+
+## Targeting mode
+
+F (right trigger) opens it for the hero whose turn it is (or the one you control while
+exploring: a first shot wakes the creature and starts the fight). The map tints the squares the
+hero can see within reach (brighter within the normal range, dimmer out to the long range), rings
+every foe that can be hit, and draws a dashed line of sight and brackets on the chosen one (orange
+when the roll would have Disadvantage). The banner says what, at whom, how far, the odds (to hit
+against its AC, or the save DC for Sacred Flame), any Disadvantage and why, and the keys:
+
+- the move keys, the D-pad or Tab (pad X): the next or previous foe, nearest first;
+- F again, Enter or Space (pad A): let fly (`{type: "ranged", actor, target}`);
+- Esc (pad B): put it away. Other game keys wait until then.
+
+With no foe in reach the mode still opens and says so, so you can see the range. Triggers act
+once per pull (`main.gd` `_just()`), not on every motion event.
 
 ## Menus
 
@@ -50,7 +69,7 @@ move_up="key:I, key:Up, joy_button:dpad_up, joy_axis:left_y-"
 |---|---|
 | `key:<name>` | `key:W`, `key:Space`, `key:Enter`, `key:Kp Enter`, `key:F5` (Godot key names) |
 | `joy_button:<name or number>` | `a b x y back start left_shoulder right_shoulder left_stick right_stick dpad_up dpad_down dpad_left dpad_right`, or `0`–`20` |
-| `joy_axis:<axis><+ or ->` | `left_x+`, `left_y-`, `right_x-` |
+| `joy_axis:<axis><+ or ->` | `left_x+`, `left_y-`, `right_x-`, `left_trigger+`, `right_trigger+` |
 
 A binding that can't be read is skipped with a warning; the action's other bindings still work.
 

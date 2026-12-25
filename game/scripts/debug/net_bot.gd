@@ -30,6 +30,10 @@ static func spam_intents(me: int, step: int) -> Array:
 		out.append({"type": "move", "actor": id, "dir": d})
 		out.append({"type": "end_turn", "actor": id})
 		out.append({"type": "use_item", "actor": id, "target": mine})
+		out.append({"type": "second_wind", "actor": id})
+		out.append({"type": "disengage", "actor": id})
+		for mid in GameState.monsters.keys().slice(0, 2):
+			out.append({"type": "ranged", "actor": id, "target": mid})
 		if step % 5 == 0:
 			out.append({"type": "say", "actor": id, "text": "I am not who I say I am. ".repeat(40)})
 	out.append({"type": "move", "actor": "h9999", "dir": d})
@@ -42,6 +46,9 @@ static func spam_intents(me: int, step: int) -> Array:
 		out.append({"type": "move", "actor": mine, "dir": "right"})
 		out.append({"type": "move", "actor": mine, "dir": [1, 0]})
 		out.append({"type": "move", "actor": mine, "dir": Vector2(0.5, 0.5)})
+		out.append({"type": "ranged", "actor": mine, "target": 7})
+		out.append({"type": "ranged", "actor": mine, "target": "m99999"})
+		out.append({"type": "ranged", "actor": mine, "target": ["m1"]})
 		out.append({"type": "teleport", "actor": mine, "pos": Vector2i(0, 0)})
 		out.append({"type": "debug", "op": "heal", "actor": mine})
 		out.append({"type": "debug", "op": "spawn", "key": "goblin", "count": 6, "actor": mine})
@@ -50,6 +57,10 @@ static func spam_intents(me: int, step: int) -> Array:
 			out.append({"type": "move", "actor": mine, "dir": d})
 			out.append({"type": "end_turn", "actor": mine})
 			out.append({"type": "use_item", "actor": mine})
+			out.append({"type": "second_wind", "actor": mine})
+			out.append({"type": "disengage", "actor": mine})
+			for mid in GameState.monsters.keys().slice(0, 2):
+				out.append({"type": "ranged", "actor": mine, "target": mid})
 	for i in out.size():
 		out[i][SPAM_KEY] = true
 	return out
@@ -66,7 +77,7 @@ static func may_change(sender: int, intent: Dictionary) -> bool:
 	var kind := str(intent.get("type", ""))
 	if kind == "debug":
 		return sender == 1 and GameState.debug_enabled
-	if not kind in ["move", "end_turn", "use_item", "say"]:
+	if not kind in ["move", "end_turn", "use_item", "say", "ranged", "second_wind", "disengage"]:
 		return false
 	if kind == "say":
 		return true

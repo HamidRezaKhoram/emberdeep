@@ -44,14 +44,21 @@ static func ability_check(dice: Dice, modifier: int, dc: int, mode: int = 0, luc
 
 
 ## Attack roll against an Armor Class. A natural 20 always hits and is a
-## critical hit; a natural 1 always misses.
+## critical hit; a natural 1 always misses. mode: 1 Advantage, -1 Disadvantage
+## (`rolls` then holds both d20s).
 static func attack_roll(dice: Dice, attack_bonus: int, armor_class: int, mode: int = 0, lucky: bool = false) -> Dictionary:
 	var r := dice.d20(mode, lucky)
 	var natural: int = int(r["natural"])
 	var total: int = natural + attack_bonus
 	var crit := natural == 20
 	var hit := crit or (natural != 1 and total >= armor_class)
-	return {"natural": natural, "total": total, "hit": hit, "crit": crit, "rerolled": r["rerolled"]}
+	return {"natural": natural, "rolls": r["rolls"], "total": total, "hit": hit, "crit": crit, "rerolled": r["rerolled"]}
+
+
+## Squares between two tiles for range and "within 5 feet": a diagonal step counts as
+## one square, like a straight one (each square is 5 feet). Movement stays four-way.
+static func squares_between(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
 
 
 ## Damage from a dice expression. A critical hit doubles the dice, not the modifier.

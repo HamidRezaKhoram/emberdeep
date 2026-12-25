@@ -1,5 +1,5 @@
 {
-  "_note": "Level-1 character creation. Classes, species, backgrounds, feats, weapons and armor follow SRD 5.2.1 (CC-BY-4.0, see docs/LEGAL.md): sections Character Creation, Classes, Character Origins, Feats, Equipment. Only the mechanics the engine plays today are here; docs/DATA.md says what each key does and what is left out.",
+  "_note": "Level-1 character creation. Classes, species, backgrounds, feats, weapons and armor follow SRD 5.2.1 (CC-BY-4.0, see docs/LEGAL.md): sections Character Creation, Classes, Character Origins, Feats, Equipment. Each class's ranged option (ranged: a weapon id here or a cantrip in data/srd/spells.json, \"\" for none), its spellcasting ability and its Second Wind are explained in docs/DATA.md (Combat choices). Only the mechanics the engine plays today are here; docs/DATA.md says what each key does and what is left out.",
   "default_class": "fighter",
   "standard_array": [15, 14, 13, 12, 10, 8],
   "_hit_dice_per_level_note": "SRD 5.2.1 Character Creation: at level 1 a character has 1 Hit Point Die (its class's hit_die) and gains one per level. Spent on short rests (balance.json, rest); a long rest would restore them (not in the game yet).",
@@ -12,7 +12,7 @@
   "classes": {
     "fighter": {
       "name": "Fighter",
-      "_srd": "Core Fighter Traits; Standard Array by Class; starting equipment A (Chain Mail, Greatsword); Fighting Style feat: Defense (+1 AC in armor)",
+      "_srd": "Core Fighter Traits; Standard Array by Class; starting equipment A (Chain Mail, Greatsword; the Flail and 8 Javelins are left out); Fighting Style feat: Defense (+1 AC in armor); Second Wind",
       "hit_die": 10,
       "abilities": {"str": 15, "dex": 14, "con": 13, "int": 8, "wis": 10, "cha": 12},
       "ability_priority": ["str", "con", "dex", "wis", "cha", "int"],
@@ -25,13 +25,16 @@
       "shield": false,
       "armored_ac_bonus": 1,
       "sneak_attack": "",
+      "ranged": "",
+      "spellcasting": "",
+      "second_wind": {"uses": 2, "heal": "1d10", "_srd": "SRD 5.2.1 Fighter, level 1, Second Wind: a Bonus Action to regain 1d10 + Fighter level Hit Points; 2 uses at level 1 (Fighter Features table); one expended use comes back on a Short Rest, all on a Long Rest"},
       "suggested_species": "human",
       "suggested_background": "soldier",
-      "note": "Defense fighting style: +1 AC while wearing armor."
+      "note": "Defense fighting style: +1 AC while wearing armor. Second Wind (C): a bonus action to regain 1d10 + 1 HP, twice per delve; a short rest gives one use back."
     },
     "rogue": {
       "name": "Rogue",
-      "_srd": "Core Rogue Traits; Standard Array by Class; starting equipment A (Leather Armor, Shortsword); Expertise (2 skills); Sneak Attack 1d6 when an ally is next to the target",
+      "_srd": "Core Rogue Traits; Standard Array by Class; starting equipment A (Leather Armor, Shortsword, Shortbow with 20 Arrows; the 2 Daggers are left out); Expertise (2 skills); Sneak Attack 1d6 with a Finesse or Ranged weapon when an ally is within 5 feet of the target and the roll has no Disadvantage. Cunning Action is a level-2 feature, so a level-1 Rogue Disengages with its action like anyone",
       "hit_die": 8,
       "abilities": {"str": 12, "dex": 15, "con": 13, "int": 14, "wis": 10, "cha": 8},
       "ability_priority": ["dex", "con", "wis", "int", "str", "cha"],
@@ -44,13 +47,16 @@
       "shield": false,
       "armored_ac_bonus": 0,
       "sneak_attack": "1d6",
+      "ranged": "shortbow",
+      "spellcasting": "",
+      "second_wind": {"uses": 0, "heal": "1d10"},
       "suggested_species": "halfling",
       "suggested_background": "criminal",
-      "note": "Sneak Attack: +1d6 when an ally stands next to your target."
+      "note": "Sneak Attack: +1d6 when an ally stands next to your target, with the shortsword or the shortbow (F, 80 ft)."
     },
     "cleric": {
       "name": "Cleric",
-      "_srd": "Core Cleric Traits; Standard Array by Class; starting equipment A (Chain Shirt, Shield, Mace). Spellcasting and Divine Order wait for spells (M4).",
+      "_srd": "Core Cleric Traits; Standard Array by Class; starting equipment A (Chain Shirt, Shield, Mace). Spellcasting (Wisdom): of the three cantrips a level-1 Cleric knows, Sacred Flame (one the SRD recommends) is played; spell slots, prepared spells and Divine Order wait for spells (M4).",
       "hit_die": 8,
       "abilities": {"str": 14, "dex": 8, "con": 13, "int": 10, "wis": 15, "cha": 12},
       "ability_priority": ["wis", "con", "str", "dex", "cha", "int"],
@@ -63,13 +69,16 @@
       "shield": true,
       "armored_ac_bonus": 0,
       "sneak_attack": "",
+      "ranged": "sacred_flame",
+      "spellcasting": "wis",
+      "second_wind": {"uses": 0, "heal": "1d10"},
       "suggested_species": "dwarf",
       "suggested_background": "acolyte",
-      "note": "Spells arrive in a later update; until then you fight with a mace and shield."
+      "note": "Sacred Flame (F): a cantrip, 60 ft, the foe makes a Dexterity save or takes 1d8 radiant. Up close, the mace and shield. Other spells arrive in a later update."
     },
     "wizard": {
       "name": "Wizard",
-      "_srd": "Core Wizard Traits; Standard Array by Class; starting equipment A (2 Daggers, no armor). Spellcasting waits for spells (M4); until then the Wizard fights with a dagger.",
+      "_srd": "Core Wizard Traits; Standard Array by Class; starting equipment A (2 Daggers, no armor). Spellcasting (Intelligence): of the three cantrips a level-1 Wizard knows (its choice; the SRD recommends Light, Mage Hand, Ray of Frost), Fire Bolt is played; spell slots and the spellbook wait for spells (M4).",
       "hit_die": 6,
       "abilities": {"str": 8, "dex": 12, "con": 13, "int": 15, "wis": 14, "cha": 10},
       "ability_priority": ["int", "con", "dex", "wis", "cha", "str"],
@@ -82,9 +91,12 @@
       "shield": false,
       "armored_ac_bonus": 0,
       "sneak_attack": "",
+      "ranged": "fire_bolt",
+      "spellcasting": "int",
+      "second_wind": {"uses": 0, "heal": "1d10"},
       "suggested_species": "elf",
       "suggested_background": "sage",
-      "note": "Spells arrive in a later update; until then you fight with a dagger."
+      "note": "Fire Bolt (F): a cantrip, 120 ft, a ranged spell attack for 1d10 fire. Up close, a dagger. Other spells arrive in a later update."
     }
   },
   "_species_note": "SRD 5.2.1 Character Origins. speed in feet. hp_per_level: Dwarven Toughness. skill_choices + skill_count: Keen Senses (Elf), Skillful (Human). feat: Versatile (Human; Skilled, as the SRD recommends). lucky: Halfling Luck (a natural 1 on a d20 Test is rerolled once). Traits the engine can't play yet (darkvision, resistances, Brave, Trance, Stonecunning...) are left out.",
@@ -109,12 +121,13 @@
     "savage_attacker": {"name": "Savage Attacker", "initiative_proficiency": false, "extra_skills": 0, "reroll_weapon_damage": true},
     "skilled": {"name": "Skilled", "initiative_proficiency": false, "extra_skills": 3, "reroll_weapon_damage": false}
   },
-  "_weapons_note": "SRD 5.2.1 Equipment, Weapons. finesse: attack and damage use the higher of Strength and Dexterity (the SRD lets you choose). Melee only; Thrown, Versatile and mastery properties are not played yet.",
+  "_weapons_note": "SRD 5.2.1 Equipment, Weapons. finesse: attack and damage use the higher of Strength and Dexterity (the SRD lets you choose). range: [normal, long] in feet for a ranged weapon (SRD 5.2.1 Equipment, Weapon properties, Range: beyond normal range the attack roll has Disadvantage, beyond long range it can't be made); a ranged weapon attacks with Dexterity (SRD 5.2.1 Playing the Game, Attack Rolls). No range: a melee weapon. Ammunition is not counted (an Emberdeep simplification; the SRD lets you recover half after a fight). Thrown, Versatile and mastery properties are not played yet.",
   "weapons": {
     "dagger": {"name": "dagger", "damage": "1d4", "finesse": true},
     "greatsword": {"name": "greatsword", "damage": "2d6", "finesse": false},
     "mace": {"name": "mace", "damage": "1d6", "finesse": false},
-    "shortsword": {"name": "shortsword", "damage": "1d6", "finesse": true}
+    "shortsword": {"name": "shortsword", "damage": "1d6", "finesse": true},
+    "shortbow": {"name": "shortbow", "damage": "1d6", "finesse": false, "range": [80, 320], "_srd": "SRD 5.2.1 Equipment, Weapons: Shortbow, 1d6 Piercing, Ammunition (Range 80/320; Arrow), Two-Handed"}
   },
   "_armor_note": "SRD 5.2.1 Equipment, Armor. AC = base + Dexterity modifier, at most dex_max (-1: no limit, 0: Dexterity doesn't count). Wearing none: unarmored_ac + Dexterity modifier. shield_ac: what a Shield adds.",
   "shield_ac": 2,

@@ -61,6 +61,7 @@ func _ready() -> void:
 	_test_leave_and_join_in_combat()
 	_test_intent_spam()
 	WorldTests.run(self)   # settings ("worlds"), secrets, story so far: tests/test_worlds.gd
+	CombatTests.run(self)  # ranged attacks, opportunity attacks, Disengage, Second Wind: tests/test_combat.gd
 	_test_hints()
 	_test_hud_party_text()
 	_test_theme_check_icons()
@@ -745,7 +746,7 @@ func _test_potions() -> void:
 	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "target": b["id"]})
 	check(int(b["hp"]) == 0 and a["inventory"].size() == 1, "a potion can only be given to an ally next to you")
 
-	# combat: on your turn only, and it uses your action
+	# combat: on your turn only, and it uses your Bonus Action (SRD 5.2.1 Potion of Healing)
 	GameState.new_game(1313, ["Cy", "Di"], 1)
 	var cy: Dictionary = GameState.players[GameState.player_order[0]]
 	var di: Dictionary = GameState.players[GameState.player_order[1]]
@@ -763,17 +764,18 @@ func _test_potions() -> void:
 	GameState.handle_intent(1, {"type": "use_item", "actor": di["id"]})
 	check(int(di["hp"]) == 2 and GameState.potion_count(di) == 1, "in combat, not your turn: no potion")
 	GameState.handle_intent(1, {"type": "use_item", "actor": cy["id"]})
-	check(int(cy["hp"]) > 2 and not cy["has_action"] and GameState.potion_count(cy) == 0, "drinking in combat uses the action")
+	check(int(cy["hp"]) > 2 and cy["has_action"] and not cy["has_bonus_action"] and GameState.potion_count(cy) == 0, "drinking in combat uses the bonus action, not the action")
 	check(GameState.current_actor() == cy["id"], "with moves left, the turn goes on after drinking")
 	cy["inventory"] = ["a potion of healing"]
 	var hp_now := int(cy["hp"])
 	GameState.handle_intent(1, {"type": "use_item", "actor": cy["id"]})
-	check(int(cy["hp"]) == hp_now and GameState.potion_count(cy) == 1, "no second potion once the action is spent")
-	cy["has_action"] = true
+	check(int(cy["hp"]) == hp_now and GameState.potion_count(cy) == 1, "no second potion once the bonus action is spent")
+	cy["has_action"] = false
+	cy["has_bonus_action"] = true
 	cy["moves_left"] = 0
 	cy["hp"] = 2
 	GameState.handle_intent(1, {"type": "use_item", "actor": cy["id"]})
-	check(GameState.current_actor() != cy["id"], "with no moves and no action left, the turn ends")
+	check(GameState.current_actor() != cy["id"], "with no moves, no action and no bonus action left, the turn ends")
 	check(_invariant_error().is_empty(), "invariants hold after potions (%s)" % _invariant_error())
 	# presentation hooks
 	var pr := Presenter.new()
@@ -959,7 +961,7 @@ func _test_short_rest_saves_and_replays() -> void:
 	var m := SaveGame.check(old)
 	var mh: Dictionary = m["data"]["state"]["players"][ab[0]["id"]]
 	var mw: Dictionary = m["data"]["state"]["players"][ab[1]["id"]]
-	check(m["error"] == "" and int(m["data"]["format"]) == 5, "a format-3 save migrates through 4 to format 5 (%s)" % m["error"])
+	check(m["error"] == "" and int(m["data"]["format"]) == SaveGame.FORMAT, "a format-3 save migrates through 4 and 5 to the current format (%s)" % m["error"])
 	check(m["data"]["state"]["setting"] == "" and m["data"]["state"]["secrets_known"] == [], "the format-3 save also gets format 4's world: the classic dungeon, no secrets known")
 	check(int(mh["hit_die"]) == 10 and int(mh["hit_dice"]) == 1 and int(mw["hit_die"]) == 6 and int(mw["hit_dice"]) == 1, "migrated heroes get their class's die and a full pool")
 	check(int(mh["hp"]) == int(saved["players"][ab[0]["id"]]["hp"]), "migration keeps HP as it was")
@@ -1035,7 +1037,7 @@ func _bot_game(seed_value: int, steps: int) -> Dictionary:
 ## next to it, or drink it below half HP), else {}.
 func _bot_potion(id: String) -> Dictionary:
 	var hero: Dictionary = GameState.players[id]
-	if GameState.potion_count(hero) == 0 or (GameState.mode == "combat" and not hero["has_action"]):
+	if GameState.potion_count(hero) == 0 or (GameState.mode == "combat" and not hero.get("has_bonus_action", true)):
 		return {}
 	var ally := GameState.dying_ally_next_to(hero["pos"])
 	if not ally.is_empty():
@@ -1064,6 +1066,10 @@ func _bot_step(id: String) -> Vector2i:
 			return d
 	if combat and int(hero["moves_left"]) <= 0:
 		return Vector2i.ZERO
+	if combat:
+		for d in DungeonGenerator.DIRS:
+			if not GameState.monster_at(start + d).is_empty():
+				return Vector2i.ZERO   # stepping away would provoke an opportunity attack: stay
 	var first := {start: Vector2i.ZERO}
 	var queue: Array = [start]
 	while not queue.is_empty():
@@ -1767,7 +1773,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0"}
-	check(Net.PROTOCOL == "emberdeep/4", "protocol is emberdeep/4 (short rests: the rest intent and Hit Point Dice on heroes)")
+	check(Net.PROTOCOL == "emberdeep/5", "protocol is emberdeep/5 (combat choices: ranged, second_wind and disengage intents; turn flags on heroes)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2011,6 +2017,7 @@ func _test_character_features() -> void:
 	var hits := 0
 	var sneaky := 0
 	for i in 20:
+		rogue["sneak_used"] = false   # a new turn each time (Sneak Attack is once per turn)
 		GameState._hero_attacks(rogue, target)
 		var ev: Dictionary = GameState.recent_events.back()
 		if ev["hit"]:
@@ -2018,6 +2025,15 @@ func _test_character_features() -> void:
 			if int(ev["sneak_attack"]) >= 1 and int(ev["sneak_attack"]) <= (12 if ev["crit"] else 6):
 				sneaky += 1
 	check(hits > 10 and sneaky == hits, "Sneak Attack adds 1d6 to every hit with an ally beside the target (%d of %d)" % [sneaky, hits])
+	rogue["sneak_used"] = false
+	var sneaks := 0
+	var turn_hits := 0
+	for i in 20:
+		GameState._hero_attacks(rogue, target)   # all in one turn: only the first hit sneaks
+		turn_hits += 1 if GameState.recent_events.back()["hit"] else 0
+		sneaks += 1 if int(GameState.recent_events.back().get("sneak_attack", 0)) > 0 else 0
+	check(turn_hits > 1 and sneaks == 1 and rogue["sneak_used"], "Sneak Attack is once per turn (%d of %d hits)" % [sneaks, turn_hits])
+	rogue["sneak_used"] = false
 	fighter["hp"] = 0
 	GameState._hero_attacks(rogue, target)
 	check(int(GameState.recent_events.back().get("sneak_attack", 0)) == 0, "an unconscious ally doesn't enable Sneak Attack")
@@ -2077,7 +2093,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 5, "save format 5 holds character creation, the world and Hit Point Dice")
+	check(SaveGame.FORMAT == 6, "save format 6 holds character creation, the world, Hit Point Dice and the combat choices")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

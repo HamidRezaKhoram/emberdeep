@@ -37,8 +37,15 @@ classic dungeon and says so in the log; its creatures keep the names they were s
 Format 5 (short rests) adds `hit_die` (the class's die size) and `hit_dice` (how many are left
 to spend) to each hero; older heroes get their class's die and a full pool (one per level), HP
 unchanged. A format-3 save goes through both steps.
+Format 6 (combat choices) adds each hero's turn flags (`has_bonus_action`, `has_reaction`,
+`disengaged`, `sneak_used`, all ready) and `second_wind` (a full set of uses: 2 for a Fighter,
+0 otherwise), and each creature's `has_reaction` and its stat block's `ranged` attack
+(`GameState.upgrade_monster()`), so an old game's archers shoot. Numbers are otherwise unchanged;
+the turn rules are not (potions are a bonus action now), so an old save plays on under the new
+rules, and an old replay reports `data_changed` (see below).
 Replays that start from an old save get the same treatment in `GameState.load_save()` (a missing
-world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field).
+world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field and
+`GameState.upgrade_monster()` every creature field).
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety

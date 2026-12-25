@@ -12,6 +12,11 @@ extends RefCounted
 ## saves and replays from before character creation (see SaveGame._migrate()).
 const LEGACY_SKILLS := ["athletics", "perception"]
 const MAX_ID_LENGTH := 32
+## What a hero's turn keeps besides moves_left and has_action (GameState resets them):
+## has_bonus_action (one per turn; Second Wind, potions), has_reaction (one per round;
+## opportunity attacks), disengaged (Disengage this turn: moving away provokes no
+## opportunity attacks), sneak_used (Sneak Attack is once per turn, anyone's turn).
+const TURN_DEFAULTS := {"has_bonus_action": true, "has_reaction": true, "disengaged": false, "sneak_used": false}
 
 
 ## A known {class, species, background}. Unknown or missing ids fall back: the class to
@@ -103,6 +108,7 @@ static func build(raw_choice: Variant) -> Dictionary:
 		"damage": w.damage + ("%+d" % attack_mod if attack_mod != 0 else ""), "weapon": w.name,
 		"speed": maxi(1, sp.speed / rules.feet_per_square),
 		"hit_die": cls.hit_die, "hit_dice": level * rules.hit_dice_per_level,
+		"second_wind": cls.second_wind_uses,
 	}
 
 
@@ -158,15 +164,60 @@ static func rerolls_damage(hero: Dictionary) -> bool:
 	return false
 
 
-## Sneak Attack dice for this hero's class ("" if none). The class's own weapon must
-## be a finesse one; Emberdeep has melee attacks only, so the SRD's other condition
-## (an ally within 5 feet of the target) is checked by GameState.
-static func sneak_attack_dice(hero: Dictionary) -> String:
+## Sneak Attack dice for this hero's class with its melee weapon ("" if none). SRD
+## 5.2.1 (Rogue, Sneak Attack): the attack must use a Finesse or a Ranged weapon; the
+## other conditions (an ally within 5 feet of the target, no Disadvantage, once per
+## turn) are checked by GameState. ranged: the attack uses the class's ranged weapon.
+static func sneak_attack_dice(hero: Dictionary, ranged: bool = false) -> String:
 	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")))
 	if cls == null or cls.sneak_attack == "":
 		return ""
+	if ranged:
+		var rw: GameData.WeaponSpec = GameData.weapon(cls.ranged)
+		return cls.sneak_attack if rw and rw.is_ranged() else ""
 	var w: GameData.WeaponSpec = GameData.weapon(cls.weapon)
-	return cls.sneak_attack if w and w.finesse else ""
+	return cls.sneak_attack if w and (w.finesse or w.is_ranged()) else ""
+
+
+## What the hero attacks with from a distance (heroes.json `ranged`), or {} for none:
+## {id, name, kind: "weapon" | "attack" (a spell attack) | "save" (a saving-throw
+## spell), bonus (attack roll), damage, normal, long (in squares), normal_ft, long_ft,
+## dc, save (ability), damage_type}. SRD 5.2.1: a ranged weapon attacks with Dexterity
+## plus the Proficiency Bonus (every class here is proficient with its ranged weapon);
+## a spell attack adds the spellcasting ability modifier and the Proficiency Bonus; a
+## spell save DC is 8 + that modifier + the Proficiency Bonus (Spells, Effects).
+## A spell has one range (normal = long).
+static func ranged_option(hero: Dictionary) -> Dictionary:
+	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")))
+	if cls == null or cls.ranged == "":
+		return {}
+	var prof := Rules.proficiency_bonus(int(hero.get("level", 1)))
+	var feet := GameData.heroes.feet_per_square
+	var w: GameData.WeaponSpec = GameData.weapon(cls.ranged)
+	if w != null and w.is_ranged():
+		var dex := Rules.ability_modifier(int(hero["abilities"]["dex"]))
+		return {"id": cls.ranged, "name": w.name, "kind": "weapon", "bonus": prof + dex,
+			"damage": w.damage + ("%+d" % dex if dex != 0 else ""), "normal": w.normal_range / feet, "long": w.long_range / feet,
+			"normal_ft": w.normal_range, "long_ft": w.long_range, "dc": 0, "save": "", "damage_type": ""}
+	var sp := GameData.spell(cls.ranged)
+	if sp == null or cls.spellcasting == "":
+		return {}
+	var mod := Rules.ability_modifier(int(hero["abilities"][cls.spellcasting]))
+	return {"id": sp.id, "name": sp.name, "kind": sp.kind, "bonus": prof + mod, "damage": sp.damage,
+		"normal": sp.range / feet, "long": sp.range / feet, "normal_ft": sp.range, "long_ft": sp.range,
+		"dc": 8 + prof + mod, "save": sp.save, "damage_type": sp.damage_type}
+
+
+## How many Second Wind uses the hero's class gives (SRD 5.2.1 Fighter: 2 at level 1), 0 for none.
+static func second_wind_max(hero: Dictionary) -> int:
+	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")))
+	return cls.second_wind_uses if cls != null else 0
+
+
+## Second Wind heals this many dice plus the Fighter level ("1d10").
+static func second_wind_dice(hero: Dictionary) -> String:
+	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")))
+	return cls.second_wind_heal if cls != null else "1d10"
 
 
 ## "Dwarf Cleric", or just "Fighter" for a hero from before character creation.
@@ -192,8 +243,9 @@ static func describe(raw_choice: Variant) -> String:
 
 
 ## Fills in what heroes from older saves lack (formats 1 and 2: the pregenerated
-## Fighter, before species and backgrounds; format 3: Hit Point Dice). Their numbers
-## stay as they were, so an old game plays on exactly as before.
+## Fighter, before species and backgrounds; format 3: Hit Point Dice; format 5: the
+## turn's Bonus Action and Reaction, Disengage, Second Wind). Their numbers stay as
+## they were, so an old game plays on exactly as before (save for the new choices).
 static func upgrade_hero(h: Dictionary) -> void:
 	if not h.has("skills"):
 		h["skills"] = _plain(LEGACY_SKILLS)
@@ -215,7 +267,11 @@ static func upgrade_hero(h: Dictionary) -> void:
 		var cls: GameData.HeroClass = GameData.classes.get(str(h["class_id"]), GameData.classes[GameData.default_class])
 		h["hit_die"] = cls.hit_die
 		h["hit_dice"] = int(h.get("level", 1)) * GameData.heroes.hit_dice_per_level
-
+	if not h.has("second_wind"):   # format 5 and older: a full set of uses, bonus action and reaction ready
+		h["second_wind"] = second_wind_max(h)
+	for key in TURN_DEFAULTS:
+		if not h.has(key):
+			h[key] = TURN_DEFAULTS[key]
 
 static func _feats_of(d: Dictionary) -> Array:
 	var out: Array = []

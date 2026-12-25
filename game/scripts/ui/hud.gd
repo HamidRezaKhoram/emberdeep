@@ -210,8 +210,9 @@ func show_banner(text: String, combat: bool) -> void:
 
 
 ## One row per hero: {name, title, hp, max_hp, ac, potions, potion_name, hit_dice, cond,
-## acting, mine}. potion_name is how this world shows a healing potion
-## (GameState.item_display_name()); hit_dice is how many Hit Point Dice are left (-1: not shown).
+## acting, mine, second_wind?, second_wind_max?}. potion_name is how this world shows a
+## healing potion (GameState.item_display_name()); hit_dice is how many Hit Point Dice are
+## left (-1: not shown); second_wind the Fighter's uses left (-1: not shown).
 func show_party(entries: Array) -> void:
 	while _rows.size() < entries.size():
 		_rows.append(_make_row())
@@ -251,9 +252,12 @@ static func stats_text(e: Dictionary) -> String:
 	return "  ·  ".join(parts)
 
 
-## A party row's second line: "2 × potion of healing  ·  dying (0 successes, 1 failures)".
+## A party row's second line: "2 × potion of healing  ·  Second Wind 2/2  ·  dying (0
+## successes, 1 failures)". second_wind: uses left (-1 or absent: the class has none).
 static func gear_text(e: Dictionary) -> String:
 	var parts := PackedStringArray([potions_text(int(e.get("potions", 0)), str(e.get("potion_name", "")))])
+	if int(e.get("second_wind", -1)) >= 0:
+		parts.append("Second Wind %d/%d" % [int(e["second_wind"]), int(e.get("second_wind_max", e["second_wind"]))])
 	var cond := str(e.get("cond", "ok"))
 	if cond != "ok":
 		parts.append(cond)

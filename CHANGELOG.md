@@ -5,6 +5,43 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- Combat with choices (roadmap G7), every rule from the SRD 5.2.1:
+  - **Ranged attacks** with range and line of sight: the Rogue's shortbow (80/320 ft, Sneak
+    Attack when an ally is next to the target), the Wizard's Fire Bolt (a cantrip: 120 ft, a
+    ranged spell attack, 1d10 fire) and the Cleric's Sacred Flame (a cantrip: 60 ft, a Dexterity
+    save against DC 8 + Wisdom + proficiency, 1d8 radiant). Beyond normal range, or with an awake
+    foe within 5 feet, the roll has Disadvantage; walls block the shot; the dark limits sight.
+  - A **targeting mode** (F, right trigger): the squares in reach and sight are tinted, every
+    foe that can be hit is ringed, the chosen one gets brackets and a dashed line of sight; the
+    banner gives the odds and any Disadvantage. Move keys or Tab pick the foe, F again lets fly,
+    Esc puts it away. A first shot from the dark wakes the creature and starts the fight.
+  - **Opportunity attacks**, both ways: step out of an awake foe's reach and it strikes first
+    (with its Reaction, once a round); a creature walking out of a hero's reach takes the hero's.
+  - **Disengage** (X, right stick): your action, so stepping away provokes nothing this turn.
+  - **Second Wind** (C, left trigger): a Fighter's bonus action, 1d10 + level HP, twice a delve;
+    a short rest gives one use back. Shown on the Fighter's party row.
+  - **Bonus actions**: a potion is one now (SRD 5.2.1), so you can drink and still strike. The
+    turn ends by itself only once no bonus action is worth taking.
+  - Creatures shoot: Goblin Warriors and Skeletons (shortbows), Bandits (light crossbows),
+    Kobold Warriors (thrown daggers) and Ogres (javelins) use their stat block's ranged attack
+    when a hero is in sight and none is within 5 feet (`balance.json` `combat.monsters_shoot`).
+  - Feedback: arrows and fire bolts fly from shooter to target, a column of light falls for
+    Sacred Flame, "opportunity!", "disengage" and "Second Wind" float up; the dice roller shows
+    the shot's die (the one not kept on Disadvantage small) and a creature's save; sounds by file
+    name with fallbacks (`launch_<weapon or spell>`, `<id>_hit` / `_miss`, `opportunity_attack`, ...).
+  - First-run hints for shooting or casting, Second Wind and Disengage; the help line names F, C and X.
+- The playtest bot plays the choices: casters cast from range, the Rogue shoots, Fighters catch
+  a Second Wind below half HP, nobody steps away from a foe; the table counts shots, cantrips,
+  Second Winds, Disengages and opportunity attacks.
+
+### Changed
+- Save format 6 (heroes' turn flags and Second Wind, creatures' Reaction and ranged attack;
+  older saves migrate) and network protocol `emberdeep/5` (the new intents, fields and events).
+- Balance (`scripts/playtest.sh`, 25 seeds): survive 8 rooms 89 / 100 / 100 % for parties of
+  2 / 3 / 4 (was 80 / 97 / 99 %); Cleric + Wizard pairs 18/25 (was 13/25); fights are shorter
+  (median 2 rounds, a third over in one). See docs/DESIGN_NOTES.md (Combat choices, G7).
+
 ## [0.4.0] - 2026-12-25 - Worlds, menus, short rests and game feel
 
 ### Added

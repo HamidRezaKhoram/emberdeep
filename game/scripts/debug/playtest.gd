@@ -8,11 +8,17 @@ extends RefCounted
 ## - "naive": the old test bot. Only the first hero explores (the rest stay behind
 ##   until a fight pulls them in), drinks a potion below half HP, never rests.
 ## - "sensible": plays like a careful human. The party walks together and gathers
-##   before opening a door; it fights only creatures that are awake, focusing the
-##   weakest; drinks a potion below 1/3 HP in a fight (below 40 % outside one); gives
-##   a potion to a dying ally, or walks over to stabilize them; takes a short rest
-##   when someone is hurt and has Hit Point Dice left; picks up items in the room it stands in.
-##   The sturdiest hero (Armor Class, then HP) opens doors. It does not retreat or flee.
+##   before opening a door; it fights only creatures that are awake. On its turn a hero
+##   first takes its bonus action if it needs one (gives a potion to a dying ally next to
+##   it, drinks below 1/3 HP, or a Fighter's Second Wind below 1/2 HP), then attacks with
+##   whatever is best from where it stands: a blow, a shot or a cantrip, picked by expected
+##   damage (to-hit odds with any Disadvantage, Sneak Attack, a save's odds), finishing a
+##   foe it can fell. A hero with a ranged option and no shot walks to a square with a clear
+##   shot and no foe within 5 feet; one next to a foe never steps away (that would provoke
+##   an opportunity attack). Out of a fight it drinks below 40 %, walks over to stabilize
+##   the dying, takes a short rest when someone is hurt and has Hit Point Dice (or a Second
+##   Wind) to get back, and picks up items in the room it stands in. The sturdiest hero
+##   (Armor Class, then HP) opens doors. It does not retreat or flee.
 ##
 ## play_game() returns one game's numbers; table() turns many into the text table.
 
@@ -24,6 +30,7 @@ var rest := true               # the sensible bot takes short rests (when the ru
 var rest_below := 0.75         # ... when a hero with Hit Point Dice is below this share of max HP
 var potion_below_combat := 1.0 / 3.0
 var potion_below_explore := 0.4
+var second_wind_below := 0.5   # a Fighter catches its Second Wind below this share of max HP
 var room_goal := 12            # stop once this many rooms past the entrance are open
 var max_steps := 20000
 
@@ -48,7 +55,8 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 		choices.append(Character.suggested(str(classes[i])))
 	_stats = {"seed": seed_value, "size": classes.size(), "mix": "+".join(classes), "rooms": 0, "wiped": false,
 		"wipe_depth": -1, "stuck": false, "fights": [], "potions": 0, "rests": 0, "hit_dice": 0, "downs": 0,
-		"deaths": [], "wipe_kinds": [], "steps": 0, "max_depth": 0}
+		"deaths": [], "wipe_kinds": [], "steps": 0, "max_depth": 0,
+		"shots": 0, "cantrips": 0, "second_winds": 0, "disengages": 0, "oa_by_heroes": 0, "oa_by_creatures": 0, "creature_shots": 0}
 	_fight = {}
 	_last_hit_by = {}
 	_no_gather = {}
@@ -111,7 +119,7 @@ func _combat_intent(h: Dictionary) -> Dictionary:
 	var max_hp := int(h["max_hp"])
 	var potions := GameState.potion_count(h)
 	if style == "naive":
-		if h["has_action"] and potions > 0:
+		if h.get("has_bonus_action", true) and potions > 0:
 			var ally := GameState.dying_ally_next_to(h["pos"])
 			if not ally.is_empty():
 				return {"type": "use_item", "actor": id, "target": ally}
@@ -125,25 +133,128 @@ func _combat_intent(h: Dictionary) -> Dictionary:
 			return end
 		var d := _step(h["pos"], _around_monsters(false), false)
 		return end if d == Vector2i.ZERO else {"type": "move", "dir": d, "actor": id}
-	if h["has_action"]:
-		var ally := GameState.dying_ally_next_to(h["pos"])
+	var ally := GameState.dying_ally_next_to(h["pos"])
+	if h.get("has_bonus_action", true):
 		if not ally.is_empty() and potions > 0:
 			return {"type": "use_item", "actor": id, "target": ally}
 		if potions > 0 and hp < max_hp * potion_below_combat:
 			return {"type": "use_item", "actor": id}
-		var foe := _weakest_awake_next_to(h["pos"])
-		if not foe.is_empty():
-			return {"type": "move", "dir": GameState.monsters[foe]["pos"] - h["pos"], "actor": id}
+		if int(h.get("second_wind", 0)) > 0 and hp < max_hp * second_wind_below:
+			return {"type": "second_wind", "actor": id}
+	if h["has_action"]:
+		var best := _best_attack(h)
+		if not best.is_empty():
+			return best
 		if not ally.is_empty():
 			return {"type": "move", "dir": GameState.players[ally]["pos"] - h["pos"], "actor": id}   # stabilize
-	if int(h["moves_left"]) <= 0:
-		return end
+	if int(h["moves_left"]) <= 0 or _next_to_awake_foe(h["pos"]):
+		return end   # out of moves, or a step away would provoke an opportunity attack
 	var d := Vector2i.ZERO
-	if h["has_action"] and potions > 0 and _anyone_dying():
-		d = _step(h["pos"], _around_dying(), false)
+	if h.get("has_bonus_action", true) and potions > 0 and _anyone_dying():
+		d = _step(h["pos"], _around_dying(), false)   # a potion for them is a bonus action away
+	if d == Vector2i.ZERO and h["has_action"] and not Character.ranged_option(h).is_empty():
+		d = _step(h["pos"], _shooting_spots(h), false)
 	if d == Vector2i.ZERO:
 		d = _step(h["pos"], _around_monsters(true), false)
 	return end if d == Vector2i.ZERO else {"type": "move", "dir": d, "actor": id}
+
+
+# --- choosing an attack ------------------------------------------------------------------
+
+## The best attack from where the hero stands, or {}: a blow on an awake foe next to it, or
+## a shot or cantrip at one in sight and reach, by expected damage capped at the foe's HP
+## (so a likely kill counts), plus a little for felling it outright.
+func _best_attack(h: Dictionary) -> Dictionary:
+	var id := str(h["id"])
+	var best := {}
+	var best_value := 0.0
+	for dir in DIRS:
+		var mid := GameState.monster_at(h["pos"] + dir)
+		if mid.is_empty() or not GameState.monsters[mid]["awake"]:
+			continue
+		var m: Dictionary = GameState.monsters[mid]
+		var avg := _avg(str(h["damage"]))
+		if Character.sneak_attack_dice(h) != "" and not h.get("sneak_used", false) and _ally_beside(m["pos"], id):
+			avg += _avg(Character.sneak_attack_dice(h))
+		var v := _value(_hit_chance(int(h["attack_bonus"]), int(m["ac"]), 0), avg, int(m["hp"]))
+		if v > best_value:
+			best_value = v
+			best = {"type": "move", "dir": dir, "actor": id}
+	var opt := Character.ranged_option(h)
+	if not opt.is_empty():
+		for mid in GameState.ranged_targets(h):
+			var m: Dictionary = GameState.monsters[mid]
+			if not m["awake"]:
+				continue
+			var chk := GameState.ranged_check(h, mid)
+			var p := 0.0
+			var avg := _avg(str(opt["damage"]))
+			if str(opt["kind"]) == "save":
+				var mod := Rules.ability_modifier(int(m.get("dex", 10)))
+				p = clampf(float(int(opt["dc"]) - mod - 1) / 20.0, 0.0, 1.0)
+			else:
+				p = _hit_chance(int(opt["bonus"]), int(m["ac"]), int(chk["mode"]))
+				if str(opt["kind"]) == "weapon" and int(chk["mode"]) >= 0 and not h.get("sneak_used", false) \
+						and Character.sneak_attack_dice(h, true) != "" and _ally_beside(m["pos"], id):
+					avg += _avg(Character.sneak_attack_dice(h, true))
+			var v := _value(p, avg, int(m["hp"]))
+			if v > best_value:
+				best_value = v
+				best = {"type": "ranged", "actor": id, "target": mid}
+	return best
+
+
+## Expected damage capped at the foe's HP, plus half a point per likely kill.
+func _value(p: float, avg: float, hp: int) -> float:
+	return p * minf(avg, float(hp)) + (0.5 * p if avg >= hp else 0.0)
+
+
+## The chance a d20 + bonus meets the AC (a 1 always misses, a 20 always hits);
+## Disadvantage squares it.
+func _hit_chance(bonus: int, ac: int, roll_mode: int) -> float:
+	var p := clampf(float(21 - (ac - bonus)) / 20.0, 0.05, 0.95)
+	return p * p if roll_mode < 0 else p
+
+
+## Average of a dice expression ("2d6+3" = 10).
+func _avg(expr: String) -> float:
+	var s := Dice.parse(expr)
+	return 0.0 if s.is_empty() else int(s["count"]) * (int(s["sides"]) + 1) / 2.0 + int(s["modifier"])
+
+
+## Another conscious hero within 5 feet of p (Sneak Attack's condition).
+func _ally_beside(p: Vector2i, except_id: String) -> bool:
+	for hid in GameState.player_order:
+		var o: Dictionary = GameState.players[hid]
+		if hid != except_id and int(o["hp"]) > 0 and Rules.squares_between(o["pos"], p) == 1:
+			return true
+	return false
+
+
+## An awake creature in one of the four squares next to p (its reach).
+func _next_to_awake_foe(p: Vector2i) -> bool:
+	for dir in DIRS:
+		var mid := GameState.monster_at(p + dir)
+		if not mid.is_empty() and GameState.monsters[mid]["awake"]:
+			return true
+	return false
+
+
+## Squares within a few steps from which the hero has a shot or cantrip without
+## Disadvantage at an awake foe, and no foe within 5 feet.
+func _shooting_spots(h: Dictionary) -> Dictionary:
+	var out := {}
+	var reach := mini(int(h["moves_left"]), 6)
+	for p in _around(h["pos"], reach):
+		if not GameState.dungeon.is_open_floor(p) or not GameState.player_at(p).is_empty() or not GameState.monster_at(p).is_empty():
+			continue
+		if GameState.foe_within_5ft(p) != "":
+			continue
+		for mid in GameState.ranged_targets(h, p):
+			if GameState.monsters[mid]["awake"] and int(GameState.ranged_check(h, mid, p)["mode"]) == 0:
+				out[p] = true
+				break
+	return out
 
 
 # --- exploring ---------------------------------------------------------------------------
@@ -422,6 +533,13 @@ func _on_event(ev: Dictionary) -> void:
 			var id := str(ev.get("actor", ""))
 			if not _fight.is_empty() and GameState.monsters.has(id) and GameState.monsters[id]["awake"]:
 				_fight["kinds"][GameState.monsters[id]["key"]] = true
+		"ranged_attack", "save", "opportunity_attack", "second_wind", "disengage":
+			_tally_choice(ev)
+			if str(ev["type"]) == "ranged_attack" and GameState.players.has(str(ev["target"])):
+				if not _fight.is_empty():
+					_fight["damage"] = int(_fight["damage"]) + int(ev["damage"])
+				if ev["hit"]:
+					_last_hit_by[str(ev["target"])] = str(ev.get("attacker_key", "?"))
 		"attack":
 			if GameState.players.has(str(ev["target"])):
 				if not _fight.is_empty():
@@ -439,6 +557,8 @@ func _on_event(ev: Dictionary) -> void:
 		"healed":
 			if str(ev.get("item_id", "")) == "hit_dice":
 				_stats["hit_dice"] = int(_stats["hit_dice"]) + int(ev.get("dice", 1))
+			elif str(ev.get("item_id", "")) == "second_wind":
+				pass   # counted by its own event
 			else:
 				_stats["potions"] = int(_stats["potions"]) + 1
 		"short_rest":
@@ -453,6 +573,27 @@ func _on_event(ev: Dictionary) -> void:
 				_fight["rounds"] = maxi(int(_fight["rounds"]), GameState.round_num)
 				_stats["wipe_kinds"] = _fight["kinds"].keys()
 				_close_fight()
+
+
+## Counts the combat choices: shots and cantrips by heroes, Second Winds, Disengages,
+## opportunity attacks each way, creatures' shots.
+func _tally_choice(ev: Dictionary) -> void:
+	match str(ev["type"]):
+		"ranged_attack":
+			if GameState.players.has(str(ev["attacker"])):
+				var key := "cantrips" if ev.get("spell", false) else "shots"
+				_stats[key] = int(_stats[key]) + 1
+			else:
+				_stats["creature_shots"] = int(_stats["creature_shots"]) + 1
+		"save":
+			_stats["cantrips"] = int(_stats["cantrips"]) + 1
+		"second_wind":
+			_stats["second_winds"] = int(_stats["second_winds"]) + 1
+		"disengage":
+			_stats["disengages"] = int(_stats["disengages"]) + 1
+		"opportunity_attack":
+			var k := "oa_by_heroes" if GameState.players.has(str(ev["attacker"])) else "oa_by_creatures"
+			_stats[k] = int(_stats[k]) + 1
 
 
 func _close_fight() -> void:
@@ -526,6 +667,11 @@ static func table(games: Array, survive_rooms: int = 8) -> String:
 		var ok := list.filter(func(g): return _survived(g, survive_rooms)).size()
 		mix_rows.append("%s %d/%d" % [mk, ok, list.size()])
 	lines.append("Survived %d rooms by mix: %s" % [survive_rooms, ", ".join(mix_rows)])
+	var n := float(maxi(1, games.size()))
+	var choice := func(key: String) -> float: return games.reduce(func(a, g): return a + int(g.get(key, 0)), 0) / n
+	lines.append("Combat choices per game: shots %.1f, cantrips %.1f, Second Winds %.2f, Disengages %.2f, opportunity attacks by heroes %.2f / by creatures %.2f, creatures' shots %.1f" % [
+		choice.call("shots"), choice.call("cantrips"), choice.call("second_winds"), choice.call("disengages"),
+		choice.call("oa_by_heroes"), choice.call("oa_by_creatures"), choice.call("creature_shots")])
 	var stuck := games.filter(func(g): return g["stuck"] and not g["wiped"]).size()
 	if stuck > 0:
 		lines.append("Games that ran out of doors or got stuck before the goal: %d" % stuck)

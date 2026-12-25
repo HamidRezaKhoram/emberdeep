@@ -32,6 +32,11 @@ const DURATIONS := {
 	"healed": 0.2,
 	"door_open": 0.15,
 	"turn_start": 0.08,
+	"ranged_attack": 0.3,
+	"save": 0.3,
+	"opportunity_attack": 0.12,
+	"second_wind": 0.1,
+	"disengage": 0.12,
 }
 const CATCH_UP_AFTER := 6
 const FLOATER_SECONDS := 0.9
@@ -44,6 +49,10 @@ const MISS_COLOR := Color("b8b8c8")
 const HEAL_COLOR := Color("7be08a")
 const DOOR_COLOR := Color("f0c27a")
 const TURN_COLOR := Color("ffe9a8")
+const ARROW_COLOR := Color("e8dcc0")
+const FIRE_COLOR := Color("ff8a3d")
+const RADIANT_COLOR := Color("fff0a0")
+const OPPORTUNITY_COLOR := Color("ff9f5a")
 
 var queue: Array = []
 ## actor id -> Vector2 in tile units (fractional while moving)
@@ -61,6 +70,9 @@ var offsets: Dictionary = {}
 var rings: Array = []
 ## actor id -> Color of its current flash (absent: the default hit flash)
 var flash_colors: Dictionary = {}
+## [{from: Vector2, to: Vector2 (tiles), k: 0..1 along the way, color, kind: "arrow" | "bolt" | "flame"}]
+## shots and spells in flight (ranged_attack, save): drawn by MapView
+var projectiles: Array = []
 ## camera shake left, seconds
 var shake := 0.0
 ## No screen shake or token nudges and no expanding rings (settings: ui.reduce_motion).
@@ -100,6 +112,7 @@ func clear() -> void:
 	offsets.clear()
 	rings.clear()
 	flash_colors.clear()
+	projectiles.clear()
 	_current = {}
 	shake = 0.0
 
@@ -110,7 +123,7 @@ func busy() -> bool:
 
 ## Something is still moving on screen (redraw every frame while true).
 func animating() -> bool:
-	return busy() or not floaters.is_empty() or not flashes.is_empty() or not rings.is_empty() or shake > 0.0
+	return busy() or not floaters.is_empty() or not flashes.is_empty() or not rings.is_empty() or shake > 0.0 or not projectiles.is_empty()
 
 
 ## How much faster than normal playback runs right now (1 = normal; more while a backlog
@@ -173,6 +186,28 @@ func _begin(ev: Dictionary) -> void:
 		"attack":
 			if not visual.has(ev["attacker"]) or not visual.has(ev["target"]):
 				_dur = 0.0   # one side isn't on screen yet: nothing to show
+		"ranged_attack", "save":
+			# the shot flies between the tiles the event names, even if a token isn't drawn
+			var to := Vector2(ev.get("to", Vector2i.ZERO))
+			var from := Vector2(ev.get("from", Vector2i.ZERO)) if ev["type"] == "ranged_attack" else to + Vector2(0, -2.5)
+			projectiles = [{"from": from, "to": to, "k": 0.0, "color": projectile_color(ev), "kind": projectile_kind(ev)}]
+
+
+## What flies: "flame" falls on its target (a save spell), "bolt" for a spell attack,
+## "arrow" for a weapon. Pure, so the mapping is tested.
+static func projectile_kind(ev: Dictionary) -> String:
+	if ev.get("type") == "save":
+		return "flame"
+	return "bolt" if ev.get("spell", false) else "arrow"
+
+
+static func projectile_color(ev: Dictionary) -> Color:
+	match projectile_kind(ev):
+		"flame":
+			return RADIANT_COLOR
+		"bolt":
+			return FIRE_COLOR
+	return ARROW_COLOR
 
 
 func _animate(ev: Dictionary, k: float) -> void:
@@ -191,31 +226,50 @@ func _animate(ev: Dictionary, k: float) -> void:
 		"monster_die":
 			if ghosts.has(ev["actor"]):
 				ghosts[ev["actor"]]["alpha"] = 1.0 - k
+		"ranged_attack", "save":
+			if not projectiles.is_empty():
+				projectiles[0]["k"] = k
+		"opportunity_attack":
+			if visual.has(ev["attacker"]) and visual.has(ev["target"]):
+				# a quick jab toward the one pulling away
+				var dir: Vector2 = (visual[ev["target"]] - visual[ev["attacker"]]).normalized()
+				offsets[ev["attacker"]] = dir * 0.2 * sin(k * PI)
 
 
 func _finish(ev: Dictionary) -> void:
 	match ev.get("type"):
 		"moved":
 			visual[ev["actor"]] = Vector2(ev["to"])
+		"ranged_attack":
+			projectiles.clear()
+			_impact(ev)
+		"save":
+			projectiles.clear()
+			if visual.has(ev["actor"]):
+				var at: Vector2 = visual[ev["actor"]]
+				if ev["success"]:
+					_float({"pos": at, "text": "saved", "color": MISS_COLOR, "t": FLOATER_SECONDS})
+				else:
+					flashes[ev["actor"]] = 0.3
+					flash_colors[ev["actor"]] = RADIANT_COLOR
+					_ring(at, RADIANT_COLOR, 0.2, 1.0, 2.5)
+					_float({"pos": at, "text": "%d" % int(ev["damage"]), "color": Color("ffd0c8"), "t": FLOATER_SECONDS, "size": 15})
+		"opportunity_attack":
+			offsets.erase(ev["attacker"])
+			if visual.has(ev["attacker"]):
+				_ring(visual[ev["attacker"]], OPPORTUNITY_COLOR, 0.3, 0.9, 2.0)
+				_float({"pos": visual[ev["attacker"]], "text": "opportunity!", "color": OPPORTUNITY_COLOR, "t": FLOATER_SECONDS})
+		"disengage":
+			if visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], MISS_COLOR, 0.9, 0.4, 2.0)
+				_float({"pos": visual[ev["actor"]], "text": "disengage", "color": MISS_COLOR, "t": FLOATER_SECONDS})
+		"second_wind":
+			if visual.has(ev["actor"]):
+				_float({"pos": visual[ev["actor"]], "text": "Second Wind", "color": HEAL_COLOR, "t": FLOATER_SECONDS})
 		"attack":
 			offsets.erase(ev["attacker"])
 			offsets.erase(ev["target"])
-			if not visual.has(ev["target"]):
-				return
-			var at: Vector2 = visual[ev["target"]]
-			if ev["hit"]:
-				flashes[ev["target"]] = 0.25
-				flash_colors.erase(ev["target"])
-				var text := ("CRIT %d" if ev["crit"] else "%d") % int(ev["damage"])
-				_float({"pos": at, "text": text, "color": HIT_COLOR if ev["crit"] else Color("ffd0c8"), "t": FLOATER_SECONDS, "size": 20 if ev["crit"] else 15})
-				if ev["crit"]:
-					_ring(at, CRIT_COLOR, 0.3, 1.4, 3.0)
-					if not reduce_motion:
-						shake = 0.18
-				else:
-					_ring(at, HIT_COLOR, 0.2, 0.75, 2.0)
-			else:
-				_float({"pos": at, "text": "miss", "color": MISS_COLOR, "t": FLOATER_SECONDS})
+			_impact(ev)
 		"monster_die":
 			ghosts.erase(ev["actor"])
 			visual.erase(ev["actor"])
@@ -248,6 +302,26 @@ func _finish(ev: Dictionary) -> void:
 		"death_save":
 			if visual.has(ev["actor"]):
 				_float({"pos": visual[ev["actor"]], "text": "save %d" % int(ev["natural"]), "color": Color("9be07a") if ev["success"] else Color("ff9f8a"), "t": FLOATER_SECONDS})
+
+
+## A blow or a shot lands (or misses) on its target: flash, number, ring, crit shake.
+func _impact(ev: Dictionary) -> void:
+	if not visual.has(ev["target"]):
+		return
+	var at: Vector2 = visual[ev["target"]]
+	if ev["hit"]:
+		flashes[ev["target"]] = 0.25
+		flash_colors.erase(ev["target"])
+		var text := ("CRIT %d" if ev["crit"] else "%d") % int(ev["damage"])
+		_float({"pos": at, "text": text, "color": HIT_COLOR if ev["crit"] else Color("ffd0c8"), "t": FLOATER_SECONDS, "size": 20 if ev["crit"] else 15})
+		if ev["crit"]:
+			_ring(at, CRIT_COLOR, 0.3, 1.4, 3.0)
+			if not reduce_motion:
+				shake = 0.18
+		else:
+			_ring(at, HIT_COLOR, 0.2, 0.75, 2.0)
+	else:
+		_float({"pos": at, "text": "miss", "color": MISS_COLOR, "t": FLOATER_SECONDS})
 
 
 ## Adds a ring around a tile, growing from `from` to `to` tiles across (or, with reduce

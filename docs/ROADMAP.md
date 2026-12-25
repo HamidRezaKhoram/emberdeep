@@ -19,7 +19,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 | G4 | A world with a mood | Each delve picks one of the open settings (`game/data/settings/`); offline narration, room kinds and monster names follow it; the GM prompt carries the tone | done (0.4.0): World menu, Random from the seed, saves/replays/snapshots carry it, offline lines, prompt tone ([settings/README.md](settings/README.md)); playtest with a Local LLM and Claude open |
 | G5 | Clear first five minutes | A title screen, a settings screen (GM provider, model, local URL, privacy note, volume, UI scale), first-run hints for move/attack/end turn/potion/talk, readable HUD that never overlaps | done (0.4.0): title, settings, Esc menu, hints and HUD in `game/scripts/ui/`; `_test_hud_layout` and `_test_ui_screens` check nothing overlaps at four window sizes and UI scales 0.75 to 2.0. Rebinding is still done in `settings.cfg` (the Settings screen lists the bindings) |
 | G6 | Game feel | Dice roll animation, narration typed out as it arrives, light radius and remembered tiles, hit/heal feedback, music and ambience per setting | mostly done (0.4.0): dice, typed narration, light and remembered tiles, feedback for hits/misses/crits/heals/doors/turns, reduce motion (Settings > Display) done; per-world music and ambience are looked up by file name (`music/<world>/`, `ambience/<world>/`, from G4) but the tracks themselves, and streaming the GM's tokens, are open |
-| G7 | Combat with choices | Ranged attacks with line of sight, opportunity attacks, a class feature per class used in play (Second Wind, Sneak Attack, a cantrip-like attack) | open |
+| G7 | Combat with choices | Ranged attacks with line of sight, opportunity attacks, a class feature per class used in play (Second Wind, Sneak Attack, a cantrip-like attack) | checks met (Unreleased): SRD 5.2.1 ranged attacks (range, Disadvantage beyond normal range or with a foe within 5 ft, line of sight), opportunity attacks both ways with Reactions, Disengage, bonus actions (potions, Second Wind), the Rogue's shortbow with Sneak Attack, Fire Bolt and Sacred Flame, creatures' ranged attacks; a targeting mode (F); the bot playtest uses them (shots 2.2, cantrips 4.5, Second Winds 0.2 a game) and survival rose to 89 / 100 / 100 % ([DATA.md](DATA.md#combat-choices), [DESIGN_NOTES.md](DESIGN_NOTES.md#combat-choices-g7)); open: cover, a human playtest, fights now often end in round 1 (35 %) |
 | G8 | A GM that remembers | Rolling "story so far", sleeping creatures and secrets in the GM's view, GM eval fixtures | partly (0.4.0): story so far, who sleeps, creature wants, secrets with `reveal_secret`; eval fixtures and world memory open |
 | G9 | Ready to hand out | Tested on two real machines, version tag builds a Release, credits screen with attributions, no crash in a 1-hour bot soak | open |
 
@@ -65,9 +65,10 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
   Defense, Expertise, Sneak Attack ([DATA.md](DATA.md#character-creation))
 - [ ] Character creation by hand: assign the standard array or point-buy, pick skills and the
   background increase yourself, starting-equipment choices (today the SRD defaults are taken)
-- [ ] Level-1 class features that need missing rules: saving-throw proficiencies (no saving
-  throws but death saves yet), Second Wind (bonus actions, rests), Weapon Mastery, Divine Order,
-  Fighting Styles besides Defense; Cleric and Wizard spells are in M4
+- [ ] Level-1 class features that need missing rules: saving-throw proficiencies (heroes make
+  no saving throws but death saves yet; creatures save against Sacred Flame), Weapon Mastery,
+  Divine Order, Fighting Styles besides Defense; Cleric and Wizard spells beyond one cantrip each
+  are in M4. Done: Second Wind with bonus actions and its short-rest use (G7)
 - [x] Skills + proficiency in checks; GM can ask for a *skill* (Perception, Stealth, Athletics...)
 - [x] Advantage / disadvantage on GM-requested ability checks; the GM may grant it with a reason
 - [x] Death saving throws, Stabilize (Wisdom (Medicine) DC 10)
@@ -75,7 +76,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 - [x] Local encounters: creatures sleep until seen, chase along real paths (bounded A*), lose track when cut off
 - [x] Initiative ties by Dexterity; creatures can join a fight in progress
 - [x] Replay test: same seed + same inputs = identical game, with state invariants checked every step
-- [ ] Ranged attacks with line of sight; opportunity attacks
+- [x] Ranged attacks with line of sight (the Rogue's shortbow, Fire Bolt, Sacred Flame, creatures' bows, crossbows and thrown weapons), opportunity attacks and Reactions, Disengage, bonus actions; a targeting mode on F ([DATA.md](DATA.md#combat-choices), [INPUT.md](INPUT.md#targeting-mode))
 - [x] Short rests with Hit Point Dice (SRD 5.2.1: roll the die + Con, at least 1; one die per level; Z / LB), only out of a fight with nothing near and no ally dying ([DATA.md](DATA.md#short-rests))
 - [ ] Long rests (wait for a safe camp; spent Hit Point Dice come back only with a new delve)
 - [x] Save / load: versioned, map rebuilt from seed + doors and hash-checked, safe binary format, atomic writes ([SAVES.md](SAVES.md))
