@@ -2599,6 +2599,7 @@ func _test_lighting_classification() -> void:
 func _test_light_overlay() -> void:
 	var mv = load("res://scripts/world/map_view.gd").new()
 	add_child(mv)
+	check(mv._tokens.light_mask == 0 and mv._effects.light_mask == 0, "torch light doesn't tint the tokens (players' colors stay true) or the numbers")
 	GameState.new_game(321, ["Ann"], 1)
 	for k in 6:
 		var keys: Array = GameState.dungeon.doors.keys()

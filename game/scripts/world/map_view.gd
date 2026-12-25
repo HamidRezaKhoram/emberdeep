@@ -74,6 +74,9 @@ func _ready() -> void:
 	_tokens.view = self
 	_effects.view = self
 	_effects.light_mask = 0   # numbers and rings are not lit by the torches
+	# Tokens keep their own colors: the warm torch light turned a green hero yellow, and in
+	# hot-seat the player's color is how you tell your hero apart. The shading still dims them.
+	_tokens.light_mask = 0
 	add_child(tile_layer)
 	add_child(_tokens)
 	add_child(light)

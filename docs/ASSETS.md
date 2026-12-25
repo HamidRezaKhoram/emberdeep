@@ -45,8 +45,9 @@ Not a file: the map is shaded from what the heroes see right now (`Lighting`, a 
 tested headless, and `LightOverlay`). Tiles in a hero's sight (the room they stand in, or within
 `sight_tiles` with line of sight, the same reach the rules use to wake creatures) are lit, with a
 warm `PointLight2D` torch on each hero and a soft falloff toward the edge of sight; explored tiles
-out of sight are drawn dim and cold (remembered); unexplored tiles are dark. Draw tiles at full
-brightness: the shading is applied on top. Sound hooks for the feedback are `dice_roll` (bone dice
+out of sight are drawn dim and cold (remembered); unexplored tiles are dark. The torches warm the
+tiles only: tokens keep their own colors (a player's hero color must stay readable), though the
+shading still dims them. Draw tiles at full brightness: the shading is applied on top. Sound hooks for the feedback are `dice_roll` (bone dice
 tumbling, for the heroes' rolls) and `attack_fumble` (a hero's natural 1; falls back to
 `attack_miss`); the whole list is in [EVENTS.md](EVENTS.md).
 
