@@ -209,6 +209,14 @@ lines for `CREDITS.md` and `game/data/credits.json`. The licence comes from the 
 machine of 0.8.0 T1 couldn't reach game-icons.net, so no file of theirs is in the repository yet, and
 whoever runs the script should read the licence on the site again first.
 
+The heroes' paper-doll layers (`game/art/tokens/layers/`, 0.9.0 T5) are original stand-ins drawn by
+`scripts/make-placeholders.py` (MIT like the code) and, in code, by `HeroLooks`. The skin ramp in
+`game/data/rules/looks.json` takes its ten tones from the **Monk Skin Tone Scale** by Dr. Ellis Monk
+with Google (skintone.google), released under **CC BY 4.0**, credited on the Credits screen and in
+`CREDITS.md`; the two tones between them, the Orc and Goliath tones and every other list are ours.
+The species (Gnome, Goliath, Orc) are SRD 5.2.1 Character Origins, under the attribution above; the
+looks are ours (the SRD gives species no appearance options).
+
 The colours come from the Okabe-Ito set (Masataka Okabe and Kei Ito, *Color Universal Design*,
 2002), a published list of colours, not a work that needs a licence. The colour-vision simulation
 is the published model of Machado, Oliveira and Fernandes (2009) and the colour difference is

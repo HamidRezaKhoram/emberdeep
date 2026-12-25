@@ -346,7 +346,7 @@ func show_party(entries: Array) -> void:
 		row["badge"].add_theme_font_size_override("font_size", roundi(13 * ui_scale))
 		row["token"].texture = e.get("token")   # 0.9.0: the hero's paper doll (HeroLooks), null: none
 		row["token"].visible = e.get("token") != null
-		row["token"].custom_minimum_size = Vector2(30, 30) * ui_scale
+		row["token"].custom_minimum_size = Vector2(40, 40) * ui_scale
 		row["name"].add_theme_color_override("font_color", UiTheme.CANDLE if acting else UiTheme.INK)
 		row["bar"].max_value = maxi(1, int(e["max_hp"]))
 		row["bar"].value = clampi(int(e["hp"]), 0, int(e["max_hp"]))

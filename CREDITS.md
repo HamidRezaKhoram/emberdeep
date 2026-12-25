@@ -16,6 +16,15 @@ The game's own Credits screen (title screen > Credits, or Esc > Credits in a gam
 credits from `game/data/credits.json`, the worlds' sources from their files, and the Godot Engine's
 license notice and third-party components read from the engine itself ([docs/LEGAL.md](docs/LEGAL.md)).
 
+## Heroes' looks
+
+| Work | Author | Source | License | Used for |
+|---|---|---|---|---|
+| Monk Skin Tone Scale (its ten tones) | Dr. Ellis Monk with Google | [skintone.google](https://skintone.google) | CC BY 4.0 | the skin ramp of `game/data/rules/looks.json` (tone_01-05, 07, 08, 10-12) |
+
+The paper-doll layers (`game/art/tokens/layers/`) are original stand-ins drawn by
+`scripts/make-placeholders.py`, to be replaced by the owner's own.
+
 ## Engine
 
 Emberdeep is made with the [Godot Engine](https://godotengine.org), MIT licensed:

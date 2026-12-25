@@ -57,12 +57,16 @@ var _gather_off := false            # the party went round in circles: no gather
 ## The hero a bot plays: the class's suggested build, with its species from the species
 ## mix (0.9.0): hero `index` of the game with seed `seed_value` is the species at
 ## (seed + index) in heroes.json's order, so every species (the Gnome, Goliath and Orc too)
-## plays every class across the seeds; with species_mix off, the class's suggested species.
+## plays every class across the seeds (a Goliath's Giant Ancestry by the seed); with
+## species_mix off, the class's suggested species.
 func bot_choice(class_id: String, seed_value: int, index: int) -> Dictionary:
 	var ch := Character.suggested(class_id)
 	if species_mix:
 		var ids: Array = GameData.species.keys()
 		ch["species"] = str(ids[posmod(seed_value + index, ids.size())])
+		var boons := SpeciesTraits.ancestry_choices(str(ch["species"]))
+		if not boons.is_empty():   # a Goliath's Giant Ancestry rotates too (Stone's Endurance, Fire's Burn, Hill's Tumble)
+			ch["ancestry"] = boons[posmod(seed_value, boons.size())]
 	return Character.choice(ch)
 
 

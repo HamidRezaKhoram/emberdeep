@@ -9,6 +9,7 @@ To tune the game, edit a file; no code changes needed.
 | `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, how rooms build encounters (SRD 5.2.1 XP budget per character, XP by CR, difficulty and share by depth, breathers, CR cap by depth, group caps), items every new hero carries (`starting_items`), when a short rest is safe (`rest.safe_tiles`), whether creatures use their ranged attacks (`combat.monsters_shoot`) | safe to tune freely; check with `scripts/playtest.sh` ([below](#balance-and-pacing)) |
 | `data/rules/dungeon.json` | room and corridor sizes, exit odds, room kinds, start room; door kinds by depth, lock/force/secret DCs, noise reach, the GM's door limit (`doors`); stairs and levels ([below](#doors-and-traps)) | **changes the map a seed makes**: bump `generator_version` |
 | `data/rules/heroes.json` | character creation: classes, species, backgrounds, Origin feats, weapons, armor, the standard array ([below](#character-creation)) | SRD 5.2.1 derived |
+| `data/rules/looks.json` | heroes' looks (0.9.0): skin tones (a 12-tone ramp and tones per species), hair colours and styles, beards, marks, cloaks, heights, the doll's size per species ([Looks](#looks)) | cosmetic only, never a number; the ramp after the Monk Skin Tone Scale (CC BY 4.0) |
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
 | `data/srd/skills.json` | skill ids, names and associated abilities | SRD 5.2.1 derived |
 | `data/srd/spells.json` | the curated Cleric and Wizard spells (7 cantrips, 27 of levels 1-3) as data-driven effects, and each caster's slots, cantrips and prepared spells by level ([Spells](#spells)) | SRD 5.2.1 derived |
@@ -187,6 +188,8 @@ stored in `heroes.json`; the file holds the SRD's pieces and the code does the S
 | Second Wind | uses at level 1 (Fighter: 2), healing dice + Fighter level | `second_wind.uses`, `second_wind.heal`; later levels: `levels.classes.fighter.second_wind` |
 | Level | 1; XP, levels 2-5 and their features: [Levels](#levels) | `levels` |
 
+Speed: Goliath 35 ft (7 squares); the others 30 ft.
+
 Ids that a choice names come from the menu, settings and friends' hellos, so `Character.choice()`
 keeps only known ones (and checks every hand-picked part: [Character creation by hand](#character-creation-by-hand)): an unknown class becomes `default_class`, an unknown species or
 background the class's `suggested_species` / `suggested_background`. Each class's suggestion is
@@ -200,6 +203,66 @@ At level 1 with the suggested origin, the shipped data gives:
 | Halfling Rogue (Criminal) | 12 17 14 14 10 8 | 10 | 14 (Leather) | shortsword +5, 1d6+3; shortbow +5, 1d6+3, 80/320 ft; Sneak Attack 1d6 | Sleight of Hand, Stealth, Perception, Acrobatics, Investigation, Insight (Stealth, Perception) |
 | Dwarf Cleric (Acolyte) | 14 8 13 10 16 14 | 10 | 14 (Chain Shirt, Shield) | mace +4, 1d6+2; Sacred Flame, DC 13 Dex save, 1d8 radiant, 60 ft | Insight, Religion, Medicine, Persuasion |
 | Elf Wizard (Sage) | 8 12 14 17 14 10 | 8 | 11 (none) | dagger +3, 1d4+1; Fire Bolt +5, 1d10 fire, 120 ft | Arcana, History, Investigation, Insight, Perception |
+
+### Species (0.9.0: Gnome, Goliath, Orc)
+
+Seven species from SRD 5.2.1 Character Origins: Dwarf, Elf, Halfling, Human and, from 0.9.0, Gnome,
+Goliath and Orc (`heroes.json species`; sizes in `sizes.species`). Every trait the SRD gives a
+species is listed under its `traits` as `{id, name, played, _srd}`: `played: true` means the engine
+plays it and `tests/test_species.gd` names its test (`TESTED`); `false` means it is shown on the
+sheet and in the creator ("not played yet") and does nothing. The rules that act live in
+`SpeciesTraits` (`scripts/core/species_traits.gd`, through `Hooks`):
+
+| Species | Trait | Played | Data | How |
+|---|---|---|---|---|
+| Gnome (Small, 30 ft) | Gnomish Cunning | yes | `save_advantage_abilities: [int, wis, cha]` | a "d20" provider: Advantage on those saving throws |
+| | Darkvision (60 ft), Gnomish Lineage | no | | no light and obscurement yet; the lineages' spells (Minor Illusion, Speak with Animals, Mending, Prestidigitation) are not in the curated list |
+| Goliath (Medium, 35 ft) | Giant Ancestry | yes (3 of 6) | `giant_ancestry`: `uses: "proficiency"` (per Long Rest), `default`, `choices.<id>` | the hero carries `ancestry_used`; a hand-picked `ancestry` (the choice's, [below](#character-creation-by-hand)) or `default`. Used for the player when it applies: **Stone's Endurance** ("damaged": the Reaction, `dice` 1d12 + Con off the damage, for a blow of at least `min_share` of the HP maximum or one that would drop the hero), **Fire's Burn** ("attack_hit": `dice` 1d10 of `type` fire on any hit), **Hill's Tumble** ("attack_after": a melee hit that deals damage knocks a creature up to `max_size` Prone; never a ranged hit, which would hand the archers Disadvantage). Cloud's Jaunt, Frost's Chill and Storm's Thunder are listed, `played: false` |
+| | Powerful Build | yes | `powerful_build` | Advantage on a grappled Goliath's Athletics or Acrobatics check (the escape is the only such check); carrying capacity is not played |
+| | Large Form | no | | cut: a Large hero needs a 2x2 footprint on the grid |
+| Orc (Medium, 30 ft) | Adrenaline Rush | yes | `adrenaline_rush` (`uses`, `temp_hp`: the Proficiency Bonus) | the Dash intent as a Bonus Action while a use is left (after a Rogue's Cunning Action, before the action; `with: "action"` asks for the action); Temporary Hit Points; `rush_used`, back on a Short or Long Rest |
+| | Relentless Endurance | yes | `relentless_endurance.hp` (1) | "damaged": reduced to 0 HP, drop to 1 instead, once per Long Rest (`relentless_used`); Emberdeep has no instant death, so it always applies |
+| | Darkvision (120 ft) | no | | |
+
+**Temporary Hit Points** (SRD 5.2.1 Rules Glossary; 0.9.0, for Adrenaline Rush): a hero's `temp_hp`,
+absent at 0. Damage takes them first (the "damaged" provider gives back the HP they saved); they
+don't stack (the higher amount stays); healing never restores them; a Long Rest ends them.
+
+The bots' heroes (`Playtest.bot_choice()`) rotate over every species: hero *i* of the game with seed
+*s* is the species at (*s* + *i*) in file order, with its class's suggested build
+(`scripts/playtest.sh --species=suggested` plays each class's own species instead, as 0.8.0 did).
+
+Each world says how it sees each species in `folk` (one line per species id, [settings/README.md](settings/README.md));
+the GM's STATE `party` carries the line for each hero's species.
+
+### Looks
+
+`data/rules/looks.json` (0.9.0; `Looks`, `scripts/core/looks.gd`): cosmetic only, never a rule or a
+number (`tests/test_looks.gd` checks that two heroes who differ only in looks are the same hero to
+the rules). A hero carries `looks: {skin, hair, hair_style, beard, mark, cloak, height}`, one id of each:
+
+| Part | Choices | Notes |
+|---|---|---|
+| `skin` | 12 on one ramp (`tone_01` very fair to `tone_12` very deep: the Monk Skin Tone Scale's ten, plus two between), and `species_skin` per species (Goliath stone greys, Orc greens) | any hero may take any tone; a species' own are offered first |
+| `hair` | 12: black, browns, auburn, red, blond, ash grey, white, and four dyes | the colour of hair and beard |
+| `hair_style` | 6: shaved, cropped, long, braid, bun, topknot | a doll layer each (shaved: none) |
+| `beard` | 4: none, stubble, short, long braided | |
+| `mark` | none, freckles, a scar, woad lines, a tattoo of the world's sign | each with its colour |
+| `cloak` | `player` (the player's own colour, the default) and 12 colours | the badge and the ring under the token always show the player's colour |
+| `height` | short, average, tall: `scale` of the doll | never the creature's size |
+
+`default` gives the parts a hero has unless picked (beard none, mark none, the player's cloak,
+average); skin, hair and hair style default to a pick from the hero's name and species
+(`Looks.default_for()`: a hash, never `Dice`), so bots, hot-seat companions and heroes of older
+saves and replays look the same on every machine. `species_scale` is how big each species' doll
+stands (view only). Each entry is `{id, name, color?, scale?}`; ids lower case.
+
+The checks: `Looks.problem()` is a friend's hello's: every part present, a known id of that part,
+nothing else, or the host refuses the hello (`GameState.join_problem()`; a cheating client is
+turned away, `scripts/net-scenarios.sh looks`). Local paths are forgiving: `Character.choice()`
+keeps `looks` only when they pass, and `GameState.add_player()` clamps them (`Looks.clamped()`: a bad
+part takes the hero's default). One plain line (`Looks.describe()`: "a tall goliath, slate skin, a red
+braid, ...") goes to the GM's STATE `party[].looks` and the sheet.
 
 ### Character creation by hand
 
@@ -219,6 +282,7 @@ and friends' hellos, so it is untrusted everywhere:
 | `species_skills` | *Character Origins*: Elf Keen Senses (Insight, Perception or Survival), Human Skillful (any skill) | from the species' `skill_choices`, not already picked, at most `skill_count` | likewise |
 | `feat` | *Character Origins*, Human Versatile ("an Origin feat of your choice"); *Feats, Parts of a Feat*: a feat is taken once unless it is Repeatable | one of the species' `feat_choices` (Skilled, Alert, Savage Attacker: the Origin feats the engine plays; Magic Initiate waits for spells) and not the background's own feat unless `repeatable` | the species' `feat` (Skilled) |
 | `feat_skills` | *Feats*, Skilled: three skills (or tools) of your choice | any skills not already picked, at most the feats' `extra_skills` | likewise |
+| `ancestry` (0.9.0) | *Character Origins*, Goliath, Giant Ancestry: "choose one of the following benefits" | a played choice of the species' `giant_ancestry` other than its `default` (`SpeciesTraits.clamp_choice()`) | the species' `default` (Stone's Endurance) |
 | `expertise` | *Rogue, Level 1: Expertise*: two of your skill proficiencies | skills the hero ends up with, at most `expertise_count` | picked from `skill_preference` |
 | `equipment` | *Core [Class] Traits, Starting Equipment*: "Choose A or B" | an id in the class's `equipment_options` (`"a"` is the class's own `weapon`/`armor`/`shield`/`ranged`) | option A |
 
