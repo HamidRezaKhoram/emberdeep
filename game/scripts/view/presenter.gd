@@ -97,6 +97,17 @@ var shake := 0.0
 var reduce_motion := false
 ## 1 = normal; debug slow motion sets 0.25 to inspect animations
 var time_scale := 1.0
+## How fast creatures' turns play back (Settings > Controls > enemy turn speed, DESIGN_NOTES
+## B12: less waiting): "normal", "fast" (ENEMY_FAST times quicker) or "instant" (no waiting:
+## each of their events plays at once, sounds and dice still follow). Heroes' events always
+## play at normal speed. View only: the rules resolved long ago.
+var enemy_speed := "normal"
+const ENEMY_SPEEDS := ["normal", "fast", "instant"]
+const ENEMY_FAST := 3.0
+## The creature whose events are playing (a creature's turn being shown), "" when the
+## events playing are no creature's. The turn bar and the camera follow it.
+var shown_actor := ""
+var _hurry := false   # hurry(): the creatures' events queued now play at once
 
 var _current: Dictionary = {}
 var _stale := true   # the true state may have changed since the last reconcile
@@ -123,7 +134,53 @@ func mark_stale() -> void:
 	_stale = true
 
 
+## Who an event is the doing of: the mover, the attacker, the one whose turn starts, the
+## caster of a save spell; "" for events nobody does (a door the GM opens, a reset).
+static func actor_of(ev: Dictionary) -> String:
+	match str(ev.get("type", "")):
+		"attack", "ranged_attack", "opportunity_attack":
+			return str(ev.get("attacker", ""))
+		"save":
+			return str(ev.get("by", ""))
+		"moved", "turn_start", "woke", "lost_track", "dash", "disengage":
+			return str(ev.get("actor", ""))
+	return ""
+
+
+## A creature's doing (monster ids start with "m"): fast or instant playback applies.
+static func is_creature_event(ev: Dictionary) -> bool:
+	return actor_of(ev).begins_with("m")
+
+
+## Skip the creatures' animation that is playing (any key or click while one plays: the
+## key still does its job). Everything queued of theirs lands at once; heroes' events after
+## it play as usual.
+func hurry() -> void:
+	if busy() and (is_creature_event(_current) or (not queue.is_empty() and is_creature_event(queue[0]))):
+		_hurry = true
+		if is_creature_event(_current):
+			_dur = _t   # the one playing ends now
+
+
+## A creature's turn is playing on screen now.
+func creatures_playing() -> bool:
+	return busy() and shown_actor.begins_with("m")
+
+
+## The seconds an event holds the queue at the current enemy speed.
+func duration_of(ev: Dictionary) -> float:
+	var d := float(DURATIONS.get(ev.get("type"), 0.0))
+	if is_creature_event(ev):
+		if _hurry or enemy_speed == "instant":
+			return 0.0
+		if enemy_speed == "fast":
+			return d / ENEMY_FAST
+	return d
+
+
 func clear() -> void:
+	shown_actor = ""
+	_hurry = false
 	queue.clear()
 	visual.clear()
 	flashes.clear()
@@ -166,6 +223,8 @@ func advance(delta: float, truth: Callable) -> void:
 	while true:
 		if _current.is_empty():
 			if queue.is_empty():
+				shown_actor = ""
+				_hurry = false
 				_reconcile(truth)
 				return
 			_begin(queue.pop_front())
@@ -180,7 +239,7 @@ func advance(delta: float, truth: Callable) -> void:
 		_finish(done)
 		_current = {}
 		played.emit(done)
-		if budget <= 0.0 and not queue.is_empty() and float(DURATIONS.get(queue[0].get("type"), 0.0)) > 0.0:
+		if budget <= 0.0 and not queue.is_empty() and duration_of(queue[0]) > 0.0:
 			return
 
 
@@ -197,7 +256,12 @@ func position_of(id: String, truth_pos: Vector2i):
 func _begin(ev: Dictionary) -> void:
 	_current = ev
 	_t = 0.0
-	_dur = float(DURATIONS.get(ev.get("type"), 0.0))
+	var who := actor_of(ev)
+	if who != "":
+		shown_actor = who
+	if _hurry and not is_creature_event(ev) and who != "":
+		_hurry = false   # the creatures' part is over: a hero's events play as usual
+	_dur = duration_of(ev)
 	match ev.get("type"):
 		"moved":
 			_from = visual.get(ev["actor"], Vector2(ev["from"]))

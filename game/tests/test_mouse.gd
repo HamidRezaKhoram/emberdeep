@@ -310,7 +310,7 @@ static func _test_tooltip_words(t: Node) -> void:
 	var digits := false
 	for ch in first:
 		digits = digits or ch in "0123456789"
-	t.check(GameState.monsters[mid]["name"].to_lower() in first.to_lower() and "badly wounded" in first and "asleep" in first and not digits,
+	t.check(GameState.monsters[mid]["name"].to_lower() in first.to_lower() and "Bloodied" in first and "asleep" in first and not digits,
 		"a creature's tooltip: its name and state in words, no numbers (%s)" % first)
 	var hero_text := mc.describe(id, _hero(0)["pos"])
 	t.check(_hero(0)["name"] in hero_text and "HP %d/%d" % [_hero(0)["hp"], _hero(0)["max_hp"]] in hero_text, "a hero's tooltip shows their HP")

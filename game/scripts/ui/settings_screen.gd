@@ -57,6 +57,7 @@ var colour_swatches: HBoxContainer
 var glyphs_option: OptionButton
 var rebind_button: Button
 var rebind: RebindScreen
+var fight := FightSettings.new()   # follow turns, enemy turn speed, risky-move question (T3)
 var port_spin: SpinBox
 var back_button: Button
 var _loading := false
@@ -278,6 +279,7 @@ func _build_display(content: Control) -> void:
 	colour_swatches = HBoxContainer.new()
 	box.add_child(colour_swatches)
 	note(box, "The heroes' colours and the game's warnings are picked to stay apart with colour blindness, and never stand alone: every hero carries a number, friends have round rings and foes square ones, and a shot with Disadvantage is hatched.")
+	fight.add_display(self, box, _put)
 	hints_check = CheckBox.new()
 	hints_check.text = "Show first-run hints"
 	hints_check.toggled.connect(func(on: bool):
@@ -301,6 +303,7 @@ func _build_controls(content: Control) -> void:
 	click_to_move_check.text = "Click to move"
 	click_to_move_check.toggled.connect(func(on: bool): _put("controls", "click_to_move", on))
 	box.add_child(click_to_move_check)
+	fight.add_controls(self, box, _put)
 	note(box, "Mouse: click a square to walk there along the dotted path (in a fight, as far as your moves go), click a foe to attack or aim, a dying friend next to you to help them, your hero for the sheet. Right-click or Esc stops a walk; the wheel zooms. With this off, clicks on creatures still act. The view follows your hero, so there is no edge scrolling.")
 	glyphs_option = _row(box, "Button pictures", OptionButton.new())
 	for o in Glyphs.OVERRIDES:
@@ -427,6 +430,7 @@ func _load_values() -> void:
 	click_to_move_check.button_pressed = bool(cfg.get_value("controls", "click_to_move", true))
 	colours_option.select(Palette.mode_index(str(cfg.get_value("ui", "colours", "default"))))
 	glyphs_option.select(Glyphs.overrides_index(str(cfg.get_value("controls", "glyphs", "auto"))))
+	fight.load_values(cfg)
 	port_spin.value = Settings.net_port(cfg)
 	_loading = false
 	_update_privacy()

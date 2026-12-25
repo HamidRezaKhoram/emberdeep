@@ -113,20 +113,20 @@ numbers must not move.
   screen (`GOD`), not in `hud.gd` (T3's file).
 - **`--dev-shots=DIR`:** a picture of every dev tab and every gallery effect (beside `--ui-shots`).
   **Done (T2):** 83 pictures (8 tabs, 5 gallery pages, the map labels, 69 effects).
-- **Turn order bar** over the map: every creature in the fight in initiative order (tokens, names
+- **Turn order bar** (done, T3) over the map: every creature in the fight in initiative order (tokens, names
   in the world's words, the one acting marked, the next hero marked "next", the round number),
   foes only once seen, a down or dead mark; in hot-seat, whose hands are on the controls.
-- **Odds on screen:** hovering a foe shows the hit chance and damage range of your attack
+- **Odds on screen** (done, T3): hovering a foe shows the hit chance and damage range of your attack
   (melee and ranged) and, in a fight, the foe's chance to hit you; targeting shows the same; the
   dice roller shows `d20 14 + 5 = 19 vs AC 15` (and a save's `vs DC`), and a "why" line names each
   source of Advantage or Disadvantage. One pure function, `Rules.hit_chance()`, feeds all of them.
-- **Bloodied** (SRD 5.2.1: at half HP or less) shown on creatures (a cracked ring, the tooltip's
+- **Bloodied** (done, T3; SRD 5.2.1: at half HP or less) shown on creatures (a cracked ring, the tooltip's
   word); your own row pulses below a third of HP (off with reduce motion).
-- **Camera:** a default zoom that fills the map area (about 2x at 1280x720), the view eases to
+- **Camera** (done, T3): a default zoom that fills the map area (about 2x at 1280x720), the view eases to
   the acting creature at the start of each turn (Settings > Display > "Follow turns").
-- **Fast enemy turns:** Settings > Controls > enemy turn speed (normal, fast, instant) and a key
+- **Fast enemy turns** (done, T3; the skip is any key or click, as for the dice): Settings > Controls > enemy turn speed (normal, fast, instant) and a key
   to skip the animation that is playing.
-- **Confirm the risky click:** a click or key that provokes an opportunity attack, or ends a turn
+- **Confirm the risky click** (done, T3; also walking away from a dying friend): a click or key that provokes an opportunity attack, or ends a turn
   with moves and an action left, asks once (Settings: on by default; never for the bots).
 - **Rebinding screen** (Settings > Controls): every action with keyboard and pad columns, press to
   bind, conflicts named, reset one or all, usable by pad alone; writes `[input]` in `settings.cfg`.
@@ -164,17 +164,20 @@ numbers must not move.
   has a sample for every event type in [EVENTS.md](EVENTS.md) and every sound name in `AudioDirector`.
   **Met (T2).**
 - `Rules.hit_chance()` agrees with 200,000 seeded rolls within 0.5 % for normal, Advantage and
-  Disadvantage rolls, natural 1 and 20, Halfling Luck and the Champion's 19-20.
+  Disadvantage rolls, natural 1 and 20, Halfling Luck and the Champion's 19-20. **Passes (T3):** 15
+  cases x 200,000 rolls, worst difference 0.21 % (`tests/test_readability.gd`).
 - HUD layout tests: the turn bar with 12 combatants fits and overlaps nothing at 1280x720,
   1280x800, 1920x1080 and UI scales 0.75-2.0; no text in the HUD is under 12 px at 1280x800 and
-  scale 1.0, or under 9 px at 0.75 (the Steam Deck criteria).
+  scale 1.0, or under 9 px at 0.75 (the Steam Deck criteria). **Passes (T3):** also at 1600x900
+  and scale 1.25, with the banner, the risky-move question, the hint and the dice roller.
 - Palette test: every pair of the six hero colours stays apart under simulated protanopia,
   deuteranopia and tritanopia (CIEDE2000 distance of 10 or more), and each has its badge.
 - Rebinding test: bind, conflict, reset and the `settings.cfg` round trip through the screen's
   model; the screen at every window size and scale; usable by pad events alone.
-- `scripts/playtest.sh` seeds 1-25: the same table as 0.6.0 (no rule changed).
+- `scripts/playtest.sh` seeds 1-25: the same table as 0.6.0 (no rule changed). **Passes after T3**
+  (seeds 1-20 and 1-25, identical).
 - `--ui-shots` adds `turnbar`, `odds-melee`, `odds-ranged`, `dice-sum`, `bloodied`,
-  `settings-controls`, `rebind`, `glyphs-pad`, `palette-cb`.
+  `settings-controls`, `rebind`, `glyphs-pad`, `palette-cb`. T3's five are in (and `confirm`).
 
 **Needs the owner:** a 15-minute tour of the dev mode (is anything missing to "see it without
 playing"?); a look at the pad glyphs and the stand-in sounds (keep, or say what feels wrong).
@@ -185,7 +188,7 @@ playing"?); a look at the pad glyphs and the stand-in sounds (keep, or say what 
 |---|---|---|
 | T1 dev ops | the new debug ops and their tests (**done**, `feat/dev`) | `scripts/core/debug_ops.gd` (new, called from `GameState._intent_debug()`), `scripts/debug/debug_tools.gd`, `tests/test_dev.gd` (new), `docs/DEBUG.md` |
 | T2 dev panel and gallery | the panel, the gallery, `--dev`, `--dev-shots` (**done**, `feat/dev`; no change to `presenter.gd` or `audio_director.gd` was needed: the gallery reads their public API) | `scripts/debug/dev_panel.gd`, `dev_gallery.gd` (new), `scripts/debug/ui_shots.gd`, a hook in `main.gd`, read-only sample API in `scripts/view/presenter.gd` and `audio_director.gd` |
-| T3 readable fight | turn bar, odds, Bloodied, camera, fast enemy turns, confirm | `scripts/ui/turn_bar.gd` (new), `scripts/ui/hud.gd`, `map_tooltip.gd`, `scripts/view/dice_roller.gd`, `presenter.gd` (speed), `scripts/core/rules.gd` (`hit_chance`), `scripts/world/map_view.gd`, camera in `main.gd`, `tests/test_readability.gd` (new) |
+| T3 readable fight (done on `feat/fight`: 200k-roll check worst 0.21 %, layout at 4 sizes x 5 scales, font sizes, playtest table unchanged) | turn bar, odds, Bloodied, camera, fast enemy turns, confirm | `scripts/ui/turn_bar.gd` (new), `scripts/ui/hud.gd`, `map_tooltip.gd`, `scripts/view/dice_roller.gd`, `presenter.gd` (speed), `scripts/core/rules.gd` (`hit_chance`), `scripts/world/map_view.gd`, camera in `main.gd`, `tests/test_readability.gd` (new) |
 | T4 controls and colour (**built**: feat/controls; Kenney files wait for `scripts/fetch-glyphs.py`) | rebinding, glyphs, palette | `scripts/ui/rebind_screen.gd`, `scripts/ui/glyphs.gd`, `scripts/ui/palette.gd` (new), `scripts/fetch-glyphs.py` (new), `tests/test_controls.gd` (new), `settings_screen.gd`, `scripts/input/input_bindings.gd`, `hints.gd`, `ui_theme.gd`, `art/ui/glyphs/`, `docs/INPUT.md` |
 | T5 sound | UI sounds, stand-ins, credits | `scripts/view/audio_director.gd`, `game/audio/`, `scripts/make-placeholders.py`, `CREDITS.md`, `data/credits.json`, `docs/ASSETS.md` |
 

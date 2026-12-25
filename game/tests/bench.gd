@@ -175,6 +175,28 @@ func _ready() -> void:
 	for k in 1000:
 		mc.plan(str(hero_b["id"]), goals[0])
 	report("path_preview_cached_ms", _ms(t) / 1000.0, "the same square again (a mouse move within it)")
+	# the readable fight (T3): the turn bar's entries and a hovered foe's odds, on every state
+	# change and hover in a fight of 12 (heroes and creatures in initiative)
+	var was_mode := GameState.mode
+	var was_init := GameState.initiative.duplicate()
+	var fight_ids: Array = GameState.player_order.duplicate()
+	for mid in GameState.monsters.keys().slice(0, 10):
+		fight_ids.append(mid)
+	GameState.mode = "combat"
+	GameState.initiative = fight_ids
+	t = Time.get_ticks_usec()
+	for k in 200:
+		TurnBar.entries_from_state(str(fight_ids[1]), func(_id): return true, 1, func(_i): return Color.WHITE)
+	report("turn_bar_entries_ms", _ms(t) / 200.0, "%d in the fight" % fight_ids.size())
+	var foe: String = fight_ids[-1]
+	t = Time.get_ticks_usec()
+	for k in 200:
+		Odds.melee(hero_b, foe)
+		Odds.ranged(hero_b, foe)
+		Odds.foe_hits(GameState.monsters[foe], hero_b)
+	report("odds_hover_ms", _ms(t) / 200.0, "melee, ranged and the foe's odds for one hovered creature")
+	GameState.mode = was_mode
+	GameState.initiative = was_init
 	GameState.game_event.disconnect(mv.presenter.push)
 	mv.free()
 

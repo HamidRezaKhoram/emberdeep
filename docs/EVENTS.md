@@ -15,6 +15,10 @@ input → GameState (rules, instant) ──game_event──► Presenter (timing
   dead monsters fade out. When more than 6 events are waiting, playback speeds up so the screen
   never falls behind (`speed()`, `catching_up()`). When nothing is queued, every token snaps to the
   true state. `began` fires as an event starts playing, `played` as it finishes.
+  Creatures' events (`Presenter.actor_of()`: the mover, attacker or caster is a creature) play at
+  the player's enemy turn speed (`enemy_speed`: normal, fast, instant; `duration_of()`), and
+  `hurry()` (any key or click while one plays) lands the rest of that creature's part at once.
+  `shown_actor` is whoever's events are playing: the turn bar lights it and the camera follows it.
 - **Feedback** (Presenter, drawn by `MapView`): each event the player should notice has a picture
   and a sound (by file name, silent when the file is missing):
 
@@ -96,8 +100,8 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `lost_track` | `actor` | a monster gives up and goes back to sleep |
 | `combat_start` / `combat_end` | | |
 | `turn_start` | `actor, round` | a hero's turn begins |
-| `attack` | `attacker, attacker_key?, target, hit, crit, damage, natural, sneak_attack?, lucky?, opportunity?, mode?, rolls?` | a melee attack roll; a hero's carries `sneak_attack` (extra damage, 0 if none, included in `damage`) and `lucky` (Halfling Luck rerolled a 1); `opportunity: true` when it is an opportunity attack (an `opportunity_attack` comes first); `mode: 1` and both d20s in `rolls` with Steady Aim's Advantage |
-| `ranged_attack` | `attacker, attacker_key?, target, from, to, hit, crit, damage, natural, rolls, mode, reasons, with, spell, sneak_attack?, lucky?, potent?` | a shot or a spell attack (Fire Bolt) by a hero, or a creature's ranged attack; `from`/`to` are the tiles (for the projectile), `mode` -1 with Disadvantage (`rolls` holds both d20s, `reasons` why: "beyond 80 ft", "a foe within 5 ft"), `with` the weapon or spell id ("shortbow", "fire_bolt", a creature's "light crossbow"), `spell` true for a cantrip; `mode` 1 with Steady Aim (its reason "Steady Aim"; with a Disadvantage too they cancel to 0); `potent: true` when a miss still dealt half (Potent Cantrip) |
+| `attack` | `attacker, attacker_key?, target, hit, crit, damage, natural, bonus, total, ac, why?, sneak_attack?, lucky?, opportunity?, mode?, rolls?` | a melee attack roll; `bonus` + `natural` = `total` against the target's `ac` (the dice roller shows the sum), a hero's `why` names the bonus's parts ("+3 Str, +2 prof"); a hero's carries `sneak_attack` (extra damage, 0 if none, included in `damage`) and `lucky` (Halfling Luck rerolled a 1); `opportunity: true` when it is an opportunity attack (an `opportunity_attack` comes first); `mode: 1` and both d20s in `rolls` with Steady Aim's Advantage |
+| `ranged_attack` | `attacker, attacker_key?, target, from, to, hit, crit, damage, natural, rolls, mode, reasons, with, spell, bonus, total, ac, why?, sneak_attack?, lucky?, potent?` | a shot or a spell attack (Fire Bolt) by a hero, or a creature's ranged attack; `from`/`to` are the tiles (for the projectile), `mode` -1 with Disadvantage (`rolls` holds both d20s, `reasons` why: "beyond 80 ft", "a foe within 5 ft"), `with` the weapon or spell id ("shortbow", "fire_bolt", a creature's "light crossbow"), `spell` true for a cantrip; `mode` 1 with Steady Aim (its reason "Steady Aim"; with a Disadvantage too they cancel to 0); `bonus`, `total`, `ac` and `why` as for `attack`; `potent: true` when a miss still dealt half (Potent Cantrip) |
 | `save` | `actor, actor_key, by, from, to, ability, dc, natural, modifier, total, success, damage, with` | a creature (`actor`) makes a saving throw against a hero's (`by`) spell or feature (`with`: "sacred_flame", "divine_spark" with `ability` "con"); `damage` taken (0 on a success, half for Divine Spark and with Potent Cantrip) |
 | `opportunity_attack` | `attacker, attacker_key?, target, from, to` | `target` leaves `attacker`'s reach and `attacker` takes its Reaction; the `attack` event (with `opportunity: true`) follows |
 | `disengage` | `actor, bonus` | the hero took the Disengage action: no opportunity attacks this turn; `bonus` with Cunning Action (a bonus action) |

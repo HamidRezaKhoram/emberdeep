@@ -72,3 +72,98 @@ static func damage(dice: Dice, expr: String, crit: bool = false) -> int:
 	for i in count:
 		total += dice.roll_die(int(spec["sides"]))
 	return maxi(total, 0)
+
+
+## The chance of each natural d20 result (index 1..20; index 0 unused) for a roll made as
+## Dice.d20() makes it: mode 1 Advantage, -1 Disadvantage (they cancel out before this),
+## lucky: Halfling Luck rerolls a 1 on the die that counts, once (with two dice, the first
+## die showing 1 is rolled again and the higher or lower kept again). Exact, not sampled.
+static func d20_distribution(mode: int = 0, lucky: bool = false) -> PackedFloat64Array:
+	var p := PackedFloat64Array()
+	p.resize(21)
+	p.fill(0.0)
+	if mode == 0:
+		for n in range(1, 21):
+			if lucky and n == 1:
+				for r in range(1, 21):
+					p[r] += 1.0 / 400.0
+			else:
+				p[n] += 1.0 / 20.0
+		return p
+	for a in range(1, 21):
+		for b in range(1, 21):
+			var pick := maxi(a, b) if mode > 0 else mini(a, b)
+			if lucky and pick == 1:
+				# Dice.d20: rolls[rolls.find(1)] is rolled again; the other die stays
+				var other := b if a == 1 else a
+				for r in range(1, 21):
+					p[maxi(r, other) if mode > 0 else mini(r, other)] += 1.0 / 8000.0
+			else:
+				p[pick] += 1.0 / 400.0
+	return p
+
+
+## The odds of an attack roll (Rules.attack_roll with the same arguments), worked out
+## exactly: {hit: 0..1, crit: 0..1 (a part of hit), mode, need: the lowest natural d20 that
+## hits}. A natural 20 always hits and a natural 1 always misses (SRD 5.2.1 Playing the
+## Game, Attack Rolls); crit_on 19: the Champion's Improved Critical. mode is clamped to
+## -1..1: sources of Advantage and Disadvantage cancel out before the roll. Every number on
+## screen about a hit comes from here (hover, targeting, the sheet), so they agree.
+static func hit_chance(attack_bonus: int, armor_class: int, mode: int = 0, lucky: bool = false, crit_on: int = 20) -> Dictionary:
+	var m := clampi(mode, -1, 1)
+	var p := d20_distribution(m, lucky)
+	var c := clampi(crit_on, 2, 20)
+	var hit := 0.0
+	var crit := 0.0
+	var need := 21
+	for n in range(1, 21):
+		var is_crit := n >= c
+		if is_crit or (n != 1 and n + attack_bonus >= armor_class):
+			hit += p[n]
+			need = mini(need, n)
+		if is_crit:
+			crit += p[n]
+	return {"hit": hit, "crit": crit, "mode": m, "need": need}
+
+
+## The chance a d20 Test with this modifier fails against a DC (Rules.ability_check): a
+## saving throw has no automatic success or failure on a 20 or a 1 (SRD 5.2.1). For a
+## spell that forces a save, this is the chance the target takes the full effect.
+static func fail_chance(modifier: int, dc: int, mode: int = 0, lucky: bool = false) -> float:
+	var p := d20_distribution(clampi(mode, -1, 1), lucky)
+	var fail := 0.0
+	for n in range(1, 21):
+		if n + modifier < dc:
+			fail += p[n]
+	return fail
+
+
+## A chance as the screen shows it: "65%", with "<1%" and ">99%" at the ends so a sure
+## thing is never promised unless it is one ("0%" and "100%" only when exact).
+static func percent(chance: float) -> String:
+	if chance <= 0.0:
+		return "0%"
+	if chance >= 1.0:
+		return "100%"
+	var v := roundi(chance * 100.0)
+	if v < 1:
+		return "<1%"
+	if v > 99:
+		return ">99%"
+	return "%d%%" % v
+
+
+## Bloodied (SRD 5.2.1 Rules Glossary): a creature with half its Hit Points or fewer left.
+## Shown on creatures' tokens, the turn bar and the tooltip; it changes no rule here.
+static func is_bloodied(hp: int, max_hp: int) -> bool:
+	return hp > 0 and hp * 2 <= maxi(1, max_hp)
+
+
+## How a creature looks, in words, for the tooltip and the turn bar: "unhurt", "wounded",
+## "Bloodied" (half its Hit Points or fewer), "down" at 0.
+static func health_word(hp: int, max_hp: int) -> String:
+	if hp <= 0:
+		return "down"
+	if hp >= max_hp:
+		return "unhurt"
+	return "Bloodied" if is_bloodied(hp, max_hp) else "wounded"

@@ -24,6 +24,9 @@ signal side_width_changed(width: float)
 ## Pixels at the bottom of the map area the hint box takes (0 when no hint shows), so
 ## the dice roller in that corner can sit above it.
 signal bottom_reserve_changed(px: float)
+## The risky-move question was answered: go (true) or stay (false).
+signal confirm_answered(go: bool)
+signal confirm_never_toggled(on: bool)
 
 const SIDE_WIDTH := 420.0    # at UI scale 1.0
 const SIDE_MAX_SHARE := 0.42 # of the window's width
@@ -50,8 +53,17 @@ var hint_panel: PanelContainer
 var hint_label: RichTextLabel
 var hint_close: Button
 var side_width := SIDE_WIDTH
+var turn_bar: TurnBar
+var confirm_panel: PanelContainer
+var confirm_label: Label
+var confirm_never: CheckBox
+## No pulsing (settings: ui.reduce_motion): a hero's row below a third of HP is lit steadily.
+var reduce_motion := false
+var _clock := 0.0
 var _rows: Array = []        # reused party rows
 var _hint_id := ""
+var _hint_text := ""
+var _hint_yield := false
 
 
 func _init() -> void:
@@ -112,9 +124,18 @@ func _build_banner() -> void:
 	banner_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner_holder.add_theme_constant_override("margin_bottom", 0)
 	add_child(banner_holder)
+	# top of the map area, stacked so nothing covers anything: the turn order (in a fight),
+	# the banner, and a question about a risky move when there is one
+	var stack := VBoxContainer.new()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner_holder.add_child(stack)
+	turn_bar = TurnBar.new()
+	turn_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	stack.add_child(turn_bar)
 	var center := CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	banner_holder.add_child(center)
+	stack.add_child(center)
+	_build_confirm(stack)
 	banner = PanelContainer.new()
 	banner.theme_type_variation = "Banner"
 	banner.mouse_filter = Control.MOUSE_FILTER_STOP   # a click on the banner is not a click on the map
@@ -123,6 +144,44 @@ func _build_banner() -> void:
 	banner_label.theme_type_variation = "BannerRich"
 	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_child(banner_label)
+
+
+func _build_confirm(stack: Control) -> void:
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(center)
+	confirm_panel = PanelContainer.new()
+	confirm_panel.theme_type_variation = "CombatBanner"
+	confirm_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(confirm_panel)
+	var col := VBoxContainer.new()
+	confirm_panel.add_child(col)
+	confirm_label = Label.new()
+	confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(confirm_label)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(buttons)
+	for pair in [["Go anyway", true], ["Stay", false]]:
+		var b := button(buttons, pair[0], func(): confirm_answered.emit(pair[1]), "Small")
+		b.focus_mode = Control.FOCUS_NONE   # game keys keep working: the same key again goes
+	confirm_never = CheckBox.new()
+	confirm_never.text = "Don't ask again"
+	confirm_never.focus_mode = Control.FOCUS_NONE
+	confirm_never.toggled.connect(func(on: bool): confirm_never_toggled.emit(on))
+	buttons.add_child(confirm_never)
+	confirm_panel.visible = false
+
+
+## The question before a risky move or end of turn (RiskGuard), or "" to hide it.
+func show_confirm(text: String) -> void:
+	confirm_panel.visible = text != ""
+	confirm_label.text = text
+	confirm_never.set_pressed_no_signal(false)
+	# the question matters more than a first-run hint: the hint waits under it (short windows
+	# at big UI scales have no room for both)
+	_show_hint_holder()
 
 
 func _build_hint() -> void:
@@ -191,6 +250,9 @@ func _relayout() -> void:
 	for line in banner_text.split("\n"):
 		widest = maxf(widest, Glyphs.measure(line, bf, bs, _glyph_px(bs)))
 	banner_label.custom_minimum_size.x = minf(widest, inner)
+	confirm_label.custom_minimum_size.x = minf(_natural_width(confirm_label), minf(inner, 640 * s))
+	turn_bar.max_width = maxf(40.0, map_w - 2 * edge)
+	turn_bar.set_ui_scale(s)
 	hint_label.custom_minimum_size.x = minf(520 * s, maxf(40.0, inner - hint_close.get_combined_minimum_size().x - 16 * s))
 
 
@@ -247,13 +309,31 @@ func show_party(entries: Array) -> void:
 		row["bar"].max_value = maxi(1, int(e["max_hp"]))
 		row["bar"].value = clampi(int(e["hp"]), 0, int(e["max_hp"]))
 		var cond := str(e.get("cond", "ok"))
-		row["stats"].text = stats_text(e)
+		row["stats"].text = stats_text(e) + ("  ·  low!" if is_low(e) else "")
 		row["gear"].text = gear_text(e)
 		# a fallen hero is shown gently: dimmed, not removed (docs/DESIGN_NOTES.md, UI)
 		row["root"].modulate = Color(1, 1, 1, 0.55) if int(e["hp"]) <= 0 else Color.WHITE
+		# below a third of HP the bar pulses (DESIGN_NOTES B6), and says so in words too
+		row["low"] = is_low(e)
+		if not row["low"]:
+			row["bar"].self_modulate = Color.WHITE
 		if acting:
 			_follow.call_deferred(row["root"])
 	_relayout.call_deferred()
+
+
+## A hero below a third of their HP (and still up): the row pulses.
+static func is_low(e: Dictionary) -> bool:
+	return int(e["hp"]) > 0 and int(e["hp"]) * 3 < int(e["max_hp"])
+
+
+## The low-HP pulse: a slow glow on the bar (steady with reduce motion).
+func _process(delta: float) -> void:
+	_clock += delta
+	for row in _rows:
+		if row.get("low", false) and row["root"].visible:
+			var k := 1.0 if reduce_motion else 0.5 + 0.5 * sin(_clock * TAU * 0.9)
+			row["bar"].self_modulate = Color(1.0 + 0.9 * k, 1.0 + 0.5 * k, 1.0 + 0.4 * k)
 
 
 ## Keeps the acting hero's row in view when the party block scrolls.
@@ -341,11 +421,34 @@ func _make_row() -> Dictionary:
 	return {"root": root, "marker": marker, "badge": badge, "name": name_label, "bar": bar, "stats": stats, "gear": gear}
 
 
+## The hint steps aside while a roll shows and there is no room for both (a short window
+## at a big UI scale: FightView asks), and while the risky-move question is up.
+func yield_hint(on: bool) -> void:
+	if on != _hint_yield:
+		_hint_yield = on
+		_show_hint_holder()
+
+
+## The hint box's height whether or not it shows now (0 with no hint).
+func hint_height() -> float:
+	return hint_holder.get_combined_minimum_size().y if _hint_text != "" else 0.0
+
+
+func _show_hint_holder() -> void:
+	hint_holder.visible = _hint_text != "" and not confirm_panel.visible and not _hint_yield
+	_relayout()
+
+
+## How far down the map area the turn bar, banner and question reach, in pixels.
+func top_reserve() -> float:
+	return banner_holder.get_global_rect().end.y if banner_holder.is_visible_in_tree() else 0.0
+
+
 ## A first-run hint (Hints.text()), or "" to hide it.
 func show_hint(id: String, text: String) -> void:
 	_hint_id = id
 	_hint_text = text
-	hint_holder.visible = text != ""
+	_show_hint_holder()
 	hint_label.text = "[color=#f0c070]Hint[/color]  %s" % Glyphs.rich(text, _glyph_px(hint_label.get_theme_font_size("normal_font_size"))) if text != "" else ""
 	_relayout()
 
@@ -395,4 +498,4 @@ func _emit_bottom_reserve() -> void:
 
 
 func hint_id() -> String:
-	return _hint_id if hint_holder.visible else ""
+	return _hint_id if _hint_text != "" else ""

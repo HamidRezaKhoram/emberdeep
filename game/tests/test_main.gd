@@ -86,6 +86,7 @@ func _ready() -> void:
 	await DevTests.run(self)   # the dev mode: every dev op, its replay, the gallery, the panel: tests/test_dev.gd
 	await ReadyTests.run(self)   # credits, long-session caps, soak: tests/test_ready.gd
 	await SoundTests.run(self)   # sound names, the manifest, levels, credits, menu sounds, buses: tests/test_sound.gd
+	await ReadabilityTests.run(self)   # hit chance, odds, turn bar, Bloodied, enemy speed, risky moves: tests/test_readability.gd
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 

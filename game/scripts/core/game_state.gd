@@ -1095,7 +1095,8 @@ func _hero_attacks(hero: Dictionary, m: Dictionary, opportunity: bool = false) -
 			" including %d from a Sneak Attack" % sneak if sneak > 0 else "", r["natural"], luck_text, r["total"], m["ac"]])
 	else:
 		add_log("combat", "%s misses the %s%s (rolled %d%s, total %d vs AC %d)." % [hero["name"], m["name"], " as it pulls away" if opportunity else "", r["natural"], luck_text, r["total"], m["ac"]])
-	var ev := {"attacker": hero["id"], "target": m["id"], "hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"], "sneak_attack": sneak, "lucky": r["rerolled"]}
+	var ev := {"attacker": hero["id"], "target": m["id"], "hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"], "sneak_attack": sneak, "lucky": r["rerolled"],
+		"bonus": int(hero["attack_bonus"]), "total": r["total"], "ac": int(m["ac"]), "why": Odds.bonus_why(hero, false)}   # the dice roller's sum (EVENTS.md)
 	if opportunity:
 		ev["opportunity"] = true
 	if roll_mode > 0:
@@ -1142,7 +1143,8 @@ func _monster_attacks(m: Dictionary, hero: Dictionary, opportunity: bool = false
 	var dmg := 0
 	if r["hit"]:
 		dmg = _uncanny_dodge(hero, m, Rules.damage(dice, str(m["damage"]), r["crit"]))
-	var ev := {"attacker": m["id"], "attacker_key": m["key"], "target": hero["id"], "hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"]}
+	var ev := {"attacker": m["id"], "attacker_key": m["key"], "target": hero["id"], "hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"],
+		"bonus": int(m["attack_bonus"]), "total": r["total"], "ac": int(hero["ac"])}
 	if opportunity:
 		ev["opportunity"] = true
 	_emit("attack", ev)
@@ -1345,7 +1347,8 @@ func _hero_shoots(hero: Dictionary, m: Dictionary, opt: Dictionary, roll_mode: i
 		add_log("combat", "%s %s%s and misses (%s, total %d vs AC %d)." % [hero["name"], verb, how, rolled, r["total"], m["ac"]])
 	_emit("ranged_attack", {"attacker": hero["id"], "target": m["id"], "from": hero["pos"], "to": m["pos"], "hit": r["hit"], "crit": r["crit"],
 		"damage": dmg, "natural": r["natural"], "rolls": r["rolls"], "mode": roll_mode, "reasons": reasons.duplicate(), "with": str(opt["id"]),
-		"spell": not weapon, "sneak_attack": sneak, "lucky": r["rerolled"], "potent": potent})
+		"spell": not weapon, "sneak_attack": sneak, "lucky": r["rerolled"], "potent": potent,
+		"bonus": int(opt["bonus"]), "total": r["total"], "ac": int(m["ac"]), "why": Odds.bonus_why(hero, true)})
 	_monster_fell_check(m)
 
 
@@ -1508,7 +1511,7 @@ func _monster_shoots(m: Dictionary, hero: Dictionary) -> void:
 		dmg = _uncanny_dodge(hero, m, Rules.damage(dice, str(rg["damage"]), r["crit"]))
 	_emit("ranged_attack", {"attacker": m["id"], "attacker_key": m["key"], "target": hero["id"], "from": m["pos"], "to": hero["pos"],
 		"hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"], "rolls": r["rolls"], "mode": 0, "reasons": [],
-		"with": str(rg["name"]), "spell": false})
+		"with": str(rg["name"]), "spell": false, "bonus": int(rg["attack_bonus"]), "total": r["total"], "ac": int(hero["ac"])})
 	if r["hit"]:
 		add_log("combat", "The %s looses its %s at %s: %d damage (rolled %d)." % [m["name"], rg["name"], hero["name"], dmg, r["natural"]])
 		_hero_takes(hero, dmg)

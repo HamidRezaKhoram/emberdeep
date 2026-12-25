@@ -27,6 +27,8 @@ one goes over its budget in `game/tests/budgets.json`. CI runs it on every push.
 | mouse: a newly hovered square (path preview + tooltip) | 1 ms | 0.03 ms (Linux CI box, 2026-12-25) |
 | mouse: the first square after a state change (the flood, 2400 squares) | 15 ms | 5.2 ms (Linux CI box, 2026-12-25) |
 | mouse: a move within the same square (cached) | 0.01 ms | 0.001 ms |
+| the turn bar's entries, a fight of 12 (on each state change in a fight) | 0.5 ms | 0.06 ms (Linux CI box, 2026-12-25) |
+| a hovered foe's odds (melee, ranged and its chance to hit you) | 0.5 ms | 0.04 ms (Linux CI box, 2026-12-25) |
 
 Budgets are set well above the measured values so a slower CI machine passes. A regression that
 changes how cost scales (an O(n) scan in a hot path) still blows through them. Tighten budgets

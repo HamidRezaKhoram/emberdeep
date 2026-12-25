@@ -71,6 +71,7 @@ var continue_button: Button
 
 # HUD widgets (inside the Hud)
 var hud: Hud
+var fight: FightView   # turn bar, odds, camera follow, enemy speed, risky-move question (T3)
 var status_label: Label    # the HUD's text form (hidden); NETHUD prints its first line
 var log_label: NarrationLog
 var dice_roller: DiceRoller
@@ -109,6 +110,11 @@ func _ready() -> void:
 	dice_roller.visible = false   # in a game only (_show_game)
 	hud.bottom_reserve_changed.connect(dice_roller.set_lift)   # above the hint box when one shows
 	_build_overlays(ui)
+	fight = FightView.new()
+	add_child(fight)
+	fight.setup(hud, map_view, cfg, _acting_id)
+	fight.dice = dice_roller
+	fight.never_changed.connect(_save_cfg)
 	_apply_ui_scale()
 	GameState.log_added.connect(_on_log)
 	GameState.changed.connect(_on_state_changed)
@@ -138,6 +144,9 @@ func _ready() -> void:
 		if a.begins_with("--fake-version=") and OS.is_debug_build():
 			Net.version_override = a.trim_prefix("--fake-version=")
 	_apply_choice_args(args)
+	for a in args:   # the bots play through keys and clicks: they never get the risky-move question
+		if a in ["--smoke", "--bot", "--bot-mouse"] or a.begins_with("--bot=") or a.begins_with("--replay="):
+			fight.guard.enabled = false
 	if "--play" in args:
 		_quick_play.call_deferred(args)
 	if "--smoke" in args:
@@ -353,7 +362,9 @@ func _on_setting_changed(section: String, key: String) -> void:
 		"audio":
 			audio.apply_volumes(cfg)
 		"ui":
-			if key == "reduce_motion":
+			if key == "follow_turns":
+				fight.apply_settings(cfg)
+			elif key == "reduce_motion":
 				_apply_reduce_motion()
 			elif key == "colours":
 				Palette.apply(cfg)
@@ -368,6 +379,7 @@ func _on_setting_changed(section: String, key: String) -> void:
 		"controls":
 			if key == "glyphs":
 				Glyphs.apply(cfg)
+			fight.apply_settings(cfg)
 			_new_repeater()
 			mouse.click_to_move = bool(cfg.get_value("controls", "click_to_move", true))
 			mouse.invalidate()
@@ -608,6 +620,7 @@ func _apply_ui_scale() -> void:
 func _apply_reduce_motion() -> void:
 	var on := Settings.reduce_motion(cfg)
 	map_view.reduce_motion = on
+	hud.reduce_motion = on
 	log_label.reduce_motion = on
 	if on:
 		log_label.finish()
@@ -625,6 +638,7 @@ func _show_game() -> void:
 	map_view.visible = true
 	dice_roller.clear()
 	dice_roller.visible = true
+	map_view.reset_zoom()
 	get_viewport().gui_release_focus()   # no menu button may keep focus: game keys must reach the game
 	controlled_id = ""
 	_hint_steps = 0
@@ -676,6 +690,10 @@ func _help_context() -> Dictionary:
 func _unhandled_input(event: InputEvent) -> void:
 	if not in_game or pause_menu.visible or settings_screen.visible or credits_screen.visible or sheet.visible:
 		return   # menus over the game take their own keys (Esc / B closes them)
+	fight.on_input(event)   # a press skips creatures' animation (and still does its job)
+	if (event.is_action_pressed("cancel") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)) and fight.cancel():
+		get_viewport().set_input_as_handled()
+		return   # Esc or a right click answers "stay" to the risky-move question
 	if event is InputEventMouse:
 		_mouse_input(event)
 		return
@@ -739,7 +757,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("pause"):
 		_open_pause()
 	elif event.is_action_pressed("end_turn"):
-		Net.send_intent({"type": "end_turn", "actor": _acting_id()})
+		_end_turn()
 	elif event.is_action_pressed("switch_hero"):
 		_cycle_hero()
 	elif event.is_action_pressed("use_item"):
@@ -784,8 +802,21 @@ func _process(delta: float) -> void:
 
 
 func _send_move(dir: Vector2i) -> void:
-	if dir != Vector2i.ZERO:
-		Net.send_intent({"type": "move", "dir": dir, "actor": _acting_id()})
+	if dir == Vector2i.ZERO:
+		return
+	var id := _acting_id()
+	if GameState.players.has(id) and fight.hold_step(GameState.players[id], dir, _send_move.bind(dir)):
+		_new_repeater()   # asked first (RiskGuard): a held key must not repeat into it
+		return
+	Net.send_intent({"type": "move", "dir": dir, "actor": id})
+
+
+## End the turn, after asking once if it throws away the moves and the action (RiskGuard).
+func _end_turn() -> void:
+	var id := _acting_id()
+	if GameState.players.has(id) and fight.hold_end_turn(GameState.players[id], _end_turn):
+		return
+	Net.send_intent({"type": "end_turn", "actor": id})
 
 
 ## In combat, hot-seat players automatically control whoever's turn it is.
@@ -923,12 +954,11 @@ func aim_text(hero: Dictionary, target: String) -> String:
 	var m: Dictionary = GameState.monsters[target]
 	var ft := int(chk["squares"]) * GameData.heroes.feet_per_square
 	var odds := ""
+	var o := Odds.ranged(hero, target)   # the same numbers as the tooltip (Rules.hit_chance)
 	if str(opt["kind"]) == "save":
-		odds = "DC %d %s save, %s %s" % [opt["dc"], Rules.ABILITY_NAMES.get(str(opt["save"]), "Dexterity"), opt["damage"], opt["damage_type"]]
+		odds = "DC %d %s save: %s" % [opt["dc"], Rules.ABILITY_NAMES.get(str(opt["save"]), "Dexterity"), Odds.line(o).replace("\n", "  ·  ")]
 	else:
-		odds = "%+d to hit vs AC %d, %s%s" % [opt["bonus"], m["ac"], opt["damage"], (" " + str(opt["damage_type"])) if str(opt["damage_type"]) != "" else ""]
-		if int(chk["mode"]) < 0:
-			odds += "  ·  Disadvantage: " + ", ".join(chk["reasons"])
+		odds = "%+d vs AC %d: %s" % [opt["bonus"], m["ac"], Odds.line(o).replace("\n", "  ·  ")]
 	var busy := ""
 	if GameState.mode == "combat" and GameState.current_actor() != hero["id"]:
 		busy = "  ·  not your turn"
@@ -1003,6 +1033,7 @@ func _on_state_changed() -> void:
 		_update_aim()   # after the banner: the aim's own line replaces it
 	hud.show_host(_hosting_line() if Net.is_hosting() else "")
 	hud.show_party(party)
+	fight.refresh()
 	if Net.is_hosting():
 		header = _hosting_line() + "\n" + header
 	status_label.text = header + "\n" + "\n".join(lines)
@@ -1065,6 +1096,8 @@ func _map_click(tile: Vector2i) -> void:
 		else:
 			_end_aim()
 		return
+	if fight.hold_walk(GameState.players[id], mouse.plan(id, tile), _map_click.bind(tile)):
+		return   # a risky walk: the same click again goes (RiskGuard)
 	var p := mouse.click(id, tile)
 	match str(p["kind"]):
 		"aim":
@@ -1109,7 +1142,10 @@ func _refresh_mouse() -> void:
 		var lines: PackedStringArray = []
 		if mid != "":
 			lines.append(mouse.describe(id, mouse.hover).get_slice("\n", 0))
-		lines.append("Click: let fly" if _aim.get("targets", []).has(mid) else "Click or right-click: put the aim away")
+		if _aim.get("targets", []).has(mid):
+			lines.append("Click: let fly  ·  " + Odds.line(Odds.ranged(GameState.players[id], mid)).replace("\n", "  ·  "))
+		else:
+			lines.append("Click or right-click: put the aim away")
 		text = "\n".join(lines)
 	tooltip.area_right = get_viewport().get_visible_rect().size.x - hud.side_width
 	tooltip.avoid = map_view.tile_to_screen(GameState.players[id]["pos"])

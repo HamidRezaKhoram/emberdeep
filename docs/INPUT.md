@@ -40,8 +40,12 @@ F (right trigger) opens it for the hero whose turn it is (or the one you control
 exploring: a first shot wakes the creature and starts the fight). The map tints the squares the
 hero can see within reach (brighter within the normal range, dimmer out to the long range), rings
 every foe that can be hit, and draws a dashed line of sight and brackets on the chosen one (orange
-when the roll would have Disadvantage). The banner says what, at whom, how far, the odds (to hit
-against its AC, or the save DC for Sacred Flame), any Disadvantage and why, and the keys:
+when the roll would have Disadvantage). The banner says what, at whom, how far, the odds (the
+bonus against its AC and the chance to hit, or for Sacred Flame the save DC and the chance the
+target fails), the damage and its range, any Advantage or Disadvantage and why, and the keys;
+hovering the chosen foe shows the same numbers. Every chance on screen comes from one function,
+`Rules.hit_chance()` (`Rules.fail_chance()` for saves), through `Odds` (`scripts/core/odds.gd`),
+with the Advantage, Disadvantage, Halfling Luck and critical range the dice really roll with:
 
 - the move keys, the D-pad or Tab (pad X): the next or previous foe, nearest first;
 - F again, Enter or Space (pad A): let fly (`{type: "ranged", actor, target}`);
@@ -60,7 +64,8 @@ holds the logic; `main.gd` feeds it the pointer and the frame times.
 | Mouse | Does |
 |---|---|
 | hover a square | dots show the path there (warm: walkable now; dim red: past this turn's moves), and a tooltip says what stands there (a door: closed, locked and how this hero gets through, a found trap by name, a found secret door; the stairs) and what a click would do |
-| hover a creature or hero | its name in this world's words, a creature's state in words (unhurt, wounded, badly wounded; awake or asleep), a hero's HP and condition |
+| hover a creature or hero | its name in this world's words, a creature's state in words (unhurt, wounded, Bloodied: half its HP or fewer; awake or asleep), a hero's HP and condition; in a fight, the creature's chance to hit your hero and its damage |
+| hover a foe you can strike or aim at | the click line adds your chance to hit, the damage and its range (with Sneak Attack's dice when they would apply), and any Advantage or Disadvantage with its reasons; a farther foe: the blow you'd strike once next to it |
 | left-click a square | walk there, one `move` per step on the game's clock (the held-move interval, Settings > Controls). In a fight, as far as your moves go |
 | left-click a closed door | walk there and open it (a secret door someone found too) |
 | left-click a locked door | walk there and work the lock: pick it with Thieves' Tools or force it (loud); in a fight, your action |
@@ -72,7 +77,9 @@ holds the logic; `main.gd` feeds it the pointer and the frame times.
 | left-click a dying ally next to you | steady them (a Medicine check, a `move` into them) |
 | left-click your own hero | the character sheet |
 | right-click, Esc or any key | stop a walk (Esc only stops it; it opens the menu when nothing is walking) |
-| wheel | zoom the map in and out (0.75x to 2x; the camera keeps following your hero, so there is no edge scrolling) |
+| wheel | zoom the map in and out (0.75x to 4x; a game starts at the window's default, 2x at 1280x720, so a room fills the map; the camera keeps following your hero, so there is no edge scrolling) |
+| hover a chip on the turn bar | lights that creature on the map (its name and state in the chip's tooltip) |
+| click a chip on the turn bar | centres the view on that creature for a moment |
 
 What the preview may know: only squares the party has explored, of the kinds anyone can plainly
 walk on (floor, open doors, the stairs; a closed, locked, trapped or found secret door only as the
@@ -248,6 +255,48 @@ move_repeat_delay=0.22      ; seconds before a held move repeats
 move_repeat_interval=0.11   ; seconds between repeats
 ```
 
+## The fight on screen
+
+- **Turn bar** (top of the map, in a fight): every creature in initiative order, left to right,
+  foes once the party has seen them, with the round number. The one acting is lit and says "now"
+  ("you" in hot-seat when it is a hero at this keyboard), the next hero to act says "next", a
+  Bloodied foe has a crack across its token, the down and the dead are crossed out; heroes have
+  round tokens and foes square ones (the shape is a second cue beside colour). While a creature's
+  turn plays back, its chip is the one lit. Each chip keeps an empty slot for status icons (0.8).
+- **Bloodied** (SRD 5.2.1: half its Hit Points or fewer): a cracked red ring on the creature's
+  token, the word in its tooltip and on its chip. A hero's party row says "low!" and its bar
+  pulses below a third of their HP (steady with reduce motion).
+- **The dice roller** shows the full sum against the target, `14 + 5 = 19 vs AC 15 hit` (a
+  save's `vs DC`), and under it why: the bonus's parts (`+3 Str, +2 prof`), Advantage or
+  Disadvantage and their reasons, Halfling Luck, a natural 20 or 1. On a short window at a big UI
+  scale it shrinks to stay below the turn bar (never under 9 px text), and the first-run hint
+  steps aside while a roll shows if there is still no room.
+- **The camera** follows turns in a fight (Settings > Display > "Follow turns", `[ui]
+  follow_turns`, default on): it eases just far enough to keep the creature whose turn is playing
+  in the middle of the map area, then comes back to the hero whose turn it is (with reduce motion
+  it cuts instead of easing). While you aim, it stays on your hero. A new delve or level cuts to
+  the hero instead of flying across the map.
+- **Enemy turns** (Settings > Controls > "Enemy turns", `[controls] enemy_speed`): `normal`,
+  `fast` (three times quicker) or `instant` (creatures' moves land at once; sounds and dice still
+  play). Any key, click or button while a creature's turn plays lands it at once, and the press
+  still does its job. Heroes' moves always play at normal speed.
+- **Ask before a risky move** (Settings > Controls, `[controls] confirm_risky`, default on): a
+  move key, a click-to-move walk or End turn asks once, over the map, before it gives a foe a free
+  swing (an opportunity attack: leaving a seen, awake foe's reach without Disengaging), walks away
+  from a dying friend nobody else stands beside, or ends a turn with moves and the action unused.
+  The same key or click again within 4 seconds (or **Go anyway**) goes; Esc, a right click or
+  **Stay** stays; **Don't ask again** turns it off (and saves that). The bots never ask. Known
+  traps aren't on the list: traps sit on doors, paths never cross a closed door, and walking into
+  a found trap is a try at making it safe, which the tooltip names first.
+
+```ini
+[ui]
+follow_turns=true        ; in a fight the view eases to whoever acts
+[controls]
+enemy_speed="normal"     ; normal | fast | instant
+confirm_risky=true       ; ask once before a risky move or a wasted turn
+```
+
 ## Text and HUD size, reduce motion
 
 Settings > Display and hints > "Text and HUD size" changes it live (0.75 to 2.0), and "Reduce motion"
@@ -262,6 +311,9 @@ reduce_motion=true   ; default false: no camera shake or token nudges, dice show
 
 Any key, click or button press also lands a tumbling die and shows narration that is being
 typed out, at once; the press still does its job (moves, talks, ends the turn).
+
+No text in the HUD is under 12 px at 1280x800 and UI scale 1.0, nor under 9 px at 0.75 (the Steam
+Deck's criteria): `tests/test_readability.gd` walks every Control and checks.
 
 ## Adding an action
 

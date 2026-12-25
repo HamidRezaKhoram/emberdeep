@@ -13,6 +13,8 @@ const DEFAULTS := {
 		"move_repeat_interval": 0.11,   # seconds between repeats while held
 		"click_to_move": true,          # left click on the floor walks there (clicks on creatures act either way)
 		"glyphs": "auto",               # button pictures: auto (follow the pad's name), xbox, playstation, switch, steamdeck
+		"enemy_speed": "normal",        # creatures' turns play back: normal | fast | instant (any key skips)
+		"confirm_risky": true,          # ask once before a move that provokes, leaves a dying friend, or wastes a turn
 	},
 	"audio": {                          # volumes, 0.0 to 1.0
 		"master": 1.0,
@@ -25,6 +27,7 @@ const DEFAULTS := {
 		"scale": 1.0,                   # text and HUD size, 0.75 to 2.0 (e.g. 1.25 on a Steam Deck)
 		"reduce_motion": false,         # no screen shake, tumbling dice, flicker or typed-out text
 		"colours": "default",           # hero colours: default (Okabe-Ito), deuteranopia, protanopia, tritanopia
+		"follow_turns": true,           # in a fight the view eases to whoever acts
 	},
 	"hints": {                          # first-run hints (game/scripts/ui/hints.gd): each is shown until done once
 		"enabled": true,
@@ -65,6 +68,22 @@ static func ui_scale(cfg: ConfigFile) -> float:
 ## torches don't flicker, narration appears whole. The rules are the same either way.
 static func reduce_motion(cfg: ConfigFile) -> bool:
 	return bool(cfg.get_value("ui", "reduce_motion", false))
+
+
+## In a fight the camera follows whoever acts (Settings > Display > Follow turns).
+static func follow_turns(cfg: ConfigFile) -> bool:
+	return bool(cfg.get_value("ui", "follow_turns", true))
+
+
+## How creatures' turns play back: "normal", "fast" or "instant" (anything else: normal).
+static func enemy_speed(cfg: ConfigFile) -> String:
+	var v := str(cfg.get_value("controls", "enemy_speed", "normal"))
+	return v if v in Presenter.ENEMY_SPEEDS else "normal"
+
+
+## Ask once before a risky move (RiskGuard).
+static func confirm_risky(cfg: ConfigFile) -> bool:
+	return bool(cfg.get_value("controls", "confirm_risky", true))
 
 
 ## The UDP port to host on and to try when a typed address has none (1024 to 65535).

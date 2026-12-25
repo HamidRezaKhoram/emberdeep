@@ -19,5 +19,7 @@
   "light_quiet_frame_ms": 0.05,
   "path_preview_ms": 1.0,
   "path_preview_flood_ms": 15.0,
-  "path_preview_cached_ms": 0.01
+  "path_preview_cached_ms": 0.01,
+  "turn_bar_entries_ms": 0.5,
+  "odds_hover_ms": 0.5
 }
