@@ -2,7 +2,7 @@
 
 | Command | What it checks | Time |
 |---|---|---|
-| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, short rests, the playtest bot, worlds, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause/credits and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0), light, dice and narration, combat choices (range, Disadvantage, line of sight, Sacred Flame's save, opportunity attacks and Reactions, Disengage, Second Wind, potions as a bonus action, creatures shooting, replays and save migration), the Credits screen's attributions (and that docs/LEGAL.md, CREDITS.md and the README say the same), the long-session memory caps, character creation by hand (point-buy cost and limits, the array as a permutation, background increase rules, skill counts and lists, Versatile and Repeatable feats, Expertise, kits, 400 fuzzed hostile choices that always clamp to a valid hero, old choices unchanged, replays, saves, restarts and hellos with hand-picked heroes, the hero creator at every window size and UI scale and by keys alone), mouse play and the character sheet (the path preview never reveals unexplored squares or hidden creatures and respects the moves left; click-to-move sends exactly its steps and stops on each kind of change, as host and as client; real mouse events on every HUD block move nobody; the sheet's numbers match the rules for every class; Use sends the potion intent; the sheet fits every size and scale): ~2800 checks in one headless scene (`game/tests/test_main.gd`, which also runs `test_worlds.gd`, `test_ready.gd`, `test_mouse.gd`, `test_combat.gd` (an open "arena" hall far from the map to set up each rule), `test_chargen.gd` and `test_gm.gd`: the GM's world memory, threat clock, retries and fallback against a fake HTTP server on 127.0.0.1:25231, and the GM eval on the offline storyteller) | ~15 s |
+| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, short rests, the playtest bot, worlds, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause/credits and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0), light, dice and narration, combat choices (range, Disadvantage, line of sight, Sacred Flame's save, opportunity attacks and Reactions, Disengage, Second Wind, potions as a bonus action, creatures shooting, replays and save migration), the Credits screen's attributions (and that docs/LEGAL.md, CREDITS.md and the README say the same), the long-session memory caps, character creation by hand (point-buy cost and limits, the array as a permutation, background increase rules, skill counts and lists, Versatile and Repeatable feats, Expertise, kits, 400 fuzzed hostile choices that always clamp to a valid hero, old choices unchanged, replays, saves, restarts and hellos with hand-picked heroes, the hero creator at every window size and UI scale and by keys alone), mouse play and the character sheet (the path preview never reveals unexplored squares or hidden creatures and respects the moves left; click-to-move sends exactly its steps and stops on each kind of change, as host and as client; real mouse events on every HUD block move nobody; the sheet's numbers match the rules for every class; Use sends the potion intent; the sheet fits every size and scale), XP and levels 1-5 and each level feature: ~3000 checks in one headless scene (`game/tests/test_main.gd`, which also runs `test_worlds.gd`, `test_ready.gd`, `test_mouse.gd`, `test_combat.gd` (an open "arena" hall far from the map to set up each rule), `test_levels.gd` (XP, levels 1-5 and each level feature, in the same arena), `test_chargen.gd` and `test_gm.gd`: the GM's world memory, threat clock, retries and fallback against a fake HTTP server on 127.0.0.1:25231, and the GM eval on the offline storyteller) | ~15 s |
 | `scripts/gm-eval.sh` | the AI game master: 17 recorded fixtures through a provider (offline by default; `--provider=local` or `claude` with your server or key, skipped without), score table of hard and soft checks ([below](#game-master-eval)) | ~1 s offline |
 | `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
 | `scripts/smoke.sh` | a bot plays through real key events in a window; screenshot (`--mouse` as a third argument: it clicks instead) | ~30 s |
@@ -82,7 +82,18 @@ game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, 
   picks up what lies in the room it stands in. It never retreats or flees. **naive** is the old
   test bot: only the first hero explores, potion below half HP, no rests.
 - Under the table, "Combat choices per game" counts the heroes' shots and cantrips, Second Winds,
-  Disengages, opportunity attacks each way and the creatures' shots.
+  Disengages, opportunity attacks each way and the creatures' shots; "Levels per game" the
+  level-ups, the party's XP and the level features used (Action Surge, Divine Spark, Steady Aim,
+  Uncanny Dodge). Then two tables: the party's level (its lowest hero's) when rooms 4, 8, 12, 16
+  and 20 opened (median, share at level 3+, games that got there), and fights by the party's
+  level when they started (rounds, one-round and 2-6-round shares, downs per fight, wiping fights):
+  whether the budget stays fair at levels 2-5. Levels are judged with `--rooms=20 --survive=16`
+  ([DESIGN_NOTES.md](DESIGN_NOTES.md#levels-m4)); `--set=advancement.xp_multiplier=0` plays
+  without levels.
+- With levels the sensible bot also uses the features: a Cleric's Divine Spark on a dying ally in
+  reach or one below a third of their HP (before attacking), a Rogue's Steady Aim before its first
+  attack when it hasn't moved, a Fighter's Action Surge once its action is spent and a foe is in
+  reach, and every attack Extra Attack gives.
 - "Survive 8 rooms": still standing when the goal is reached, or wiped only after opening the
   9th room past the entrance. No GM is attached, so the GM never spawns anything.
 - "Foes/fight": the creatures that were awake in a fight (at its start or woken during it), and
@@ -91,7 +102,8 @@ game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, 
 - The tests print the encounter sampling table (budget, mean group XP and size by depth and party
   size) that DATA.md shows; re-copy it after changing the encounter data.
 - `_test_playtest_tool` checks that the bot is deterministic; `_test_short_rest_saves_and_replays`
-  replays one of its games with rests, and `CombatTests._test_combat_replays` two with shots and cantrips.
+  replays one of its games with rests, `CombatTests._test_combat_replays` two with shots and cantrips,
+  and `LevelTests._test_level_replays` two with level-ups and the level features.
 
 ## Multiplayer testing
 

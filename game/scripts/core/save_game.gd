@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 7
+const FORMAT := 8
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -120,7 +120,9 @@ static func load_slot(slot: String) -> Dictionary:
 ##   (`memory`, WorldMemory entries) and the threat clock (`threat`, `portent_pending`);
 ##   older saves start with an empty memory and an empty clock; 7 adds combat choices (per
 ##   hero: has_bonus_action, has_reaction, disengaged, sneak_used, second_wind uses; per
-##   creature: has_reaction and its ranged attack from monsters.json)
+##   creature: has_reaction and its ranged attack from monsters.json); 8 adds levels (per
+##   hero: xp, the uses of Action Surge and Channel Divinity, the turn's attacks_left and
+##   steady_aim; old heroes are level 1 with 0 XP and keep their numbers)
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -181,6 +183,14 @@ static func _migrate(data: Dictionary) -> Dictionary:
 							if typeof(state["monsters"][id]) == TYPE_DICTIONARY:
 								GameState.upgrade_monster(state["monsters"][id])
 				data["format"] = 7
+			7:
+				GameData.ensure_loaded()
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY and typeof(state.get("players")) == TYPE_DICTIONARY:
+					for id in state["players"]:
+						if typeof(state["players"][id]) == TYPE_DICTIONARY:
+							Character.upgrade_hero_levels(state["players"][id])   # xp for its level, full feature uses
+				data["format"] = 8
 			_:
 				break
 	return data

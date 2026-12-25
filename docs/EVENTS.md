@@ -32,6 +32,10 @@ input → GameState (rules, instant) ──game_event──► Presenter (timing
   | `opportunity_attack` | the attacker jabs, an orange ring and "opportunity!" over it; its `attack` follows | `opportunity_attack` |
   | `disengage` | a ring closing in, "disengage" | `disengage` |
   | `second_wind` | "Second Wind" over the Fighter; the `healed` after it shows the heal | `second_wind`, then `healed_second_wind` → `healed` |
+  | `level_up` | the flourish: the hero flashes gold, two gold rings swell, "Level N!" floats up and holds like a room's name | `level_up_<level>` → `level_up` |
+  | `action_surge` | an orange ring and "Action Surge" over the Fighter | `action_surge` |
+  | `dash`, `steady_aim`, `uncanny_dodge` | "dash", "steady aim" (a ring closing in), "dodge" over the hero | `dash`, `steady_aim`, `uncanny_dodge` |
+  | `divine_spark` | a ring of light and "Divine Spark" over the Cleric; a `healed` or a `save` (the column of light on a foe) follows | `divine_spark`, then `healed_divine_spark` → `healed` or as a `save` |
   | any roll (`attack`, `ranged_attack`, `save`, `death_save`, `check_*` with `natural`, `healed`) | the dice roller (below) | `dice_roll` as a hero's die starts (creatures roll quietly) |
 
 - **DiceRoller** (`scripts/view/dice_roller.gd`): a d20 in the map's bottom-left corner tumbles
@@ -70,11 +74,19 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `lost_track` | `actor` | a monster gives up and goes back to sleep |
 | `combat_start` / `combat_end` | | |
 | `turn_start` | `actor, round` | a hero's turn begins |
-| `attack` | `attacker, attacker_key?, target, hit, crit, damage, natural, sneak_attack?, lucky?, opportunity?` | a melee attack roll; a hero's carries `sneak_attack` (extra damage, 0 if none, included in `damage`) and `lucky` (Halfling Luck rerolled a 1); `opportunity: true` when it is an opportunity attack (an `opportunity_attack` comes first) |
-| `ranged_attack` | `attacker, attacker_key?, target, from, to, hit, crit, damage, natural, rolls, mode, reasons, with, spell, sneak_attack?, lucky?` | a shot or a spell attack (Fire Bolt) by a hero, or a creature's ranged attack; `from`/`to` are the tiles (for the projectile), `mode` -1 with Disadvantage (`rolls` holds both d20s, `reasons` why: "beyond 80 ft", "a foe within 5 ft"), `with` the weapon or spell id ("shortbow", "fire_bolt", a creature's "light crossbow"), `spell` true for a cantrip |
-| `save` | `actor, actor_key, by, from, to, ability, dc, natural, modifier, total, success, damage, with` | a creature (`actor`) makes a saving throw against a hero's (`by`) spell (`with`: "sacred_flame"); `damage` taken on a failure (0 on a success) |
+| `attack` | `attacker, attacker_key?, target, hit, crit, damage, natural, sneak_attack?, lucky?, opportunity?, mode?, rolls?` | a melee attack roll; a hero's carries `sneak_attack` (extra damage, 0 if none, included in `damage`) and `lucky` (Halfling Luck rerolled a 1); `opportunity: true` when it is an opportunity attack (an `opportunity_attack` comes first); `mode: 1` and both d20s in `rolls` with Steady Aim's Advantage |
+| `ranged_attack` | `attacker, attacker_key?, target, from, to, hit, crit, damage, natural, rolls, mode, reasons, with, spell, sneak_attack?, lucky?, potent?` | a shot or a spell attack (Fire Bolt) by a hero, or a creature's ranged attack; `from`/`to` are the tiles (for the projectile), `mode` -1 with Disadvantage (`rolls` holds both d20s, `reasons` why: "beyond 80 ft", "a foe within 5 ft"), `with` the weapon or spell id ("shortbow", "fire_bolt", a creature's "light crossbow"), `spell` true for a cantrip; `mode` 1 with Steady Aim (its reason "Steady Aim"; with a Disadvantage too they cancel to 0); `potent: true` when a miss still dealt half (Potent Cantrip) |
+| `save` | `actor, actor_key, by, from, to, ability, dc, natural, modifier, total, success, damage, with` | a creature (`actor`) makes a saving throw against a hero's (`by`) spell or feature (`with`: "sacred_flame", "divine_spark" with `ability` "con"); `damage` taken (0 on a success, half for Divine Spark and with Potent Cantrip) |
 | `opportunity_attack` | `attacker, attacker_key?, target, from, to` | `target` leaves `attacker`'s reach and `attacker` takes its Reaction; the `attack` event (with `opportunity: true`) follows |
-| `disengage` | `actor` | the hero took the Disengage action: no opportunity attacks this turn |
+| `disengage` | `actor, bonus` | the hero took the Disengage action: no opportunity attacks this turn; `bonus` with Cunning Action (a bonus action) |
+| `dash` | `actor, bonus, moves` | the hero dashed: a Speed more of moves (`moves` left now); `bonus` with Cunning Action |
+| `steady_aim` | `actor` | a Rogue's Steady Aim: Advantage on its next attack this turn, its moves gone |
+| `action_surge` | `actor, uses, of` | a Fighter's Action Surge: its action is back (`uses` left of `of`) |
+| `divine_spark` | `actor, target, heal, from, to, uses, of` | a Cleric's Channel Divinity: Divine Spark at `target`; a `healed` (`heal`) or a `save` follows |
+| `uncanny_dodge` | `actor, attacker, before, damage` | a Rogue's Reaction halved a hit (`before` to `damage`); the `attack` or `ranged_attack` after it carries the halved damage |
+| `feature_back` | `actor, feature, uses` | a short rest gave back Action Surge (`feature` `action_surge`) or a Channel Divinity use (`channel_divinity`). Sound: `<feature>_back`, else `second_wind_back` |
+| `xp` | `actor, key, xp, shares` | a creature (`actor`, its `key`) fell and its `xp` (times `advancement.xp_multiplier`) was shared: `shares` is hero id -> XP |
+| `level_up` | `actor, level, hp_gain, max_hp, hit_dice, proficiency, asi, features, later, expertise, xp, next` | a hero reached `level` (out of a fight: right after it ends): `asi` {ability: +n} at level 4, `features` the names played, `later` those not played yet, `expertise` new Expertise skills, `next` the XP for the next level (-1 at 5) |
 | `second_wind` | `actor, uses, of` | a Fighter's Second Wind (`uses` left of `of`); a `healed` (`item_id` `second_wind`) follows |
 | `second_wind_back` | `actor, uses` | a short rest gave a Second Wind use back |
 | `monster_die` | `actor, key, name, pos` | |

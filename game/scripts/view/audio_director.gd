@@ -119,8 +119,14 @@ static func sound_for(ev: Dictionary, by_hero: bool) -> Array[String]:
 			# a creature's saving throw against a hero's spell ("sacred_flame_fail")
 			out.append("%s_%s" % [str(ev.get("with", "spell")), "success" if ev["success"] else "fail"])
 			out.append("attack_miss" if ev["success"] else "attack_hit")
-		"opportunity_attack", "second_wind", "second_wind_back", "disengage":
+		"opportunity_attack", "second_wind", "second_wind_back", "disengage", "action_surge", "dash", "steady_aim", "divine_spark", "uncanny_dodge":
 			out.append(str(ev["type"]))
+		"level_up":
+			out.append("level_up_%d" % int(ev.get("level", 2)))   # a sting per level, then the one for all
+			out.append("level_up")
+		"feature_back":
+			out.append("%s_back" % str(ev.get("feature", "")))
+			out.append("second_wind_back")
 		"attack":
 			if by_hero:
 				if not ev["hit"] and int(ev.get("natural", 0)) == 1:

@@ -25,6 +25,7 @@ const CLASSIC_LINES := {
 	"check_result": ["The dice have spoken."],
 	"combat_over": ["Silence returns. You catch your breath."],
 	"short_rest": ["You rest a while by a guttering light. The dark keeps its distance, for now."],
+	"level_up": ["Something settles in you, old and sure: the deep has taught you a little of its trade."],
 	"idle": [],
 }
 const HINT := "(The offline storyteller only describes the world. Pick a Local LLM or Claude in the menu for a game master who answers.)"
@@ -64,7 +65,7 @@ static func _narrate(event: Dictionary, world: WorldSetting, gen: DungeonGenerat
 			if typeof(facts) != TYPE_DICTIONARY:
 				return "You step into the unknown."
 			return room_line(facts, world, gen) + creatures_line(facts.get("creatures", []))
-		"check_result", "combat_over", "short_rest":
+		"check_result", "combat_over", "short_rest", "level_up":
 			return pick(_lines(kind, world), _event_rng(gen, kind, text, salt))
 		_:
 			var idle := _lines("idle", world)

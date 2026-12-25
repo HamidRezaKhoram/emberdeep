@@ -67,8 +67,13 @@ the standard array in your own order or point buy (27 points), your background's
 skills (and a Human's Origin feat, a Rogue's Expertise), and the Fighter's archer kit (Studded
 Leather, Scimitar, Longbow); a live preview shows HP, AC and attacks. **Quick build** goes back
 to the suggested hero. Your choice is remembered. Hot-seat companions take the other classes
-with their suggested builds; friends who join bring their own, built by hand or not. Spells come later, so for
-now the Cleric and the Wizard fight with a mace and a dagger.
+with their suggested builds; friends who join bring their own, built by hand or not. Every hero
+starts a delve at level 1; the party shares each creature's XP and levels up after the fight, up
+to level 5, with the SRD's Hit Points, Proficiency Bonus, Ability Score Improvement and a class
+feature or two a level (Action Surge and Extra Attack, Cunning Action and Steady Aim, Divine
+Spark, Potent Cantrip...; [docs/DATA.md](docs/DATA.md#levels)). The HUD shows each hero's level
+and XP. Spells beyond cantrips come later, so for now the Cleric and the Wizard fight with a mace
+and a dagger up close.
 
 ## Choosing a game master
 
@@ -90,11 +95,13 @@ Settings; they are stored in
 Arrows / WASD or D-pad / stick move · walk into a monster to attack, or into a dying ally to help ·
 Space (A) ends your combat turn · F (right trigger) aims a shot or a cantrip: the move keys or Tab
 pick the foe, F again lets fly, Esc puts it away (the Rogue's shortbow, the Wizard's Fire Bolt,
-the Cleric's Sacred Flame) · C (left trigger) is the class feature: a Fighter's Second Wind ·
-X (right stick) Disengages, so stepping away from a foe provokes no opportunity attack ·
+the Cleric's Sacred Flame) · C (left trigger) is the class feature: a Fighter's Second Wind, a
+Rogue's Steady Aim, a Cleric's Divine Spark · V (left stick click) the second: a Fighter's Action
+Surge, Dash for everyone else ·
+X (right stick) Disengages, so stepping away from a foe provokes no opportunity attack (a Rogue's Cunning Action makes Dash and Disengage bonus actions) ·
 Q (RB) drinks a potion (a bonus action), or gives it to a dying ally next to you ·
 Z (LB) takes a short rest: everyone hurt spends Hit Point Dice (out of a fight, nothing near) ·
-Tab (X) switches hero (hot-seat) · I (L3) opens the character sheet and inventory · Enter (Y) talks to the GM ·
+Tab (X) switches hero (hot-seat) · I (right stick up) opens the character sheet and inventory · Enter (Y) talks to the GM ·
 Esc opens the menu (Back on a controller), or leaves the text box (B) · F5 / F9 quick save / load · F12 saves a replay for bug reports.
 Mouse: hover a square to see the path, click to walk there (in a fight, as far as your moves go),
 click a foe to attack or aim, a dying friend to help, your hero for the sheet; right-click stops,

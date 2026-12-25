@@ -37,6 +37,7 @@ static var consumables: Dictionary = {}    # consumable id -> ConsumableSpec, in
 static var _consumable_by_name: Dictionary = {}   # item name -> consumable id
 static var instincts: Dictionary = {}      # monster key -> what it wants, when no setting says otherwise
 static var settings: Dictionary = {}       # setting id -> WorldSetting, sorted by id
+static var levels: LevelRules              # levels 1-5: XP thresholds, features, per-class tables (heroes.json levels)
 ## Problems found by the last load, as "file: key: what is wrong". Empty when all is well.
 static var errors: Array[String] = []
 ## SHA-256 of every data file. Saves and replays record it, so a game is only
@@ -77,6 +78,7 @@ static func load_all() -> Array[String]:
 	_load_skills(_Reader.new(raw[SKILLS_PATH], SKILLS_PATH, errors))
 	_load_spells(_Reader.new(raw[SPELLS_PATH], SPELLS_PATH, errors))
 	_load_heroes(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors))
+	levels = LevelRules.new(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors).child("levels"))
 	_load_items(_Reader.new(raw[ITEMS_PATH], ITEMS_PATH, errors))
 	_load_monsters(_Reader.new(raw[MONSTERS_PATH], MONSTERS_PATH, errors))
 	_load_instincts(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))
@@ -399,6 +401,7 @@ class Balance:
 	var breather_share: float
 	var rest_safe_tiles: int     # no short rest with a creature this close (grid steps) to a standing hero
 	var monsters_shoot: bool     # creatures with a ranged attack use it (combat.monsters_shoot)
+	var xp_multiplier: float     # a fallen creature's XP x this is shared by the party (advancement)
 
 	func _init(r: _Reader) -> void:
 		speed_tiles = r.int_("speed_tiles", 6, 1, 40)
@@ -443,6 +446,7 @@ class Balance:
 		rest_safe_tiles = rest.int_("safe_tiles", 8, 0, 100)
 		var combat := r.child("combat")
 		monsters_shoot = combat.bool_("monsters_shoot", true)
+		xp_multiplier = r.child("advancement").float_("xp_multiplier", 1.0, 0.0, 100.0)
 
 	## The XP a creature of Challenge Rating `cr` is worth, or -1 if the table has no such CR.
 	func xp_for_cr(cr: float) -> int:
@@ -593,6 +597,7 @@ class SpellSpec:
 	var save: String         # ability of the saving throw, for kind "save"
 	var damage: String
 	var damage_type: String
+	var upgrade: Array = []  # [[character level, dice], ...] rising: the Cantrip Upgrade ("upgrade" in spells.json, optional)
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "Spell")
@@ -610,6 +615,24 @@ class SpellSpec:
 			save = "dex"
 		damage = r.dice("damage", "1d6")
 		damage_type = r.str_("damage_type", "")
+		if r.data.has("upgrade"):
+			var up := r.child("upgrade")
+			for k in up.keys():
+				var lv := str(k).to_int()
+				var v = up.data[k]
+				if lv < 1 or lv > 20 or str(lv) != str(k) or typeof(v) != TYPE_STRING or Dice.parse(v).is_empty():
+					up.fail(str(k), "expected a character level (1-20) and a dice expression, got %s" % str(v))
+				else:
+					upgrade.append([lv, str(v)])
+			upgrade.sort_custom(func(a, b): return a[0] < b[0])
+
+	## The damage dice for a caster of `level` (SRD 5.2.1 Cantrip Upgrade).
+	func damage_at(level: int) -> String:
+		var out := damage
+		for row in upgrade:
+			if level >= int(row[0]):
+				out = str(row[1])
+		return out
 
 
 ## Character-creation rules (heroes.json, top level).
@@ -927,6 +950,151 @@ class MonsterSpec:
 			var rg := rr.range_("range", Vector2i(80, 320), 5, 2000)
 			ranged = {"name": rr.str_("name", "ranged attack"), "attack_bonus": rr.int_("attack_bonus", 0, -10, 30),
 				"damage": rr.dice("damage", "1d4"), "normal": rg.x, "long": rg.y}
+
+
+## Levels 1-5 (heroes.json `levels`, docs/DATA.md Levels): the XP to reach each level,
+## the Ability Score Improvement, the class features of levels 2-5 and each class's
+## per-level tables. Read after the classes, so it can check their ids.
+class LevelRules:
+	var max_level: int
+	var xp_thresholds: Array[int] = []    # index level - 1 -> XP needed to reach that level
+	var asi_levels: Array[int] = []
+	var asi_patterns: Array = []          # [[2], [1, 1]]
+	var features: Dictionary = {}         # feature id -> FeatureSpec
+	var classes: Dictionary = {}          # class id -> ClassLevels (every class in GameData.classes)
+
+	func _init(r: _Reader) -> void:
+		max_level = r.int_("max_level", 5, 1, 20)
+		xp_thresholds = r.ints("xp_thresholds", [0, 300, 900, 2700, 6500], 0, 10000000)
+		var ok := xp_thresholds.size() >= max_level and xp_thresholds[0] == 0
+		for i in range(1, xp_thresholds.size()):
+			ok = ok and xp_thresholds[i] > xp_thresholds[i - 1]
+		if not ok:
+			r.fail("xp_thresholds", "needs one rising entry per level up to max_level, starting at 0")
+			xp_thresholds = [0, 300, 900, 2700, 6500]
+			max_level = mini(max_level, 5)
+		var asi := r.child("asi")
+		asi_levels = asi.ints("levels", [4], 1, 20)
+		for p in asi.array("patterns"):
+			var good: bool = typeof(p) == TYPE_ARRAY and p.size() >= 1 and p.size() <= 3
+			var pattern: Array[int] = []
+			if good:
+				for v in p:
+					if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or int(v) < 1 or int(v) > 3:
+						good = false
+					else:
+						pattern.append(int(v))
+			if good:
+				asi_patterns.append(pattern)
+			else:
+				asi.fail("patterns", "every pattern must be a list of 1 to 3 whole numbers from 1 to 3, got %s" % str(p))
+		if asi_patterns.is_empty():
+			asi_patterns = [[2], [1, 1]]
+		var fs := r.child("features")
+		for id in fs.keys():
+			features[id] = FeatureSpec.new(fs.child(id))
+		var cs := r.child("classes")
+		for id in GameData.classes:
+			if not cs.data.has(id):
+				cs.fail(id, "missing: every class needs its level table")
+			var cl := ClassLevels.new(cs.child(id) if cs.data.has(id) else _Reader.new({"hp_per_level": GameData.classes[id].hit_die / 2 + 1, "features": {}}, cs.path + "." + id, GameData._scratch()), max_level)
+			for lv in cl.features:
+				for f in cl.features[lv]:
+					if not features.has(f):
+						cs.child(id).fail("features", "'%s' is not one of the features" % f)
+			classes[id] = cl
+		for id in cs.keys():
+			if not GameData.classes.has(id):
+				cs.fail(id, "is not one of the classes")
+
+	## The level `xp` reaches (1..max_level).
+	func level_for_xp(xp: int) -> int:
+		var lv := 1
+		for i in range(1, max_level):
+			if xp >= xp_thresholds[i]:
+				lv = i + 1
+		return lv
+
+	## XP needed to reach `level` (0 for level 1; the last threshold past max_level).
+	func xp_for_level(level: int) -> int:
+		return xp_thresholds[clampi(level, 1, max_level) - 1]
+
+
+class FeatureSpec:
+	var name: String
+	var played: bool
+	var crit_on: int        # improved_critical
+	var attacks: int        # extra_attack
+	var dice: String        # divine_spark
+	var range: int          # divine_spark, feet
+	var expertise: int      # scholar
+	var skills: Array[String] = []   # scholar
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "Feature")
+		played = r.bool_("played", false)
+		crit_on = r.int_("crit_on", 20, 2, 20) if r.data.has("crit_on") else 20
+		attacks = r.int_("attacks", 1, 1, 4) if r.data.has("attacks") else 1
+		dice = r.dice("dice", "1d8") if r.data.has("dice") else ""
+		range = r.int_("range", 30, 5, 2000) if r.data.has("range") else 0
+		expertise = r.int_("expertise", 1, 0, 18) if r.data.has("expertise") else 0
+		if r.data.has("skills"):
+			skills = r.skill_list("skills")
+
+
+## One class's levels: Fixed Hit Points per level, features by level, and the columns of
+## its features table that change with level (one entry per level from 1, or empty).
+class ClassLevels:
+	var hp_per_level: int
+	var features: Dictionary = {}          # level (int) -> Array[String] of feature ids
+	var second_wind: Array[int] = []
+	var action_surge: Array[int] = []
+	var channel_divinity: Array[int] = []
+	var sneak_attack: Array[String] = []
+
+	func _init(r: _Reader, max_level: int) -> void:
+		hp_per_level = r.int_("hp_per_level", 5, 1, 12)
+		var fs := r.child("features")
+		for k in fs.keys():
+			var lv := str(k).to_int()
+			if lv < 2 or lv > 20 or str(lv) != str(k) or typeof(fs.data[k]) != TYPE_ARRAY:
+				fs.fail(str(k), "expected a level (2-20) and a list of feature ids")
+				continue
+			var ids: Array[String] = []
+			for v in fs.data[k]:
+				if typeof(v) == TYPE_STRING:
+					ids.append(str(v))
+			features[lv] = ids
+		second_wind = _column(r, "second_wind", max_level)
+		action_surge = _column(r, "action_surge", max_level)
+		channel_divinity = _column(r, "channel_divinity", max_level)
+		if r.data.has("sneak_attack"):
+			for v in r.array("sneak_attack"):
+				if typeof(v) == TYPE_STRING and not Dice.parse(v).is_empty():
+					sneak_attack.append(str(v))
+				else:
+					r.fail("sneak_attack", "every entry must be a dice expression like 2d6, got %s" % str(v))
+			if sneak_attack.size() < max_level:
+				r.fail("sneak_attack", "needs one entry per level up to %d" % max_level)
+				sneak_attack.clear()
+
+	static func _column(r: _Reader, key: String, max_level: int) -> Array[int]:
+		var out: Array[int] = []
+		if not r.data.has(key):
+			return out
+		out = r.ints(key, [], 0, 20)
+		if out.size() < max_level:
+			r.fail(key, "needs one entry per level up to %d" % max_level)
+			out.clear()
+		return out
+
+	## Feature ids gained at this level or below.
+	func features_up_to(level: int) -> Array[String]:
+		var out: Array[String] = []
+		for lv in features:
+			if int(lv) <= level:
+				out.append_array(features[lv])
+		return out
 
 
 # --- validation -----------------------------------------------------------------

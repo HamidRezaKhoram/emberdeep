@@ -37,6 +37,12 @@ const DURATIONS := {
 	"opportunity_attack": 0.12,
 	"second_wind": 0.1,
 	"disengage": 0.12,
+	"level_up": 0.6,
+	"action_surge": 0.15,
+	"dash": 0.1,
+	"steady_aim": 0.12,
+	"divine_spark": 0.15,
+	"uncanny_dodge": 0.12,
 }
 const CATCH_UP_AFTER := 6
 const FLOATER_SECONDS := 0.9
@@ -53,6 +59,7 @@ const ARROW_COLOR := Color("e8dcc0")
 const FIRE_COLOR := Color("ff8a3d")
 const RADIANT_COLOR := Color("fff0a0")
 const OPPORTUNITY_COLOR := Color("ff9f5a")
+const LEVEL_COLOR := Color("ffd98a")   # a level-up: warm gold, brighter than a crit
 
 var queue: Array = []
 ## actor id -> Vector2 in tile units (fractional while moving)
@@ -266,6 +273,33 @@ func _finish(ev: Dictionary) -> void:
 		"second_wind":
 			if visual.has(ev["actor"]):
 				_float({"pos": visual[ev["actor"]], "text": "Second Wind", "color": HEAL_COLOR, "t": FLOATER_SECONDS})
+		"level_up":
+			# the flourish: a slow golden swell, a bright flash, "Level N!" held like a room's name
+			if visual.has(ev["actor"]):
+				var at: Vector2 = visual[ev["actor"]]
+				flashes[ev["actor"]] = 0.5
+				flash_colors[ev["actor"]] = LEVEL_COLOR
+				_ring(at, LEVEL_COLOR, 0.3, 2.2, 3.0)
+				_ring(at, CRIT_COLOR, 0.2, 1.4, 2.0)
+				_float({"pos": at, "text": "Level %d!" % int(ev["level"]), "color": LEVEL_COLOR, "t": TITLE_SECONDS, "size": 20})
+		"action_surge":
+			if visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], OPPORTUNITY_COLOR, 0.4, 1.3, 2.5)
+				_float({"pos": visual[ev["actor"]], "text": "Action Surge", "color": OPPORTUNITY_COLOR, "t": FLOATER_SECONDS})
+		"dash":
+			if visual.has(ev["actor"]):
+				_float({"pos": visual[ev["actor"]], "text": "dash", "color": TURN_COLOR, "t": FLOATER_SECONDS})
+		"steady_aim":
+			if visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], ARROW_COLOR, 1.0, 0.4, 1.5)
+				_float({"pos": visual[ev["actor"]], "text": "steady aim", "color": ARROW_COLOR, "t": FLOATER_SECONDS})
+		"divine_spark":
+			if visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], RADIANT_COLOR, 0.3, 1.0, 2.0)
+				_float({"pos": visual[ev["actor"]], "text": "Divine Spark", "color": RADIANT_COLOR, "t": FLOATER_SECONDS})
+		"uncanny_dodge":
+			if visual.has(ev["actor"]):
+				_float({"pos": visual[ev["actor"]], "text": "dodge", "color": MISS_COLOR, "t": FLOATER_SECONDS})
 		"attack":
 			offsets.erase(ev["attacker"])
 			offsets.erase(ev["target"])

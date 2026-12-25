@@ -77,9 +77,13 @@ no relay or NAT punching of our own.
 - Client → host RPCs (`any_peer`, reliable):
   - `_rpc_hello(info)`: as above; an accepted hello adds a hero of the chosen class owned by the
     sender (`GameState.add_player`, a recorded input with the clamped choice, all of it) and gets a full
-    snapshot back. Protocol `emberdeep/6` added the hand-picked parts to the hello's `hero` and,
-    on heroes built from one, `choice` (the clamped choice: its kit and Versatile feat are read
-    from it in play). Protocol `emberdeep/5` added the `ranged`, `second_wind` and `disengage`
+    snapshot back. Protocol `emberdeep/6` added two things. Hand-picked heroes: the hello's `hero`
+    carries the hand-picked parts and, on heroes built from one, `choice` (the clamped choice: its
+    kit and Versatile feat are read from it in play). Levels: each hero's `xp`, `action_surge` and
+    `channel_divinity` uses and its turn's `attacks_left` and `steady_aim`; the intents
+    `action_surge`, `dash`, `steady_aim` and `divine_spark` (and `with: "action"` on `disengage`
+    and `dash`); the events `xp`, `level_up`, `action_surge`, `dash`, `steady_aim`,
+    `divine_spark`, `uncanny_dodge` and `feature_back`. Protocol `emberdeep/5` added the `ranged`, `second_wind` and `disengage`
     intents, each hero's turn flags (`has_bonus_action`, `has_reaction`, `disengaged`,
     `sneak_used`) and `second_wind` uses, each creature's `has_reaction` and `ranged` attack, and
     the events `ranged_attack`, `opportunity_attack`, `save`, `second_wind`, `second_wind_back`

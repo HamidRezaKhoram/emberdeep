@@ -695,7 +695,7 @@ static func _test_combat_hints_and_hud(t: Node) -> void:
 	t.check(Hints.hint_for_action("fire") == "fire" and Hints.hint_for_action("class_action") == "class_action" and Hints.hint_for_action("disengage") == "disengage", "doing it completes the hint")
 	for id in ["fire", "class_action", "disengage"]:
 		t.check(Hints.text(id) != "" and not ("(unbound)" in Hints.text(id)), "%s hint names the keys (%s)" % [id, Hints.text(id)])
-	t.check("F: shoot/cast" in InputBindings.help_text() and "C: class" in InputBindings.help_text() and "X: disengage" in InputBindings.help_text(), "the help line names F, C and X")
+	t.check("F: shoot/cast" in InputBindings.help_text() and "C/V: class" in InputBindings.help_text() and "X: disengage" in InputBindings.help_text(), "the help line names F, C/V and X")
 	t.check(Hints.keys_for("fire") == "F (pad right trigger)", "a trigger shows as a pad button (%s)" % Hints.keys_for("fire"))
 	var e := {"hp": 7, "max_hp": 12, "ac": 17, "potions": 1, "potion_name": "a potion of healing", "second_wind": 1, "second_wind_max": 2}
 	t.check(Hud.gear_text(e) == "1 × potion of healing  ·  Second Wind 1/2", "a Fighter's row shows Second Wind uses (%s)" % Hud.gear_text(e))

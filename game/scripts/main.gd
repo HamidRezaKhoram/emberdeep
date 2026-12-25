@@ -7,7 +7,7 @@ extends Node
 ##   CreditsScreen (credits_screen.gd)  attributions and licenses (from the title and the pause menu)
 ##   Hud (hud.gd)                     side panel (party, log, text box, keys), turn banner, hints
 ##   Hints (hints.gd)                 which first-run hint to show, remembered in settings
-##   CharSheet (char_sheet.gd)        I / pad L3 / a click on your hero: sheet and inventory
+##   CharSheet (char_sheet.gd)        I / pad right stick up / a click on your hero: sheet and inventory
 ##   MapTooltip (map_tooltip.gd)      the note beside the mouse over the map
 ## Mouse play is MouseController (scripts/input/mouse_controller.gd): hover, click, walk.
 ##   UiTheme (ui_theme.gd)            the one Theme, rebuilt when the UI scale changes
@@ -652,7 +652,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_start_aim()
 		elif pulled == "class_action":
 			_note_action("class_action")
-			Net.send_intent({"type": "second_wind", "actor": _acting_id()})
+			Net.send_intent(_class_intent(1))
 		if pulled != "":
 			get_viewport().set_input_as_handled()
 			return
@@ -675,7 +675,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("sheet"):
 		_open_sheet(_acting_id())
 	elif event.is_action_pressed("class_action"):
-		Net.send_intent({"type": "second_wind", "actor": _acting_id()})
+		Net.send_intent(_class_intent(1))
+	elif event.is_action_pressed("class_action_2"):
+		Net.send_intent(_class_intent(2))
 	elif event.is_action_pressed("disengage"):
 		Net.send_intent({"type": "disengage", "actor": _acting_id()})
 	elif event.is_action_pressed("pause"):
@@ -928,13 +930,14 @@ func _on_state_changed() -> void:
 		party.append({"name": h["name"], "title": Character.title(h), "hp": h["hp"], "max_hp": h["max_hp"], "ac": h["ac"],
 			"potions": GameState.potion_count(h), "potion_name": potion_name, "hit_dice": int(h.get("hit_dice", -1)),
 			"second_wind": int(h.get("second_wind", 0)) if Character.second_wind_max(h) > 0 else -1, "second_wind_max": Character.second_wind_max(h),
+			"level": int(h.get("level", 1)), "xp": int(h.get("xp", 0)), "xp_next": Character.next_level_xp(h), "uses": _feature_uses(h),
 			"cond": cond, "acting": id == acting,
 			"mine": int(h["owner"]) == Net.local_peer_id()})
 	var header := "Exploring" if GameState.mode == "explore" else "COMBAT, round %d" % GameState.round_num
 	var cur := GameState.current_actor()
 	if GameState.players.has(cur):
 		var h: Dictionary = GameState.players[cur]
-		header += ": %s's turn (%d moves%s)" % [h["name"], h["moves_left"], ", attack ready" if h["has_action"] else ""]
+		header += ": %s's turn (%d moves%s)" % [h["name"], h["moves_left"], ", attack ready" if GameState.can_attack(h) else ""]
 	if GameState.game_over:
 		header = "The party has fallen. " + ("Press R to start a new delve." if Net.is_authority() else "The host can start a new delve.")
 	hud.show_banner(_banner_text(acting), GameState.mode == "combat" and not GameState.game_over)
@@ -1104,6 +1107,25 @@ func _on_sheet_use(hero_id: String, index: int, target: String) -> void:
 	Net.send_intent(intent)
 
 
+## "Action Surge 1/1", "Channel Divinity 2/2": a hero's level-feature uses for the party row.
+static func _feature_uses(h: Dictionary) -> Array:
+	var out: Array = []
+	if Character.action_surge_max(h) > 0:
+		out.append("Action Surge %d/%d" % [int(h.get("action_surge", 0)), Character.action_surge_max(h)])
+	if Character.channel_divinity_max(h) > 0:
+		out.append("Channel Divinity %d/%d" % [int(h.get("channel_divinity", 0)), Character.channel_divinity_max(h)])
+	return out
+
+
+## The class keys' intent for the acting hero (GameState.class_action_intent(): slot 1 is
+## Second Wind, Steady Aim or Divine Spark; slot 2 Action Surge or Dash).
+func _class_intent(slot: int) -> Dictionary:
+	var id := _acting_id()
+	if not GameState.players.has(id):
+		return {"type": "second_wind" if slot == 1 else "dash", "actor": id}
+	return GameState.class_action_intent(GameState.players[id], slot)
+
+
 ## What this delve calls a healing potion (the world re-skins it; GameState.item_display_name()).
 func _potion_display_name() -> String:
 	for spec in GameData.consumables.values():
@@ -1127,8 +1149,9 @@ func _banner_text(acting: String) -> String:
 		var ours := int(h["owner"]) == Net.local_peer_id()
 		var moves := int(h["moves_left"])
 		text += ("Your turn, %s" if ours else "%s's turn") % h["name"]
-		text += ": %d move%s%s%s%s" % [moves, "" if moves == 1 else "s", ", attack ready" if h["has_action"] else "",
-			", bonus action ready" if ours and GameState.bonus_action_useful(h) else "", ", disengaged" if h.get("disengaged", false) else ""]
+		text += ": %d move%s%s%s%s%s" % [moves, "" if moves == 1 else "s", ", attack ready" if GameState.can_attack(h) else "",
+			", bonus action ready" if ours and GameState.bonus_action_useful(h) else "", ", disengaged" if h.get("disengaged", false) else "",
+			", Action Surge ready (%s)" % Hints.keys_for("class_action_2") if ours and not h["has_action"] and int(h.get("action_surge", 0)) > 0 else ""]
 	elif GameState.monsters.has(cur):
 		text += "%s moves" % GameState.monsters[cur]["name"]
 	else:

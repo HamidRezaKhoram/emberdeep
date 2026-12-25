@@ -52,9 +52,12 @@ next to the builds.
 from the SRD 5.2.1 section Spells), `game/data/rules/heroes.json` (classes, species,
 backgrounds, Origin feats and which are Repeatable, weapons (the Shortbow's, Longbow's and
 Scimitar's numbers too), armor (Studded Leather too), the standard array and its per-class
-assignment, the Point Cost table and budget, the Fighter's starting equipment B, Second Wind,
-from the SRD 5.2.1 sections Character Creation, Classes, Character Origins, Feats and Equipment)
-and the `consumables` in `game/data/rules/items.json` hold rules data derived from the SRD. The
+assignment, the Point Cost table and budget, the Fighter's starting equipment B, Second Wind, and
+under `levels` the Character Advancement XP thresholds, Fixed Hit Points by Class, the Ability
+Score Improvement feat and the class features of levels 2-5 with each features table's columns,
+from the SRD 5.2.1 sections Character Creation, Classes, Character Origins, Feats and Equipment;
+the cantrips' Cantrip Upgrade is in `spells.json`) and the `consumables` in
+`game/data/rules/items.json` hold rules data derived from the SRD. The
 character-creation-by-hand rules (Point Cost, Standard Array in any order, the background's
 increase, class skill lists and counts, Keen Senses, Skillful, Versatile, Repeatable feats,
 Expertise, starting equipment options) were checked in December 2026 against the SRD 5.2.1 as

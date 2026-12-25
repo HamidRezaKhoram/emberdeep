@@ -45,12 +45,13 @@ static func ability_check(dice: Dice, modifier: int, dc: int, mode: int = 0, luc
 
 ## Attack roll against an Armor Class. A natural 20 always hits and is a
 ## critical hit; a natural 1 always misses. mode: 1 Advantage, -1 Disadvantage
-## (`rolls` then holds both d20s).
-static func attack_roll(dice: Dice, attack_bonus: int, armor_class: int, mode: int = 0, lucky: bool = false) -> Dictionary:
+## (`rolls` then holds both d20s). crit_on: the lowest natural roll that is a Critical
+## Hit (19 with the Champion's Improved Critical); a natural 1 still always misses.
+static func attack_roll(dice: Dice, attack_bonus: int, armor_class: int, mode: int = 0, lucky: bool = false, crit_on: int = 20) -> Dictionary:
 	var r := dice.d20(mode, lucky)
 	var natural: int = int(r["natural"])
 	var total: int = natural + attack_bonus
-	var crit := natural == 20
+	var crit := natural >= clampi(crit_on, 2, 20)
 	var hit := crit or (natural != 1 and total >= armor_class)
 	return {"natural": natural, "rolls": r["rolls"], "total": total, "hit": hit, "crit": crit, "rerolled": r["rerolled"]}
 

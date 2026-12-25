@@ -89,33 +89,20 @@ static func build(raw_choice: Variant) -> Dictionary:
 	var level := 1
 	var prof := Rules.proficiency_bonus(level)
 	var abilities := final_abilities(ch)
-	var mods := {}
-	for a in Rules.ABILITIES:
-		mods[a] = Rules.ability_modifier(int(abilities[a]))
 	var skills := _skills_for(ch, cls, sp, bg)
 	var expertise: Array[String] = []
 	for s in ch.get("expertise", []):
 		_add(expertise, s)
 	_pick(expertise, skills, cls.expertise_count - expertise.size(), cls.skill_preference)
-	# Armor Class: armor (or none) + Dexterity up to the armor's limit, a shield, and
-	# the Defense fighting style while armored.
+	# Armor Class (armor_class_for), attack (attack_mod_for) and Hit Points (max_hp_at)
+	# are worked out by the same functions that level the hero up.
 	var gear := kit_of(cls, ch)
-	var ac := rules.unarmored_ac + int(mods["dex"])
-	var worn: GameData.ArmorSpec = GameData.armor_of(gear.armor)
-	if worn:
-		var dex := int(mods["dex"])
-		if worn.dex_max >= 0:
-			dex = mini(dex, worn.dex_max)
-		ac = worn.base + dex + cls.armored_ac_bonus
-	if gear.shield:
-		ac += rules.shield_ac
+	var ac := armor_class_for(cls, gear, abilities)
 	# Attack: proficiency (every class is proficient with its starting weapon) plus
-	# Strength, or the better of Strength and Dexterity with a finesse weapon.
+	# attack_mod_for().
 	var w: GameData.WeaponSpec = GameData.weapon(gear.weapon)
-	var attack_mod := int(mods["str"])
-	if w.finesse:
-		attack_mod = maxi(attack_mod, int(mods["dex"]))
-	var hp := maxi(1, cls.hit_die + int(mods["con"]) + sp.hp_per_level * level)
+	var attack_mod := attack_mod_for(gear, abilities)
+	var hp := max_hp_at({"class_id": cls.id, "species": sp.id}, level, abilities)
 	var hero := {
 		"class": cls.name, "class_id": cls.id, "species": sp.id, "background": bg.id, "level": level,
 		"abilities": abilities, "skills": _plain(skills), "expertise": _plain(expertise),
@@ -278,12 +265,13 @@ static func sneak_attack_dice(hero: Dictionary, ranged: bool = false) -> String:
 	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")))
 	if cls == null or cls.sneak_attack == "":
 		return ""
+	var dice := sneak_attack_at_level(hero, cls.sneak_attack)
 	var gear := kit_of(cls, hero)
 	if ranged:
 		var rw: GameData.WeaponSpec = GameData.weapon(gear.ranged)
-		return cls.sneak_attack if rw and rw.is_ranged() else ""
+		return dice if rw and rw.is_ranged() else ""
 	var w: GameData.WeaponSpec = GameData.weapon(gear.weapon)
-	return cls.sneak_attack if w and (w.finesse or w.is_ranged()) else ""
+	return dice if w and (w.finesse or w.is_ranged()) else ""
 
 
 ## What the hero attacks with from a distance (heroes.json `ranged`), or {} for none:
@@ -313,7 +301,7 @@ static func ranged_option(hero: Dictionary) -> Dictionary:
 	if sp == null or cls.spellcasting == "":
 		return {}
 	var mod := Rules.ability_modifier(int(hero["abilities"][cls.spellcasting]))
-	return {"id": sp.id, "name": sp.name, "kind": sp.kind, "bonus": prof + mod, "damage": sp.damage,
+	return {"id": sp.id, "name": sp.name, "kind": sp.kind, "bonus": prof + mod, "damage": sp.damage_at(int(hero.get("level", 1))),
 		"normal": sp.range / feet, "long": sp.range / feet, "normal_ft": sp.range, "long_ft": sp.range,
 		"dc": 8 + prof + mod, "save": sp.save, "damage_type": sp.damage_type}
 
@@ -321,7 +309,7 @@ static func ranged_option(hero: Dictionary) -> Dictionary:
 ## How many Second Wind uses the hero's class gives (SRD 5.2.1 Fighter: 2 at level 1), 0 for none.
 static func second_wind_max(hero: Dictionary) -> int:
 	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")))
-	return cls.second_wind_uses if cls != null else 0
+	return level_column(hero, "second_wind", cls.second_wind_uses) if cls != null else 0
 
 
 ## Second Wind heals this many dice plus the Fighter level ("1d10").
@@ -382,6 +370,248 @@ static func upgrade_hero(h: Dictionary) -> void:
 	for key in TURN_DEFAULTS:
 		if not h.has(key):
 			h[key] = TURN_DEFAULTS[key]
+	upgrade_hero_levels(h)
+
+# --- levels 1-5 (heroes.json `levels`; docs/DATA.md, Levels) -----------------------------
+
+## What a hero's turn keeps for its level features, besides TURN_DEFAULTS (GameState resets
+## them at the start of each turn): attacks_left (Extra Attack: attacks still to make in this
+## turn's Attack action), steady_aim (Steady Aim: Advantage on the next attack roll this turn).
+const LEVEL_TURN_DEFAULTS := {"attacks_left": 0, "steady_aim": false}
+
+
+## The keys a hero carries for levels: xp (at least what its level needs), the uses its
+## level features have (full), and the turn keys. GameState.add_player() merges them into a
+## new hero; upgrade_hero_levels() into an older one.
+static func level_state(hero: Dictionary) -> Dictionary:
+	var out := {"xp": xp_for_level(int(hero.get("level", 1))), "action_surge": action_surge_max(hero),
+		"channel_divinity": channel_divinity_max(hero)}
+	out.merge(LEVEL_TURN_DEFAULTS)
+	return out
+
+
+## Fills in what heroes from before levels lack (save format 7 and older): XP for the level
+## they have (1 for every hero then), full uses, the turn keys. Their numbers stay.
+static func upgrade_hero_levels(h: Dictionary) -> void:
+	var add := level_state(h)
+	for key in add:
+		if not h.has(key):
+			h[key] = add[key]
+
+
+## XP needed to reach `level` (SRD 5.2.1 Character Advancement: 0, 300, 900, 2700, 6500).
+static func xp_for_level(level: int) -> int:
+	return GameData.levels.xp_for_level(level)
+
+
+## The level `xp` reaches, up to the highest played (heroes.json levels.max_level).
+static func level_for_xp(xp: int) -> int:
+	return GameData.levels.level_for_xp(xp)
+
+
+## XP the hero needs for its next level, or -1 at the highest level played.
+static func next_level_xp(hero: Dictionary) -> int:
+	var lv := int(hero.get("level", 1))
+	return -1 if lv >= GameData.levels.max_level else xp_for_level(lv + 1)
+
+
+## The hero has enough XP for another level (and isn't at the highest one yet).
+static func can_level_up(hero: Dictionary) -> bool:
+	var next := next_level_xp(hero)
+	return next >= 0 and int(hero.get("xp", 0)) >= next
+
+
+## The hero's class's level table, or null.
+static func class_levels(hero: Dictionary) -> GameData.ClassLevels:
+	return GameData.levels.classes.get(str(hero.get("class_id", "")))
+
+
+## The feature's numbers (heroes.json levels.features), or null.
+static func feature(id: String) -> GameData.FeatureSpec:
+	return GameData.levels.features.get(id)
+
+
+## The hero's class has gained this feature by its level, and the engine plays it.
+static func has_feature(hero: Dictionary, id: String) -> bool:
+	var cl := class_levels(hero)
+	var f := feature(id)
+	return cl != null and f != null and f.played and id in cl.features_up_to(int(hero.get("level", 1)))
+
+
+## A per-level column of the class's features table ("second_wind", "action_surge",
+## "channel_divinity") at the hero's level, or `fallback` when the class has no such column.
+static func level_column(hero: Dictionary, column: String, fallback: int) -> int:
+	var cl := class_levels(hero)
+	if cl == null:
+		return fallback
+	var col: Array[int] = cl.get(column)
+	if col.is_empty():
+		return fallback
+	return col[clampi(int(hero.get("level", 1)), 1, col.size()) - 1]
+
+
+## Sneak Attack dice at the hero's level (SRD 5.2.1 Rogue: 1d6, 1d6, 2d6, 2d6, 3d6).
+static func sneak_attack_at_level(hero: Dictionary, fallback: String) -> String:
+	var cl := class_levels(hero)
+	if cl == null or cl.sneak_attack.is_empty():
+		return fallback
+	return cl.sneak_attack[clampi(int(hero.get("level", 1)), 1, cl.sneak_attack.size()) - 1]
+
+
+## Action Surge uses at the hero's level (Fighter: one from level 2), 0 for none.
+static func action_surge_max(hero: Dictionary) -> int:
+	return level_column(hero, "action_surge", 0) if has_feature(hero, "action_surge") else 0
+
+
+## Channel Divinity uses at the hero's level (Cleric: two from level 2), 0 for none.
+static func channel_divinity_max(hero: Dictionary) -> int:
+	return level_column(hero, "channel_divinity", 0) if has_feature(hero, "divine_spark") else 0
+
+
+## Attacks in one Attack action: 2 with Extra Attack (Fighter level 5), else 1.
+static func attacks_per_action(hero: Dictionary) -> int:
+	return feature("extra_attack").attacks if has_feature(hero, "extra_attack") else 1
+
+
+## The lowest natural d20 that is a Critical Hit with a weapon: 19 with Improved Critical
+## (Champion, Fighter level 3), else 20.
+static func crit_on(hero: Dictionary) -> int:
+	return feature("improved_critical").crit_on if has_feature(hero, "improved_critical") else 20
+
+
+## The Hit Point maximum a hero of this class and species has at `level` with these
+## abilities: level 1 as build() makes it (hit die + Con, Dwarven Toughness), then each level
+## the class's fixed value + Con (at least 1) and Dwarven Toughness again (SRD 5.2.1 Gaining
+## a Level, Fixed Hit Points by Class). A Constitution increase raises every level's share.
+static func max_hp_at(hero: Dictionary, level: int, abilities: Dictionary) -> int:
+	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")), GameData.classes[GameData.default_class])
+	var sp: GameData.SpeciesSpec = GameData.species_of(str(hero.get("species", "")))
+	var tough := sp.hp_per_level if sp else 0
+	var con := Rules.ability_modifier(int(abilities["con"]))
+	var cl := class_levels(hero)
+	var per := cl.hp_per_level if cl else cls.hit_die / 2 + 1
+	var hp := maxi(1, cls.hit_die + con + tough)
+	for i in range(1, level):
+		hp += maxi(1, per + con) + tough
+	return hp
+
+
+## Armor Class with this starting kit and these abilities: the kit's armor (or none) +
+## Dexterity up to the armor's limit, + the Defense fighting style while armored, + a
+## shield. build() and level_up() both use it, so a hand-picked kit levels as it was built.
+static func armor_class_for(cls: GameData.HeroClass, gear: GameData.Kit, abilities: Dictionary) -> int:
+	var rules: GameData.HeroRules = GameData.heroes
+	var dex := Rules.ability_modifier(int(abilities["dex"]))
+	var ac := rules.unarmored_ac + dex
+	var worn: GameData.ArmorSpec = GameData.armor_of(gear.armor)
+	if worn:
+		ac = worn.base + (mini(dex, worn.dex_max) if worn.dex_max >= 0 else dex) + cls.armored_ac_bonus
+	if gear.shield:
+		ac += rules.shield_ac
+	return ac
+
+
+## The ability modifier the kit's melee weapon attacks with: Strength, or the better of
+## Strength and Dexterity with a finesse weapon (build() and level_up()).
+static func attack_mod_for(gear: GameData.Kit, abilities: Dictionary) -> int:
+	var w: GameData.WeaponSpec = GameData.weapon(gear.weapon)
+	var mod := Rules.ability_modifier(int(abilities["str"]))
+	if w and w.finesse:
+		mod = maxi(mod, Rules.ability_modifier(int(abilities["dex"])))
+	return mod
+
+
+## The Ability Score Improvement for this hero (SRD 5.2.1 Feats: +2 to one score or +1 to
+## two, none above 20): of heroes.json levels.asi.patterns over all six abilities, the one
+## that raises the most modifiers, weighted by the class's ability_priority; among equals
+## the one putting more points on the more important abilities; then the earlier one.
+## {ability: increase}, empty when every score is at the maximum.
+static func asi_increase(hero: Dictionary) -> Dictionary:
+	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")), GameData.classes[GameData.default_class])
+	var base: Dictionary = hero["abilities"]
+	var rank: Array = cls.ability_priority
+	var top := GameData.heroes.max_ability_score
+	var best := {}
+	var best_score := 0
+	for pattern in GameData.levels.asi_patterns:
+		for order in _orders(Rules.ABILITIES, pattern.size()):
+			var add := {}
+			var score := 0
+			for i in pattern.size():
+				var a: String = order[i]
+				var to := mini(int(base[a]) + int(pattern[i]), top)
+				if to <= int(base[a]):
+					continue
+				add[a] = to - int(base[a])
+				var weight := Rules.ABILITIES.size() - rank.find(a)
+				score += (Rules.ability_modifier(to) - Rules.ability_modifier(int(base[a]))) * weight * 100 + (to - int(base[a])) * weight
+			if score > best_score:
+				best_score = score
+				best = add
+	return best
+
+
+## Raises the hero one level (it must have the XP: can_level_up()). Deterministic, no dice:
+## the fixed Hit Points, one more Hit Point Die, the Proficiency Bonus, the Ability Score
+## Improvement at level 4 (and what it changes: AC, attack, damage, HP from Constitution),
+## more uses of Second Wind, Action Surge and Channel Divinity (the new uses come ready),
+## Scholar's Expertise. Numbers are changed by the difference, so a hero whose numbers were
+## set some other way (the pregenerated Fighter of old saves) keeps its own.
+## Returns {level, hp_gain, max_hp, hit_dice, proficiency, asi: {ability: +n}, features:
+## [names played], later: [names not played yet], expertise: [skill ids]}.
+static func level_up(hero: Dictionary) -> Dictionary:
+	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")), GameData.classes[GameData.default_class])
+	var cl := class_levels(hero)
+	var old_level := int(hero.get("level", 1))
+	var old_abilities: Dictionary = hero["abilities"].duplicate()
+	var old_hp_max := max_hp_at(hero, old_level, old_abilities)
+	var old_prof := Rules.proficiency_bonus(old_level)
+	var gear := kit_of(cls, hero)
+	var old_mod := attack_mod_for(gear, old_abilities)
+	var old_ac := armor_class_for(cls, gear, old_abilities)
+	var old_uses := {"second_wind": second_wind_max(hero), "action_surge": action_surge_max(hero), "channel_divinity": channel_divinity_max(hero)}
+	var level := old_level + 1
+	hero["level"] = level
+	var gained: Array = cl.features.get(level, []) if cl else []
+	var asi := {}
+	if level in GameData.levels.asi_levels:
+		asi = asi_increase(hero)
+		for a in asi:
+			hero["abilities"][a] = int(hero["abilities"][a]) + int(asi[a])
+	var hp_gain := max_hp_at(hero, level, hero["abilities"]) - old_hp_max
+	hero["max_hp"] = int(hero["max_hp"]) + hp_gain
+	if int(hero["hp"]) > 0:
+		hero["hp"] = clampi(int(hero["hp"]) + hp_gain, 1, int(hero["max_hp"]))
+	hero["hit_dice"] = int(hero.get("hit_dice", 0)) + GameData.heroes.hit_dice_per_level
+	var prof := Rules.proficiency_bonus(level)
+	var mod := attack_mod_for(gear, hero["abilities"])
+	hero["attack_bonus"] = int(hero["attack_bonus"]) + (prof - old_prof) + (mod - old_mod)
+	if mod != old_mod:
+		hero["damage"] = GameData.weapon(gear.weapon).damage + ("%+d" % mod if mod != 0 else "")
+	hero["ac"] = int(hero["ac"]) + armor_class_for(cls, gear, hero["abilities"]) - old_ac
+	var new_uses := {"second_wind": second_wind_max(hero), "action_surge": action_surge_max(hero), "channel_divinity": channel_divinity_max(hero)}
+	for key in new_uses:
+		if int(new_uses[key]) > int(old_uses[key]):
+			hero[key] = int(hero.get(key, 0)) + int(new_uses[key]) - int(old_uses[key])
+	var expertise: Array = []
+	var names: Array = []
+	var later: Array = []
+	for id in gained:
+		var f := feature(id)
+		if f == null:
+			continue
+		(names if f.played else later).append(f.name)
+		if f.played and f.expertise > 0:
+			var known: Array[String] = []
+			known.assign(hero.get("expertise", []))
+			var before := known.size()
+			var pool: Array = f.skills.filter(func(s): return s in hero.get("skills", []))
+			_pick(known, pool, f.expertise, cls.skill_preference)
+			expertise = known.slice(before)
+			hero["expertise"] = _plain(known)
+	return {"level": level, "hp_gain": hp_gain, "max_hp": int(hero["max_hp"]), "hit_dice": int(hero["hit_dice"]),
+		"proficiency": prof, "asi": asi, "features": names, "later": later, "expertise": expertise}
+
 
 ## The Origin feats of a choice or a hero: the background's, then the species' (a
 ## Versatile pick from feat_choices replaces the species' own, if the rules allow it).
@@ -415,7 +645,7 @@ static func _feat_allowed(sp: GameData.SpeciesSpec, bg: GameData.BackgroundSpec,
 
 ## Adds `count` skills from `from` that `known` lacks, in `preference` order, then
 ## in `from`'s own order for any the preference doesn't list.
-static func _pick(known: Array[String], from: Array, count: int, preference: Array) -> void:
+static func _pick(known: Array[String], from: Array, count: int, preference: Array) -> int:
 	var order: Array = preference.filter(func(s): return s in from)
 	for s in from:
 		if not s in order:
@@ -423,10 +653,11 @@ static func _pick(known: Array[String], from: Array, count: int, preference: Arr
 	var added := 0
 	for s in order:
 		if added >= count:
-			return
+			break
 		if not s in known:
 			known.append(s)
 			added += 1
+	return added
 
 
 ## An untyped copy: hero dicts hold plain arrays (as saves and snapshots carry them).
@@ -471,8 +702,15 @@ static func _skills_for(ch: Dictionary, cls: GameData.HeroClass, sp: GameData.Sp
 	for key in ["skills", "species_skills", "feat_skills"]:
 		for s in ch.get(key, []):
 			_add(skills, s)
-	_pick(skills, cls.skill_choices, cls.skill_count - ch.get("skills", []).size(), cls.skill_preference)
-	_pick(skills, sp.skill_choices, sp.skill_count - ch.get("species_skills", []).size(), cls.skill_preference)
+	# A source whose own list earlier picks have used up (an Elf Acolyte Fighter who took
+	# Perception and Survival leaves Keen Senses nothing) takes any other skill instead,
+	# so every hero has its full count of proficiencies.
+	for src in [[cls.skill_choices, cls.skill_count - ch.get("skills", []).size()],
+			[sp.skill_choices, sp.skill_count - ch.get("species_skills", []).size()]]:
+		var owed: int = src[1]
+		var got := _pick(skills, src[0], owed, cls.skill_preference)
+		if got < owed:
+			_pick(skills, GameData.skills.keys(), owed - got, cls.skill_preference)
 	var extra := 0
 	for f in _feats_of(ch):
 		extra += f.extra_skills

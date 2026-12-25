@@ -55,6 +55,11 @@ also holds `choice`, its clamped hand-picked choice, which its kit and Versatile
 from in play; heroes with the suggested build don't have it. That is an optional field, not a
 new format: a save without it (every older one) is a game of suggested builds, which is what
 it was, and a broken `choice` in an edited save counts as none (kit A, the species' own feat).
+Format 8 (levels) adds each hero's `xp` (what its level needs: 0, since every older hero is
+level 1), the uses of Action Surge and Channel Divinity (full; 0 for a level-1 hero, who has
+neither), and the turn's `attacks_left` (Extra Attack) and `steady_aim` (`Character.upgrade_hero_levels()`).
+Numbers are unchanged; the rules now award XP, so an old game levels up from its next fight on, and
+an old replay reports `data_changed`.
 Replays that start from an old save get the same treatment in `GameState.load_save()` (a missing
 world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field and
 `GameState.upgrade_monster()` every creature field).

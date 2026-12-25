@@ -23,6 +23,7 @@ static func run(t: Node) -> void:
 	_test_feats_and_expertise(t)
 	_test_equipment(t)
 	_test_old_choices_unchanged(t)
+	_test_used_up_skill_list(t)
 	_test_fuzzed_choices(t)
 	_test_custom_heroes_replay_and_save(t)
 	_test_custom_hello(t)
@@ -257,6 +258,25 @@ static func _rand_value(rng: RandomNumberGenerator, depth: int = 0) -> Variant:
 			return d
 
 
+## Fisher-Yates on the test's own generator (Array.shuffle() uses the global one, so a
+## failing case would not come back on the next run).
+static func _shuffle(rng: RandomNumberGenerator, a: Array) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = a[i]
+		a[i] = a[j]
+		a[j] = tmp
+
+
+## A source whose own skill list earlier picks used up still gives its proficiency: an
+## Elf Acolyte Fighter who hand-picks Perception and Survival (Acolyte has Insight) leaves
+## Keen Senses nothing of its own, so it takes another skill (found by the fuzzer).
+static func _test_used_up_skill_list(t: Node) -> void:
+	var b := Character.build({"class": "fighter", "species": "elf", "background": "acolyte", "skills": ["perception", "survival"]})
+	t.check(b["skills"].size() == 5 and "perception" in b["skills"] and "survival" in b["skills"] and "insight" in b["skills"],
+		"Keen Senses with Insight, Perception and Survival all taken gives another skill (%s)" % str(b["skills"]))
+
+
 ## A few hundred random, broken and half-valid choices: never a crash, always a valid
 ## level-1 hero, clamping is idempotent and survives the wire (var_to_bytes).
 static func _test_fuzzed_choices(t: Node) -> void:
@@ -277,7 +297,7 @@ static func _test_fuzzed_choices(t: Node) -> void:
 		if rng.randf() < 0.5:   # half-valid: real methods and scores, real skill lists
 			raw["method"] = ["array", "pointbuy"][rng.randi_range(0, 1)]
 			var arr: Array = GameData.heroes.standard_array.duplicate()
-			arr.shuffle()
+			_shuffle(rng, arr)
 			var sc := {}
 			for a in Rules.ABILITIES.size():
 				sc[Rules.ABILITIES[a]] = arr[a] if raw["method"] == "array" else rng.randi_range(8, 15)
@@ -287,7 +307,7 @@ static func _test_fuzzed_choices(t: Node) -> void:
 				raw["increase"] = opts[rng.randi_range(0, opts.size() - 1)]
 			var cls: GameData.HeroClass = GameData.classes.get(str(raw.get("class", "")), GameData.classes["fighter"])
 			raw["skills"] = cls.skill_choices.duplicate()
-			raw["skills"].shuffle()
+			_shuffle(rng, raw["skills"])
 			raw["equipment"] = ["a", "b", "c"][rng.randi_range(0, 2)]
 		var ch := Character.choice(raw)
 		for k in ch:

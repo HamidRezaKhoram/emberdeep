@@ -1,6 +1,6 @@
 class_name CharSheet
 extends UiScreen
-## The character sheet and inventory (I, pad L3; or click your own hero): one hero's
+## The character sheet and inventory (I, pad right stick up; or click your own hero): one hero's
 ## class, species and background, abilities, defences, attacks, skills, features and what
 ## they carry, with a Use button for potions. Over the game, which goes on underneath
 ## (at a friend's table nothing waits for you). View only, like every screen: Use asks

@@ -150,7 +150,8 @@ stored in `heroes.json`; the file holds the SRD's pieces and the code does the S
 | Speed | species speed in feet / `feet_per_square` (30 ft = 6 squares) | `species.*.speed` |
 | Hit Point Dice | one of the class's hit die per level ("At level 1, your character has 1 Hit Die"); spent on short rests | `hit_dice_per_level`, `hit_die` |
 | Ranged option | a ranged weapon: Dexterity + proficiency to hit and Dexterity to damage; a cantrip: the class's spellcasting ability + proficiency to hit (spell attack), or a save DC of 8 + that modifier + proficiency (`Character.ranged_option()`) | `ranged`, `spellcasting`, `weapons.*.range`, `spells.json` |
-| Second Wind | uses at level 1 (Fighter: 2), healing dice + Fighter level | `second_wind.uses`, `second_wind.heal` |
+| Second Wind | uses at level 1 (Fighter: 2), healing dice + Fighter level | `second_wind.uses`, `second_wind.heal`; later levels: `levels.classes.fighter.second_wind` |
+| Level | 1; XP, levels 2-5 and their features: [Levels](#levels) | `levels` |
 
 Ids that a choice names come from the menu, settings and friends' hellos, so `Character.choice()`
 keeps only known ones (and checks every hand-picked part: [Character creation by hand](#character-creation-by-hand)): an unknown class becomes `default_class`, an unknown species or
@@ -189,7 +190,9 @@ and friends' hellos, so it is untrusted everywhere:
 
 Hand-picked skills are handed out before the automatic ones, so an automatic pick steps around
 a hand-picked one: background, then every hand-picked skill (class, species, Skilled), then what
-each source still owes. `choice(choice(x)) == choice(x)`, and a choice with none of these parts
+each source still owes; a source whose own list the earlier picks have used up (an Elf Acolyte
+Fighter who took Perception and Survival leaves Keen Senses nothing) takes another skill, by the
+class's `skill_preference`, so the count is always whole. `choice(choice(x)) == choice(x)`, and a choice with none of these parts
 is exactly `{class, species, background}`: replays, saves and hellos from before build the same
 heroes, with the same state hashes. A hero built from a hand-picked choice keeps it as
 `hero["choice"]` (only then), which `Character.kit()` (weapon, armor, ranged option) and the feats
@@ -209,14 +212,14 @@ Not hand-picked yet: hot-seat companions (they keep their class's suggestion); t
 Wizard's cantrips (one each is played); tool proficiencies; the name of a Skilled pick that is a
 tool.
 
-Features played today, and where: Sneak Attack (`classes.*.sneak_attack`; once per turn, with the
-melee weapon or the shortbow, when another conscious hero is within 5 feet of the target and the
+Features played at level 1, and where (later levels: [Levels](#levels)): Sneak Attack (`classes.*.sneak_attack`; once per turn, with the
+melee weapon or the shortbow, when the roll has Advantage, or another conscious hero is within 5 feet of the target and the
 roll has no Disadvantage, `GameState._sneak_attack()`), Second Wind (`second_wind`), the class's
 ranged option (`ranged`: [Combat choices](#combat-choices)), Savage Attacker and Alert
 (`feats.*`; damage and initiative), Halfling Luck (`species.*.lucky`; attack rolls, checks and
 death saves, `Dice.d20(mode, lucky)`). Everything else in the SRD's class and origin descriptions
 (saving-throw proficiencies, Weapon Mastery, spell slots and levelled spells, Magic Initiate,
-Cunning Action (a level-2 feature), darkvision, resistances, tool proficiencies, equipment beyond
+darkvision, resistances, tool proficiencies, equipment beyond
 the weapons and armor) is left out until the engine has the rules it needs
 ([ROADMAP.md](ROADMAP.md)). Each class's `note` is the menu's one-line reminder of what plays
 differently or is missing.
@@ -235,11 +238,11 @@ the code comments. What Emberdeep decides itself is marked **(ours)**.
 | Cantrips | *Spells*: a cantrip uses no spell slot; spell attack = spellcasting modifier + Proficiency Bonus; spell save DC = 8 + spellcasting modifier + Proficiency Bonus | `spells.json`: Fire Bolt (Wizard, Intelligence: 120 ft, a ranged spell attack, 1d10 fire) and Sacred Flame (Cleric, Wisdom: 60 ft, a Dexterity save or 1d8 radiant, none on a success). A level-1 Wizard and Cleric know three cantrips; these are the ones played. A creature's save is d20 + its Dexterity modifier (stat-block save proficiencies are not modelled **(ours)**) |
 | Opportunity attacks | *Rules Glossary, Opportunity Attacks*: a creature you can see leaving your reach provokes one; you take your Reaction to make one melee attack right before it leaves | both ways: an awake creature strikes a hero who steps out of its reach (`_opportunity_attacks_on_hero()`), a hero strikes a creature that walks out of theirs (`_opportunity_attacks_on_monster()`). Reach is the four squares next to you, where a melee attack lands here **(ours)**. Heroes always take the opportunity (there is no prompt in the middle of a creature's turn) **(ours)** |
 | Reactions | *Playing the Game, Reactions*: one, back at the start of your turn | `has_reaction` on heroes and creatures, reset at the start of each one's turn and when a fight starts |
-| Disengage | *Actions, Disengage*: your movement doesn't provoke Opportunity Attacks for the rest of the turn | intent `disengage` (X): takes the action, sets `disengaged` until the turn ends; only in a fight. Any class can; a Rogue's Cunning Action (Disengage as a Bonus Action) is level 2 |
+| Disengage | *Actions, Disengage*: your movement doesn't provoke Opportunity Attacks for the rest of the turn | intent `disengage` (X): takes the action, sets `disengaged` until the turn ends; only in a fight. Any class can; from level 2 a Rogue's Cunning Action makes it a Bonus Action ([Levels](#levels)) |
 | Bonus actions | *Playing the Game, Bonus Actions*: one per turn, only when a feature says so | `has_bonus_action`, reset each turn: Second Wind and potions use it. Outside a fight both are free, as potions were |
 | Potion of Healing | *Equipment*: "As a Bonus Action, you can drink it or administer it to another creature within 5 feet" | it was the action until 0.4.0; now drink and attack in one turn |
 | Second Wind | *Fighter, level 1*: a Bonus Action to regain 1d10 + Fighter level HP; 2 uses at level 1; one comes back on a Short Rest, all on a Long Rest | intent `second_wind` (C): `second_wind` uses on the hero; a short rest gives one back (and a spent use is reason enough to rest); with no long rests yet, a new delve gives them all back |
-| Sneak Attack | *Rogue*: once per turn, Finesse or Ranged weapon, Advantage or an ally within 5 feet of the target and no Disadvantage | `sneak_used`, reset at the start of every turn (anyone's: an opportunity attack on a creature's turn can sneak too) |
+| Sneak Attack | *Rogue*: once per turn, Finesse or Ranged weapon, Advantage or an ally within 5 feet of the target and no Disadvantage | `sneak_used`, reset at the start of every turn (anyone's: an opportunity attack on a creature's turn can sneak too); the dice grow with level (`levels.classes.rogue.sneak_attack`) |
 | Creatures' ranged attacks | the stat blocks: Goblin Warrior and Skeleton Shortbow, Bandit Light Crossbow, Kobold Warrior's thrown Dagger, Ogre's Javelin | `monsters.json` `ranged`; a creature shoots the nearest hero it can see within its *normal* range when no hero is within 5 feet of it, so it never shoots at Disadvantage **(ours)**; otherwise it closes in, and shoots after moving if it couldn't reach. The Hobgoblin's Longbow (1d8+1 plus 3d4 poison) isn't played: one damage expression can't hold two kinds of dice. `balance.json` `combat.monsters_shoot: false` keeps every creature to its melee attack |
 
 A hero's turn now also ends by itself only when no bonus action is worth taking
@@ -264,6 +267,64 @@ own choices, marked as such:
   (die / 2 + 0.5 + Con, at least 1), so no die goes to a scratch. The SRD leaves this to the player.
 - **No long rests yet:** spent dice come back only with a new delve. A long rest in the dungeon
   would refill everything, so it waits for a safe camp (M4).
+
+## Levels
+
+Roadmap M4, "XP and levels 1-5". The rules numbers are SRD 5.2.1 and live in `heroes.json`
+`levels` (each `_srd` / `_note` names its section); how XP is earned is ours and lives in
+`balance.json` `advancement`. Code: `Character` (levels section: `level_up()`, `max_hp_at()`,
+`has_feature()`...) and `GameState` (levels section: `_award_xp()`, `_check_level_ups()` and the
+feature intents). What Emberdeep decides itself is marked **(ours)**.
+
+| Rule | SRD 5.2.1 | In Emberdeep |
+|---|---|---|
+| XP to level | *Character Creation, Level Advancement* (table Character Advancement): 0, 300, 900, 2,700, 6,500 for levels 1-5 | `levels.xp_thresholds`, `levels.max_level` 5 (levels 6+ wait: no class features for them, no creatures above CR 2) |
+| Earning XP | *Monsters, Challenge Rating*: "XP is awarded for defeating the monster in combat or otherwise neutralizing it", by its CR | when a creature falls, its XP (`encounters.xp_by_cr`) × `advancement.xp_multiplier` is shared evenly by every hero who isn't dead (the dying and the stable too), whoever struck it; a remainder goes one point each to the first heroes in party order **(ours)**. A creature that loses track of the party gives none. `xp_multiplier` is 12 **(ours)**: a delve is an evening, not a campaign, and at the SRD's own rate a party barely reaches level 2 in 20 rooms (DESIGN_NOTES.md, Levels) |
+| When | | right after the fight ends (`combat_end`, then `level_up`), or at once when a creature falls outside a fight; one level at a time, each with its event; never for the dead or once the party has fallen **(ours)** |
+| Hit Points | *Gaining a Level*: one more Hit Die; roll it + Con (at least 1) or take the fixed value (*Fixed Hit Points by Class*: Fighter 6, Cleric and Rogue 5, Wizard 4, + Con) | always the fixed value, so a level-up rolls nothing **(ours)**: `levels.classes.*.hp_per_level`; Dwarven Toughness adds its 1 again. Current HP grow by the same amount (the SRD speaks only of the maximum) except at 0 HP **(ours)**. A Constitution increase counts for every level (`max_hp_at()`) |
+| Hit Point Dice | one per level | `hit_dice` + 1 (spent dice stay spent until a new delve) |
+| Proficiency Bonus | +2 at levels 1-4, +3 at 5 | `Rules.proficiency_bonus()`: attack rolls, spell attacks and save DCs, skills, Alert |
+| Ability Score Improvement | *Feats*: the General feat at level 4 (each class's feature): +2 to one score or +1 to two, none above 20 | `levels.asi`; applied for the player **(ours)**: the pattern that raises the most modifiers, weighted by the class's `ability_priority` (as a background's increase is picked). The shipped heroes each take +2 on their primary ability (Str 19, Dex 19, Wis 18, Int 19); +1/+1 wins where two odd scores would each gain a modifier. AC, attack and damage follow, worked out with the hero's own starting kit (`Character.kit()`: a Fighter with kit B keeps its Scimitar and Studded Leather) by the functions `build()` uses (`armor_class_for()`, `attack_mod_for()`) |
+| Cantrip Upgrade | *Spells*: Fire Bolt 2d10 and Sacred Flame 2d8 at level 5 (3 dice at 11, 4 at 17) | `spells.json` `upgrade`; `SpellSpec.damage_at(level)` |
+
+The class features of levels 2-5 (`levels.features`; which class gains which at which level:
+`levels.classes.*.features`; the per-level columns of each class's features table:
+`second_wind`, `action_surge`, `sneak_attack`, `channel_divinity`):
+
+| Class, level | Feature (SRD 5.2.1) | In Emberdeep |
+|---|---|---|
+| Fighter 2 | **Action Surge**: on your turn, one additional action (not the Magic action); one use, back on a Short or Long Rest | intent `action_surge` (V): once the action is spent, it comes back; `action_surge` uses on the hero, back on a short rest. The turn doesn't end by itself while a surge could still hit something |
+| Fighter 3 | Champion: **Improved Critical** (weapon attacks crit on 19-20), **Remarkable Athlete** (Advantage on Initiative; Athletics too) | `Character.crit_on()` → `Rules.attack_roll(..., crit_on)`; Initiative rolls two d20s. Athletics checks and the move after a crit are not played |
+| Fighter 4 | Second Wind 3 uses | `levels.classes.fighter.second_wind` [2, 2, 2, 3, 3]; the new use comes ready |
+| Fighter 5 | **Extra Attack**: attack twice instead of once whenever you take the Attack action; you may move between the attacks | `attacks_left` on the hero's turn: the first blow or shot takes the action and leaves one more; a cantrip (the Magic action) ends it |
+| Rogue 2 | **Cunning Action**: Dash, Disengage or Hide as a Bonus Action | Disengage (X) and Dash (V) use the bonus action while there is one (`with: "action"` asks for the action). Hide is not played (no stealth against creatures yet) |
+| Rogue 3 | **Steady Aim**: a Bonus Action for Advantage on your next attack roll this turn, only if you haven't moved; Speed 0 after. Sneak Attack dice 2d6 | intent `steady_aim` (C): `steady_aim` until the next attack roll (melee or shot); Advantage and Disadvantage cancel; Advantage alone allows Sneak Attack (the SRD's "if you have Advantage on the roll"). The Thief's Fast Hands and Second-Story Work are not played |
+| Rogue 5 | Sneak Attack 3d6; **Uncanny Dodge**: your Reaction halves an attack's damage from an attacker you can see (round down) | taken for the player whenever the Reaction is free, as heroes' opportunity attacks are **(ours)**. Cunning Strike is not played (it needs conditions) |
+| Cleric 2 | **Channel Divinity** (two uses, one back on a Short Rest): **Divine Spark**, a Magic action at a creature within 30 feet you can see: 1d8 + Wis HP back, or a Con save for that much Radiant damage, half on a success | intent `divine_spark` (C: the most hurt ally in reach, the dying first; any `target` by intent): in a fight it takes the action, outside it's free; a dying hero gets up. A creature's Con save is +0 (stat blocks keep only Dex, as for Sacred Flame). Turn Undead is not played (conditions) |
+| Cleric 3-5 | Life Domain, Sear Undead | not played: they need spell slots and Turn Undead (M4) |
+| Wizard 2 | **Scholar**: Expertise in one of Arcana, History, Investigation, Medicine, Nature or Religion you're proficient in | the first of them by the class's `skill_preference` (Arcana for the shipped Wizard) |
+| Wizard 3 | Evoker: **Potent Cantrip**: a cantrip that misses, or whose target saves, still deals half its damage | `ranged_attack` `potent: true`, half of a fresh damage roll (round down). Evocation Savant is not played (no spellbook) |
+| Wizard 5 | Memorize Spell | not played (no levelled spells, M4) |
+| everyone 4 | Ability Score Improvement | above |
+
+Features marked `"played": false` are listed (the level-up log names only the played ones; its
+event's `later` has the rest) so the data reads like the SRD's features table. Spells beyond
+cantrips are M4's next step; spell slots, Tactical Mind, Tactical Shift and Cunning Strike wait
+for it or for conditions.
+
+The suggested heroes at level 5 (from the level-1 table under [Character creation](#character-creation)):
+
+| Hero | HP | AC | Attack | Level 2-5 |
+|---|---|---|---|---|
+| Human Fighter | 44 | 17 | greatsword +7, 2d6+4, twice per Attack action, crits on 19-20 | Action Surge, Improved Critical, Remarkable Athlete, Str 19, Second Wind ×3, Extra Attack |
+| Halfling Rogue | 38 | 15 | shortsword +7, 1d6+4; shortbow +7, 1d6+4; Sneak Attack 3d6 | Cunning Action, Steady Aim, Dex 19, Uncanny Dodge |
+| Dwarf Cleric | 38 | 14 | mace +5, 1d6+2; Sacred Flame DC 15, 2d8 | Divine Spark ×2, Wis 18 |
+| Elf Wizard | 32 | 11 | dagger +4, 1d4+1; Fire Bolt +7, 2d10 | Scholar (Arcana), Potent Cantrip, Int 19 |
+
+**A new delve starts at level 1** (a roguelite run, **ours**): `party_for_restart()` carries each
+hero's class, species and background, never XP. Encounters already follow the party
+(`party_levels()` sums each hero's XP budget per character), so a levelled party meets bigger
+groups.
 
 ## Fingerprint
 
