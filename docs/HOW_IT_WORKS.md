@@ -1,10 +1,9 @@
 # How Emberdeep works right now
 
 This page describes the game as it is in the code and data today, not as the roadmap plans it.
-"**Now (0.7.0)**" is what `main` plays. Boxes marked **Coming in 0.8.0 (merging now)** describe
-what the five finished 0.8.0 branches add (`feat/conditions`, `feat/spells`, `feat/traits`,
-`feat/spellui`, `feat/gm8`). Those were checked against each branch's own code and data, but they
-are not merged yet, so the details can still shift a little when they are put together.
+"**Now (0.7.0)**" marks what 0.7.0 played. Boxes marked **Coming in 0.8.0** describe what 0.8.0
+added; 0.8.0 is now released and on `main` (commit `2360581`), so those boxes are part of the game
+today. The "Known gaps" list at the end is updated for 0.8.0.
 
 Every number here comes from a data file in `game/data/` (named in each section), from the code
 that reads it, or from a run of the game (the playtest bot, the GM eval, `--dev-probe`). To change
@@ -902,12 +901,11 @@ F10 the dev panel. **Chat commands:** `/spawn <monster> [count]`, `/heal`, `/cle
   quitting. The threat clock fills up and then nothing happens.
 - **No loot economy.** No gold, shops, magic items, weapons or armour to find; one usable item (the
   healing potion). The coins and keys are flavour. No random starting items.
-- **Spells:** today only one cantrip each for the Cleric and the Wizard; no spell slots (0.8.0).
-- **No long rest, no conditions, no saving-throw proficiencies, no cover, no damage types** yet
-  (0.8.0). Several class features are listed but not played (Tactical Mind, Tactical Shift, Thief,
+- **Spells, long rests, conditions, saves, cover and damage types** came in 0.8.0 (34 SRD spells,
+  slots, Concentration). Several class features are listed but not played (Tactical Mind, Tactical Shift, Thief,
   Cunning Strike, Turn Undead, Life Domain, Sear Undead, Memorize Spell); Magic Initiate does
   nothing.
-- **Creatures** make one attack a turn, never open doors and never wander; no tricks (traits) until 0.8.0.
+- **Creatures** never open doors and never wander (they have tricks and Multiattack since 0.8.0).
 - **The dungeon looks the same at every depth:** room kinds are picked evenly at every depth, one
   tile set, no regions or biomes, rooms are plain rectangles, the map is a tree (no loops), no
   stairs back up, traps only on doors.
@@ -916,8 +914,7 @@ F10 the dev panel. **Chat commands:** `/spawn <monster> [count]`, `/heal`, `/cle
 - **Placeholder art and audio** everywhere; the Kenney stand-ins are not fetched; no world music.
 - **LAN only** (or a virtual LAN); no Steam, no internet lobbies, no accounts.
 - **A friend who drops loses their hero** and comes back at level 1.
-- **Hit Point Dice don't come back** within a level (no long rests yet), so potions are most of the
-  healing.
+- **Long rests** come once per level of the deep (0.8.0), so potions are still much of the healing.
 - **The wipe rule is strict:** when the last standing hero drops, the run ends even if friends are
   only dying or stable.
 - **Levels stop at 5** and creatures at CR 2 (23 creatures in all).
