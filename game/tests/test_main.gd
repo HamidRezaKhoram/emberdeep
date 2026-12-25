@@ -34,6 +34,9 @@ func _ready() -> void:
 	_test_stabilize()
 	_test_potions()
 	_test_potion_replay()
+	_test_short_rest()
+	_test_short_rest_saves_and_replays()
+	_test_playtest_tool()
 	_test_replay_determinism()
 	_test_event_stream_complete()
 	_test_presenter_playback()
@@ -792,6 +795,183 @@ func _test_potion_replay() -> void:
 	check(GameState.potion_count(e) + GameState.potion_count(f) + drank >= 2, "potions are used up, not duplicated")
 
 
+# --- short rests (SRD 5.2.1 Rules Glossary, Short Rest; Character Creation, Hit Point Dice) ---
+
+## A fresh game whose start room holds no creature, with a hurt hero.
+func _rest_game() -> Array:
+	GameState.new_game(5150, ["Ria", "Sol"], 1, [{"class": "fighter"}, {"class": "wizard"}])
+	var a: Dictionary = GameState.players[GameState.player_order[0]]
+	var b: Dictionary = GameState.players[GameState.player_order[1]]
+	return [a, b]
+
+
+func _test_short_rest() -> void:
+	check(GameData.heroes.hit_dice_per_level == 1, "one Hit Point Die per level (SRD 5.2.1)")
+	check(GameData.balance.rest_safe_tiles == 8, "rest.safe_tiles loads from balance.json")
+	var bad: Array[String] = []
+	GameData.Balance.new(GameData._Reader.new({"rest": {"safe_tiles": -3}}, "b.json", bad))
+	check("rest: safe_tiles" in "\n".join(bad), "a bad rest.safe_tiles is reported (%s)" % str(bad))
+	var ab := _rest_game()
+	var a: Dictionary = ab[0]
+	var b: Dictionary = ab[1]
+	check(int(a["hit_die"]) == 10 and int(a["hit_dice"]) == 1 and int(b["hit_die"]) == 6 and int(b["hit_dice"]) == 1, "a level-1 hero has one Hit Point Die of its class (Fighter d10, Wizard d6)")
+	check(GameState.rest_problem() != "" and "hurt" in GameState.rest_problem(), "nobody hurt: no rest (%s)" % GameState.rest_problem())
+	var h0 := GameState.state_hash()
+	GameState.handle_intent(1, {"type": "rest", "actor": a["id"]})
+	check(int(a["hit_dice"]) == 1 and _last_event("short_rest").is_empty(), "a refused rest spends nothing")
+	check(GameState.state_hash() != h0, "a refused rest says why in the log")
+	# the average rule: a hero missing less than one die's average keeps the die
+	var con_a := Rules.ability_modifier(int(a["abilities"]["con"]))
+	var avg_a := (10 + 1) / 2.0 + con_a
+	a["hp"] = int(a["max_hp"]) - int(floor(avg_a - 0.5))
+	check(GameState._hit_dice_to_spend(a) == 0, "missing %d HP (< average %.1f) spends no die" % [int(a["max_hp"]) - int(a["hp"]), avg_a])
+	a["hp"] = 1
+	check(GameState._hit_dice_to_spend(a) == 1, "badly hurt with one die: spends it")
+	a["hit_dice"] = 3
+	check(GameState._hit_dice_to_spend(a) == mini(3, int(floor((int(a["max_hp"]) - 1) / avg_a))), "several dice: one per average missing")
+	a["hit_dice"] = 1
+	# ownership: only the owner of a standing hero can call it
+	GameState.handle_intent(2, {"type": "rest", "actor": a["id"]})
+	check(int(a["hit_dice"]) == 1 and int(a["hp"]) == 1, "a peer can't call a rest for a hero it does not own")
+	b["hp"] = 0
+	b["stable"] = true
+	GameState.handle_intent(1, {"type": "rest", "actor": b["id"]})
+	check(int(a["hit_dice"]) == 1, "an unconscious hero can't call a rest")
+	b["hp"] = int(b["max_hp"])
+	b["stable"] = false
+	# a dying ally blocks the rest
+	b["hp"] = 0
+	check("dying" in GameState.rest_problem(), "no rest while an ally is dying (%s)" % GameState.rest_problem())
+	b["hp"] = int(b["max_hp"])
+	# the roll: d10 + Con, at least 1, checked against a twin of the dice
+	for s in range(1, 60):
+		GameState.dice = Dice.new(s)
+		var twin := Dice.new(s)
+		var r := twin.roll_die(10)
+		a["hp"] = 1
+		a["hit_dice"] = 1
+		GameState.handle_intent(1, {"type": "rest", "actor": a["id"]})
+		var expect := mini(int(a["max_hp"]), 1 + maxi(1, r + con_a))
+		if int(a["hp"]) != expect or int(a["hit_dice"]) != 0:
+			check(false, "rest heals d10 + Con = %d (seed %d, hp %d, dice left %d)" % [expect, s, a["hp"], a["hit_dice"]])
+			break
+	var ev := _last_event("healed")
+	check(ev.get("actor") == a["id"] and ev.get("item_id") == "hit_dice" and int(ev.get("dice", 0)) == 1 and ev.get("rolls", []).size() == 1 and int(ev.get("con", 99)) == con_a and int(ev.get("hit_dice", -1)) == 0, "a healed event from Hit Point Dice names the dice, rolls and Con (%s)" % str(ev))
+	check(not _last_event("short_rest").is_empty() and _last_event("short_rest")["actor"] == a["id"], "a short_rest event names who called it")
+	# spent dice stay spent: a second rest has nothing to spend
+	a["hp"] = 1
+	var before := GameState.state_hash()
+	GameState.handle_intent(1, {"type": "rest", "actor": a["id"]})
+	check(int(a["hp"]) == 1 and "left" in GameState.rest_problem(), "with no dice left, no rest heals (%s)" % GameState.rest_problem())
+	check(before != GameState.state_hash(), "... and the log says why")
+	# minimum 1 HP per die, even with a terrible Constitution
+	a["hit_dice"] = 1
+	a["abilities"]["con"] = 1   # modifier -5; the die never gives less than 1
+	a["hp"] = 1
+	GameState.dice = Dice.new(3)
+	var low := Dice.new(3).roll_die(10)
+	GameState.handle_intent(1, {"type": "rest", "actor": a["id"]})
+	check(int(a["hp"]) == 1 + maxi(1, low - 5) and int(a["hp"]) >= 2, "each die gives at least 1 HP (rolled %d - 5)" % low)
+	a["abilities"]["con"] = 13
+	# every hurt hero spends, not only the one who called it
+	a["hp"] = 1
+	a["hit_dice"] = 1
+	b["hp"] = 1
+	b["hit_dice"] = 1
+	GameState.handle_intent(1, {"type": "rest", "actor": a["id"]})
+	check(int(a["hit_dice"]) == 0 and int(b["hit_dice"]) == 0 and int(b["hp"]) > 1, "the whole party rests together")
+	# not in combat, not with a creature near
+	a["hp"] = 1
+	a["hit_dice"] = 1
+	var rng := GameState.dungeon.rng_for("test-rest")
+	check(GameState._spawn_monster("goblin", GameState.dungeon.rooms[0], rng, false), "a sleeping goblin in the start room")
+	check("goblin" in GameState.rest_problem().to_lower() or "Goblin" in GameState.rest_problem(), "no rest with a creature close, even asleep (%s)" % GameState.rest_problem())
+	GameState._update_awareness()
+	check(GameState.mode == "combat" and "fight" in GameState.rest_problem(), "no rest in a fight (%s)" % GameState.rest_problem())
+	var cur := GameState.current_actor()
+	if GameState.players.has(cur):
+		GameState.handle_intent(1, {"type": "rest", "actor": cur})
+	check(int(a["hit_dice"]) == 1, "a rest in combat spends nothing")
+	# the GM hears about it
+	var heard: Array = []
+	var cb := func(e): heard.append(e)
+	GameState.gm_event.connect(cb)
+	var ab2 := _rest_game()
+	ab2[0]["hp"] = 2
+	GameState.handle_intent(1, {"type": "rest", "actor": ab2[0]["id"]})
+	GameState.gm_event.disconnect(cb)
+	var kinds: Array = heard.map(func(e): return e["kind"])
+	check("short_rest" in kinds and ab2[0]["name"] in str(heard[kinds.find("short_rest")]["text"]), "the GM is told about the rest and who regained what")
+	check(int(GameState.summary_for_gm(ab2[0]["id"])["party"][0]["hit_dice"]) == 0, "the GM's STATE shows Hit Point Dice left")
+	check("short_rest" in FileAccess.get_file_as_string("res://data/prompts/gm_system.md"), "gm_system.md explains the short_rest event")
+	var rest_sound: Array[String] = ["short_rest"]
+	var dice_sound: Array[String] = ["healed_hit_dice", "healed"]
+	check(AudioDirector.sound_for({"type": "short_rest"}, true) == rest_sound, "a short rest has a sound by file name")
+	check(AudioDirector.sound_for({"type": "healed", "item_id": "hit_dice"}, true) == dice_sound, "healing from Hit Point Dice falls back to the heal sound")
+
+
+func _test_short_rest_saves_and_replays() -> void:
+	# a bot game with rests, made only of inputs, replays exactly
+	var bot := Playtest.new()
+	var found := false
+	for s in range(1, 30):
+		var g := bot.play_game(s, ["fighter", "rogue"])
+		if int(g["rests"]) > 0:
+			found = true
+			var rec := GameState.recording.duplicate(true)
+			rec["final_hash"] = GameState.state_hash()
+			var r := Replay.run(rec)
+			check(r["error"] == "" and r["matches"], "seed %d: a game with %d short rests replays exactly (%s)" % [s, g["rests"], r["error"]])
+			break
+	check(found, "the sensible bot takes short rests on some seed")
+	# saves keep the spent dice
+	var ab := _rest_game()
+	ab[0]["hp"] = 1   # (direct: fine for a save check, not for a replay)
+	GameState.handle_intent(1, {"type": "rest", "actor": ab[0]["id"]})
+	var saved := GameState.to_save().duplicate(true)
+	var h := GameState.state_hash()
+	GameState.new_game(1, ["X"], 1)
+	check(GameState.load_save(saved) == "" and GameState.state_hash() == h and int(GameState.players[ab[0]["id"]]["hit_dice"]) == 0, "spent Hit Point Dice survive a save")
+	# a format-3 save (no Hit Point Dice) migrates to a full pool, numbers unchanged
+	var old: Dictionary = {"format": 3, "generator_version": GameData.dungeon.generator_version,
+		"data_fingerprint": GameData.fingerprint, "state": saved.duplicate(true)}
+	for hid in old["state"]["players"]:
+		old["state"]["players"][hid].erase("hit_die")
+		old["state"]["players"][hid].erase("hit_dice")
+	var m := SaveGame.check(old)
+	var mh: Dictionary = m["data"]["state"]["players"][ab[0]["id"]]
+	var mw: Dictionary = m["data"]["state"]["players"][ab[1]["id"]]
+	check(m["error"] == "" and int(m["data"]["format"]) == 4, "a format-3 save migrates to format 4 (%s)" % m["error"])
+	check(int(mh["hit_die"]) == 10 and int(mh["hit_dice"]) == 1 and int(mw["hit_die"]) == 6 and int(mw["hit_dice"]) == 1, "migrated heroes get their class's die and a full pool")
+	check(int(mh["hp"]) == int(saved["players"][ab[0]["id"]]["hp"]), "migration keeps HP as it was")
+	# a replay that starts from a format-3 save fills them in too (no migration on that path)
+	var rec := {"format": Replay.FORMAT, "start": {"kind": "save", "save": old["state"].duplicate(true), "generator_version": GameData.dungeon.generator_version, "debug": false, "data_fingerprint": GameData.fingerprint}, "inputs": []}
+	var rr := Replay.run(rec)
+	check(rr["error"] == "" and int(GameState.players[ab[0]["id"]].get("hit_dice", -1)) == 1, "a replay from a format-3 save gets Hit Point Dice (%s)" % rr["error"])
+
+
+func _test_playtest_tool() -> void:
+	var bot := Playtest.new()
+	bot.room_goal = 6
+	var one := bot.play_game(77, ["cleric", "wizard", "fighter"])
+	var h1 := GameState.state_hash()
+	var two := bot.play_game(77, ["cleric", "wizard", "fighter"])
+	check(one == two and GameState.state_hash() == h1, "the playtest bot is deterministic per seed")
+	check(int(one["rooms"]) >= 1 and one["fights"].size() >= 0 and int(one["size"]) == 3, "a playtest game reports rooms and fights (%s)" % str(one["rooms"]))
+	var naive := Playtest.new()
+	naive.style = "naive"
+	naive.room_goal = 4
+	var n := naive.play_game(5, ["fighter", "rogue"])
+	check(int(n["rests"]) == 0 and int(n["steps"]) > 0, "the naive bot plays and never rests")
+	check(Playtest.mixes(2).size() == GameData.classes.size() and Playtest.mixes(4)[0].size() == 4, "one mix per class leading")
+	var table := Playtest.table([one, two, n])
+	check("| all | 3 |" in table and "Wipes by depth" in table, "the table has a row per party size and a total")
+	for f in one["fights"]:
+		if int(f["rounds"]) < 1:
+			check(false, "a fight lasts at least a round")
+			break
+
+
 # --- replay: same seed + same inputs = same game -------------------------------------
 
 func _test_replay_determinism() -> void:
@@ -1080,7 +1260,7 @@ func _test_encounter_sampling() -> void:
 func _test_input_bindings() -> void:
 	var errs := InputBindings.apply(null)
 	check(errs.is_empty(), "default bindings load without errors %s" % str(errs))
-	for action in ["move_up", "move_down", "move_left", "move_right", "end_turn", "switch_hero", "use_item", "talk", "cancel", "restart"]:
+	for action in ["move_up", "move_down", "move_left", "move_right", "end_turn", "switch_hero", "use_item", "rest", "talk", "cancel", "restart"]:
 		check(InputMap.has_action(action) and InputMap.action_get_events(action).size() >= 2, "%s has keyboard and controller bindings" % action)
 	var w := InputBindings.parse("key:W") as InputEventKey
 	check(w != null and w.physical_keycode == KEY_W and w.keycode == KEY_NONE, "letters bind by physical key")
@@ -1104,6 +1284,7 @@ func _test_input_bindings() -> void:
 	q.pressed = true
 	check(q.is_action_pressed("use_item"), "pressing Q triggers use_item")
 	check("Q: potion" in InputBindings.help_text(), "the help line names the potion key")
+	check("Z: short rest" in InputBindings.help_text(), "the help line names the rest key")
 	# the player's override replaces the defaults for that action only
 	var cfg := ConfigFile.new()
 	cfg.set_value("input", "end_turn", "key:Enter, joy_button:start")
@@ -1567,7 +1748,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0"}
-	check(Net.PROTOCOL == "emberdeep/3", "protocol is emberdeep/3 (the hello carries the hero choice)")
+	check(Net.PROTOCOL == "emberdeep/4", "protocol is emberdeep/4 (short rests: the rest intent and Hit Point Dice on heroes)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -1877,7 +2058,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 3, "save format 3 holds character creation")
+	check(SaveGame.FORMAT == 4, "save format 4 holds character creation and Hit Point Dice")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]
@@ -1893,7 +2074,7 @@ func _test_character_saves() -> void:
 	var before: Dictionary = old["state"]["players"][rid].duplicate(true)
 	var migrated := SaveGame.check(old)
 	var mh: Dictionary = migrated["data"]["state"]["players"][rid]
-	check(migrated["error"] == "" and int(migrated["data"]["format"]) == 3, "a format-2 save migrates to format 3 (%s)" % migrated["error"])
+	check(migrated["error"] == "" and int(migrated["data"]["format"]) == SaveGame.FORMAT, "a format-2 save migrates to the current format (%s)" % migrated["error"])
 	check(mh["class_id"] == "fighter" and mh["species"] == "" and mh["background"] == "" and mh["expertise"] == [] and mh["speed"] == GameData.balance.speed_tiles, "migrated heroes are the pregenerated Fighter, with no species or background")
 	check(mh["hp"] == before["hp"] and mh["ac"] == before["ac"] and mh["damage"] == before["damage"] and mh["skills"] == before["skills"], "migration keeps every number the hero had")
 	check(GameState.load_save(migrated["data"]["state"]) == "" and Character.title(GameState.players[rid]) == "Fighter", "a migrated save loads and shows a Fighter")
@@ -1904,7 +2085,7 @@ func _test_character_saves() -> void:
 	for hid in oldest["state"]["players"]:
 		oldest["state"]["players"][hid].erase("skills")
 	var m1 := SaveGame.check(oldest)
-	check(m1["error"] == "" and m1["data"]["state"]["players"][rid]["skills"] == ["athletics", "perception"] and m1["data"]["state"]["players"][rid]["class_id"] == "fighter", "format 1 migrates through 2 to 3")
+	check(m1["error"] == "" and m1["data"]["state"]["players"][rid]["skills"] == ["athletics", "perception"] and m1["data"]["state"]["players"][rid]["class_id"] == "fighter", "format 1 migrates through 2 and 3 to 4")
 	# A replay that starts from an old save (no migration) still fills the fields.
 	var rec := {"format": Replay.FORMAT, "start": {"kind": "save", "save": old["state"].duplicate(true), "generator_version": GameData.dungeon.generator_version, "debug": false, "data_fingerprint": GameData.fingerprint}, "inputs": []}
 	var rr := Replay.run(rec)

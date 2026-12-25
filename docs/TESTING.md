@@ -2,14 +2,45 @@
 
 | Command | What it checks | Time |
 |---|---|---|
-| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers: ~680 checks in one headless scene (`game/tests/test_main.gd`) | ~5 s |
+| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, short rests, the playtest bot: ~1770 checks in one headless scene (`game/tests/test_main.gd`) | ~5 s |
 | `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
 | `scripts/smoke.sh` | a bot plays through real key events in a window; screenshot | ~30 s |
+| `scripts/playtest.sh` | balance: bots play 25 seeds x every class mix for parties of 2, 3 and 4 and print rooms reached, rounds per fight, damage, potions, rests, wipes by depth, causes of death ([below](#balance-playtests)) | ~35 s |
 | `scripts/net-test.sh` | headless host + 2 bot friends on 127.0.0.1 agree over 2 delves; wrong version refused; friends back in the menu when the host quits | ~25 s |
 | `scripts/net-scenarios.sh` | party of 6, a friend crashing on their turn and coming back, joining mid-fight, a cheating client; host replays reproduce | ~95 s |
 | `scripts/net-soak.sh` | net-test and the scenarios again with the game port's packets delayed, dropped and reordered | ~2 min |
 
 All of them run in CI (`.github/workflows/ci.yml`); the soak runs in its own job.
+
+## Balance playtests
+
+`scripts/playtest.sh` (`game/tests/playtest.tscn`, bot in `game/scripts/debug/playtest.gd`) plays
+seeded games through `GameState.handle_intent()` only, like a player, and prints a Markdown table
+per party size. Same flags and data, same table. It is how roadmap step G3 ("a session with a
+shape") is judged; DESIGN_NOTES.md (Pacing) has the current numbers.
+
+```bash
+scripts/playtest.sh                                  # sensible bot, 25 seeds, parties of 2-4
+scripts/playtest.sh --seeds=50 --sizes=2             # more seeds, one size
+scripts/playtest.sh --bot=naive --no-rest            # the old test bot, for comparison
+scripts/playtest.sh --seeds=1 --first-seed=7 --sizes=3 --games --log   # one game, its whole log
+```
+
+Flags: `--seeds=N`, `--first-seed=S`, `--sizes=2,3,4`, `--bot=sensible|naive`, `--no-rest`,
+`--rooms=N` (stop when N rooms past the entrance are open, default 12), `--survive=N` (the
+column's threshold, default 8), `--games` (a line per game), `--log` (with `--games`: its log).
+
+- Each party size plays every class mix: each class leads once and the others follow in file
+  order, as hot-seat companions do (Fighter+Rogue, Rogue+Cleric, Cleric+Wizard, Wizard+Fighter for 2).
+- **sensible** plays like a careful human: the party walks together and gathers before a door,
+  fights only what is awake (the weakest first), drinks below 1/3 HP in a fight (40 % outside),
+  gives a potion to or stabilizes a dying ally, and takes a short rest when someone below 75 %
+  has Hit Point Dice. It never retreats or flees. **naive** is the old test bot: only the first
+  hero explores, potion below half HP, no rests.
+- "Survive 8 rooms": still standing when the goal is reached, or wiped only after opening the
+  9th room past the entrance. No GM is attached, so the GM never spawns anything.
+- `_test_playtest_tool` checks that the bot is deterministic; `_test_short_rest_saves_and_replays`
+  replays one of its games with rests.
 
 ## Multiplayer testing
 

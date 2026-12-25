@@ -76,7 +76,8 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 - [x] Initiative ties by Dexterity; creatures can join a fight in progress
 - [x] Replay test: same seed + same inputs = identical game, with state invariants checked every step
 - [ ] Ranged attacks with line of sight; opportunity attacks
-- [ ] Short and long rests; Hit Dice
+- [x] Short rests with Hit Point Dice (SRD 5.2.1: roll the die + Con, at least 1; one die per level; Z / LB), only out of a fight with nothing near and no ally dying ([DATA.md](DATA.md#short-rests))
+- [ ] Long rests (wait for a safe camp; spent Hit Point Dice come back only with a new delve)
 - [x] Save / load: versioned, map rebuilt from seed + doors and hash-checked, safe binary format, atomic writes ([SAVES.md](SAVES.md))
 - [x] Replay files: record every input, verify or watch from the command line, F12 for bug reports
 - [ ] Rolling "story so far" summary and world memory for the GM

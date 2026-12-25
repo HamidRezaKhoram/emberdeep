@@ -6,7 +6,7 @@ To tune the game, edit a file; no code changes needed.
 
 | File | What | Notes |
 |---|---|---|
-| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, CR budget by depth and group CR cap (`group_cr_factor`), items every new hero carries (`starting_items`) | safe to tune freely |
+| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, CR budget by depth and group CR cap (`group_cr_factor`), items every new hero carries (`starting_items`), when a short rest is safe (`rest.safe_tiles`) | safe to tune freely; check with `scripts/playtest.sh` ([below](#balance-and-pacing)) |
 | `data/rules/dungeon.json` | room and corridor sizes, exit odds, room kinds, start room | **changes the map a seed makes**: bump `generator_version` |
 | `data/rules/heroes.json` | character creation: classes, species, backgrounds, Origin feats, weapons, armor, the standard array ([below](#character-creation)) | SRD 5.2.1 derived |
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
@@ -85,6 +85,7 @@ stored in `heroes.json`; the file holds the SRD's pieces and the code does the S
 | Attack and damage | +2 proficiency (every class is proficient with its starting weapon) + Strength, or the better of Strength and Dexterity with a finesse weapon; that modifier is added to the weapon's dice | `weapon`, `weapons.*` |
 | Skills | the background's two, then the class's `skill_count` picks from `skill_choices`, then the species' (Keen Senses, Skillful), then feats' (Skilled), each taking the next skill in the class's `skill_preference` the hero lacks; Expertise doubles the proficiency bonus for `expertise_count` of them | `skill_*`, `expertise_count`, `species.*.skill_*`, `feats.*.extra_skills` |
 | Speed | species speed in feet / `feet_per_square` (30 ft = 6 squares) | `species.*.speed` |
+| Hit Point Dice | one of the class's hit die per level ("At level 1, your character has 1 Hit Die"); spent on short rests | `hit_dice_per_level`, `hit_die` |
 
 Ids that a choice names come from the menu, settings and friends' hellos, so `Character.choice()`
 keeps only known ones: an unknown class becomes `default_class`, an unknown species or
@@ -109,6 +110,25 @@ Initiate, darkvision, resistances, tool proficiencies, equipment beyond the weap
 left out until the engine has the rules it needs ([ROADMAP.md](ROADMAP.md)). Cleric and Wizard
 fight with their SRD weapon (mace, dagger) until spells arrive in M4. Each class's `note` is the
 menu's one-line reminder of what plays differently or is missing.
+
+## Short rests
+
+SRD 5.2.1 (Rules Glossary, *Short Rest*; Character Creation, *Hit Point Dice*): a short rest is an
+hour of light activity; a creature needs at least 1 HP to start one; it may spend Hit Point Dice,
+each rolled + its Constitution modifier (at least 1 HP per die), and rolling Initiative or taking
+damage stops it. A level-1 hero has one Hit Point Die; a long rest would give them all back.
+
+In Emberdeep (`GameState._intent_rest()`, intent `{type: "rest", actor}`, key Z): any standing
+hero's owner calls it for the whole party, and every hero with at least 1 HP spends dice. Our
+own choices, marked as such:
+
+- **No rest** during a fight, while an ally is dying (tend to them first), or with any creature,
+  asleep or not, within `rest.safe_tiles` grid steps of a standing hero (`GameState.rest_problem()`
+  says why, in the log). The rest is instant, so nothing can interrupt it halfway.
+- **Who spends:** a hero spends one die at a time while missing at least one die's average
+  (die / 2 + 0.5 + Con, at least 1), so no die goes to a scratch. The SRD leaves this to the player.
+- **No long rests yet:** spent dice come back only with a new delve. A long rest in the dungeon
+  would refill everything, so it waits for a safe camp (M4).
 
 ## Fingerprint
 

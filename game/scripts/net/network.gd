@@ -19,7 +19,7 @@ const DISCOVERY_PORT := 24566
 ## ENet connection slots. More than the largest party (GameData.balance.max_party, at
 ## most 8) so a peer beyond it can still connect and be told why it can't join.
 const MAX_CONNECTIONS := 10
-const PROTOCOL := "emberdeep/3"   # 3: hello carries the hero choice; heroes have class, species, background
+const PROTOCOL := "emberdeep/4"   # 3: hello carries the hero choice; heroes have class, species, background. 4: short rests (intent rest, heroes carry hit_die and hit_dice)
 const CONNECT_TIMEOUT_MS := 12000    # from join() to the first snapshot
 ## A peer that stops answering (crash, cable, sleep) is dropped after at most this
 ## long, on both sides: friends notice a dead host, and the host notices a dead friend

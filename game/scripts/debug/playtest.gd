@@ -1,0 +1,524 @@
+class_name Playtest
+extends RefCounted
+## Bot playtests for balance (roadmap G3; `scripts/playtest.sh`, docs/TESTING.md).
+## A test tool, not game logic: the bot plays only through GameState.handle_intent(),
+## like a player would, and the games are deterministic per seed.
+##
+## Two bots:
+## - "naive": the old test bot. Only the first hero explores (the rest stay behind
+##   until a fight pulls them in), drinks a potion below half HP, never rests.
+## - "sensible": plays like a careful human. The party walks together and gathers
+##   before opening a door; it fights only creatures that are awake, focusing the
+##   weakest; drinks a potion below 1/3 HP in a fight (below 40 % outside one); gives
+##   a potion to a dying ally, or walks over to stabilize them; takes a short rest
+##   when someone is hurt and has Hit Point Dice left. It does not retreat or flee.
+##
+## play_game() returns one game's numbers; table() turns many into the text table.
+
+const DIRS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+
+## What the bot does; tune by hand when comparing bots.
+var style := "sensible"
+var rest := true               # the sensible bot takes short rests (when the rules allow)
+var rest_below := 0.75         # ... when a hero with Hit Point Dice is below this share of max HP
+var potion_below_combat := 1.0 / 3.0
+var potion_below_explore := 0.4
+var room_goal := 12            # stop once this many rooms past the entrance are open
+var max_steps := 20000
+
+# one game's tallies, filled from GameState.game_event
+var _stats: Dictionary = {}
+var _fight: Dictionary = {}
+var _last_hit_by: Dictionary = {}   # hero id -> monster key that last hit it
+var _no_gather: Dictionary = {}     # followers that couldn't move closer since the last door
+
+
+## Plays one seeded game. `classes`: one class id per hero, in party order.
+## Returns {seed, size, mix, rooms, wiped, wipe_depth, stuck, fights: [{rounds, damage,
+## downs, kinds}], potions, rests, hit_dice, downs, deaths: [monster key], wipe_kinds, steps}.
+func play_game(seed_value: int, classes: Array) -> Dictionary:
+	var names: Array = []
+	var choices: Array = []
+	for i in classes.size():
+		names.append("Bot %d" % (i + 1))
+		choices.append(Character.suggested(str(classes[i])))
+	_stats = {"seed": seed_value, "size": classes.size(), "mix": "+".join(classes), "rooms": 0, "wiped": false,
+		"wipe_depth": -1, "stuck": false, "fights": [], "potions": 0, "rests": 0, "hit_dice": 0, "downs": 0,
+		"deaths": [], "wipe_kinds": [], "steps": 0, "max_depth": 0}
+	_fight = {}
+	_last_hit_by = {}
+	_no_gather = {}
+	GameState.game_event.connect(_on_event)
+	GameState.new_game(seed_value, names, 1, choices)
+	var idle := 0
+	for step in max_steps:
+		_stats["steps"] = step
+		if GameState.game_over or int(_stats["rooms"]) >= room_goal:
+			break
+		var intent := next_intent()
+		if intent.is_empty():
+			_stats["stuck"] = true
+			break
+		var before := [GameState.event_seq, GameState.log_seq]
+		GameState.handle_intent(1, intent)
+		if [GameState.event_seq, GameState.log_seq] == before:
+			# nothing happened: in a fight, end the turn; exploring, stop trying that
+			idle += 1
+			if GameState.mode == "combat" and GameState.players.has(GameState.current_actor()):
+				GameState.handle_intent(1, {"type": "end_turn", "actor": GameState.current_actor()})
+			elif str(intent.get("type")) == "move" and intent.get("_gather", false):
+				_no_gather[intent["actor"]] = true
+			if idle > 50:
+				_stats["stuck"] = true
+				break
+		else:
+			idle = 0
+	GameState.game_event.disconnect(_on_event)
+	if not _fight.is_empty():
+		_close_fight()
+	return _stats.duplicate(true)
+
+
+## The bot's next input, or {} when it has nothing left to do.
+func next_intent() -> Dictionary:
+	if GameState.mode == "combat":
+		var cur := GameState.current_actor()
+		if not GameState.players.has(cur):
+			return {}
+		return _combat_intent(GameState.players[cur])
+	return _explore_naive() if style == "naive" else _explore_sensible()
+
+
+# --- combat ----------------------------------------------------------------------------
+
+func _combat_intent(h: Dictionary) -> Dictionary:
+	var id := str(h["id"])
+	var end := {"type": "end_turn", "actor": id}
+	var hp := int(h["hp"])
+	var max_hp := int(h["max_hp"])
+	var potions := GameState.potion_count(h)
+	if style == "naive":
+		if h["has_action"] and potions > 0:
+			var ally := GameState.dying_ally_next_to(h["pos"])
+			if not ally.is_empty():
+				return {"type": "use_item", "actor": id, "target": ally}
+			if hp * 2 < max_hp:
+				return {"type": "use_item", "actor": id}
+		if h["has_action"]:
+			for dir in DIRS:
+				if not GameState.monster_at(h["pos"] + dir).is_empty():
+					return {"type": "move", "dir": dir, "actor": id}
+		if int(h["moves_left"]) <= 0:
+			return end
+		var d := _step(h["pos"], _around_monsters(false), false)
+		return end if d == Vector2i.ZERO else {"type": "move", "dir": d, "actor": id}
+	if h["has_action"]:
+		var ally := GameState.dying_ally_next_to(h["pos"])
+		if not ally.is_empty() and potions > 0:
+			return {"type": "use_item", "actor": id, "target": ally}
+		if potions > 0 and hp < max_hp * potion_below_combat:
+			return {"type": "use_item", "actor": id}
+		var foe := _weakest_awake_next_to(h["pos"])
+		if not foe.is_empty():
+			return {"type": "move", "dir": GameState.monsters[foe]["pos"] - h["pos"], "actor": id}
+		if not ally.is_empty():
+			return {"type": "move", "dir": GameState.players[ally]["pos"] - h["pos"], "actor": id}   # stabilize
+	if int(h["moves_left"]) <= 0:
+		return end
+	var d := Vector2i.ZERO
+	if h["has_action"] and potions > 0 and _anyone_dying():
+		d = _step(h["pos"], _around_dying(), false)
+	if d == Vector2i.ZERO:
+		d = _step(h["pos"], _around_monsters(true), false)
+	return end if d == Vector2i.ZERO else {"type": "move", "dir": d, "actor": id}
+
+
+# --- exploring ---------------------------------------------------------------------------
+
+## The old test bot: the first standing hero walks to the nearest door alone.
+func _explore_naive() -> Dictionary:
+	var alive := GameState.living_players()
+	if alive.is_empty():
+		return {}
+	var h: Dictionary = GameState.players[alive[0]]
+	var id := str(h["id"])
+	if GameState.potion_count(h) > 0:
+		var ally := GameState.dying_ally_next_to(h["pos"])
+		if not ally.is_empty():
+			return {"type": "use_item", "actor": id, "target": ally}
+		if int(h["hp"]) * 2 < int(h["max_hp"]):
+			return {"type": "use_item", "actor": id}
+	var d := _step(h["pos"], _around_dying(), true)
+	return {} if d == Vector2i.ZERO else {"type": "move", "dir": d, "actor": id}
+
+
+func _explore_sensible() -> Dictionary:
+	var alive := GameState.living_players()
+	if alive.is_empty():
+		return {}
+	# 1. a dying ally: the nearest standing hero walks over and tends them (free retries)
+	for did in GameState.player_order:
+		if GameState.is_dying(GameState.players[did]):
+			var helper := _nearest(alive, GameState.players[did]["pos"])
+			var hh: Dictionary = GameState.players[helper]
+			var dp: Vector2i = GameState.players[did]["pos"]
+			if _manhattan(hh["pos"], dp) == 1:
+				return {"type": "move", "dir": dp - hh["pos"], "actor": helper}
+			var d := _step(hh["pos"], _around(dp, 1), false)
+			if d != Vector2i.ZERO:
+				return {"type": "move", "dir": d, "actor": helper}
+	# 2. a short rest when someone is hurt and can still spend Hit Point Dice
+	if rest and GameState.rest_problem() == "":
+		for id in alive:
+			var h: Dictionary = GameState.players[id]
+			if int(h.get("hit_dice", 0)) > 0 and int(h["hp"]) < int(h["max_hp"]) * rest_below:
+				return {"type": "rest", "actor": alive[0]}
+	# 3. potions for the badly hurt, before the next door
+	for id in alive:
+		var h: Dictionary = GameState.players[id]
+		if GameState.potion_count(h) > 0 and int(h["hp"]) < int(h["max_hp"]) * potion_below_explore:
+			return {"type": "use_item", "actor": id}
+	# 4. the hero nearest an unexplored door leads; the others gather within 2 squares
+	#    of them before the door is opened
+	var field := _door_field()
+	var leader := ""
+	var lead_dir := Vector2i.ZERO
+	var lead_dist := 1 << 30
+	for id in alive:
+		var hp: Vector2i = GameState.players[id]["pos"]
+		if int(field.get(hp, 1 << 30)) >= lead_dist:
+			continue
+		for d in DIRS:   # downhill, around anyone standing in the way
+			var q: Vector2i = hp + d
+			if field.has(q) and int(field[q]) < int(field[hp]) and GameState.player_at(q).is_empty() and GameState.monster_at(q).is_empty():
+				leader = id
+				lead_dir = d
+				lead_dist = int(field[hp])
+				break
+	if leader.is_empty():
+		return {}
+	var lp: Vector2i = GameState.players[leader]["pos"]
+	for id in alive:
+		var f: Dictionary = GameState.players[id]
+		if id == leader or _no_gather.has(id) or _manhattan(f["pos"], lp) <= 2:
+			continue
+		var d := _step(f["pos"], _around(lp, 2), false)
+		if d != Vector2i.ZERO:
+			return {"type": "move", "dir": d, "actor": id, "_gather": true}
+	# 5. the leader walks on
+	return {"type": "move", "dir": lead_dir, "actor": leader}
+
+
+# --- path helpers --------------------------------------------------------------------------
+
+## First step of a shortest walk from `start` to a tile in `goals` (not `start`
+## itself), or ZERO. Unexplored doors are never walked through; with `doors` the walk
+## may end on one (stepping on it opens it).
+func _step(start: Vector2i, goals: Dictionary, doors: bool) -> Vector2i:
+	return _route(start, goals, doors)[0]
+
+
+## [first step, length] of that walk, or [ZERO, 0].
+func _route(start: Vector2i, goals: Dictionary, doors: bool) -> Array:
+	var blocked := {}
+	for id in GameState.player_order:
+		var h: Dictionary = GameState.players[id]
+		if int(h["hp"]) > 0 or GameState.is_dying(h):
+			blocked[h["pos"]] = true
+	var dungeon: DungeonGenerator = GameState.dungeon
+	var first := {start: Vector2i.ZERO}
+	var dist := {start: 0}
+	var queue: Array = [start]
+	var head := 0
+	while head < queue.size() and head < 4000:
+		var p: Vector2i = queue[head]
+		head += 1
+		var door := dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED
+		if p != start and (goals.has(p) or (doors and door)):
+			return [first[p], dist[p]]
+		if door:
+			continue
+		for d in DIRS:
+			var q: Vector2i = p + d
+			if first.has(q) or blocked.has(q) or not GameState.monster_at(q).is_empty():
+				continue
+			if dungeon.get_tile(q) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
+				if not doors:
+					continue
+			elif not dungeon.is_walkable(q):
+				continue
+			first[q] = d if p == start else first[p]
+			dist[q] = int(dist[p]) + 1
+			queue.append(q)
+	return [Vector2i.ZERO, 0]
+
+
+## Steps from every reachable tile to the nearest unexplored door (doors are 0),
+## walking around sleeping creatures. Cached until a door opens or a creature moves.
+var _field_key := []
+var _field := {}
+func _door_field() -> Dictionary:
+	var key := [GameState.map_version, GameState.event_seq if GameState.mode == "combat" else GameState.monsters.size(), GameState.monsters.size()]
+	if key == _field_key:
+		return _field
+	var dungeon: DungeonGenerator = GameState.dungeon
+	var dist := {}
+	var queue: Array = []
+	for p in dungeon.doors:
+		if dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED:
+			dist[p] = 0
+			queue.append(p)
+	var head := 0
+	while head < queue.size():
+		var p: Vector2i = queue[head]
+		head += 1
+		for d in DIRS:
+			var q: Vector2i = p + d
+			if dist.has(q) or not dungeon.is_open_floor(q) or not GameState.monster_at(q).is_empty():
+				continue
+			dist[q] = int(dist[p]) + 1
+			queue.append(q)
+	_field_key = key
+	_field = dist
+	return dist
+
+
+## Tiles next to a monster (awake ones only, or any).
+func _around_monsters(awake_only: bool) -> Dictionary:
+	var out := {}
+	for id in GameState.monsters:
+		var m: Dictionary = GameState.monsters[id]
+		if not awake_only or m["awake"]:
+			out.merge(_around(m["pos"], 1))
+	return out
+
+
+## Tiles next to a dying hero.
+func _around_dying() -> Dictionary:
+	var out := {}
+	for id in GameState.player_order:
+		if GameState.is_dying(GameState.players[id]):
+			out.merge(_around(GameState.players[id]["pos"], 1))
+	return out
+
+
+## Tiles within `r` steps (grid distance) of p, p itself left out.
+func _around(p: Vector2i, r: int) -> Dictionary:
+	var out := {}
+	for x in range(-r, r + 1):
+		for y in range(-r, r + 1):
+			if absi(x) + absi(y) <= r and (x != 0 or y != 0):
+				out[p + Vector2i(x, y)] = true
+	return out
+
+
+func _is_door(p: Vector2i) -> bool:
+	return GameState.dungeon.get_tile(p) == DungeonGenerator.Tile.DOOR_UNEXPLORED
+
+
+func _anyone_dying() -> bool:
+	for id in GameState.player_order:
+		if GameState.is_dying(GameState.players[id]):
+			return true
+	return false
+
+
+func _weakest_awake_next_to(p: Vector2i) -> String:
+	var best := ""
+	for d in DIRS:
+		var mid := GameState.monster_at(p + d)
+		if mid.is_empty() or not GameState.monsters[mid]["awake"]:
+			continue
+		if best.is_empty() or int(GameState.monsters[mid]["hp"]) < int(GameState.monsters[best]["hp"]):
+			best = mid
+	return best
+
+
+func _nearest(ids: Array, p: Vector2i) -> String:
+	var best := str(ids[0])
+	for id in ids:
+		if _manhattan(GameState.players[id]["pos"], p) < _manhattan(GameState.players[best]["pos"], p):
+			best = str(id)
+	return best
+
+
+func _manhattan(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
+
+
+# --- tallies from the event stream ----------------------------------------------------------
+
+func _on_event(ev: Dictionary) -> void:
+	match str(ev["type"]):
+		"door_open":
+			_no_gather.clear()
+			_stats["rooms"] = int(_stats["rooms"]) + 1
+			var room: Dictionary = GameState.dungeon.rooms[int(ev["room"])] if int(ev["room"]) < GameState.dungeon.rooms.size() else {}
+			_stats["max_depth"] = maxi(int(_stats["max_depth"]), int(room.get("depth", 0)))
+		"combat_start":
+			_fight = {"rounds": 1, "damage": 0, "downs": 0, "kinds": {}}
+		"turn_start":
+			if not _fight.is_empty():
+				_fight["rounds"] = maxi(int(_fight["rounds"]), int(ev["round"]))
+		"woke", "spawned":
+			var id := str(ev.get("actor", ""))
+			if not _fight.is_empty() and GameState.monsters.has(id) and GameState.monsters[id]["awake"]:
+				_fight["kinds"][GameState.monsters[id]["key"]] = true
+		"attack":
+			if GameState.players.has(str(ev["target"])):
+				if not _fight.is_empty():
+					_fight["damage"] = int(_fight["damage"]) + int(ev["damage"])
+				if ev["hit"]:
+					_last_hit_by[str(ev["target"])] = str(ev.get("attacker_key", "?"))
+			elif not _fight.is_empty() and GameState.monsters.has(str(ev["target"])):
+				_fight["kinds"][GameState.monsters[str(ev["target"])]["key"]] = true
+		"hero_down":
+			_stats["downs"] = int(_stats["downs"]) + 1
+			if not _fight.is_empty():
+				_fight["downs"] = int(_fight["downs"]) + 1
+		"hero_die":
+			_stats["deaths"].append(str(_last_hit_by.get(str(ev["actor"]), "?")))
+		"healed":
+			if str(ev.get("item_id", "")) == "hit_dice":
+				_stats["hit_dice"] = int(_stats["hit_dice"]) + int(ev.get("dice", 1))
+			else:
+				_stats["potions"] = int(_stats["potions"]) + 1
+		"short_rest":
+			_stats["rests"] = int(_stats["rests"]) + 1
+		"combat_end":
+			_fight["rounds"] = maxi(int(_fight.get("rounds", 1)), GameState.round_num)
+			_close_fight()
+		"party_fallen":
+			_stats["wiped"] = true
+			_stats["wipe_depth"] = int(_stats["max_depth"])
+			if not _fight.is_empty():
+				_fight["rounds"] = maxi(int(_fight["rounds"]), GameState.round_num)
+				_stats["wipe_kinds"] = _fight["kinds"].keys()
+				_close_fight()
+
+
+func _close_fight() -> void:
+	if _fight.is_empty():
+		return
+	var f := _fight.duplicate(true)
+	f["kinds"] = f["kinds"].keys()
+	_stats["fights"].append(f)
+	_fight = {}
+
+
+# --- the report --------------------------------------------------------------------------------
+
+## The class mixes for a party of `size`: each class leads once, the others follow in
+## file order (as Character.party_choices() fills a hot-seat party).
+static func mixes(size: int) -> Array:
+	var ids: Array = GameData.classes.keys()
+	var out: Array = []
+	for start in ids.size():
+		var mix: Array = []
+		for i in size:
+			mix.append(ids[(start + i) % ids.size()])
+		out.append(mix)
+	return out
+
+
+## Text table, one row per party size plus a total: what G3's checks read.
+static func table(games: Array, survive_rooms: int = 8) -> String:
+	var by_size := {}
+	for g in games:
+		var k := int(g["size"])
+		if not by_size.has(k):
+			by_size[k] = []
+		by_size[k].append(g)
+	var keys: Array = by_size.keys()
+	keys.sort()
+	var lines: Array = []
+	lines.append("| party | games | survive %d rooms | rooms (median) | wipes | fights/game | rounds/fight median, p90 | fights in 2-6 rounds | damage taken/fight median | potions/game | rests/game | hit dice/game | downs/game | deaths/game |" % survive_rooms)
+	lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+	for k in keys + ["all"]:
+		var list: Array = games if str(k) == "all" else by_size[k]
+		lines.append(_row(str(k), list, survive_rooms))
+	lines.append("")
+	lines.append("Wipes by depth: " + _histogram(games.filter(func(g): return g["wiped"]).map(func(g): return int(g["wipe_depth"]))))
+	var causes := {}
+	for g in games:
+		for c in g["deaths"]:
+			causes[c] = int(causes.get(c, 0)) + 1
+	lines.append("Deaths by creature: " + _top(causes))
+	var wipes := {}
+	for g in games:
+		for c in g["wipe_kinds"]:
+			wipes[c] = int(wipes.get(c, 0)) + 1
+	lines.append("Creatures in the wiping fight: " + _top(wipes))
+	var mix_rows: Array = []
+	var by_mix := {}
+	for g in games:
+		var mk := str(g["mix"])
+		if not by_mix.has(mk):
+			by_mix[mk] = []
+		by_mix[mk].append(g)
+	for mk in by_mix:
+		var list: Array = by_mix[mk]
+		var ok := list.filter(func(g): return _survived(g, survive_rooms)).size()
+		mix_rows.append("%s %d/%d" % [mk, ok, list.size()])
+	lines.append("Survived %d rooms by mix: %s" % [survive_rooms, ", ".join(mix_rows)])
+	var stuck := games.filter(func(g): return g["stuck"] and not g["wiped"]).size()
+	if stuck > 0:
+		lines.append("Games that ran out of doors or got stuck before the goal: %d" % stuck)
+	return "\n".join(lines)
+
+
+## Survived `n` rooms: still standing at the end, or wiped only after opening more than n.
+static func _survived(g: Dictionary, n: int) -> bool:
+	return int(g["rooms"]) > n if g["wiped"] else (int(g["rooms"]) >= n or g["stuck"])
+
+
+static func _row(label: String, list: Array, n: int) -> String:
+	var fights: Array = []
+	for g in list:
+		fights.append_array(g["fights"])
+	var rounds: Array = fights.map(func(f): return int(f["rounds"]))
+	var dmg: Array = fights.map(func(f): return int(f["damage"]))
+	var in_range := fights.filter(func(f): return int(f["rounds"]) >= 2 and int(f["rounds"]) <= 6).size()
+	var games := maxi(1, list.size())
+	var ok := list.filter(func(g): return _survived(g, n)).size()
+	return "| %s | %d | %d%% | %s | %d | %.1f | %s, %s | %d%% | %s | %.2f | %.2f | %.2f | %.2f | %.2f |" % [
+		label, list.size(), roundi(100.0 * ok / games), _median(list.map(func(g): return int(g["rooms"]))),
+		list.filter(func(g): return g["wiped"]).size(), float(fights.size()) / games,
+		_median(rounds), _pct(rounds, 0.9), roundi(100.0 * in_range / maxi(1, fights.size())), _median(dmg),
+		_sum(list, "potions") / games, _sum(list, "rests") / games, _sum(list, "hit_dice") / games,
+		_sum(list, "downs") / games, list.reduce(func(a, g): return a + g["deaths"].size(), 0) / float(games)]
+
+
+static func _sum(list: Array, key: String) -> float:
+	return float(list.reduce(func(a, g): return a + int(g[key]), 0))
+
+
+static func _median(values: Array) -> String:
+	return _pct(values, 0.5)
+
+
+static func _pct(values: Array, q: float) -> String:
+	if values.is_empty():
+		return "-"
+	var v := values.duplicate()
+	v.sort()
+	return str(v[clampi(int(ceil(q * v.size())) - 1, 0, v.size() - 1)])
+
+
+static func _histogram(values: Array) -> String:
+	if values.is_empty():
+		return "none"
+	var h := {}
+	for v in values:
+		h[v] = int(h.get(v, 0)) + 1
+	var keys: Array = h.keys()
+	keys.sort()
+	return ", ".join(keys.map(func(k): return "depth %d: %d" % [k, h[k]]))
+
+
+static func _top(counts: Dictionary) -> String:
+	if counts.is_empty():
+		return "none"
+	var keys: Array = counts.keys()
+	keys.sort_custom(func(a, b): return counts[a] > counts[b] if counts[a] != counts[b] else str(a) < str(b))
+	return ", ".join(keys.slice(0, 8).map(func(k): return "%s %d" % [k, counts[k]]))

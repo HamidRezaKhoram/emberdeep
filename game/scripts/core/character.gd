@@ -52,7 +52,8 @@ static func party_choices(first: Variant, count: int) -> Array:
 
 ## The numbers a level-1 hero of this choice has (SRD 5.2.1 Character Creation):
 ## {class, class_id, species, background, level, abilities, skills, expertise, hp,
-## max_hp, ac, attack_bonus, damage, weapon, speed}.
+## max_hp, ac, attack_bonus, damage, weapon, speed, hit_die, hit_dice}. hit_die is the
+## class's die size; hit_dice how many Hit Point Dice are left to spend on short rests.
 static func build(raw_choice: Variant) -> Dictionary:
 	var ch := choice(raw_choice)
 	var cls: GameData.HeroClass = GameData.classes[ch["class"]]
@@ -101,6 +102,7 @@ static func build(raw_choice: Variant) -> Dictionary:
 		"hp": hp, "max_hp": hp, "ac": ac, "attack_bonus": prof + attack_mod,
 		"damage": w.damage + ("%+d" % attack_mod if attack_mod != 0 else ""), "weapon": w.name,
 		"speed": maxi(1, sp.speed / rules.feet_per_square),
+		"hit_die": cls.hit_die, "hit_dice": level * rules.hit_dice_per_level,
 	}
 
 
@@ -190,8 +192,8 @@ static func describe(raw_choice: Variant) -> String:
 
 
 ## Fills in what heroes from older saves lack (formats 1 and 2: the pregenerated
-## Fighter, before species and backgrounds). Their numbers stay as they were, so an
-## old game plays on exactly as before.
+## Fighter, before species and backgrounds; format 3: Hit Point Dice). Their numbers
+## stay as they were, so an old game plays on exactly as before.
 static func upgrade_hero(h: Dictionary) -> void:
 	if not h.has("skills"):
 		h["skills"] = _plain(LEGACY_SKILLS)
@@ -209,6 +211,10 @@ static func upgrade_hero(h: Dictionary) -> void:
 		h["expertise"] = []
 	if not h.has("speed"):
 		h["speed"] = GameData.balance.speed_tiles
+	if not h.has("hit_die"):   # format 3 and older: a full pool of Hit Point Dice
+		var cls: GameData.HeroClass = GameData.classes.get(str(h["class_id"]), GameData.classes[GameData.default_class])
+		h["hit_die"] = cls.hit_die
+		h["hit_dice"] = int(h.get("level", 1)) * GameData.heroes.hit_dice_per_level
 
 
 static func _feats_of(d: Dictionary) -> Array:

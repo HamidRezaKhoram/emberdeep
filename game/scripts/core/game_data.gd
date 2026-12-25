@@ -266,6 +266,7 @@ class Balance:
 	var cr_budget_per_depth: float
 	var max_group: int
 	var group_cr_factor: float   # a room's monster group totals at most this x the depth's CR budget
+	var rest_safe_tiles: int     # no short rest with a creature this close (grid steps) to a standing hero
 
 	func _init(r: _Reader) -> void:
 		speed_tiles = r.int_("speed_tiles", 6, 1, 40)
@@ -298,6 +299,8 @@ class Balance:
 		cr_budget_per_depth = enc.float_("cr_budget_per_depth", 0.125, 0.0, 30.0)
 		max_group = enc.int_("max_group", 4, 1, 20)
 		group_cr_factor = enc.float_("group_cr_factor", 2.0, 0.1, 100.0)
+		var rest := r.child("rest")
+		rest_safe_tiles = rest.int_("safe_tiles", 8, 0, 100)
 
 
 class DungeonRules:
@@ -352,8 +355,10 @@ class HeroRules:
 	var unarmored_ac: int
 	var feet_per_square: int
 	var shield_ac: int
+	var hit_dice_per_level: int   # SRD: one Hit Point Die per level
 
 	func _init(r: _Reader) -> void:
+		hit_dice_per_level = r.int_("hit_dice_per_level", 1, 0, 4)
 		standard_array = r.ints("standard_array", [15, 14, 13, 12, 10, 8], 1, 30)
 		if standard_array.size() != 6:
 			r.fail("standard_array", "needs six scores, one per ability")

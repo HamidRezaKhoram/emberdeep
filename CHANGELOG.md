@@ -5,6 +5,19 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- Short rests (SRD 5.2.1): Z (LB) out of a fight, with no creature near and no ally dying; every
+  hurt hero spends Hit Point Dice (die + Constitution modifier, at least 1 each). A level-1 hero
+  has one; they come back with a new delve. The GM is told (`short_rest` event).
+- `scripts/playtest.sh`: bots play seeded games for parties of 2-4 and every class mix and print
+  a balance table (rooms reached, rounds per fight, damage, potions, rests, wipes by depth, causes
+  of death). `docs/TESTING.md`.
+
+### Changed
+- Save format 4 (heroes carry `hit_die` and `hit_dice`; old saves migrate with a full pool) and
+  protocol `emberdeep/4`. Replays recorded before this run but no longer verify (heroes have
+  new fields).
+
 ## [0.3.0] - 2026-12-25 - Heroes, creatures and a world to grow into
 
 ### Added

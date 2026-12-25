@@ -208,6 +208,8 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 				_advance_turn()
 		"use_item":
 			_intent_use_item(hero, intent)
+		"rest":
+			_intent_rest(hero)
 		"debug":
 			if debug_enabled and sender == 1:
 				_intent_debug(hero, intent)
@@ -306,7 +308,8 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 		var sp: GameData.SpeciesSpec = GameData.species_of(str(h.get("species", "")))
 		var bg: GameData.BackgroundSpec = GameData.background_of(str(h.get("background", "")))
 		party.append({"id": id, "name": h["name"], "class": h["class"], "species": sp.name if sp else "", "background": bg.name if bg else "",
-			"level": h["level"], "hp": "%d/%d" % [h["hp"], h["max_hp"]], "condition": hero_condition(h), "skills": h.get("skills", [])})
+			"level": h["level"], "hp": "%d/%d" % [h["hp"], h["max_hp"]], "condition": hero_condition(h), "skills": h.get("skills", []),
+			"hit_dice": int(h.get("hit_dice", 0))})
 	var room_info := {}
 	if players.has(actor_id):
 		var rid := dungeon.room_at(players[actor_id]["pos"])
@@ -697,6 +700,91 @@ func _intent_use_item(hero: Dictionary, intent: Dictionary) -> void:
 			hero["name"], target["name"], spec.name, target["name"], rolled_text, " and is back on their feet" if was_down else ""])
 	if mode == "combat":
 		_maybe_auto_end(hero)
+
+
+## Why the party can't take a short rest now ("" if it can). For the UI and bots too.
+## SRD 5.2.1 (Rules Glossary, Short Rest): an hour of light activity; only a creature
+## with at least 1 HP can start one, and rolling Initiative or taking damage ends it.
+## Emberdeep adds: not during a fight, not with a creature within rest.safe_tiles of a
+## standing hero (asleep or not), and not while an ally is dying (tend to them first).
+func rest_problem() -> String:
+	if game_over:
+		return "The party has fallen."
+	if mode == "combat":
+		return "You can't rest in the middle of a fight."
+	for id in player_order:
+		if is_dying(players[id]):
+			return "%s is dying; tend to them first." % players[id]["name"]
+	var near := GameData.balance.rest_safe_tiles
+	for hid in living_players():
+		var hp: Vector2i = players[hid]["pos"]
+		for x in range(hp.x - near, hp.x + near + 1):
+			for y in range(hp.y - near, hp.y + near + 1):
+				var mid := str(_monster_at_tile.get(Vector2i(x, y), ""))
+				if not mid.is_empty() and _manhattan(hp, Vector2i(x, y)) <= near:
+					return "It isn't safe to rest with the %s so close." % monsters[mid]["name"]
+	for hid in living_players():
+		if _hit_dice_to_spend(players[hid]) > 0:
+			return ""
+	return "No one is hurt enough to spend a Hit Point Die (or none are left)."
+
+
+## {type: "rest", actor}: the party takes a short rest (SRD 5.2.1). Any standing hero
+## can call it; every hero with at least 1 HP then spends Hit Point Dice: each one
+## rolled + Constitution modifier (at least 1) back in HP. A hero spends a die only
+## while missing at least what one die gives on average, so none is wasted on a
+## scratch (an Emberdeep choice: the SRD lets the player decide). Spent dice come back
+## only with a new delve (no long rests yet). Not allowed: see rest_problem().
+func _intent_rest(hero: Dictionary) -> void:
+	if int(hero["hp"]) <= 0:
+		return   # an unconscious hero can't call a rest
+	var problem := rest_problem()
+	if not problem.is_empty():
+		add_log("system", problem)
+		return
+	_emit("short_rest", {"actor": hero["id"]})
+	add_log("system", "%s calls a short rest. An hour passes in the dark." % hero["name"])
+	var told: Array = []
+	for id in living_players():
+		var h: Dictionary = players[id]
+		var n := _hit_dice_to_spend(h)
+		if n == 0:
+			continue
+		var con := Rules.ability_modifier(int(h["abilities"]["con"]))
+		var die := int(h["hit_die"])
+		var rolls: Array = []
+		var rolled := 0
+		var before := int(h["hp"])
+		for i in n:
+			var r := dice.roll_die(die)
+			rolls.append(r)
+			rolled += maxi(1, r + con)   # SRD: each die gives at least 1 HP
+		h["hit_dice"] = int(h["hit_dice"]) - n
+		h["hp"] = mini(int(h["max_hp"]), before + rolled)
+		var gained := int(h["hp"]) - before
+		_emit("healed", {"actor": id, "by": hero["id"], "item": "Hit Point Dice", "item_id": "hit_dice",
+			"amount": gained, "rolled": rolled, "hp": int(h["hp"]), "dice": n, "rolls": rolls, "con": con,
+			"hit_dice": int(h["hit_dice"])})
+		add_log("roll", "%s spends %d Hit Point %s (d%d: %s, %+d Con each) and regains %d HP (%d/%d; %d left)." % [
+			h["name"], n, "Die" if n == 1 else "Dice", die, ", ".join(rolls.map(func(v): return str(v))), con,
+			gained, h["hp"], h["max_hp"], h["hit_dice"]])
+		told.append("%s regains %d HP" % [h["name"], gained])
+	gm_event.emit({"kind": "short_rest", "text": "The party rests for about an hour: %s." % ", ".join(told), "actor": hero["id"], "chain": 0})
+
+
+## How many Hit Point Dice a hero spends on a short rest: one at a time while it is
+## missing at least one die's average (die / 2 + 0.5 + Con, at least 1) and has dice
+## left. Uses the average, not rolls, so the count is known before anything is rolled.
+func _hit_dice_to_spend(h: Dictionary) -> int:
+	if int(h["hp"]) <= 0 or h.get("dead", false):
+		return 0
+	var avg := maxf(1.0, (int(h.get("hit_die", 8)) + 1) / 2.0 + Rules.ability_modifier(int(h["abilities"]["con"])))
+	var missing := float(int(h["max_hp"]) - int(h["hp"]))
+	var n := 0
+	while n < int(h.get("hit_dice", 0)) and missing >= avg:
+		n += 1
+		missing -= avg
+	return n
 
 
 ## A hero's melee attack. Origin and class features (SRD 5.2.1) that apply:

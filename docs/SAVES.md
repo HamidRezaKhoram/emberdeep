@@ -29,6 +29,9 @@ format-1 saves receive the pregenerated Fighter's proficiencies. Format 3 (chara
 adds `class_id`, `species`, `background`, `expertise` and `speed` to each hero; older heroes
 become the pregenerated Fighter they were (`Character.upgrade_hero()`): same numbers, no species
 or background, so they gain no origin features and the old game plays on exactly as before.
+Format 4 (short rests) adds `hit_die` (the class's die size) and `hit_dice` (how many are left
+to spend) to each hero; older heroes get their class's die and a full pool (one per level), HP
+unchanged.
 Replays that start from an old save get the same treatment in `GameState.load_save()`.
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 

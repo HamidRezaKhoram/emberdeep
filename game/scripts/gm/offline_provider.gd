@@ -37,6 +37,8 @@ func request_turn(_system_prompt: String, _messages: Array, _schema: Dictionary,
 			text = "The dice have spoken."
 		"combat_over":
 			text = "Silence returns. You catch your breath."
+		"short_rest":
+			text = "You rest a while by a guttering light. The dark keeps its distance, for now."
 		_:
 			text = "(The offline storyteller only describes rooms. Pick a Local LLM or Claude in the menu for a real game master.)"
 	_finish_json(JSON.stringify({"narration": text, "actions": []}))
