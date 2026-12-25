@@ -63,6 +63,26 @@ to see and hear while developing. It never overwrites a file, and `--list` shows
 still placeholders. Replace one by saving your file over it; if yours is `.ogg`, delete the
 placeholder `.wav` of the same name, or the `.wav` keeps winning.
 
+## Button pictures
+
+`game/art/ui/glyphs/<family>/<name>.png`: the pictures of keys and pad buttons in hints, the help
+line, the banners and the rebinding screen ([INPUT.md](INPUT.md#button-pictures)). Families:
+`keyboard`, `xbox`, `playstation`, `switch`, `steamdeck`; names: `key_<godot key name>` (lower case,
+`_` for spaces: `key_space`, `key_kp_enter`, `key_f5`), the face buttons by position `a b x y`
+(the bottom one is `a`, whatever the pad prints on it), `back start lb rb lt rt`, `dpad`,
+`dpad_up` and the other three, `lstick` / `rstick`, `lstick_up` and the others, `lstick_click` /
+`rstick_click`. Any size: they are drawn at the text's height, smoothly scaled.
+
+`python3 -I scripts/fetch-glyphs.py` fills the folder from Kenney's **Input Prompts** (CC0) with
+only the pictures the game shows (about a hundred small PNGs, well under 1 MB): it downloads the
+pack from kenney.nl into a new temporary directory (or takes `--zip` of one you downloaded), checks
+each file is a small PNG, writes it under our name and records its source, licence and SHA-256 in
+`game/art/ui/glyphs/SOURCES.json`; `--sha256` pins the pack, `--list` only shows the plan. Then
+run `.tools/godot --headless --path game --import`. A missing file is no problem: the game draws a
+pixel-font stand-in for it (`Glyphs.draw()`), so today's build, which has no files there yet (the
+machine that built 0.7.0 could not reach kenney.nl), shows only drawn ones. To use your own
+pictures, save them under the same names.
+
 ## Wall autotiles
 
 `tiles/wall_autotile.png` is **128×128**: 16 pieces of 32×32 in a 4×4 grid. Each wall picks

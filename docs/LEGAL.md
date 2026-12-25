@@ -130,6 +130,26 @@ lands in share-alike. Do not use sources under non-commercial licenses (Principi
 full Ironsworn rulebooks), and do not use works that are public domain only in the US (for
 example Lord Dunsany, died 1957, or Hope Mirrlees, died 1978) as sources of text.
 
+## Button pictures and colours
+
+The button pictures the game draws itself (`game/scripts/ui/glyphs.gd`: key caps, pad buttons and
+a 5x7 pixel font) are original work, MIT like the code. The layouts they name (A/B/X/Y,
+Cross/Circle/Square/Triangle, L1/R1) are the controllers' button names, used only to tell players
+which button to press; no console maker's logo or artwork is drawn.
+
+`scripts/fetch-glyphs.py` can add Kenney's **Input Prompts** (www.kenney.nl), whose page and the
+Kenney support page state they are **CC0 1.0** (public domain: no credit required, which we give
+anyway in `CREDITS.md`; Kenney's logo is not used). The licence was read on kenney.nl for the
+0.7.0 research ([DESIGN_NOTES 8.5](DESIGN_NOTES.md#85-assets-open-licences-stand-ins-the-owner-swaps));
+the build machine of 0.7.0 couldn't reach kenney.nl, so no Kenney file is in the repository yet,
+and whoever runs the script should glance at the licence on the page again (the script records
+it per file in `game/art/ui/glyphs/SOURCES.json`).
+
+The colours come from the Okabe-Ito set (Masataka Okabe and Kei Ito, *Color Universal Design*,
+2002), a published list of colours, not a work that needs a licence. The colour-vision simulation
+is the published model of Machado, Oliveira and Fernandes (2009) and the colour difference is
+CIEDE2000 (Sharma, Wu and Dalal, 2005), both implemented from their papers' formulas.
+
 ## Fonts
 
 `game/ui/fonts/`: IM FELL English (Roman, Italic) and IM FELL English SC by Igino Marini,
