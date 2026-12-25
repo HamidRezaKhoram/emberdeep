@@ -7,7 +7,7 @@
 # hash; no process may report a script error or die on its own; and the host's memory must
 # level off (the curve is printed at the end and written to memory.csv).
 #
-#   scripts/soak.sh [--minutes=N] [--port=N] [--seed=N] [--steps=N] [--friends=N] [--out=DIR]
+#   scripts/soak.sh [--minutes=N] [--port=N] [--seed=N] [--steps=N] [--friends=N] [--out=DIR] [--perf-log=FILE]
 #
 #   --minutes=N  how long to play (default 60; under 10 the memory curve is reported, not judged)
 #   --port=N     UDP game port (default 25400; the LAN beacon uses 24566 as always)
@@ -17,6 +17,9 @@
 #                the host plays 1 hero, so 1 + 1 + 3 = 5 heroes, one under the party limit)
 #   --out=DIR    keep the logs, the final replays and memory.csv in DIR (default: a temp
 #                folder, removed on success and kept on failure)
+#   --perf-log=FILE  the host writes PerfCounters' CSV (a row a second, docs/DEBUG.md) to FILE;
+#                at the end it must have a row for every second of the soak, and the summary
+#                prints its memory slope per hour after the warm-up (flat: under 1 MB/h)
 # NET_SCALE=2 doubles the waits. Prints "soak: ok (...)" or "soak: FAILED" and exits 0 or 1.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -30,6 +33,7 @@ SEED=7
 STEPS=150
 MAXF=3
 OUT=""
+PERF=""
 for a in "$@"; do
   case "$a" in
     --minutes=*) MINUTES="${a#--minutes=}" ;;
@@ -38,11 +42,19 @@ for a in "$@"; do
     --steps=*) STEPS="${a#--steps=}" ;;
     --friends=*) MAXF="${a#--friends=}" ;;
     --out=*) OUT="${a#--out=}" ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
-    *) echo "usage: $0 [--minutes=N] [--port=N] [--seed=N] [--steps=N] [--friends=N] [--out=DIR]" >&2; exit 2 ;;
+    --perf-log=*) PERF="${a#--perf-log=}" ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+    *) echo "usage: $0 [--minutes=N] [--port=N] [--seed=N] [--steps=N] [--friends=N] [--out=DIR] [--perf-log=FILE]" >&2; exit 2 ;;
   esac
 done
 SCALE="${NET_SCALE:-1}"
+PERF_ARGS=()
+if [[ -n "$PERF" ]]; then
+  mkdir -p "$(dirname "$PERF")"
+  PERF="$(cd "$(dirname "$PERF")" && pwd)/$(basename "$PERF")"   # the game runs in game/: make it absolute
+  rm -f "$PERF"
+  PERF_ARGS=(--perf-log="$PERF")
+fi
 DELVE_MAX=6          # checkpoints before the host starts a new delve even without a wipe
 RANDOM=$SEED         # the chaos is reproducible for a seed (timing still varies)
 
@@ -169,8 +181,10 @@ finish_report() {
 T0=$SECONDS
 DEADLINE=$((SECONDS + MINUTES * 60))
 say "soak: $MINUTES min on port $PORT, seed $SEED, $STEPS steps per checkpoint, up to $((MAXF + 1)) friends; logs in $DIR"
-start host --host --port="$PORT" --seed="$SEED" --heroes=1 --name=Host --class=fighter --bot="$STEPS" --soak="$DIR"
+start host --host --port="$PORT" --seed="$SEED" --heroes=1 --name=Host --class=fighter --bot="$STEPS" --soak="$DIR" ${PERF_ARGS[@]+"${PERF_ARGS[@]}"}
 wait_until 30 has_line host "SOAKREADY " || die "the host did not start"
+# With a perf log the minutes count from the host being up, so its log can cover them all.
+if [[ -n "$PERF" ]]; then DEADLINE=$((SECONDS + MINUTES * 60 + 1)); fi
 join Ann 1
 while [[ $(others | wc -l) -lt $((MAXF < 2 ? MAXF : 2)) ]]; do join "F$NEXT" 1; NEXT=$((NEXT + 1)); done
 
@@ -278,8 +292,37 @@ verdict="$(awk -F, 'NR > 1 { v[++n] = $4 } END {
 echo "  $verdict"
 if [[ "$verdict" == GROWS* && $MINUTES -ge 10 ]]; then fail "the host's memory keeps growing"; fi
 
+# The host's perf log (--perf-log): a row a second for the whole soak plus the header, and the
+# memory slope per hour by least squares on the rows after the warm-up (the first fifth):
+# static memory (debug builds) and RSS; flat is under 1 MB/h, as the 0.5.0 soak.
+PERF_NOTE=""
+if [[ -n "$PERF" ]]; then
+  if [[ ! -f "$PERF" ]]; then
+    fail "the host wrote no perf log at $PERF"
+  else
+    rows=$(($(wc -l <"$PERF") - 1))
+    want=$((MINUTES * 60))
+    perf="$(awk -F, 'NR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }
+      { n++; t[n] = $col["time_s"]; st[n] = $col["mem_static_mb"]; rs[n] = $col["rss_mb"] }
+      function slope(v,   i, a, k, sx, sy, sxx, sxy) {
+        a = int(n / 5); k = 0; sx = 0; sy = 0; sxx = 0; sxy = 0
+        for (i = a + 1; i <= n; i++) { if (v[i] < 0) return "n/a"; x = t[i] / 3600; sx += x; sy += v[i]; sxx += x * x; sxy += x * v[i]; k++ }
+        if (k < 2 || k * sxx - sx * sx <= 0) return "n/a"
+        return sprintf("%+.2f", (k * sxy - sx * sy) / (k * sxx - sx * sx)) }
+      END { if (n < 10) { print "too-few-rows n/a n/a"; exit }
+        s = slope(st); r = slope(rs)
+        v = (s == "n/a" ? r : s); verdict = (v == "n/a" ? "n/a" : (v + 0 < 1.0 ? "flat" : "GROWS"))
+        printf "%s %s %s %.1f %.1f %.1f %.1f\n", verdict, s, r, st[int(n / 5) + 1], st[n], rs[int(n / 5) + 1], rs[n] }' "$PERF")"
+    read -r pv ps pr ps0 ps1 pr0 pr1 <<<"$perf"
+    echo "  perf log: $rows rows and the header in $PERF ($want seconds of soak)"
+    echo "  perf log memory after warm-up: static $ps0 -> $ps1 MB, slope $ps MB/h; RSS $pr0 -> $pr1 MB, slope $pr MB/h: $pv (flat: under 1 MB/h)"
+    [[ $rows -ge $want ]] || fail "the perf log has $rows rows, fewer than the soak's $want seconds"
+    PERF_NOTE=", perf log $rows rows, memory slope ${ps} MB/h static, ${pr} MB/h RSS ($pv)"
+  fi
+fi
+
 echo
-SUMMARY="$((SECONDS - T0)) s, $K checkpoints, $DELVES delves ($WIPES wipes), $REPLAYS replays verified, $JOINS joins ($JOINS_FIGHT mid-fight), $LEAVES leaves, $CRASHES crashes, $REFUSED wrong versions refused"
+SUMMARY="$((SECONDS - T0)) s, $K checkpoints, $DELVES delves ($WIPES wipes), $REPLAYS replays verified, $JOINS joins ($JOINS_FIGHT mid-fight), $LEAVES leaves, $CRASHES crashes, $REFUSED wrong versions refused$PERF_NOTE"
 if [[ $FAILS -gt 0 ]]; then
   KEEP=1
   echo "soak: FAILED, $FAILS failure(s): $SUMMARY; logs kept in $DIR" >&2

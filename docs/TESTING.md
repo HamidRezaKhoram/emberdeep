@@ -14,7 +14,7 @@
 | `scripts/playtest.sh` | balance: bots play 25 seeds x every class mix for parties of 2, 3 and 4 and print rooms reached, rounds per fight, foes and foe XP per fight, damage, potions, rests, wipes by depth, causes of death ([below](#balance-playtests)) | ~35 s |
 | `scripts/sound-census.sh` | bots play seeded games and rank the sounds each event would play, most heard first (`--seeds=5 --sizes=2,3,4 --top=10`; [ASSETS.md](ASSETS.md#stand-in-sounds)) | ~17 s |
 | `scripts/fetch-standins.py --self-test` | the stand-in sound pipeline (licence checks, ffmpeg conversion, levelling, manifest, the owner's files left alone) on fake packs, no network | ~6 s |
-| `scripts/net-test.sh` | headless host + 2 bot friends on 127.0.0.1 (Ann plays by mouse: click-to-move over the network) agree over 2 delves; wrong version refused; friends back in the menu when the host quits | ~25 s |
+| `scripts/net-test.sh` | headless host + 2 bot friends on 127.0.0.1 (Ann plays by mouse: click-to-move over the network) agree over 2 delves; wrong version refused; friends back in the menu when the host quits; the payload bytes the host counts out to each friend equal that friend's count in, exactly (and back), snapshot sizes and their average printed ([PERFORMANCE.md](PERFORMANCE.md#the-counters-perfcounters-081)) | ~25 s |
 | `scripts/net-scenarios.sh` | party of 6, a friend crashing on their turn and coming back, joining mid-fight, a cheating client; host replays reproduce | ~95 s |
 | `--ui-shots=DIR` ([DEBUG.md](DEBUG.md)) | not a test: a picture of every screen at a window size and UI scale, to look at by eye | ~10 s |
 | `--dev --dev-shots=DIR` ([DEBUG.md](DEBUG.md#dev-mode-see-every-feature-without-playing)) | not a test: a picture of every dev panel tab, gallery page and gallery effect (83), to look at by eye | ~40 s |
@@ -229,7 +229,7 @@ Every scenario has run at least three times in a row before being added; run
 
 ### The long soak
 
-`scripts/soak.sh [--minutes=60] [--port=25400] [--seed=7] [--steps=150] [--friends=3] [--out=DIR]`
+`scripts/soak.sh [--minutes=60] [--port=25400] [--seed=7] [--steps=150] [--friends=3] [--out=DIR] [--perf-log=FILE]`
 is the "no crash in an hour" check of [ROADMAP.md](ROADMAP.md) G9. Short scenarios find wrong
 answers; a long run finds what only time shows: memory that grows, a rare desync, a state the
 rules never meant to reach after the fortieth join. It runs the real game, headless, as one host
@@ -253,7 +253,9 @@ log may hold a script error or crash, every process must exit 0, and the host's 
 must level off: after a warm-up (the first fifth of the checkpoints), the mean of the last fifth
 may be at most 10 % + 4 MB above the second fifth's (judged on runs of 10 minutes or more; the
 leak below fails it within 5 minutes); the slope after the warm-up is printed too.
-`memory.csv` in the output folder has one row per checkpoint (host and Ann: static memory, RSS,
+With `--perf-log=FILE` the host also writes `PerfCounters`' CSV, a row a second; the log must
+have a row for every second of the soak, and the summary prints its memory slope per hour after
+the warm-up (static memory and RSS; flat is under 1 MB/h). `memory.csv` in the output folder has one row per checkpoint (host and Ann: static memory, RSS,
 object, node, orphan and resource counts); the script prints every 5 % of it.
 
 The first hour-long run found a leak this way: the narration log and a friend's copy of the log

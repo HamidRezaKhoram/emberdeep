@@ -139,6 +139,7 @@ func _ready() -> void:
 			audio.reload_sounds()
 		add_child(debug)
 	var args := OS.get_cmdline_user_args()
+	PerfCounters.apply_args(args)   # --perf-log=FILE: a CSV row a second (docs/DEBUG.md)
 	if OS.is_debug_build():
 		dev_mode = DevMode.attach(self, args)   # F10 panel, --dev, --dev-shots, --dev-probe (docs/DEBUG.md)
 	elif "--dev" in args or "--dev-probe" in args:
@@ -1552,6 +1553,8 @@ func _quick_net(args: PackedStringArray) -> void:
 		seen_map = GameState.map_version
 	if host:
 		await get_tree().create_timer(hold).timeout
+		for l in PerfCounters.netbytes_lines():   # payload bytes per friend (scripts/net-test.sh)
+			print(l)
 		Net.leave()
 		get_tree().quit(0)
 
@@ -1777,6 +1780,8 @@ func _print_netbot(round_no: int) -> void:
 
 func _bot_back_in_menu(reason: String) -> void:
 	print("NETMENU in_game=%s menu=%s hud=%s map=%s reason=%s" % [in_game, menu.visible, hud.visible, map_view.visible, reason])
+	for l in PerfCounters.netbytes_lines():   # payload bytes from the host (scripts/net-test.sh)
+		print(l)
 	get_tree().quit(0)
 
 

@@ -7,7 +7,9 @@
 #     Ann's hand-picked build (point buy, her own background increase and skills) too;
 #   - the host's new delve (as R after a wipe) reaches both friends, who keep a hero each;
 #   - a friend with another version is turned away with a readable reason;
-#   - friends land back in the menu, saying why, when the host quits.
+#   - friends land back in the menu, saying why, when the host quits;
+#   - the payload bytes the host counts out to each friend are the bytes that friend counts
+#     in, exactly, over the whole run (and back); snapshot sizes and their average printed.
 #   scripts/net-test.sh [port]        (default 24565; uses UDP port and port+1 for discovery)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -136,9 +138,31 @@ echo "old: $m"
 [[ "$m" == *"menu=true"*"reason=Version mismatch: the host has Emberdeep "*", you have 0.0.0-old."* ]] || fail "a different version was not turned away with a reason"
 [[ -z "$(line old "NETBOT ")" ]] || fail "the different version got into the game"
 
+# Payload bytes (PerfCounters, Net.traffic): over the whole run, what the host counted out to
+# each friend is exactly what that friend counted in from the host, and the other way round;
+# every snapshot sent arrived; the snapshot sizes and their average are printed.
+for who in ann bob old; do
+  f="$(line $who "NETBYTES ")"
+  me="$(field "$f" me)"
+  h="$(grep -E "^NETBYTES role=host me=1 peer=$me " "$DIR/host.log" | head -n 1 || true)"
+  echo "$who: $f"
+  if [[ -z "$f" || -z "$me" || -z "$h" ]]; then fail "no NETBYTES lines for $who (peer ${me:-?}) from both sides"; continue; fi
+  echo "host: $h"
+  [[ "$(field "$h" out)" == "$(field "$f" in)" ]] || fail "$who: the host counted $(field "$h" out) bytes out, $who counted $(field "$f" in) in"
+  [[ "$(field "$h" in)" == "$(field "$f" out)" ]] || fail "$who: $who counted $(field "$f" out) bytes out, the host counted $(field "$h" in) in"
+  [[ "$(field "$h" snapshots)" == "$(field "$f" snapshots)" ]] || fail "$who: the host sent $(field "$h" snapshots) snapshots, $who got $(field "$f" snapshots)"
+  [[ "$(field "$h" intents_in)" == "$(field "$f" intents_out)" ]] || fail "$who: $who sent $(field "$f" intents_out) intents, the host got $(field "$h" intents_in)"
+  if [[ "$who" != old ]]; then
+    [[ "$(field "$f" out)" -gt 0 && "$(field "$f" in)" -gt 0 && "$(field "$f" snapshots)" -gt 0 ]] || fail "$who: no traffic counted"
+    echo "net-test: $who: $(field "$f" in) bytes in = host's out, $(field "$f" out) bytes out = host's in, $(field "$f" snapshots) snapshots (average $(field "$f" snapshot_avg) bytes, last $(field "$f" snapshot_last)), $(field "$f" intents_out) intents"
+  fi
+done
+hb="$(line host "NETBYTES ")"
+[[ -n "$hb" ]] && echo "net-test: the host sent snapshots of $(field "$hb" snapshot_avg) bytes on average (a broadcast counted once; last $(field "$hb" snapshot_last))"
+
 if [[ $FAILS -gt 0 ]]; then
   for name in host ann bob old; do echo "----- $name.log"; tail -n 30 "$DIR/$name.log"; done >&2
   echo "net-test: $FAILS failure(s)" >&2
   exit 1
 fi
-echo "net-test: ok (host + 2 friends agree over 2 delves; a hand-picked hero arrives whole; wrong version refused; friends back in menu when host quits)"
+echo "net-test: ok (host + 2 friends agree over 2 delves; a hand-picked hero arrives whole; wrong version refused; friends back in menu when host quits; payload bytes match both ways)"

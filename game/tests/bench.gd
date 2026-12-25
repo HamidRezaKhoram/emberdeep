@@ -248,6 +248,33 @@ func _ready() -> void:
 	report("cover_ms", _ms(t) / (5.0 * pairs.size()), "one attacker and target, the corner test (Rules.cover)")
 	GameState.mode = was_mode
 	GameState.initiative = was_init
+	# 0.8.1 the gauges (PerfCounters): what the counters cost. Every frame, read or not: one
+	# frame time into the ring and two accumulators. The compact readout (FPS, ms, MB) and the
+	# full snapshot are what the overlay asks. Once someone reads the network numbers, Net
+	# counts each snapshot's payload once per broadcast (var_to_bytes of the same snapshot the
+	# bench measures above; Net.count_payload).
+	t = Time.get_ticks_usec()
+	for k in 2000:
+		PerfCounters._process(0.016)
+	report("perf_counters_ms", _ms(t) / 2000.0, "the counters' work in a frame nobody reads")
+	t = Time.get_ticks_usec()
+	for k in 2000:
+		PerfCounters.compact()
+	report("perf_compact_ms", _ms(t) / 2000.0, "compact(): FPS, frame ms, memory MB (statm at most every 0.25 s)")
+	t = Time.get_ticks_usec()
+	for k in 50:
+		PerfCounters._rss_usec = -PerfCounters.RSS_REFRESH_USEC
+		PerfCounters.rss_mb()
+	report("perf_rss_read_ms", _ms(t) / 50.0, "one read of /proc/self/statm (rss_source %s)" % PerfCounters.snapshot()["rss_source"])
+	t = Time.get_ticks_usec()
+	for k in 200:
+		PerfCounters.snapshot()
+	report("perf_snapshot_ms", _ms(t) / 200.0, "snapshot(): every number, the 600-frame percentiles and history")
+	var snap_now := GameState.to_snapshot(false, -1)
+	t = Time.get_ticks_usec()
+	for k in 20:
+		var _n := var_to_bytes(snap_now).size()
+	report("perf_net_count_ms", _ms(t) / 20.0, "Net counting one snapshot's payload, %d monsters (once per broadcast, only while counted)" % GameState.monsters.size())
 	GameState.game_event.disconnect(mv.presenter.push)
 	mv.free()
 
