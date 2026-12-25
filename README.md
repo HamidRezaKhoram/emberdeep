@@ -77,6 +77,7 @@ Gold squares are unexplored doors.
 Docs:
 [Research](docs/RESEARCH.md) ·
 [Design](docs/DESIGN.md) ·
+[Design notes](docs/DESIGN_NOTES.md) ·
 [Architecture](docs/ARCHITECTURE.md) ·
 [AI game master](docs/AI_GAME_MASTER.md) ·
 [Map generation](docs/MAP_GENERATION.md) ·

@@ -27,6 +27,9 @@ Keep it short and usable. The AI game master reads it, so write facts and tone, 
 7. **Tone rules for the GM:** what's in bounds and what isn't (the current prompt says grim,
    mysterious, small moments of warmth and humor).
 
+Four worked examples of this, built from public-domain folklore, are in
+[settings/](settings/README.md) (data in `game/data/settings/`, not wired into code yet).
+
 ### Legal limits (from [LEGAL.md](LEGAL.md))
 
 - Mechanics come from the SRD 5.2.1. Settings, gods, named characters and monsters must be **your own**.

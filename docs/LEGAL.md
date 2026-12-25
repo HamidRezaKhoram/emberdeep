@@ -27,8 +27,38 @@ Before release, compare this text with the legal page of the SRD 5.2.1 PDF and u
 
 ## Data files
 
-`game/data/srd/`, `game/data/rules/heroes.json` and the `consumables` in `game/data/rules/items.json` hold rules data derived from the SRD. Each file says where it came from. The
+`game/data/srd/`, `game/data/rules/heroes.json` and the `consumables` in `game/data/rules/items.json` hold rules data derived from the SRD. Each file says where it came from. `game/data/settings/` holds original setting text (see below), not SRD text. The
 current monster stats are **placeholders**; check every value against the SRD 5.2.1 before release.
+
+## Settings and design references
+
+`game/data/settings/*.json` and `docs/settings/` are original text written for Emberdeep. They
+borrow folk motifs (not sentences) from public-domain works, cited in each file's `sources`:
+the Mabinogion (trans. Charlotte Guest), *Fairy and Folk Tales of the Irish Peasantry* (ed.
+W. B. Yeats), *The Princess and the Goblin* (George MacDonald), the *Kalevala* (trans. J. M.
+Crawford), *Beowulf* (trans. F. B. Gummere) and *The Story of Grettir the Strong* (trans.
+E. Magnússon and W. Morris). These were published before 1929 and their authors and translators
+died more than 70 years ago, so they are public domain in the US and in life+70 countries. We use
+the texts only, never the illustrations in modern editions. Monster stats stay SRD 5.2.1; the
+settings only rename them.
+
+`docs/DESIGN_NOTES.md` draws ideas from open game-master guides, summarised in our own words.
+No text from them is copied into the repository. Ideas and game mechanics are generally not
+protected by copyright, so their licenses should ask nothing of us; we credit them anyway:
+
+- *The Lazy GM's Resource Document* by Michael E. Shea of SlyFlourish.com, CC-BY-4.0.
+- *Dungeon World* by Sage LaTorra and Adam Koebel, CC-BY-3.0.
+- *Fate Core System* by Evil Hat Productions, CC-BY-3.0.
+- *Blades in the Dark* SRD by John Harper (One Seven Design), CC-BY-3.0.
+- *Ironsworn: Delve* by Shawn Tomkin (SRD and theme/domain card text), CC-BY-4.0.
+- *Cairn* by Yochai Gal, CC-BY-SA-4.0.
+
+**If anyone later copies or adapts actual text** from one of these, add that source's own
+attribution statement word for word (each source's license page gives it; Fate and Blades ask
+for a specific block). Do not put Cairn text in the repository: CC-BY-SA would make the file it
+lands in share-alike. Do not use sources under non-commercial licenses (Principia Apocrypha, the
+full Ironsworn rulebooks), and do not use works that are public domain only in the US (for
+example Lord Dunsany, died 1957, or Hope Mirrlees, died 1978) as sources of text.
 
 ## AI-generated text
 

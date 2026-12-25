@@ -1,0 +1,311 @@
+# Design notes: tone, game-master craft and worlds
+
+> **Tone: cozy, old, mystic, fun, but grim at times.**
+>
+> A lamp in a dark place. The dungeon is old and strange and sometimes cruel, but there is
+> always a warm thing to hold on to: bread from home, a song from above, a joke the world plays
+> on you, a creature that would rather bargain than bite. Grimness is real, rare and earned.
+
+These notes come from reading open game-master guides and public-domain stories (sources at the
+end, each license checked). Everything here is written in our own words; nothing is copied. Four
+example worlds built from these notes are in [settings/](settings/README.md). How this connects
+to the code: [AI_GAME_MASTER.md](AI_GAME_MASTER.md), [CONTENT_PLAN.md](CONTENT_PLAN.md),
+[MAP_GENERATION.md](MAP_GENERATION.md).
+
+Contents: 1. What the tone means, concretely. 2. GM principles and how each maps to Emberdeep.
+3. Recommendations, ranked. 4. Worldbuilding principles. 5. Changes to the GM prompt (proposal).
+6. Sources. 7. Open questions.
+
+---
+
+## 1. What the tone means, concretely
+
+| Word | It means | It does not mean |
+|---|---|---|
+| **Cozy** | small comforts, homely objects, havens, people who care about the heroes | safety; nothing at stake |
+| **Old** | everything was made by someone for something; history shows in wear, repairs, names cut in stone | lore dumps; dates and dynasties |
+| **Mystic** | strange rules shown, not explained (never eat the hill's food; the thread leads home) | random weirdness; magic that solves the problem |
+| **Fun** | wit, odd creatures, boasts and riddles, the world playing a trick, players' ideas working | parody; winking at the camera |
+| **Grim at times** | real danger, losses that matter, sorrow in the deep places | gore, cruelty for its own sake, hopelessness |
+
+A useful rule of thumb for any piece of content: **one warm thing, one old thing, one strange
+thing, and a shadow at the edge.** A room with all four is an Emberdeep room.
+
+### Narration
+
+- Short (the prompt's 1-4 sentences is right). One sight, one other sense, one thing to poke.
+- Concrete nouns over adjectives: "a lunch tin, licked clean by small teeth" beats "an eerie room".
+- Give homely details first, the wrong detail last: "Bread is set out on the table. It is still
+  warm. Nobody has lived here for a hundred years."
+- Humour comes from the world and its creatures (a goblin offended by your boots), never from the
+  narrator mocking the heroes.
+- Grim moments are plain and quiet, not graphic: "He does not get up." Then a breath.
+- Use names: the heroes', and the names creatures give themselves.
+
+### Rooms
+
+- **Depth is a tone dial.** Near the entrance: homely, odd, half remembered by people above.
+  Middle: the dungeon's own people and their customs. Deep: old, cold, sad and dangerous. The
+  engine already sends `depth` to the GM, and the settings' `dungeon` text says what depth means
+  in each world.
+- Each room kind should have a reason it exists (who built it, what for) and a sign of what
+  happened since (a repair, a stain, an offering). The settings' room lines follow this.
+- **Havens.** Some rooms should feel safe: a sauna-house with warm stones, a shrine with a lamp
+  kept lit. They are where short rests will happen when rests exist, and where narration warms up.
+
+### Monsters
+
+- Every creature wants something (an *instinct*). A goblin wants a better deal, a skeleton wants
+  to keep the door it swore to keep. Wants make creatures talk, flee, bargain or lie, which is
+  half the fun of a table GM.
+- Undead are sad before they are frightening; animals are hungry, not evil; the clever ones are
+  vain. Keep a few comic, a few tragic, one truly dreadful per world.
+- Reskin, don't reinvent: the settings map the six SRD stat blocks we have to local creatures
+  (the `wolf` key is a "hill-hound" in one world and a "Northwife's wolf" in another).
+
+### Music and art direction
+
+- **Palette:** warm lamplight (amber, honey, ember red) against cold stone and deep water
+  (slate, moss green, blue-black). Light is the cozy thing; the dark eats it. A small light radius
+  with remembered tiles drawn dimmer (fog of war, already on the map roadmap) does more for the
+  tone than any texture.
+- **Art:** pixel art with folk motifs: carved wood, knotwork, embroidery borders, chalk marks.
+  Hand-made and a little worn, never chrome or neon. Monsters readable at 32 px, with one strong
+  silhouette idea each (the white hound's red ears).
+- **Music:** modal folk instruments: fiddle, harp or zither, low drone, frame drum, a music box
+  for havens. Exploration loops slow and sparse with space for silence; combat adds drum and
+  drone rather than speed. The deepest regions drop the melody and keep the drone.
+- **Ambience:** hearth crackle in havens, drips and wind elsewhere, distant singing far off.
+- **SFX:** wooden, soft and tactile: a page turn for GM text (already the `gm_speak` hook),
+  bone-dice clatter, a creak for doors.
+
+### UI
+
+- A storybook at a table: parchment or wood panels, candle-coloured text for the GM (the log
+  already uses warm italics), serif type. Open fonts under the SIL Open Font License are fine
+  (check each font's license and add it to `CREDITS.md`).
+- Show the room's *name* ("Feasting Hall") as a small chapter heading in the log when a door
+  opens. It costs nothing and makes the dungeon feel authored.
+- Dice should feel physical (bone or wood), and a hero falling should be shown gently: a
+  dimmed portrait, a single low note.
+
+### Pacing
+
+- Alternate tension and calm: a few rooms of poking around, a fight, then a breath. The prompt
+  change below makes `combat_over` that breath.
+- Telegraph before you hurt: sleeping creatures are noticed before they notice you; a trap shows
+  a sign; a threat's portents come in order.
+- Don't stall: skip rolls whose failure changes nothing; a failed roll moves the story.
+
+---
+
+## 2. GM principles, and how each maps to Emberdeep
+
+Distilled from the sources in section 6, in our own words. "Where" says which part of Emberdeep
+would carry it: the GM **prompt**, the **STATE** block the GM reads, the **engine**
+(`GameState`), or **data** files.
+
+| # | Principle | Learned from | What it means here | Where |
+|---|---|---|---|---|
+| P1 | **Roll only when both outcomes are interesting.** Skip trivial or no-stakes rolls. | Fate Core SRD ("what to do during play"), Lazy GM's Resource Document (improvising), Cairn ("information") | The GM asks for fewer, better checks; obvious things are simply told. | prompt |
+| P2 | **Failure moves the story.** Fail forward: a cost, a complication, a new lead; the hero stays competent. | Fate Core SRD (succeed at a cost, blame the circumstances) | `check_result` failures change the situation instead of "nothing happens". | prompt |
+| P3 | **Telegraph danger, then let it bite.** Threats should be visible and fair; traps sparing and never undetectable. | Cairn (danger), Dungeon World (show signs of an approaching threat), SRD 5.2.1 Gameplay Toolbox (traps) | The GM is told which creatures are asleep and hints at them; future traps always have a sign. | STATE + prompt; engine for traps later |
+| P4 | **Give every monster life.** Each has an instinct, a look, marks it leaves on its home. | Dungeon World (monsters chapter, GM principles) | Monster `instinct` in data and STATE; creatures act on it in narration. | data + STATE |
+| P5 | **Name every person** and keep the names. | Dungeon World (GM principles), Lazy GM (NPCs: a name, a link, an archetype) | Settings ship a few named NPCs; later the world memory stores names the GM invents. | data; memory later |
+| P6 | **Locations are a title plus a few striking features.** | Lazy GM (fantastic locations) | Each room kind gets a name and sensory lines; the GM gives one sight, one other sense, one hook. | data + prompt |
+| P7 | **Secrets and clues, not plots.** Keep a short list of abstract truths and reveal them wherever they fit. | Lazy GM (secrets and clues) | Each setting has ~6 `secrets`; STATE can carry unrevealed ones for the GM to drop into any room. | data + STATE |
+| P8 | **Threats advance off-screen.** A danger has an impulse and a few grim portents leading to its doom; or a clock that fills. | Dungeon World (fronts, think offscreen), Blades in the Dark SRD (progress clocks) | A delve-level clock the engine fills (doors opened, noise, rounds); each step is a portent the GM narrates. | engine + data + prompt |
+| P9 | **Portray a fantastic world; embrace the fantastic.** | Dungeon World (agenda, principles) | Mystic rules shown in the world, not explained. The tone section of the prompt. | prompt + data |
+| P10 | **Begin and end with the fiction; never name your move.** | Dungeon World | No jargon in narration (already in the prompt); engine results narrated as events. | prompt (kept) |
+| P11 | **Address the characters by name.** | Dungeon World | Narration uses hero names from STATE. | prompt |
+| P12 | **Offer clear choices when players are unsure.** | Cairn (choice) | When the party dithers, end narration on a fork between two things in view. | prompt |
+| P13 | **Creatures have attitudes, not just hit points.** A quick reaction roll decides how an unsure creature greets you. | Cairn (reaction roll; a long-standing generic tabletop mechanic) | Talkative creatures (goblin, orc) roll a 2d6 attitude when they wake; hostile ones fight, others talk first. | engine + STATE |
+| P14 | **Treasure belongs to its place** and lures heroes into risk; riches at a price. | Cairn (treasure), Dungeon World (dungeon moves) | `place_item` names tie to the room and its people; setting item lists do the same. | prompt + data |
+| P15 | **Alternate tense and calm; keep a brisk pace.** | Lazy GM (running the game), Fate Core SRD (scenes: cut in late, out early) | `combat_over` is a breath; havens; short narration; skip dull rolls. | prompt + data |
+| P16 | **Keep fights readable.** Few creatures per hero, two or three kinds at once, a swarm instead of many tiny ones. | SRD 5.2.1 Gameplay Toolbox (combat encounters, troubleshooting) | Check `_populate_room` and GM spawns against roughly two creatures per hero and at most two kinds. | engine + data |
+| P17 | **A strong start.** Open with something happening. | Lazy GM (strong start), Fate Core SRD (start scenes with something happening) | The entrance narration hints at motion behind a door; the setting's entrance lines do this. | data + prompt |
+| P18 | **The world is the players' to discover; the map has blanks.** | Dungeon World (draw maps, leave blanks; the world) | Already true: the dungeon grows as doors open. Let the GM tag unexplored doors with hints (MAP_GENERATION roadmap). | engine (planned) |
+| P19 | **Sites are a theme plus a domain** (a haunted barrow, a corrupted mine). | Ironsworn: Delve (site themes and domains; CC-BY text) | Settings are the "domain"; depth or region can add a theme. Region data can use the same two-part idea. | data |
+
+---
+
+## 3. Recommendations, ranked
+
+Ranked by impact for effort. **QW** marks a quick win: under an hour, no new systems, low risk.
+
+| Rank | Change | Principles | Impact | Effort | QW | Where |
+|---|---|---|---|---|---|---|
+| 1 | **Apply the prompt change in section 5**: tone line, roll only when it matters, failure moves the story, one sight / one sense / one hook, hero names, creature wants, a breath after fights. | P1 P2 P6 P11 P12 P14 P15 | high | tiny | **QW** | `gm_system.md` |
+| 2 | **Tell the GM who is asleep**: add `asleep`/`awake` to each creature in `_room_facts()` (`"Goblin Warrior (unhurt, asleep)"`). The GM can then telegraph instead of surprise. | P3 | high | tiny | **QW** | `game_state.gd` |
+| 3 | **Settings into the offline storyteller**: pick room lines from a setting by the room's RNG (`rng_for`), name monsters by flavor. The offline mode, the fallback and the tests all get the tone for free. | P6 P17 | high | small | **QW** | `offline_provider.gd` + data |
+| 4 | **Monster instincts in STATE**: add `instinct` (from the setting, or a default per monster key) to each creature line the GM sees. | P4 P13 | high | small | **QW** | data + `_room_facts()` |
+| 5 | **Room names in the log**: when a door opens, log the setting's room name as a heading before the GM's text. | P6 | medium | small | **QW** | UI (`main.gd`) + data |
+| 6 | **Secrets**: STATE carries 2-3 unrevealed secrets from the setting; the GM may weave one in (narration or `place_item`); the engine marks it revealed when the GM's reply has a `reveal_secret` action. Needs a schema entry, validation and a test (CLAUDE.md rules for new GM actions). | P7 | high | medium | | engine + schema + data |
+| 7 | **Choose a setting per delve** (menu, save, snapshot), and append its `gm_tone` and `blurb` to the system prompt. | P9 | high | medium | | menu, `SaveGame`, `GameMaster` |
+| 8 | **Threat clock with portents**: a 0-6 clock that the engine fills (every N doors opened, loud failures, long fights). At 2, 4, 6 the GM gets a `portent` event with the setting's next portent; at 6 the engine raises the stakes (an awake group spawns, within the existing spawn limits). | P8 | high | medium | | engine + data + prompt |
+| 9 | **Reaction roll for talkers**: when a creature with `talks: true` wakes, the engine rolls 2d6 for its attitude (hostile / wary / curious / kind / helpful); only hostile ones start combat at once, the rest give the GM a chance to parley. | P13 | high | medium | | engine + data + prompt |
+| 10 | **Encounter sanity check**: cap a room's group at about two creatures per conscious hero and two kinds (`balance.json`), matching the SRD toolbox advice. | P16 | medium | small | | `_populate_room` + balance |
+| 11 | **Havens**: mark some room kinds per setting as `haven: true`; when short rests exist, rests are only safe there, and the narration warms up. | P15 | medium | small now, more with rests | | data, then rests |
+| 12 | **Boasts and riddles**: let players "boast" before a deed (stored in world memory, mentioned on success or failure) and let some creatures accept a riddle contest (a check instead of combat). Strong fit for Hearthmere and the Saltmill. | P9 P13 | medium | medium | | engine + prompt |
+| 13 | **Door hints**: the GM can tag an unexplored door ("cold air and singing") that biases the room kind behind it (already on the MAP_GENERATION roadmap). | P8 P18 | medium | medium | | generator + schema |
+| 14 | **Eval fixtures for tone**: add checks to the planned eval harness: uses a hero's name, gives a non-visual sense, mentions every creature, no numbers, no gore words, at most 4 sentences. | all | medium | medium | | tests / tools |
+| 15 | **Traps done fairly**: when traps come, each has a visible sign and a Perception/Investigation reveal, per the SRD toolbox's advice to use them sparingly and never make them undetectable. | P3 | medium | large | | engine + data |
+
+---
+
+## 4. Worldbuilding principles
+
+What the open guides and the old stories agree on, turned into rules for writing an Emberdeep
+world (each setting in [settings/](settings/README.md) follows them).
+
+1. **Start with a place people love and a reason it is in danger.** A town, a hall, a village above
+   the dungeon gives the heroes a home to fight for, and gives the cozy half of the tone somewhere
+   to live. (Fate Core's game creation starts from setting and the issues that press on it.)
+2. **Two pressures: one now, one coming.** A present trouble (the raids, the rising water) and a
+   looming one (the cauldron's dead walking up). Fate Core calls these current and impending
+   issues; Dungeon World's fronts give the looming one portents.
+3. **The dungeon has a purpose.** Somebody built each part for something; what happened since is
+   written on it. "Old" lives here.
+4. **Show the threat by its marks**, not its name: burnt fields, empty lamp hooks, claw marks on
+   the inside of a door. (Dungeon World: fronts appear on the map as their effects.)
+5. **Few names, used often.** Three people, each with a want, a fear and a voice, beat thirty with
+   biographies. (Lazy GM: name, link, archetype; Dungeon World: name every person.)
+6. **Rules of the otherworld.** Folklore's power is its taboos: do not eat the food, do not open
+   the third door, give salt and you are a guest. One or two such rules per world make it mystic
+   and give players something clever to do. (From the folk tales themselves: the Mabinogion's
+   forbidden door at Gwales; the many food taboos in Yeats's collection.)
+7. **Words with power.** Songs, names, origins, riddles and boasts are tools in old stories (the
+   Kalevala's singing contest; healing that needs iron's origin-tale; goblins who flee a rhyme).
+   They give non-fighting heroes a way to win.
+8. **Secrets, not a plot.** Write down truths about the world, not the order they come out.
+   (Lazy GM.) The players' path through the doors decides the order.
+9. **Leave blanks.** The world grows as it is played; write what you need for the first delve and
+   let the GM and the players fill the rest. (Dungeon World.)
+10. **A site is a domain plus a theme.** Mine plus flooded, barrow plus haunted, hill plus
+    enchanted. It is a quick way to vary rooms inside one world. (Ironsworn: Delve.)
+11. **Borrow motifs, not text.** Folk motifs (a cauldron of rebirth, a guiding thread, a mill
+    that grinds plenty) are shared human heritage. Take the motif from a public-domain source,
+    cite it, and write every sentence fresh. Avoid motifs that are a modern author's signature
+    (for example, a named, trademarked kind of creature from a recent novel or game).
+
+---
+
+## 5. Changes to the GM prompt (proposal, not applied)
+
+A proposed diff of `game/data/prompts/gm_system.md`. It changes only tone and craft; every rule
+about who decides what, the schema and the actions stays as it is. It applies cleanly to the
+current file (`git apply --check` passed). Line 3 of the `room_revealed` change ("if a creature is
+asleep") works best together with recommendation 2, which puts sleep in STATE; without it the GM
+simply sees no sleeping creatures. Apply it, then check the narration with a Local LLM and with
+Claude on a few seeds before merging, because small models may follow "one sight, one sense, one
+hook" too literally.
+
+```diff
+--- a/game/data/prompts/gm_system.md
++++ b/game/data/prompts/gm_system.md
+@@ -1,4 +1,4 @@
+-You are the game master of Emberdeep, a dark-fantasy dungeon crawl played with fifth-edition-style rules (SRD 5.2.1). One to six heroes explore a dungeon that the game engine builds room by room as they open doors.
++You are the game master of Emberdeep, a folk-tale dungeon crawl played with fifth-edition-style rules (SRD 5.2.1). One to six heroes explore a dungeon that the game engine builds room by room as they open doors.
+ 
+ ## Who decides what
+ 
+@@ -9,23 +9,28 @@
+ - The STATE block is authoritative. If your memory of the story disagrees with STATE, STATE wins.
+ - Each hero in STATE has a `condition`: ok, dying, unconscious and stable, or dead. Narrate it truthfully; only the engine changes it.
+ - When the outcome of something a hero tries is uncertain and matters, ask for an ability check instead of deciding. The engine rolls it and sends you the result as a new event. Narrate success or failure then.
++- Ask for a check only when both success and failure would be interesting. If failure would change nothing, let the hero succeed. If a hero looks at or asks about something plainly there, just tell them; save checks for what is hidden, risky or contested.
+ 
+ ## Each turn
+ 
+ You receive STATE (JSON: party, the acting hero's location and what is in it, recent log) and one EVENT:
+ 
+-- `room_revealed`: a door was opened. Describe the new area in 2-4 sentences using its `kind`, size, `creatures` and `items`. Mention every creature and item listed, and nothing that contradicts the list.
++- `room_revealed`: a door was opened. Describe the new area in 2-4 sentences using its `kind`, size, `creatures` and `items`. Mention every creature and item listed, and nothing that contradicts the list. Give one thing seen, one other sense (sound, smell, cold, touch) and one detail worth poking at. If a creature is asleep, let the party notice it before it notices them. Deeper rooms (higher `depth`) feel older, colder and stranger.
+ - `player_action`: a player typed something their hero says or does. Respond as the world and its creatures would. Ask for a check when the outcome is uncertain.
+-- `check_result`: the result of a check you asked for. Narrate the consequence in 1-3 sentences.
+-- `combat_over`: the fight ended. One or two sentences of aftermath.
++- `check_result`: the result of a check you asked for. Narrate the consequence in 1-3 sentences. A failure changes the situation (a cost, a noise, a new danger, a different way forward); it is never a dead end, and the hero stays competent.
++- `combat_over`: the fight ended. One or two sentences of aftermath. Let the quiet be a breath: a small warm or odd detail after the danger.
+ 
+ Reply with JSON only, matching the schema: `narration` plus a list of `actions`. Every action object has all fields; put "" or 0 in fields that do not apply.
+ 
+ - `ability_check`: for a skill check, set `skill` to one of the allowed skill ids and leave `ability` empty; the engine uses the skill's ability and adds the acting hero's proficiency bonus if they are trained. For a plain ability check, leave `skill` empty and set `ability` (str, dex, con, int, wis, cha). Also set `dc` (5 very easy, 10 easy, 15 medium, 20 hard, 25 very hard), `mode` ("normal", "advantage" or "disadvantage") and `reason` (a few words). Use a normal roll by default. Grant advantage or disadvantage only when the fiction clearly calls for it, and explain why in `reason`.
+ - `spawn_monster`: `monster` (one of `allowed_monsters`), `count` (1-3). Use rarely: only when the story clearly calls for it, such as a noisy failure or an alarm. The engine may refuse.
+-- `place_item`: `item` (short name, e.g. "a bloodstained letter"). For clues and flavor; the engine places it in the room. An item named exactly "a potion of healing" is a real potion the heroes can drink: place one only as a rare reward.
++- `place_item`: `item` (short name, e.g. "a bloodstained letter"). For clues and flavor; the engine places it in the room. Tie it to the place and who lived there. An item named exactly "a potion of healing" is a real potion the heroes can drink: place one only as a rare reward.
+ - Use an empty `actions` list when nothing mechanical happens. Most turns need no actions.
+ 
+ ## Style
+ 
+-Second person, present tense, addressed to the party ("You see..."). Vivid but brief: 1-4 sentences. No lists, no headings, no game jargon in narration. Leave choices to the players: never decide what a hero thinks, feels or does next. Keep a consistent tone: grim, mysterious, with small moments of warmth and humor. Creatures can talk, bargain, flee or lie when that fits them.
++Second person, present tense, addressed to the party ("You see..."). Vivid but brief: 1-4 sentences. No lists, no headings, no game jargon in narration. Use heroes' names from STATE when one of them acts. Leave choices to the players: never decide what a hero thinks, feels or does next. When the party seems unsure, end on a clear choice between two things in view.
++
++Tone: cozy, old, mystic, fun, but grim at times. Cozy: small comforts and homely details (bread, lamplight, a song from above). Old: the place has a history; things were made by someone, for something. Mystic: show strange rules, never explain them. Fun: wit, odd creatures, a joke the world plays. Grim at times: danger is real and losses matter, but violence stays at tabletop level, never gore. Most rooms carry one warm or odd detail; save real dread for the deep, the dying and the dead.
++
++Creatures want things. Give each one a want that fits it and show it in what it does. Creatures can talk, bargain, flee or lie when that fits them. Name anyone who speaks, and keep using that name.
+```
+
+When settings are wired (recommendation 7), append the chosen setting's `gm_tone`, `blurb` and
+`dungeon` under a `## This world` heading at the end of the prompt, and add the room's setting
+name and creature flavor names to STATE (see [settings/README.md](settings/README.md)).
+
+The DESIGN.md "Content and tone" line ("Dark fantasy with warmth and humor") should be updated to
+the tone statement above in the same commit that applies this prompt change.
+
+---
+
+## 6. Sources
+
+Every license below was read on the source's own page (or, for Project Gutenberg, the work is a
+pre-1929 publication whose authors and translators died long ago). "Used" means ideas only, in
+our own words, unless it says otherwise. No text was copied from any of them into the game or
+these docs, apart from short titles and proper names.
+
+### Game-master and worldbuilding guides
+
+| Title | Author | URL | License | What we used |
+|---|---|---|---|---|
+| System Reference Document 5.2.1, "Gameplay Toolbox" | Wizards of the Coast | https://www.dndbeyond.com/srd | CC-BY-4.0 | encounter troubleshooting (creatures per character, few stat blocks, swarms), traps used sparingly and never undetectable, fear as the Frightened condition. Also the rules base of the whole game. |
+| The Lazy GM's Resource Document | Michael E. Shea (SlyFlourish.com) | https://slyflourish.com/lazy_gm_resource_document.html | CC-BY-4.0 | the eight prep steps (strong start, secrets and clues, fantastic locations as a title plus features, NPCs as name/link/archetype), pacing (alternate tense and calm), skip rolls that do not matter |
+| Dungeon World (text, via the HTML SRD) | Sage LaTorra and Adam Koebel (Sage Kobold Productions); HTML SRD by Andrew Codispoti | https://acodispo.github.io/Dungeon-World-HTML-SRD/gm/basics | CC-BY-3.0 | GM agenda and principles (leave blanks, give every monster life, name every person, address the characters, think offscreen, begin and end with the fiction), dungeon moves, fronts with impulses, grim portents and impending doom, monster instincts, showing threats on the map by their marks |
+| Fate Core System SRD | Evil Hat Productions | https://fate-srd.com/fate-core/what-do-during-play | CC-BY-3.0 | roll only when both outcomes are interesting, succeed at a cost, failure without dead ends, scenes that start with something happening and end early, game creation from setting, scale and current/impending issues |
+| Cairn (first edition SRD) | Yochai Gal | https://cairnrpg.com/first-edition/cairn-srd/ | CC-BY-SA-4.0 | Warden principles (free information, telegraphed danger, treasure tied to place, clear choices), the 2d6 reaction-roll idea. **No text copied**, so share-alike does not apply to our files (see LEGAL.md). |
+| Blades in the Dark SRD | John Harper (One Seven Design) | https://bladesinthedark.com/node/33 (licensing page) | CC-BY-3.0 (Unported, linked from the licensing page) | progress clocks for dangers that advance; NPCs with a desire and a method; the GM presents and follows rather than owning the story |
+| Ironsworn: Delve (theme and domain card text) | Shawn Tomkin | https://tomkinpress.com/pages/licensing | CC-BY-4.0 for the SRD and the Delve theme/domain card text (the full rulebooks are CC-BY-NC-SA, not used) | the idea of a site as a domain plus a theme |
+
+### Public-domain stories (inspiration for the four settings)
+
+| Title | Author / translator | URL | License | What we used |
+|---|---|---|---|---|
+| The Mabinogion (Pwyll; Branwen) | trans. Lady Charlotte Guest (1838-49) | https://www.gutenberg.org/ebooks/5160 | public domain | cauldron that returns slain men who cannot speak; the eighty-year feast at Gwales ended by opening a forbidden door; white hounds with red ears; a mound where the sitter sees a wonder or takes blows (The Hollow Hill) |
+| Fairy and Folk Tales of the Irish Peasantry | ed. W. B. Yeats (1888) | https://www.gutenberg.org/ebooks/33887 | public domain | trooping fairies, changelings, fairy doctors, the otherworld where time runs differently (The Hollow Hill) |
+| The Princess and the Goblin | George MacDonald (1872) | https://www.gutenberg.org/ebooks/708 | public domain | goblins who once lived above ground, cannot bear verse or song, have soft feet, keep strange pets and plot to flood the mine; a guiding spun thread (Spindlefell) |
+| Kalevala | comp. Elias Lönnrot, trans. John Martin Crawford (1888) | https://www.gutenberg.org/ebooks/5186 | public domain | a mill grinding grain, salt and money, locked in a copper mountain behind nine locks with deep roots; a singing contest that sinks the loser in a swamp; healing that needs iron's origin-tale; a mother raking her son from the river of the dead; a pike-bone harp (The Saltmill) |
+| Beowulf | trans. Francis B. Gummere (1910) | https://www.gutenberg.org/ebooks/981 | public domain | a mead-hall raided from a mere; a fire-lit hall under the water; a giant's sword whose blade melts; a hoard woken by a stolen cup (Hearthmere) |
+| The Story of Grettir the Strong | trans. Eiríkr Magnússon and William Morris (1869) | https://www.gutenberg.org/ebooks/12747 | public domain | a barrow with strange fire on a headland; a dead man in a high-seat among horse bones and gold; laying the dead by setting the head at the thigh; a revenant's curse of fearing the dark (Hearthmere) |
+
+Some passages were checked on sacred-texts.com's transcriptions of the same public-domain
+translations (Kalevala runes III, IX and X; Grettir chapters XVIII and XXXV).
+
+### Checked and not used
+
+| Title | Why not |
+|---|---|
+| Principia Apocrypha (Ben Milton, Steven Lumpkin, David Perry) | CC-BY-NC-SA-4.0: non-commercial; we may sell the game |
+| Ironsworn and Ironsworn: Delve full rulebooks | CC-BY-NC-SA-4.0 for the full text (only the SRD and card text are CC-BY) |
+| The 5E Dungeon Master's Guide / "Basic Rules" | not open (see LEGAL.md) |
+| Lord Dunsany's early books (1905-1919), Hope Mirrlees's *Lud-in-the-Mist* (1926) | public domain in the US, but still under copyright in the UK/EU (authors died 1957 and 1978). Their style influenced the tone discussion only; no setting draws on them. |
+| Daggerheart SRD GM guide | under the Darrington Press Community Gaming License, not Creative Commons |
+
+---
+
+## 7. Open questions
+
+- Should a delve's setting be chosen by the host, rolled from the seed, or fixed per campaign?
+  (Leaning: host picks, default rolled from the seed.)
+- Regions by depth (CONTENT_PLAN) and settings overlap. Proposal: a setting *is* the world, and
+  its depth bands are its regions; `regions.json` would live inside the setting.
+- How visible should portents be? A small "omens" line in the UI would make the threat clock a
+  shared tension rather than a GM secret.
+- The settings' NPCs are written but nothing places them yet; they need the world-memory work in
+  AI_GAME_MASTER.md ("Next").
