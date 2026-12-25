@@ -39,7 +39,7 @@ A warm, wry bedtime story with teeth. Lamps, songs, packed lunches and grumbling
 | `skeleton` | lost shift | Miners from a shift that never came up, still in their helmets, still swinging their picks. | to finish the shift and stop anyone leaving before the whistle |
 | `zombie` | drowned miner | Miners taken by a flood, water still running out of their boots. | to drag the living down to the deep drifts |
 | `wolf` | goblin hound | One of the goblins' long-legged pets, part dog, part something that should have stayed in a pond. | to hunt whatever its master points at, and play with it first |
-| `orc` | burrow-brute | A great goblin of the royal guard, half again the height of a miner and very proud of it. | to protect the goblin court and crush anything that sings |
+| `bugbear_warrior` | burrow-brute | A great goblin of the royal guard, half again the height of a miner and very proud of it. | to protect the goblin court and crush anything that sings |
 
 Later, if these stat blocks are added: Giant Centipede as a goblin pet that lives in the crystals; Swarm of Bats as the deep drifts' bats, stirred by lamplight; Goblin Boss as a goblin prince with ideas above his station (check each against the SRD 5.2.1 first).
 

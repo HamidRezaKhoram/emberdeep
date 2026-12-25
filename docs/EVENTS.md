@@ -29,7 +29,7 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `reset` | | a new game starts |
 | `spawned` | `actor, pos, key?` | a hero joins, or a monster is placed |
 | `moved` | `actor, from, to` | one step by a hero or monster |
-| `door_open` | `actor, pos, room, kind` | an unexplored door opens onto a new room |
+| `door_open` | `actor, pos, room, kind, name` | an unexplored door opens onto a new room; `name` is the room's name in this delve's world ("Feasting Hall"), or its kind in the classic dungeon |
 | `door_blocked` | `actor, pos` | the door turns out to be rubble |
 | `woke` | `actor` | a monster notices the party |
 | `lost_track` | `actor` | a monster gives up and goes back to sleep |
@@ -44,7 +44,8 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `revived` | `actor` | back to 1+ HP |
 | `healed` | `actor, by, item, item_id, amount, rolled, hp` | `actor` regains `amount` HP (the roll was `rolled`, capped at max HP) from a consumable `by` used; a hero at 0 HP gets `revived` first |
 | `check_success` / `check_fail` | `actor, ability, skill?, target?, modifier?, proficient?, proficiency?, mode?, natural?, rolls?, dc?, total?` | an ability or skill check (GM-requested, or Medicine); roll details are included |
-| `pickup` | `actor, item, pos` | |
+| `pickup` | `actor, item, pos` | `item` is the real name (a potion stays "a potion of healing"); show it with `GameState.item_display_name()` |
+| `secret_revealed` | `actor, index, text, known, of` | the GM revealed one of the world's secrets (`reveal_secret`); `known` of `of` are known now |
 | `party_fallen` | | no hero is conscious |
 
 ## Adding an event

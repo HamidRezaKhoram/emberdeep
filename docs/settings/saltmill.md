@@ -37,9 +37,9 @@ An old song told by the fire. Speak in a slightly formal, rhythmic voice; repeat
 | `giant_rat` | salt rat | White, crusted rats that live in the salt heaps and lick the roots for brine. | to hoard shiny things in the salt |
 | `goblin` | mill-imp | Small copper-skinned workers who tend the mill's roots and are paid in salt. | to keep the mill grinding for the Northwife and charge for every favour |
 | `skeleton` | sung-down singer | Singers who lost a contest under the mountain and were sung into bone. | to challenge anyone who enters to a contest they cannot refuse |
-| `zombie` | the raked | Dead hauled back out of the black river and patched together badly. | to find the one who raked them out, and to drag the warm back with them |
+| `zombie` | raked one | Dead hauled back out of the black river and patched together badly. | to find the one who raked them out, and to drag the warm back with them |
 | `wolf` | Northwife's wolf | Grey wolves with frost on their muzzles, sent out to bring back what was taken. | to hunt in a pack and herd prey toward the river |
-| `orc` | swamp-sunk | Boasters who were sung into the bog to their waists and have stood there so long they learned to walk with it. | to win back their pride by beating someone, at anything |
+| `ogre` | swamp-sunk | Boasters who were sung into the bog to their waists and have stood there so long they learned to walk with it. | to win back their pride by beating someone, at anything |
 
 Later, if these stat blocks are added: Dire Wolf as the Northwife's lead wolf; Brown Bear as a bear woken early from its winter sleep; Ghost as a drowned singer on the black river (check each against the SRD 5.2.1 first).
 

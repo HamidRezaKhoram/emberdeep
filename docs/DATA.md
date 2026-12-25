@@ -12,6 +12,8 @@ To tune the game, edit a file; no code changes needed.
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
 | `data/srd/skills.json` | skill ids, names and associated abilities | SRD 5.2.1 derived |
 | `data/srd/monsters.json` | monster stat blocks (below) | SRD 5.2.1 derived, checked against the SRD; page per entry in `_srd` |
+| `data/rules/instincts.json` | what each creature wants (`instincts`: monster key -> text), shown to the GM in STATE `creature_wants` | original text; a setting's `instinct` wins; words only |
+| `data/settings/<id>.json` | settings ("worlds"): room names and lines, creature and item names, potion name, GM tone, people, secrets, offline lines ([settings/README.md](settings/README.md)) | original text; re-skins only, never numbers; every `.json` here is offered in the menu |
 | `data/prompts/gm_system.md` | the AI game master's instructions | |
 
 Keys starting with `_` (like `_note`) are comments and are ignored.
@@ -71,6 +73,18 @@ res://data/srd/monsters.json: monsters[3]: hp: 'lots' is not a dice expression l
 A bad value falls back to a safe default (or is clamped into range), so the game still runs,
 and the error is printed. The test suite fails if the shipped files have any error.
 
+Settings are checked against the engine (`WorldSetting.from_data()`): every room kind covered
+with 2+ lines, monster keys that exist, no article in creature names (the engine writes "The
+hill-hound"), no flavor item named like a consumable, offline lines present, no trademark. A
+file that can't be a setting at all (not an object, another `schema`, an `id` that isn't the file
+name) is left out of the menu; any other problem falls back (the classic room line, the SRD
+name) and is reported like the rest:
+
+```
+res://data/settings/hollow_hill.json: room_kinds[0]: kind: 'ballroom' is not a room kind (...)
+res://data/settings/hollow_hill.json.monster_flavor: dragon: is not a monster key in monsters.json
+```
+
 ## Character creation
 
 A hero is built from a choice of class, species and background (`Character.build()` in
@@ -112,8 +126,9 @@ menu's one-line reminder of what plays differently or is missing.
 
 ## Fingerprint
 
-`GameData.fingerprint` is a SHA-256 of all data files. Saves and replays record it, so a game is
-only reproduced against the rules it was played with.
+`GameData.fingerprint` is a SHA-256 of all data files, the settings included (their words are
+part of a game's state: names, log lines). Saves and replays record it, so a game is only
+reproduced against the rules it was played with.
 
 ## Adding a new tunable
 

@@ -37,6 +37,7 @@ Put these after `--`, e.g. `"$GODOT" --path game -- --play --seed=42 --heroes=2 
 | `--play` | skip the menu: start a local game at once |
 | `--seed=N`, `--heroes=N` | with `--play` |
 | `--class=ID`, `--species=ID`, `--background=ID` | pick the menu's hero (ids from `data/rules/heroes.json`; unknown ones fall back), e.g. `--play --class=rogue`; also with `--host` / `--join` |
+| `--world=ID` | pick the menu's world: a setting id from `data/settings/` (`hollow_hill`, `merehall`, `saltmill`, `spindlefell`), `random` or `classic`; e.g. `--play --seed=42 --world=saltmill`; also with `--host` and `--smoke` (which otherwise uses Random) |
 | `--overlay` | start with the F1 overlay on (handy for performance screenshots) |
 | `--smoke [--steps=N] [--shot=file.png] [--record=file.replay]` | a bot plays through real key events |
 | `--replay=file [--watch]` | verify or watch a replay |

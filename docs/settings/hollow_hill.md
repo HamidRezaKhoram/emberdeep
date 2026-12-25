@@ -37,9 +37,9 @@ Folk-tale mystery. The hill is old, polite and dangerous: its people keep strict
 | `giant_rat` | mead-rat | Fat, sleek rats grown huge on a century of spilled feast. | to steal food and flee with it |
 | `goblin` | hob of the hill | Small, bright-eyed servants of the Court in green coats too big for them; they collect names and bargains. | to trade, trick and keep a bargain to the letter |
 | `skeleton` | lingering guest | Guests who stayed at the feast too long and did not notice their flesh leave; they still raise their cups. | to keep the party going and stop anyone leaving early |
-| `zombie` | the unspeaking | The dead returned by the cauldron: strong, cold and without a word left in them. | to guard the cauldron that made them |
+| `zombie` | unspeaking one | The dead returned by the cauldron: strong, cold and without a word left in them. | to guard the cauldron that made them |
 | `wolf` | hill-hound | Hunting hounds white as frost, with ears red as a fresh cut. | to run down whatever their master has not named a guest |
-| `orc` | bogle | A big, lumpen bogey of the hill's back corridors, wrapped in moss and spite. | to frighten trespassers, and eat the ones who stay frightened |
+| `ogre` | bogle | A big, lumpen bogey of the hill's back corridors, wrapped in moss and spite. | to frighten trespassers, and eat the ones who stay frightened |
 
 Later, if these stat blocks are added: Will-o'-Wisp as corpse-candle that leads guests astray; Green Hag as the Court's housekeeper, who wants a servant for another hundred years; Swarm of Ravens as the hill's tale-bearers (check each against the SRD 5.2.1 first).
 

@@ -39,7 +39,7 @@ A saga told in a firelit hall: grim, plain-spoken, proud, with dry humour. Fate 
 | `skeleton` | drowned thane | Warriors of the drowned kings, still in their mail, still keeping their lord's door. | to hold the door as they swore |
 | `zombie` | howe-dweller | The barrow's dead, swollen with greed, strong as bulls and heavy as stone. | to keep their gold and crush anyone who touches it |
 | `wolf` | mere-wolf | Lean grey wolves from the wolf-haunted slopes above the mere. | to circle, harry, and pull down the straggler |
-| `orc` | mere-walker | One of the kin of the thing that raids the hall: huge, wet, and filled with hate for song and laughter. | to silence the hall above, and anyone who brings its warmth below |
+| `ogre` | mere-walker | One of the kin of the thing that raids the hall: huge, wet, and filled with hate for song and laughter. | to silence the hall above, and anyone who brings its warmth below |
 
 Later, if these stat blocks are added: Wight as a barrow-king who commands the drowned thanes; Reef Shark as something in the flooded passages; Troll as the mere-walkers' mother (check each against the SRD 5.2.1 first).
 

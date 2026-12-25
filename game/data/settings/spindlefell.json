@@ -1,5 +1,5 @@
 {
-  "_note": "Setting data, not wired into code yet (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
+  "_note": "Setting data, chosen per delve in the menu (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
   "schema": 1,
   "id": "spindlefell",
   "name": "Spindlefell",
@@ -142,7 +142,7 @@
       "instinct": "to hunt whatever its master points at, and play with it first",
       "voice": "a wet, delighted bark"
     },
-    "orc": {
+    "bugbear_warrior": {
       "name": "burrow-brute",
       "description": "A great goblin of the royal guard, half again the height of a miner and very proud of it.",
       "instinct": "to protect the goblin court and crush anything that sings",

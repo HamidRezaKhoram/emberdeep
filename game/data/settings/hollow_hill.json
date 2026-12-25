@@ -1,5 +1,5 @@
 {
-  "_note": "Setting data, not wired into code yet (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
+  "_note": "Setting data, chosen per delve in the menu (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
   "schema": 1,
   "id": "hollow_hill",
   "name": "The Hollow Hill",
@@ -138,7 +138,7 @@
       "voice": "clicks a toast, insists you stay"
     },
     "zombie": {
-      "name": "the unspeaking",
+      "name": "unspeaking one",
       "description": "The dead returned by the cauldron: strong, cold and without a word left in them.",
       "instinct": "to guard the cauldron that made them",
       "voice": "silence; their mouths open and nothing comes out"
@@ -149,7 +149,7 @@
       "instinct": "to run down whatever their master has not named a guest",
       "voice": "a belling cry that echoes after it stops"
     },
-    "orc": {
+    "ogre": {
       "name": "bogle",
       "description": "A big, lumpen bogey of the hill's back corridors, wrapped in moss and spite.",
       "instinct": "to frighten trespassers, and eat the ones who stay frightened",

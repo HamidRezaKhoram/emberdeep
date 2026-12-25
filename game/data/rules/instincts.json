@@ -1,0 +1,28 @@
+{
+  "_note": "What each creature wants, shown to the GM (STATE location.creature_wants) so creatures act on a want instead of only fighting. Original text written for Emberdeep, not SRD text; keys refer to game/data/srd/monsters.json. A setting's monster_flavor instinct replaces the default here. Words only: wants never change a number (docs/DATA.md, Instincts).",
+  "instincts": {
+    "giant_rat": "to grab food and run with it",
+    "goblin": "a better deal, a shinier thing, and never a fair fight",
+    "skeleton": "to keep the post it was set to guard, long after the reason is gone",
+    "zombie": "to reach whatever is warm and alive",
+    "wolf": "to run down the slowest one, with the pack at its back",
+    "kobold_warrior": "to protect its warren with tricks and numbers",
+    "stirge": "a bellyful of warm blood, then the dark",
+    "cultist": "to please something that does not care about them",
+    "bandit": "coin without a fight, and a fight only if it pays",
+    "giant_centipede": "to strike from a crack and drag the prey back into it",
+    "giant_bat": "to swoop at whatever carries a light",
+    "grimlock": "to hunt by sound and smell what it cannot see",
+    "hobgoblin_warrior": "to hold the line and win the way soldiers win",
+    "shadow": "to drink the strength of the living and grow",
+    "gray_ooze": "to eat metal, slowly, and everything holding it",
+    "darkmantle": "to drop from the ceiling and snuff the light",
+    "ghoul": "the flesh of the dead, and of the soon dead",
+    "giant_spider": "to wrap something alive and save it for later",
+    "animated_armor": "to obey its last order, word for word",
+    "bugbear_warrior": "to strike from hiding and carry off a prize",
+    "ghast": "to lead the hungry dead to a feast",
+    "gelatinous_cube": "to fill the corridor and digest whatever does not move fast enough",
+    "ogre": "to eat well, sleep warm, and smash whoever disagrees"
+  }
+}

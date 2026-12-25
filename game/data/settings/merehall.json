@@ -1,5 +1,5 @@
 {
-  "_note": "Setting data, not wired into code yet (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
+  "_note": "Setting data, chosen per delve in the menu (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
   "schema": 1,
   "id": "merehall",
   "name": "Hearthmere",
@@ -149,7 +149,7 @@
       "instinct": "to circle, harry, and pull down the straggler",
       "voice": "low howls that answer each other"
     },
-    "orc": {
+    "ogre": {
       "name": "mere-walker",
       "description": "One of the kin of the thing that raids the hall: huge, wet, and filled with hate for song and laughter.",
       "instinct": "to silence the hall above, and anyone who brings its warmth below",

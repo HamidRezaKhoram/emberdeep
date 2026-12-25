@@ -1,5 +1,5 @@
 {
-  "_note": "Setting data, not wired into code yet (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
+  "_note": "Setting data, chosen per delve in the menu (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
   "schema": 1,
   "id": "saltmill",
   "name": "The Saltmill Under Copperfell",
@@ -131,7 +131,7 @@
       "voice": "a dry voice that starts a verse and waits for you to answer it"
     },
     "zombie": {
-      "name": "the raked",
+      "name": "raked one",
       "description": "Dead hauled back out of the black river and patched together badly.",
       "instinct": "to find the one who raked them out, and to drag the warm back with them",
       "voice": "the sound of river water over stones"
@@ -142,7 +142,7 @@
       "instinct": "to hunt in a pack and herd prey toward the river",
       "voice": "a howl that makes your breath freeze"
     },
-    "orc": {
+    "ogre": {
       "name": "swamp-sunk",
       "description": "Boasters who were sung into the bog to their waists and have stood there so long they learned to walk with it.",
       "instinct": "to win back their pride by beating someone, at anything",
