@@ -18,6 +18,30 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - **Damage numbers** 20 px bold with an outline (crits 26); a critical hit holds the picture for
   60 ms and shakes the camera a little, both off with reduce motion.
 
+### 0.9.0 T3: tooltips, keywords, intents
+
+- **Intent icons** over each foe in sight in a fight (the idea is Slay the Spire's, the art our
+  own: `art/ui/intents/`, drawn by `scripts/make-intent-icons.py`): strike, Multiattack, a blow
+  with a rider, shoot, slip away and shoot, close in, close in and shoot, flee, can't act, tear
+  free, look for you, with the target's badge. From `IntentPreview`, which asks the creature
+  AI's own choices: `GameState._monster_turn` was split into the pure `monster_decide()`,
+  `chase_step_blocked()` and `monster_shot_from()`, Traits' into `escape_plan()` /
+  `play_escape()`, `melee_choice()` and `turned_from()`, Spellcasting's `tears_at_webs()`; no
+  outcome changed (the 22 replay fixtures replay to the same hashes, events and log). Measured
+  by `scripts/intent-check.sh`: in 200 seeded bot fights the icon shown named the deed in
+  95.7 % of 1,057 turns, every miss explained (the board changed, or a roll in its turn); the
+  previews are read-only (the same state hashes with and without).
+- **Tooltips in two sizes**: short on hover (the name, Bloodied and conditions, its next turn,
+  the click with its number first), long while **Alt** (pad Y over a tooltip) is held: every
+  line, what could change its next turn, and each game word's rule (`tooltip_more` in
+  `bindings.json`).
+- **Keywords**: every condition and the game's rule words (Bloodied, Advantage, Disadvantage,
+  Cover, Concentration, Opportunity Attack, Reaction, Bonus Action, Saving Throw, Heroic
+  Inspiration and more) coloured and underlined in tooltips, with their rules from
+  `conditions.json` and the new `data/rules/glossary.json` (our words after the SRD 5.2.1,
+  CC-BY-4.0).
+- `--ui-shots` adds `intents` and `tooltip-keyword` (`--ui-shots-only=intents`).
+
 ## [0.8.1] - 2026-12-25 - The gauges
 
 A dev performance overlay (docs/ROADMAP.md 0.8.1). No rule changes: replays, saves and the

@@ -137,6 +137,7 @@ var tile_layer := TileMapLayer.new()
 var light := LightOverlay.new()
 var _tokens := _TokenLayer.new()
 var _effects := _EffectsLayer.new()
+var intents := IntentIcons.new()   # 0.9.0 T3: what each foe in sight will do on its turn
 var _sources: Dictionary = {}    # Texture2D instance id -> TileSet source id
 var _fallbacks: Dictionary = {}  # Tile -> generated flat-color texture
 var _drawn_dungeon: DungeonGenerator
@@ -151,9 +152,12 @@ func _ready() -> void:
 	# Tokens keep their own colors: the warm torch light turned a green hero yellow, and in
 	# hot-seat the player's color is how you tell your hero apart. The shading still dims them.
 	_tokens.light_mask = 0
+	intents.view = self
+	intents.light_mask = 0
 	add_child(tile_layer)
 	add_child(_tokens)
 	add_child(light)
+	add_child(intents)
 	add_child(_effects)
 	camera = Camera2D.new()
 	camera.offset = _base_offset()
@@ -169,11 +173,13 @@ func refresh() -> void:
 	_update_tiles()
 	_tokens.queue_redraw()
 	_effects.queue_redraw()
+	intents.refresh()
 
 
 ## Forgets every loaded file and redraws (debug F8: see new or edited art at once).
 func reload_art() -> void:
 	art.clear()
+	intents.reload_art()
 	_reset_tileset()
 	_drawn_dungeon = null
 	refresh()
@@ -186,6 +192,7 @@ func _process(delta: float) -> void:
 	if was_animating or presenter.animating():
 		_tokens.queue_redraw()
 		_effects.queue_redraw()
+		intents.queue_redraw()
 	update_light(delta)
 	if not _zoomed_by_hand:
 		zoom_level = fit_zoom()

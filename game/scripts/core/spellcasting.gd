@@ -1615,10 +1615,8 @@ static func _web_turn_start(gs: Node, ctx: Dictionary) -> void:
 			caught = {}
 	if caught.is_empty() or ctx.get("hero", false) or not ctx.get("acting", true) or str(ctx.get("skip", "")) != "":
 		return
-	for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
-		var hid: String = gs.player_at(cr["pos"] + d)
-		if hid != "" and int(gs.players[hid]["hp"]) > 0:
-			return   # a hero in reach: it fights from the webs instead
+	if not tears_at_webs(gs, cr):
+		return   # a hero in reach: it fights from the webs instead
 	var dc := int(caught.get("dc", 10))
 	var mod := Rules.ability_modifier(int(cr.get("str", 10)))
 	var test := Resolve.check_test(gs, cr, "str", "athletics", dc)
@@ -1629,6 +1627,16 @@ static func _web_turn_start(gs: Node, ctx: Dictionary) -> void:
 	if r["success"]:
 		end_effect(gs, cr, caught)
 	ctx["skip"] = "tears at the webs"
+
+
+## A creature caught in the webs spends its turn tearing free unless a conscious hero is in
+## its reach (four squares), when it fights from the webs instead. Pure (the intent preview).
+static func tears_at_webs(gs: Node, cr: Dictionary) -> bool:
+	for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		var hid: String = gs.player_at(cr["pos"] + d)
+		if hid != "" and int(gs.players[hid]["hp"]) > 0:
+			return false
+	return true
 
 
 ## Revivify's minute: a hero who has just died is revivable for 10 rounds of the fight (or,

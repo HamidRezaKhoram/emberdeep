@@ -73,6 +73,7 @@ func _ready() -> void:
 	TraitTests.run(self)   # creature traits, Weapon Mastery, styles, orders, Turn Undead, Help, Shove (0.8.0 T3): tests/test_traits.gd
 	SpellTests.run(self)   # spells, slots, Concentration, long rests, Arcane Recovery (0.8.0 T2): tests/test_spells.gd
 	StoryTests.run(self)   # Heroic Inspiration, the GM's inspire, world lines, STATE, sounds (0.8.0 T5): tests/test_story.gd
+	IntentTests.run(self)   # intent preview and icons, the honesty check (0.9.0 T3): tests/test_intents.gd
 	IntegrationTests.run(self)   # the 0.8.0 tracks together (conditions, spells, traits, the spell UI, the storyteller): tests/test_integration.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd
@@ -96,6 +97,7 @@ func _ready() -> void:
 	await ReadyTests.run(self)   # credits, long-session caps, soak: tests/test_ready.gd
 	await SoundTests.run(self)   # sound names, the manifest, levels, credits, menu sounds, buses: tests/test_sound.gd
 	await ReadabilityTests.run(self)   # hit chance, odds, turn bar, Bloodied, enemy speed, risky moves: tests/test_readability.gd
+	await KeywordTests.run(self)   # keywords, the glossary, the two tooltip sizes (0.9.0 T3): tests/test_keywords.gd
 	await TargetingTests.run(self)   # areas, cover, the spell bar and radial, cast mode, examine, status icons (0.8.0 T4): tests/test_targeting.gd
 	await PerfCounterTests.run(self)   # the gauges' numbers: monitors, frames, RSS, CSV, net and GM counts (0.8.1 T2): tests/test_perf_counters.gd
 	await PerfTests.run(self)   # the performance overlay: numbers, F1's steps, Show FPS, layout, cost (0.8.1 T1): tests/test_perf.gd

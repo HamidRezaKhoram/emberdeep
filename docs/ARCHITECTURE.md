@@ -162,9 +162,19 @@ from its stat block), `damage_type` and its `ranged.damage_type`.
   `damaged` provider (a Constitution save with `Resolve.saving_throw`, then 1 HP); the Wolf's
   Prone bite and the Ghoul's paralysing claw `attack_after` providers (an attack's `rider` in the
   data). Multiattack and the choice of attack are `Traits.creature_melee()`, which
-  `GameState._monster_turn` calls in place of one `Resolve.monster_melee`; a turn that is not an
-  approach-and-hit (Nimble Escape, a turned creature fleeing) is `Traits.creature_turn()`, which
-  returns true when it played the turn, and `Traits.creature_speed()` is the squares it may walk.
+  `GameState._monster_turn` calls in place of one `Resolve.monster_melee` (the choice itself is
+  the pure `Traits.melee_choice()`); Nimble Escape is the pure `Traits.escape_plan()` and
+  `play_escape()`, and `Traits.creature_speed()` is the squares it may walk.
+- **What a creature does with its turn** (0.9.0 T3): `GameState.monster_decide(m, preview)` is
+  its choice (escape, shoot, chase or lost), pure; `_monster_turn` plays it, walking with
+  `chase_step_blocked()` and shooting late with `monster_shot_from()`. A turned creature's
+  flight is `Traits.turned_from()`, a webbed one's lost turn `Spellcasting.tears_at_webs()`.
+  `IntentPreview` (`scripts/core/intent_preview.gd`) asks these same functions on a copy of the
+  creature as its turn's start leaves it, never rolls, and pictures the creatures before it in
+  the round on their squares (`GameState.set_what_if()`, read by `monster_at()` alone), so the
+  intent icon can't drift from the turn. A new tactic goes into `monster_decide()` (or a pure
+  function it asks) and a kind in `IntentPreview.KINDS` with its words and icon; the honesty
+  check (`scripts/intent-check.sh`) then says whether the icon still names the deed.
   A trait that takes effect calls `Traits.show_trait()` (the `trait` event, `traits_seen`).
 - **A class feature or an action for everyone** (T3, `Traits`): its intent goes through
   `Traits.intent()` (one `handle_intent` arm: `help`, `shove`, `turn_undead`, `preserve_life`,
@@ -389,6 +399,9 @@ both off with reduce motion and both view only (the presenter only reads events)
 | `game/scripts/core/conditions.gd` | `Conditions`: the conditions engine (data in `data/rules/conditions.json`): apply, remove, durations, the `d20` reasons, turns skipped, Speed 0, standing up; the API in [Conditions](#conditions). |
 | `game/scripts/ui/status_icons.gd` | `StatusIcons`: a condition's icon (`art/ui/status/<icon>.png`, or a stand-in drawn in code) and its words, for the turn bar, tooltips and the sheet. |
 | `game/scripts/core/traits.gd` | `Traits` (0.8.0 T3): creature traits (Pack Tactics, Nimble Escape, Undead Fortitude, Multiattack, riders, Stench), Weapon Mastery, Fighting Styles, Divine Order, Turn and Sear Undead, Life Domain, Help, Shove, escaping a grapple, surprise; providers on the hook points and the intents. See [DATA.md](DATA.md#creature-traits). |
+| `game/scripts/core/intent_preview.gd` | `IntentPreview` (0.9.0 T3): what each creature will do on its next turn (strike, shoot, escape, close in, flee, can't act, tear free, look for you), from the creature AI's own pure choices, read-only (no dice, no state). `of()`, `all()`, `words()`, `icon()`. |
+| `game/scripts/view/intent_icons.gd` | `IntentIcons` (0.9.0 T3): the map layer that draws each seen foe's intent icon (`art/ui/intents/`, or drawn strokes) and its target's badge. |
+| `game/scripts/ui/keywords.gd`, `map_tooltip.gd` | `Keywords` (0.9.0 T3): game words from `conditions.json` and `data/rules/glossary.json`, found in text, coloured and underlined, with their rules. `MapTooltip`: the map's note in two sizes (`short_text()`, `long_text()` while `tooltip_more` is held). |
 | `game/scripts/core/odds.gd` | `Odds`: the odds on screen (hover, targeting, the sheet), from the same pipeline as the rolls (`Resolve.attack_test`, `save_test`, preview on). |
 | `game/scripts/core/game_data.gd` | `GameData`: loads and validates every file in `game/data/` into typed rules (balance, dungeon, classes, monsters, items); data fingerprint. See [DATA.md](DATA.md). |
 | `game/scripts/core/dice.gd` | `Dice`: seeded roller, `NdM+K` parser, d20 with advantage. |

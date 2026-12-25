@@ -15,7 +15,8 @@
       "text": [
         "@srd_attribution",
         "@not_affiliated",
-        "Emberdeep uses the 5E SRD and is compatible with fifth edition. Creatures keep their SRD names and numbers; the game simplifies each to its main attack, which is our adaptation, not SRD text."
+        "Emberdeep uses the 5E SRD and is compatible with fifth edition. Creatures keep their SRD names and numbers; the game simplifies each to its main attack, which is our adaptation, not SRD text.",
+        "The tooltips' rules glossary (data/rules/glossary.json) is written in our own words after the SRD 5.2.1's Rules Glossary; the intent icons over the foes are our own drawings."
       ]
     },
     {

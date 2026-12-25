@@ -9,6 +9,9 @@
 | `tests/test_resolve.gd` (in `run-tests.sh`) | the rules' hook points (0.8.0 T0): each fires where `Hooks.POINTS` says, with its context, and what a provider writes (Advantage, bonuses, AC, automatic failure and crits, resistance, extra damage, healing, skipped turns) shows in the roll, the log and the events | <1 s |
 | `tests/test_perf.gd` (in `run-tests.sh`) | 0.8.1 T1, the performance overlay: every number the full and compact steps show equals `PerfCounters.snapshot()` / `compact()` and its `Performance` monitor read in the same frame, and is on screen; a missing key reads "n/a"; F1 (a real key event through `DebugTools`) goes off, compact, full, off; the full step refused in a release build (the dev mode's own check); Settings > Display > Show FPS saved, read back and showing the readout (also live in the main scene); the readout never over a HUD block or the dice roller at six window sizes x UI scales 0.75-2.0, exploring and in a fight of 12; text no smaller than the HUD's; the Network section only online; Copy numbers; the overlay's cost a frame (also in `scripts/bench.sh` as `perf_overlay_ms`) | ~3 s |
 | `tests/test_traits.gd` (in `run-tests.sh`) | 0.8.0 T3: every creature trait in the arena (Pack Tactics, the Goblin's extra damage and Nimble Escape, Undead Fortitude and its exceptions, Multiattack, each rider and its save, the Ghoul's choice of Claw, the Bugbear's grapple and escaping it, Stench), each Weapon Mastery (Graze, Vex, Sap, Slow, Topple, Push, Cleave), Fighting Styles, Divine Orders, Turn and Sear Undead, Preserve Life and Disciple of Life, Help on attacks and checks, Shove, surprise; bad trait data refused by the loader; intents refused for another's hero, out of turn or when Incapacitated; `traits_seen` in saves, snapshots and the format-9 migration; bot games with every class replay to the same hash | ~2 s |
+| `tests/test_intents.gd` (in `run-tests.sh`) | 0.9.0 T3: each intent kind in the arena (strike, a walk then a strike, close in, shoot, Nimble Escape, Multiattack, the Ghoul's Claw, a Prone creature's shorter walk, Paralyzed, a condition ending as its turn starts, a turned Undead fleeing, walled in) against the creature's real turn right after; four previews change no state, die, event or log line; every kind has words and an icon; the map's icon layer; and the honesty check for 60 fights (below) | ~8 s |
+| `tests/test_keywords.gd` (in `run-tests.sh`) | 0.9.0 T3: the glossary loads; the roadmap's words and every condition are keywords; every `[[Name]]` in a rule resolves; every keyword colour reads at 4.5:1 on the tooltip panel; whole-word, longest-first matching; a sweep of short and long tooltips over every square near the party in two real fights (conditions on both sides): every keyword resolves to a glossary or condition entry; the short tooltip's order and the long one's rules; `tooltip_more` bound to Alt and pad Y | ~1 s |
+| `scripts/intent-check.sh [--fights=200] [--verbose]` | 0.9.0 T3, the intent icons' pass criterion: bots play seeded fights (`tests/intent_harness.gd`); before each creature's turn the icon the player last saw (the preview before the hero's last input) is compared with what the creature did, read from its turn's events and log lines; each miss is printed with its reason; then the same games run with no preview and must end in the same state hashes | ~35 s |
 | `tests/replay_fixtures.gd` (in `run-tests.sh`) | the rules regression: 22 recorded bot games (parties of 2-6, every class, levels 1-5, doors, traps, rests, every class feature) replay to the same state hash, the same events (without `seq`) and the same log text; [below](#rules-regression-fixtures) | ~1 s |
 | `scripts/gm-eval.sh` | the AI game master: 17 recorded fixtures through a provider (offline by default; `--provider=local` or `claude` with your server or key, skipped without), score table of hard and soft checks ([below](#game-master-eval)) | ~1 s offline |
 | `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
@@ -28,6 +31,28 @@
 All of them run in CI (`.github/workflows/ci.yml`); net-soak runs in its own job, and so does the
 long soak, on manual runs only (Actions > CI > Run workflow, `soak_minutes`, default 10). The test
 job runs a one-minute soak.
+
+## Intent icons (`scripts/intent-check.sh`)
+
+The pass criterion (ROADMAP 0.9.0): in 200 seeded bot fights, the intent icon shown before a
+creature's turn names what it did in 95 % or more of turns, the rest only when the board changed
+in between. "Shown" is the preview the player had before the hero's last input of the turn
+(the screen doesn't refresh while the creatures' turns resolve). The deed is read from the
+creature's own events and log lines (`attack`, `ranged_attack`, `disengage`, `moved`,
+`lost_track`; "can't act", "cowers", "tears at the webs"), never from the preview's code; an
+icon to close in matches only the very squares walked. Each miss is printed with a reason:
+`board changed: the hero's last act`, `board changed: a creature before it` (one that acted
+earlier in the round did something other than pictured: a hero fell, it was blocked), or a roll
+in the creature's own turn (`opportunity attack`, `fell to an opportunity attack`, `web save`,
+`turn-start save`); `unexplained` would be a bug and fails the check. The preview made right
+before each turn is checked too (the `immediate` rate), and every game runs a second time with
+no preview: the state hashes must be the same (the preview is read-only).
+
+Measured on 0.9.0 T3 (seeds 9000-9062, parties of 2-4): 200 fights, 1,057 creature turns
+with an icon shown, 95.7 % named the deed; of the 45 misses, 30 came from a creature earlier in
+the round, 13 from the hero's last act and 2 from an opportunity attack that broke a turned
+creature's flight. Just before its turn the preview named the deed in 99.8 % (1,077 of 1,079;
+the two: those opportunity attacks). Read-only: the same 63 state hashes with and without.
 
 ## Rules regression fixtures
 

@@ -14,6 +14,10 @@ signal gm_event(event: Dictionary)      # host only: {kind, text, actor, chain}
 ## instantly; the presentation (animation, sound) plays these back at its own pace.
 ## Types and fields: docs/EVENTS.md. Clients get them inside snapshots.
 signal game_event(ev: Dictionary)
+## A creature's turn begins (begins: true, before its turn-start hooks) or ends (after them):
+## not an event and not recorded, for tests and tools that watch turns (the intent check,
+## tests/intent_harness.gd). Nothing that changes state may listen.
+signal creature_turn(id: String, begins: bool)
 
 const NO_TILE := Vector2i(-99999, -99999)
 # Every rules and balance number lives in game/data/ (GameData), not here.
@@ -373,9 +377,30 @@ func current_actor() -> String:
 	return str(initiative[turn_index % initiative.size()])
 
 
-## The monster standing on p, or "". O(1) through the tile index.
+## The monster standing on p, or "". O(1) through the tile index. While the intent preview
+## pictures the creatures before it in the round on the squares they would walk to
+## (IntentPreview.all: `_what_if`, creature id -> square, empty in play), it answers for that
+## picture.
 func monster_at(p: Vector2i) -> String:
-	return str(_monster_at_tile.get(p, ""))
+	if _what_if.is_empty():
+		return str(_monster_at_tile.get(p, ""))
+	if _what_if_tiles.has(p):
+		return str(_what_if_tiles[p])
+	var id := str(_monster_at_tile.get(p, ""))
+	return "" if _what_if.has(id) else id
+
+
+## The intent preview's picture (IntentPreview.all): set and cleared within one preview,
+## never saved, sent or hashed; nothing but monster_at() reads it.
+var _what_if: Dictionary = {}
+var _what_if_tiles: Dictionary = {}
+
+
+func set_what_if(moved: Dictionary) -> void:
+	_what_if = moved
+	_what_if_tiles = {}
+	for id in moved:
+		_what_if_tiles[moved[id]] = id
 
 
 ## A conscious hero standing on p, or "". Heroes are few (at most 6), so a scan is fine.
@@ -1370,6 +1395,12 @@ func _opportunity_attacks_on_monster(m: Dictionary, to: Vector2i) -> bool:
 ## conscious hero it can see within its normal range (nearest first; it never shoots at
 ## Disadvantage).
 func _monster_ranged_target(m: Dictionary) -> String:
+	return monster_shot_from(m, m["pos"])
+
+
+## The hero creature `m` would shoot from square `at` (as _monster_ranged_target(), which asks
+## for where it stands), or "". Pure: the intent preview asks it for where a walk would end.
+func monster_shot_from(m: Dictionary, at: Vector2i) -> String:
 	var rg = m.get("ranged")
 	if not GameData.balance.monsters_shoot or typeof(rg) != TYPE_DICTIONARY:
 		return ""
@@ -1377,10 +1408,10 @@ func _monster_ranged_target(m: Dictionary) -> String:
 	var best_d := 0
 	var normal := int(rg["normal"]) / GameData.heroes.feet_per_square
 	for hid in living_players():
-		var d := Rules.squares_between(m["pos"], players[hid]["pos"])
+		var d := Rules.squares_between(at, players[hid]["pos"])
 		if d <= 1:
 			return ""   # a hero within 5 feet: Disadvantage, so it fights hand to hand
-		if d <= normal and (best == "" or d < best_d) and can_see(m["pos"], players[hid]["pos"]):
+		if d <= normal and (best == "" or d < best_d) and can_see(at, players[hid]["pos"]):
 			best = hid
 			best_d = d
 	return best
@@ -1502,11 +1533,13 @@ func _advance_turn(end_current: bool = true) -> void:
 			var m: Dictionary = monsters[id]
 			m["has_reaction"] = true
 			_acting_monster = id
+			creature_turn.emit(id, true)
 			if Resolve.turn_start(self, id, m) == "":
 				_monster_turn(m)
 			if monsters.has(id):
 				Resolve.turn_end(self, id, m)
 			_acting_monster = ""
+			creature_turn.emit(id, false)
 			if game_over:
 				return
 			if monsters.has(id) and not monsters[id]["awake"]:
@@ -1548,32 +1581,35 @@ func _maybe_auto_end(hero: Dictionary) -> void:
 ## A creature's turn: find a route to the nearest conscious hero (bounded A*),
 ## walk up to its speed along it, attack if adjacent. A creature that has had no
 ## route for LOSE_TRACK_TURNS turns in a row gives up and goes back to sleep.
+## What it chooses is monster_decide() (pure), which the intent preview asks too
+## (scripts/core/intent_preview.gd), so the icon over a foe can't drift from its turn.
 func _monster_turn(m: Dictionary) -> void:
-	if Traits.creature_turn(self, m):
-		return   # a trait played the turn (Nimble Escape)
-	var shot := _monster_ranged_target(m)
-	if shot != "":
-		m["lost_turns"] = 0
-		Resolve.monster_ranged(self, m, players[shot])
-		_check_party_fallen()
-		return
-	var chase := _find_chase(m)
-	if chase.is_empty():
-		m["lost_turns"] = int(m.get("lost_turns", 0)) + 1
-		if int(m["lost_turns"]) >= GameData.balance.lose_track_turns:
-			add_log("combat", "The %s loses track of you." % m["name"])
-			_emit("lost_track", {"actor": m["id"]})
-			_sleep(str(m["id"]))
-		return
+	var plan := monster_decide(m)
+	match str(plan["kind"]):
+		"escape":
+			Traits.play_escape(self, m, plan)   # a trait played the turn (Nimble Escape)
+			return
+		"shoot":
+			m["lost_turns"] = 0
+			Resolve.monster_ranged(self, m, players[str(plan["target"])])
+			_check_party_fallen()
+			return
+		"lost":
+			m["lost_turns"] = int(m.get("lost_turns", 0)) + 1
+			if int(m["lost_turns"]) >= GameData.balance.lose_track_turns:
+				add_log("combat", "The %s loses track of you." % m["name"])
+				_emit("lost_track", {"actor": m["id"]})
+				_sleep(str(m["id"]))
+			return
 	m["lost_turns"] = 0
-	var target: Dictionary = players[chase["target"]]
-	var path: Array = chase["path"]
+	var target: Dictionary = players[str(plan["target"])]
+	var path: Array = plan["path"]
 	# its Speed: Conditions.steps_for_turn (Speed 0, standing up) less Slow (Traits), less what spells take (Ray of Frost, Spirit Guardians)
 	var steps := Spellcasting.monster_steps(self, m, Traits.creature_speed(self, m))
 	var i := 0
 	while steps > 0 and _manhattan(m["pos"], target["pos"]) > 1 and i < path.size() - 1:
 		var next: Vector2i = path[i]
-		if not monster_at(next).is_empty() or not player_at(next).is_empty() or not Conditions.may_step(self, m, next):
+		if chase_step_blocked(m, next):
 			break   # someone stepped into the way since the path was planned, or it fears what lies ahead
 		if not _opportunity_attacks_on_monster(m, next) or mode != "combat":
 			return   # it fell to an opportunity attack (perhaps ending the fight)
@@ -1587,6 +1623,32 @@ func _monster_turn(m: Dictionary) -> void:
 		if late != "":
 			Resolve.monster_ranged(self, m, players[late])
 	_check_party_fallen()
+
+
+## What creature `m` chooses to do with its turn, from the board as it is: {kind: "escape"
+## (Traits.escape_plan: Nimble Escape's path and shot) | "shoot" | "chase" | "lost", target:
+## hero id, path: Array[Vector2i] (chase: the planned route to the target)}. Pure, with
+## `preview` true (no dice, no state change: Traits.creature_speed_preview for its Speed);
+## _monster_turn plays it with preview false, which asks Traits.creature_speed as the turn
+## always did (it stands up a creature still Prone, which the turn's start already did).
+func monster_decide(m: Dictionary, preview: bool = false) -> Dictionary:
+	var esc := Traits.escape_plan(self, m, preview)
+	if not esc.is_empty():
+		return esc
+	var shot := _monster_ranged_target(m)
+	if shot != "":
+		return {"kind": "shoot", "target": shot}
+	var chase := _find_chase(m)
+	if chase.is_empty():
+		return {"kind": "lost"}
+	return {"kind": "chase", "target": chase["target"], "path": chase["path"]}
+
+
+## Whether a chasing creature stops before stepping on `next`: someone stands there now, or
+## it may not step closer to what it fears (Conditions.may_step). Pure; the walk in
+## _monster_turn and the intent preview's walk both ask it.
+func chase_step_blocked(m: Dictionary, next: Vector2i) -> bool:
+	return not monster_at(next).is_empty() or not player_at(next).is_empty() or not Conditions.may_step(self, m, next)
 
 
 ## {target: hero id, path: Array[Vector2i]} for the nearest hero this creature can

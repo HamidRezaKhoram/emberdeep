@@ -390,6 +390,18 @@ comes), except rounds, which go on counted on the bearer's own turns.
 failure, two from a Critical Hit, and ends stability (a `death_save` event with `damage`).
 Instant death from massive damage is left out **(ours)**.
 
+### The glossary (`data/rules/glossary.json`, 0.9.0 T3)
+
+The tooltips' keywords besides the conditions (`scripts/ui/keywords.gd`): `terms` maps an id
+to `{name, forms, short, rule, played?}`. `forms` are the spellings matched in tooltip text as
+whole words, case as written (so "Action" and "your action" are keywords, a bare "action" in a
+sentence is not), the longest form first; `short` is one line, `rule` the full rule in our own
+words after the SRD 5.2.1 (CC-BY-4.0); `[[Name]]` in a rule names another keyword (tested to
+resolve); `played: false` marks a term the SRD has and the game doesn't play yet (Charmed,
+Deafened, Stunned, Exhaustion). A condition's name is a keyword with `conditions.json`'s `rule`;
+an id may not be both. It is presentation text: not in `GameData.ALL_PATHS`, so editing it
+changes no fingerprint, save or replay.
+
 ## Short rests
 
 SRD 5.2.1 (Rules Glossary, *Short Rest*; Character Creation, *Hit Point Dice*): a short rest is an
