@@ -9,7 +9,9 @@
 #   scripts/export-all.sh linux windows      # just these
 #   scripts/export-all.sh --package          # all three, plus ready-to-share files in build/dist/
 #
-# --package writes build/dist/Emberdeep-<version>-{linux-x86_64.tar.gz,windows-x86_64.exe,macos-universal.zip}.
+# --package writes build/dist/Emberdeep-<version>-{linux-x86_64.tar.gz,windows-x86_64.exe,macos-universal.zip},
+# Emberdeep-<version>-licenses.txt (the Credits screen's text: attributions, Godot's license
+# notice, its third-party components and their licenses) and SHA256SUMS (a checksum of each).
 # The Linux build goes in a .tar.gz so it stays executable after download. <version> is $VERSION
 # if set (CI passes the tag), else config/version from game/project.godot.
 # Exits non-zero if any export fails or an expected output is missing or implausibly small.
@@ -26,7 +28,7 @@ for arg in "$@"; do
   case "$arg" in
     --package) PACKAGE=1 ;;
     linux|windows|macos) TARGETS+=("$arg") ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "Unknown argument: $arg (expected linux, windows, macos or --package)" >&2; exit 2 ;;
   esac
 done
@@ -88,6 +90,16 @@ if (( PACKAGE )); then
       macos) cp "$ROOT/build/macos/Emberdeep.zip" "$DIST/Emberdeep-$VERSION-macos-universal.zip" ;;
     esac
   done
+  LICENSES="$DIST/Emberdeep-$VERSION-licenses.txt"
+  "$GODOT" --headless --path "$ROOT/game" -s res://scripts/debug/write_credits.gd -- "$LICENSES" >/dev/null
+  if ! grep -q "System Reference Document 5.2.1" "$LICENSES" || ! grep -q "This game uses Godot Engine" "$LICENSES"; then
+    echo "!! $LICENSES is missing the attributions" >&2
+    exit 1
+  fi
+  # sha256sum on Linux, shasum on macOS; names only, so `sha256sum -c SHA256SUMS` works in the folder
+  if command -v sha256sum >/dev/null; then SUM=(sha256sum); else SUM=(shasum -a 256); fi
+  (cd "$DIST" && "${SUM[@]}" Emberdeep-* >SHA256SUMS)
+  (cd "$DIST" && "${SUM[@]}" -c SHA256SUMS >/dev/null) || { echo "!! SHA256SUMS does not verify" >&2; exit 1; }
 fi
 
 echo "Built:"

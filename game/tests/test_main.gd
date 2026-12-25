@@ -74,6 +74,7 @@ func _ready() -> void:
 	_test_dice_roller()
 	_test_narration_log()
 	_test_reduce_motion_setting()
+	await ReadyTests.run(self)   # credits, long-session caps, soak: tests/test_ready.gd
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -2513,6 +2514,13 @@ func _test_keyboard_only() -> void:
 		and main.world_option.get_index() == seed_row.get_index() + 2 and main.world_option.get_index() < main.title.provider_option.get_index(),
 		"the World picker sits in the title's table card, under the seed and above the game master")
 	await _press(KEY_ESCAPE)
+	await _press(KEY_DOWN)
+	await _press(KEY_DOWN)
+	await _press(KEY_ENTER)
+	check(main.credits_screen.visible and not main.pause_menu.visible and _focused_text() == "Back", "Esc > Credits by keyboard: the credits, Back focused")
+	await _press(KEY_ESCAPE)
+	check(main.pause_menu.visible and not main.credits_screen.visible, "Esc in Credits goes back to the in-game menu")
+	await _press(KEY_DOWN)
 	await _press(KEY_DOWN)
 	await _press(KEY_DOWN)
 	await _press(KEY_ENTER)

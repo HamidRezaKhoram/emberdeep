@@ -451,6 +451,8 @@ func apply_snapshot(s: Dictionary, fresh: bool = false) -> void:
 		if int(e["seq"]) > log_seq:
 			log_seq = int(e["seq"])
 			log_entries.append(e)
+			if log_entries.size() > GameData.balance.max_log:   # same cap as the host's add_log
+				log_entries.pop_front()
 			log_added.emit(e)
 	changed.emit()
 

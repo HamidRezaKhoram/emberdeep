@@ -20,6 +20,7 @@ scripts/bench.sh                  # performance budgets on a 300-room dungeon
 scripts/net-test.sh               # headless host + 2 friends play online on 127.0.0.1 and must agree
 scripts/net-scenarios.sh          # party of 6, crash + rejoin, join mid-fight, cheating client (docs/TESTING.md)
 scripts/net-soak.sh               # the online tests on a bad network (tc netem; needs sudo)
+scripts/soak.sh --minutes=60      # an hour of bot play: joins, leaves, crashes, new delves; no desync, leak or crash
 ```
 
 ## Build
@@ -106,6 +107,7 @@ Docs:
 [Map generation](docs/MAP_GENERATION.md) ·
 [Networking](docs/NETWORKING.md) ·
 [Play with friends](docs/PLAY_WITH_FRIENDS.md) ·
+[Two-machine playtest](docs/PLAYTEST_CHECKLIST.md) ·
 [Changelog](CHANGELOG.md) ·
 [Roadmap](docs/ROADMAP.md) ·
 [Releasing](docs/RELEASING.md) ·
@@ -129,6 +131,9 @@ docs/                  research, design and planning
 ## Legal
 
 Emberdeep is not affiliated with or endorsed by Wizards of the Coast.
+The game's Credits screen (title screen > Credits) shows every attribution: the SRD 5.2.1, the
+fonts, the public-domain sources of the worlds, the open game-master guides, and the Godot
+Engine's license notice with its third-party components ([CREDITS.md](CREDITS.md), [docs/LEGAL.md](docs/LEGAL.md)).
 
 This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards
 of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the

@@ -9,7 +9,21 @@ The rules content (SRD 5.2.1) and design sources are in [docs/LEGAL.md](docs/LEG
 |---|---|---|---|---|
 | IM FELL English (Roman, Italic), IM FELL English SC | Igino Marini | [Google Fonts](https://fonts.google.com/specimen/IM+Fell+English) (`google/fonts`, `ofl/imfellenglish`, `ofl/imfellenglishsc`) | SIL Open Font License 1.1 (`game/ui/fonts/OFL.txt`) | titles, headings, the game master's narration |
 
-The rest of the interface uses Godot's default font, which ships with the engine (MIT).
+The rest of the interface uses Godot's default font, Open Sans (The Open Sans Project Authors),
+which is compiled into the engine under the SIL Open Font License 1.1.
+
+The game's own Credits screen (title screen > Credits, or Esc > Credits in a game) shows these
+credits from `game/data/credits.json`, the worlds' sources from their files, and the Godot Engine's
+license notice and third-party components read from the engine itself ([docs/LEGAL.md](docs/LEGAL.md)).
+
+## Engine
+
+Emberdeep is made with the [Godot Engine](https://godotengine.org), MIT licensed:
+Copyright (c) 2014-present Godot Engine contributors; Copyright (c) 2007-2014 Juan Linietsky,
+Ariel Manzur. Godot includes third-party components (FreeType, ENet, Mbed TLS, HarfBuzz, zlib and
+others) under their own licenses; the Credits screen lists each from the engine itself, with the
+full license texts, and each release carries the same as `Emberdeep-<version>-licenses.txt`.
+Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.
 
 ## Worlds (settings)
 

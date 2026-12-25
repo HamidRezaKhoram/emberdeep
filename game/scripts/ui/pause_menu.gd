@@ -1,13 +1,14 @@
 class_name PauseMenu
 extends UiScreen
 ## The in-game menu (Esc, or the controller's Back/View button): Resume, Settings,
-## Leave game. The game is turn-based and shared, so nothing is frozen behind it: it
+## Credits, Leave game. The game is turn-based and shared, so nothing is frozen behind it: it
 ## only stops this player's input. Leaving asks first when it costs something: a host
 ## closes the table for every friend; a local game loses what wasn't quick-saved.
 ## A friend who joined just leaves (back to the title).
 
 signal resume_requested
 signal settings_requested
+signal credits_requested
 signal leave_requested
 
 var heading: Label
@@ -15,6 +16,7 @@ var info: Label
 var buttons: VBoxContainer
 var resume_button: Button
 var settings_button: Button
+var credits_button: Button
 var leave_button: Button
 var confirm_box: VBoxContainer
 var confirm_label: Label
@@ -47,8 +49,9 @@ func _init() -> void:
 	box.add_child(buttons)
 	resume_button = button(buttons, "Resume", func(): resume_requested.emit(), "Primary")
 	settings_button = button(buttons, "Settings", func(): settings_requested.emit())
+	credits_button = button(buttons, "Credits", func(): credits_requested.emit())
 	leave_button = button(buttons, "Leave game", _on_leave)
-	for b in [resume_button, settings_button, leave_button]:
+	for b in [resume_button, settings_button, credits_button, leave_button]:
 		sized(b, Vector2(0, 40))
 	confirm_box = VBoxContainer.new()
 	box.add_child(confirm_box)

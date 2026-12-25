@@ -17,7 +17,7 @@ Defaults live in `game/data/input/bindings.json`.
 | `rest` (short rest: spend Hit Point Dice; out of a fight, with no creature near) | Z | LB (`left_shoulder`) |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
-| `pause` (the in-game menu: Resume, Settings, Leave game) | Escape | Back / View |
+| `pause` (the in-game menu: Resume, Settings, Credits, Leave game) | Escape | Back / View |
 | `restart` (new delve after a loss) | R | Start |
 | `quick_save` / `quick_load` | F5 / F9 | |
 | `save_replay` (for bug reports, see [SAVES.md](SAVES.md)) | F12 | |

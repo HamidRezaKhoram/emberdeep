@@ -16,10 +16,10 @@ a message saying which versions met.
 
 ## 2. The host starts a game
 
-1. Type your name, pick your hero (class, species, background), optionally a world seed and a
-   game master, and how many heroes sit at your screen ("Heroes on this screen", for a couch
-   group; each extra hero takes the next class).
-2. Click **Host a game for friends (LAN or direct IP)**.
+1. On the title screen choose **Host for friends**. Type your name, pick your hero (class,
+   species, background), optionally a world, a seed and a game master, and how many heroes sit
+   at your screen ("Heroes on this screen", for a couch group; each extra hero takes the next class).
+2. Click **Open the table**.
 3. The first line of the side panel says what friends should type, e.g.
    `Hosting on port 24565 · friends join at 192.168.1.20 (0 friends connected)`.
 4. Allow the game through your firewall if asked. It uses **UDP 24565** (game) and **UDP 24566**
@@ -27,10 +27,11 @@ a message saying which versions met.
 
 ## 3. Friends join
 
-1. Type your name and pick your hero's class, species and background.
-2. Double-click the host's game under **Games on your network**, or type the host's address in
-   the **Join by address** box (e.g. `192.168.1.20`, or `192.168.1.20:25000` for another port) and
-   click **Join** (or press Enter).
+1. On the title screen choose **Join a friend**. Type your name and pick your hero's class,
+   species and background.
+2. Double-click the host's table under **Games on your network**, or type the host's address in
+   **Or type the host's address** (e.g. `192.168.1.20`, or `192.168.1.20:25000` for another port)
+   and press Enter (or click **Join**).
 3. You appear next to the party. If nothing happens after about 12 seconds, the menu says what
    to check: the address, that the host's game is open, and the host's firewall.
 
@@ -45,6 +46,27 @@ a message saying which versions met.
 - If the host closes the game, friends go back to the menu. A friend who leaves loses their hero;
   the others play on. Up to 6 heroes in a party (`max_party` in `game/data/rules/balance.json`).
 
+## If something goes wrong
+
+- **Save a replay at once:** press **F12** (best on the host: its recording is the whole game).
+  The log says where the file went; it reproduces the game exactly ([SAVES.md](SAVES.md)).
+- **The logs:** every run writes `logs/godot.log` in the game's data folder, in release builds
+  too (Godot's `debug/file_logging/enable_file_logging.pc`, on for desktop builds by default),
+  and keeps the last few runs beside it with the date in the name. Esc > Settings > **Open the
+  settings folder** opens that folder; by hand it is
+
+  | System | Folder |
+  |---|---|
+  | Windows | `%APPDATA%\Godot\app_userdata\Emberdeep\` |
+  | macOS | `~/Library/Application Support/Godot/app_userdata/Emberdeep/` |
+  | Linux | `~/.local/share/godot/app_userdata/Emberdeep/` |
+
+  Copy `logs/` and `replays/` from each computer **before** starting the game again a few times
+  (old logs are dropped), and attach them to the bug report with what you did and who hosted.
+  The full routine for a test session with a friend is [PLAYTEST_CHECKLIST.md](PLAYTEST_CHECKLIST.md).
+- **After a crash** the end of the log may hold Godot's crash report (`Program crashed with
+  signal …` and a backtrace); if it does, that is the most useful part to send.
+
 ## Not on the same network?
 
 Not built in yet (Steam lobbies are on the roadmap). It works today if everyone joins one
@@ -58,4 +80,5 @@ machine, plays two delves, and checks that every copy sees the same party, map a
 wrong version is refused; and that friends return to the menu when the host quits. It runs in CI.
 `scripts/net-scenarios.sh` adds a full party of six, a friend whose game crashes on their turn and
 who comes back, a friend joining mid-fight and a cheating friend; `scripts/net-soak.sh` runs it all
-with lag and packet loss ([TESTING.md](TESTING.md)). See [NETWORKING.md](NETWORKING.md) for the protocol.
+with lag and packet loss, and `scripts/soak.sh` plays an hour with friends joining, leaving and
+crashing ([TESTING.md](TESTING.md)). See [NETWORKING.md](NETWORKING.md) for the protocol.
