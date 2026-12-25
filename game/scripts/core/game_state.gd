@@ -1148,9 +1148,9 @@ func _hero_shoots(hero: Dictionary, m: Dictionary, opt: Dictionary, roll_mode: i
 	var how := (" with Disadvantage (%s)" % ", ".join(reasons)) if roll_mode < 0 else ""
 	var verb := ("shoots the %s with a %s" if weapon else "hurls %s at the %s") % ([m["name"], opt["name"]] if weapon else [opt["name"], m["name"]])
 	if r["hit"]:
-		add_log("combat", "%s %s%s: %s, %d %sdamage%s (%s%s, total %d vs AC %d)." % [hero["name"], verb, how, "CRIT" if r["crit"] else "a hit", dmg,
+		add_log("combat", "%s %s%s: %s, %d %sdamage%s (%s, total %d vs AC %d)." % [hero["name"], verb, how, "CRIT" if r["crit"] else "a hit", dmg,
 			(str(opt["damage_type"]) + " ") if str(opt["damage_type"]) != "" else "", " including %d from a Sneak Attack" % sneak if sneak > 0 else "",
-			rolled, "", r["total"], m["ac"]])
+			rolled, r["total"], m["ac"]])
 	else:
 		add_log("combat", "%s %s%s and misses (%s, total %d vs AC %d)." % [hero["name"], verb, how, rolled, r["total"], m["ac"]])
 	_emit("ranged_attack", {"attacker": hero["id"], "target": m["id"], "from": hero["pos"], "to": m["pos"], "hit": r["hit"], "crit": r["crit"],

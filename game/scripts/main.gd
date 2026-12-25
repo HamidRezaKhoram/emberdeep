@@ -756,7 +756,7 @@ func _update_aim() -> void:
 	_aim["targets"] = targets
 	_aim["index"] = maxi(0, targets.find(keep)) if keep != "" else 0
 	var opt := Character.ranged_option(hero)
-	var t := {"origin": hero["pos"], "normal": int(opt.get("normal", 0)), "long": int(opt.get("long", 0)), "kind": str(opt.get("kind", "")),
+	var t := {"actor": id, "origin": hero["pos"], "normal": int(opt.get("normal", 0)), "long": int(opt.get("long", 0)), "kind": str(opt.get("kind", "")),
 		"targets": targets.map(func(mid): return GameState.monsters[mid]["pos"])}
 	var sel := aim_target()
 	if sel != "":
@@ -884,8 +884,8 @@ func _banner_text(acting: String) -> String:
 		var ours := int(h["owner"]) == Net.local_peer_id()
 		var moves := int(h["moves_left"])
 		text += ("Your turn, %s" if ours else "%s's turn") % h["name"]
-		text += ": %d move%s%s%s" % [moves, "" if moves == 1 else "s", ", attack ready" if h["has_action"] else "",
-			", bonus action ready" if ours and GameState.bonus_action_useful(h) else ""]
+		text += ": %d move%s%s%s%s" % [moves, "" if moves == 1 else "s", ", attack ready" if h["has_action"] else "",
+			", bonus action ready" if ours and GameState.bonus_action_useful(h) else "", ", disengaged" if h.get("disengaged", false) else ""]
 	elif GameState.monsters.has(cur):
 		text += "%s moves" % GameState.monsters[cur]["name"]
 	else:

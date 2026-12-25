@@ -455,13 +455,19 @@ class _EffectsLayer:
 				continue
 			if not GameState.dungeon.has_line_of_sight(origin, p):
 				continue
-			var c := Color(1.0, 0.85, 0.45, 0.16) if d <= normal else Color(0.85, 0.6, 0.35, 0.08)
-			draw_rect(Rect2(Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-1), c)
+			var cell := Rect2(Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-2)
+			if d <= normal:
+				draw_rect(cell, Color(1.0, 0.85, 0.45, 0.12))
+				draw_rect(cell, Color(1.0, 0.85, 0.45, 0.35), false, 1.0)
+			else:
+				draw_rect(cell, Color(0.85, 0.6, 0.35, 0.18), false, 1.0)
 		for p in t.get("targets", []):
 			draw_arc(Vector2(p) * TILE + half, TILE * 0.5, 0, TAU, 20, Color(1.0, 0.8, 0.4, 0.55), 1.5, true)
 		if t.has("selected"):
 			var sel: Vector2i = t["selected"]
-			var a := Vector2(origin) * TILE + half
+			# from where the hero is drawn (its walk may still be playing), not only where it stands
+			var drawn = view.presenter.position_of(str(t.get("actor", "")), origin)
+			var a: Vector2 = (Vector2(drawn) if drawn != null else Vector2(origin)) * TILE + half
 			var b := Vector2(sel) * TILE + half
 			var col := Color("ffd166") if int(t.get("mode", 0)) == 0 else Color("ff9f5a")
 			draw_dashed_line(a, b, Color(col, 0.8), 2.0, 6.0, true)
