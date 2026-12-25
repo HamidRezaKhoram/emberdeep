@@ -4,9 +4,9 @@ extends RefCounted
 ## questions about GameState: what a hero's next blow, shot or spell would need, its chance
 ## and its damage, and a creature's chance to hit a hero. Every percentage comes from
 ## Rules.hit_chance() or Rules.fail_chance(), with the same Advantage, Disadvantage,
-## Halfling Luck and critical range the rules roll with (GameState._hero_attacks,
-## _hero_shoots, _hero_casts_save, _monster_attacks), so the screen never promises odds
-## the dice don't give. Nothing here changes the state.
+## Halfling Luck and critical range the rules roll with: the sources come from the same
+## pipeline (Resolve.attack_test, Resolve.save_test, Resolve.save_modifier, with preview on),
+## so the screen never promises odds the dice don't give. Nothing here changes the state.
 
 
 ## The odds of `hero` striking creature `mid` in melee now:
@@ -16,16 +16,18 @@ static func melee(hero: Dictionary, mid: String) -> Dictionary:
 	if not GameState.monsters.has(mid):
 		return {"ok": false}
 	var m: Dictionary = GameState.monsters[mid]
-	var adv: Array = []
-	if hero.get("steady_aim", false) and GameState.mode == "combat":
-		adv.append("Steady Aim")
-	var mode := _mode(adv, [])
-	var c := Rules.hit_chance(int(hero["attack_bonus"]), int(m["ac"]), mode, Character.is_lucky(hero), Character.crit_on(hero))
+	var test := Resolve.attack_test(GameState, hero, m, "melee", {"preview": true})
+	var adv: Array = test["advantage"]
+	var mode := int(test["mode"])
+	var bonus := int(hero["attack_bonus"]) + int(test["flat"])
+	var ac := int(m["ac"]) + int(test["ac_plus"])
+	var c := Rules.hit_chance(bonus, ac, mode, Character.is_lucky(hero), Character.crit_on(hero))
 	var sneak := Character.sneak_attack_dice(hero)
 	if not _sneak_applies(hero, m, sneak, mode):
 		sneak = ""
-	var out := {"ok": true, "kind": "melee", "chance": c["hit"], "crit": c["crit"], "need": c["need"], "bonus": int(hero["attack_bonus"]), "ac": int(m["ac"]),
-		"mode": mode, "advantage": adv, "disadvantage": [], "damage": str(hero["damage"]), "sneak": sneak, "why": bonus_why(hero, false), "with": str(hero["weapon"])}
+	var out := {"ok": true, "kind": "melee", "chance": c["hit"], "crit": c["crit"], "need": c["need"], "bonus": bonus, "ac": ac,
+		"mode": mode, "advantage": adv, "disadvantage": test["disadvantage"], "damage": str(hero["damage"]), "sneak": sneak,
+		"why": Resolve.why_with(bonus_why(hero, false), test), "with": str(hero["weapon"])}
 	_add_range(out)
 	return out
 
@@ -42,25 +44,29 @@ static func ranged(hero: Dictionary, mid: String) -> Dictionary:
 	var m: Dictionary = GameState.monsters[mid]
 	if str(opt["kind"]) == "save":
 		var ability := str(opt["save"])
-		var mod := Rules.ability_modifier(int(m.get("dex", 10))) if ability == "dex" else 0   # as _hero_casts_save
-		var save_out := {"ok": true, "kind": "save", "chance": Rules.fail_chance(mod, int(opt["dc"])), "crit": 0.0, "dc": int(opt["dc"]), "save": ability,
-			"modifier": mod, "mode": 0, "advantage": [], "disadvantage": [], "damage": str(opt["damage"]), "sneak": "", "with": str(opt["name"]),
+		var st := Resolve.save_test(GameState, m, ability, int(opt["dc"]), {"source": hero, "with": str(opt["id"]), "preview": true})
+		var mod := Resolve.save_modifier(GameState, m, ability) + int(st["flat"])   # as Resolve.hero_save_spell
+		var fail := 1.0 if str(st["auto_fail"]) != "" else Rules.fail_chance(mod, int(opt["dc"]), int(st["mode"]))
+		var save_out := {"ok": true, "kind": "save", "chance": fail, "crit": 0.0, "dc": int(opt["dc"]), "save": ability,
+			"modifier": mod, "mode": int(st["mode"]), "advantage": st["advantage"], "disadvantage": st["disadvantage"], "damage": str(opt["damage"]), "sneak": "", "with": str(opt["name"]),
 			"damage_type": str(opt["damage_type"]), "why": "%s save %+d vs DC %d" % [Rules.ABILITY_NAMES.get(ability, ability), mod, int(opt["dc"])]}
 		_add_range(save_out)
 		return save_out
 	var weapon := str(opt["kind"]) == "weapon"
-	var dis: Array = chk["reasons"].duplicate()
-	var adv: Array = []
-	if hero.get("steady_aim", false) and GameState.mode == "combat":
-		adv.append("Steady Aim")
-	var mode := _mode(adv, dis)
-	var c := Rules.hit_chance(int(opt["bonus"]), int(m["ac"]), mode, Character.is_lucky(hero), Character.crit_on(hero) if weapon else 20)
+	var test := Resolve.attack_test(GameState, hero, m, "ranged" if weapon else "spell",
+		{"disadvantage": Resolve.range_reasons(GameState, hero, m, opt, hero["pos"]), "preview": true})
+	var dis: Array = test["disadvantage"]
+	var adv: Array = test["advantage"]
+	var mode := int(test["mode"])
+	var bonus := int(opt["bonus"]) + int(test["flat"])
+	var ac := int(m["ac"]) + int(test["ac_plus"])
+	var c := Rules.hit_chance(bonus, ac, mode, Character.is_lucky(hero), Character.crit_on(hero) if weapon else 20)
 	var sneak := Character.sneak_attack_dice(hero, true) if weapon else ""
 	if not _sneak_applies(hero, m, sneak, mode):
 		sneak = ""
-	var out := {"ok": true, "kind": str(opt["kind"]), "chance": c["hit"], "crit": c["crit"], "need": c["need"], "bonus": int(opt["bonus"]), "ac": int(m["ac"]),
+	var out := {"ok": true, "kind": str(opt["kind"]), "chance": c["hit"], "crit": c["crit"], "need": c["need"], "bonus": bonus, "ac": ac,
 		"mode": mode, "advantage": adv, "disadvantage": dis, "damage": str(opt["damage"]), "sneak": sneak, "with": str(opt["name"]),
-		"damage_type": str(opt["damage_type"]), "why": bonus_why(hero, true)}
+		"damage_type": str(opt["damage_type"]), "why": Resolve.why_with(bonus_why(hero, true), test)}
 	_add_range(out)
 	return out
 
@@ -72,25 +78,23 @@ static func foe_hits(m: Dictionary, hero: Dictionary) -> Dictionary:
 	var bonus := int(m["attack_bonus"])
 	var dmg := str(m["damage"])
 	var with := "attack"
+	var attack := "melee"
 	var rg = m.get("ranged")
 	if typeof(rg) == TYPE_DICTIONARY and GameData.balance.monsters_shoot and Rules.squares_between(m["pos"], hero["pos"]) > 1:
 		bonus = int(rg["attack_bonus"])
 		dmg = str(rg["damage"])
 		with = str(rg["name"])
-	var c := Rules.hit_chance(bonus, int(hero["ac"]))
-	var out := {"chance": c["hit"], "crit": c["crit"], "bonus": bonus, "ac": int(hero["ac"]), "damage": dmg, "sneak": "", "with": with}
+		attack = "ranged"
+	var test := Resolve.attack_test(GameState, m, hero, attack, {"preview": true})
+	bonus += int(test["flat"])
+	var ac := int(hero["ac"]) + int(test["ac_plus"])
+	var c := Rules.hit_chance(bonus, ac, int(test["mode"]))
+	var out := {"chance": c["hit"], "crit": c["crit"], "bonus": bonus, "ac": ac, "damage": dmg, "sneak": "", "with": with}
 	_add_range(out)
 	return out
 
 
-## Advantage and Disadvantage cancel out (SRD 5.2.1: any number of each gives a plain roll).
-static func _mode(adv: Array, dis: Array) -> int:
-	if not adv.is_empty() and not dis.is_empty():
-		return 0
-	return 1 if not adv.is_empty() else (-1 if not dis.is_empty() else 0)
-
-
-## As GameState._sneak_attack(), without using it: the class has the dice, not used this
+## As Resolve.sneak_attack(), without using it: the class has the dice, not used this
 ## turn, no Disadvantage, and Advantage or another conscious hero within 5 ft of the target.
 static func _sneak_applies(hero: Dictionary, m: Dictionary, dice: String, mode: int) -> bool:
 	if dice == "" or hero.get("sneak_used", false) or mode < 0:

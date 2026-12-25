@@ -1,0 +1,111 @@
+class_name Hooks
+extends RefCounted
+## The rules' extension points (docs/ARCHITECTURE.md, "Resolution and hooks"). Resolve
+## (scripts/core/resolve.gd) runs every point at a fixed place in the order of play; rules
+## modules (conditions, spells, creature traits, class features) plug in by adding a
+## provider to a point. With no provider the game plays exactly as without the hooks (the
+## replay fixtures in tests/replay_fixtures/ check that).
+##
+## A provider is a Callable `func(gs: Node, ctx: Dictionary) -> void` that reads ctx and
+## writes the keys its point documents (POINTS). Providers run in (order, id) order, so the
+## result never depends on load order. Rules for providers (they keep replays exact):
+## - never roll dice: ask for dice in ctx (a bonus's `dice`, an extra damage's `dice`) and
+##   Resolve rolls them, after the d20 or the damage, in list order;
+## - at the points marked "pure", change nothing: the odds on screen and the bots ask them too
+##   (ctx.preview is then true);
+## - at the other points a provider may change state, as rules code called by GameState does,
+##   through GameState's functions (_emit, add_log, Resolve.take_damage ...), never a
+##   monster's `pos` directly (GameState.move_monster).
+## Data belongs in game/data/; a provider reads it, it doesn't hold numbers.
+
+## Every point, where Resolve runs it, and what ctx holds (in) and what a provider may write (out).
+const POINTS := {
+	"d20": "pure. Every d20 Test before it is rolled, and its odds on screen. in: test (attack, save, check, initiative, "
+		+ "death_save), roller, target ({} if none), attack (melee, ranged, spell), opportunity, from, ability, skill, dc, preview. "
+		+ "out: append to advantage / disadvantage (reasons, shown to players), bonuses ({amount, dice, why}), ac_bonus "
+		+ "({amount, why}, attacks), set auto_fail (saves and checks) or auto_crit (attacks) to a reason.",
+	"damage_in": "pure. Damage about to be dealt, after resistance, vulnerability and immunity from the target's data. "
+		+ "in: target, type, raw, amount, adjust, source. out: amount (never below 0), adjust (a word for the floater).",
+	"damaged": "After a creature lost HP (before a hero drops or a creature falls). in: target, amount, type, source, crit, "
+		+ "hero, was_up. May change state (a concentration save, Undead Fortitude's 1 HP).",
+	"attack_hit": "An attack hit, its damage dice rolled (Sneak Attack included). in: attacker, target, attack, crit, mode, "
+		+ "with. out: append to extra ({dice, type, why}); rolled in order, doubled on a crit. May mark a once-a-turn use.",
+	"attack_after": "An attack was resolved and its damage applied (a felled creature is gone: check gs.monsters). in: "
+		+ "attacker, target, attack, hit, crit, damage, with. May change state (riders: Prone, Grappled, a save against poison).",
+	"healing": "pure. HP about to be regained. in: target, by, item_id, rolled, amount. out: amount.",
+	"turn_start": "A creature's turn begins: a hero after its turn's resources are reset (before turn_start is emitted), "
+		+ "a dying hero before its death save (acting false), a creature before it acts. in: actor, creature, hero, acting. "
+		+ "out: skip (a reason: the turn passes without acting). May change state (a condition ends, a save to end it).",
+	"turn_end": "A creature's turn ends (the hero ends it or it ends by itself; a creature after it acted). in: actor, "
+		+ "creature, hero. May change state (save-ends conditions, until-the-end-of-the-turn effects).",
+	"combat_end": "The fight is over, before the heroes recover (stable heroes wake). in: round. May change state.",
+	"short_rest": "Each standing hero on a short rest, after Second Wind and feature uses come back. in: hero, told "
+		+ "(append words for the GM's line). May change state (Arcane Recovery).",
+}
+
+static var _points := {}          # point -> Array of [order, id, Callable], sorted
+
+
+static func _static_init() -> void:
+	install()
+
+
+## Adds (or replaces) provider `id` at `point`. Lower `order` runs first; ties by id.
+static func add(point: String, id: String, fn: Callable, order: int = 100) -> void:
+	assert(POINTS.has(point), "unknown hook point '%s'" % point)
+	remove(point, id)
+	var list: Array = _points.get(point, [])
+	list.append([order, id, fn])
+	list.sort_custom(func(a, b): return a[0] < b[0] if a[0] != b[0] else str(a[1]) < str(b[1]))
+	_points[point] = list
+
+
+static func remove(point: String, id: String) -> void:
+	var list: Array = _points.get(point, [])
+	for i in range(list.size() - 1, -1, -1):
+		if list[i][1] == id:
+			list.remove_at(i)
+	if list.is_empty():
+		_points.erase(point)
+
+
+## Runs every provider of `point` on ctx (changed in place) and returns ctx.
+static func run(point: String, gs: Node, ctx: Dictionary) -> Dictionary:
+	var list = _points.get(point)
+	if list == null:
+		return ctx
+	for p in list:
+		(p[2] as Callable).call(gs, ctx)
+	return ctx
+
+
+## Whether `point` has any provider (Resolve skips building a ctx when it has none).
+static func any(point: String) -> bool:
+	return _points.has(point)
+
+
+## The providers' ids at each point, in order (for tests and the dev panel).
+static func listing() -> Dictionary:
+	var out := {}
+	for point in _points:
+		out[point] = _points[point].map(func(p): return p[1])
+	return out
+
+
+## Every provider gone, the modules' own installed again (tests that add their own
+## providers call this when done).
+static func reset() -> void:
+	_points.clear()
+	install()
+
+
+## The rules modules' providers. Each module adds its own in one install() call; keep one
+## line per module, a comment line between them, so the 0.8.0 tracks merge without conflicts.
+static func install() -> void:
+	pass
+	# T1 conditions, saving-throw proficiencies, damage types: Conditions.install()
+	#
+	# T2 spells, concentration, long rests, Heroic Inspiration: Spellcasting.install()
+	#
+	# T3 creature traits, Weapon Mastery, Fighting Styles, Help: Traits.install()
+	#

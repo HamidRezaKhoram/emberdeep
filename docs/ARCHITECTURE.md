@@ -35,11 +35,128 @@
    ordered events; the `Presenter` decides when the player *sees* them. Rules never wait on
    animation, and animation can't change the rules ([EVENTS.md](EVENTS.md)).
 
+## Resolution and hooks
+
+`GameState` owns the state and the order of play; `Resolve` (`scripts/core/resolve.gd`) says how
+each roll and each blow resolves, and `Hooks` (`scripts/core/hooks.gd`) is where rules modules
+plug in. One way only: `GameState` calls `Resolve` with itself as `gs`; `Resolve`'s functions that
+change state (attacks, `take_damage`, `heal`, turns) are called only from `GameState`'s
+resolution, and the pure ones (`attack_test`, `save_test`, `check_test`, `adjust_damage`,
+`save_modifier`) only read and return. All dice come from `gs.dice` in a fixed order; events and
+log lines are emitted by the same code as before (`tests/replay_fixtures/` proves it, below).
+
+### The API
+
+```gdscript
+# d20 Tests: the modifier pipeline (pure). A test is a Dictionary: test kind, roller, target,
+# attack / ability / skill / dc, preview; then advantage, disadvantage (reasons), bonuses
+# ({amount, dice, why}), ac_bonus, auto_fail, auto_crit; finished: mode, flat, bonus_dice, ac_plus.
+Resolve.attack_test(gs, attacker, target, attack: "melee"|"ranged"|"spell", extra := {}) -> Dictionary
+Resolve.save_test(gs, creature, ability, dc, extra := {}) -> Dictionary
+Resolve.check_test(gs, creature, ability, skill, dc, base_mode := 0, base_why := "") -> Dictionary
+Resolve.d20_test(gs, test) -> Dictionary          # finishes any test: runs the "d20" hook
+Resolve.mode_of(advantage, disadvantage) -> int  # SRD: they cancel out
+# rolling
+Resolve.roll_attack(gs, bonus, armor_class, test, lucky := false, crit_on := 20) -> Dictionary
+Resolve.saving_throw(gs, creature, ability, dc, extra := {}) -> Dictionary   # natural, rolls, modifier, total, success, mode, auto_fail
+Resolve.ability_check(gs, hero, ability, skill, modifier, dc, base_mode := 0, base_why := "") -> Dictionary
+Resolve.save_modifier(gs, creature, ability) -> int   # hero: ability + save_proficiency(); creature: saves{} or its score
+Resolve.save_proficiency(gs, hero, ability) -> int    # PB when ability in hero.save_proficiencies
+Resolve.initiative(gs, id) -> [total, dex score]
+Resolve.death_save(gs, hero)
+# damage
+Resolve.adjust_damage(gs, target, amount, type, source := {}) -> {amount, raw, type, adjust}
+Resolve.take_damage(gs, target, amount, type := "", source := {}, crit := false)
+Resolve.extra_damage(gs, attacker, target, attack, roll, with) -> {total, parts}   # the "attack_hit" hook
+# the whole flows (log lines, events, damage, the "attack_after" hook)
+Resolve.hero_melee(gs, hero, m, opportunity := false)      Resolve.monster_melee(gs, m, hero, opportunity := false)
+Resolve.hero_ranged(gs, hero, m, option)                   Resolve.monster_ranged(gs, m, hero)
+Resolve.hero_save_spell(gs, hero, m, option)               Resolve.spring_trap(gs, hero, pos, trap_id, trap, tier, door_line)
+# healing and turns
+Resolve.heal(gs, target, rolled, by, item, item_id, extra := {}) -> int   # emits healed; revives a hero at 0 HP
+Resolve.start_hero_turn(gs, hero) -> bool        # death save or reset; "turn_start" hook; turn_start event
+Resolve.turn_start(gs, id, creature) -> String   # "" or why the turn is skipped
+Resolve.turn_end(gs, id, creature)
+Resolve.combat_end(gs)
+# the registry
+Hooks.add(point, id, fn: Callable(gs, ctx), order := 100)   Hooks.remove(point, id)
+Hooks.run(point, gs, ctx) -> ctx    Hooks.any(point) -> bool    Hooks.listing()    Hooks.reset()
+```
+
+`GameState` keeps thin wrappers that tests and tools call (`_hero_attacks`, `_monster_attacks`,
+`_hero_takes`, `_uncanny_dodge`, `_death_save`, `_roll_initiative`).
+
+### Hook points
+
+Each point runs at one fixed place; `Hooks.POINTS` documents its context (what a provider reads
+and may write). "Pure" points are also asked by the odds on screen and the bots (`preview` true)
+and must change nothing.
+
+| Point | Runs | A provider may |
+|---|---|---|
+| `d20` (pure) | before every attack roll, save, ability check, Initiative and death save is rolled, and for its odds | append reasons to `advantage` / `disadvantage`; add `bonuses` (`{amount}` or `{dice: "1d4"}` with a `why`), `ac_bonus` (attacks); set `auto_fail` (saves, checks) or `auto_crit` (attacks) to a reason |
+| `damage_in` (pure) | damage about to land, after the target's `immunities`, `resistances`, `vulnerabilities` | change `amount` (never below 0) and `adjust` (the floater's word) |
+| `damaged` | right after HP is lost, before a hero drops or a creature falls | change state: a concentration save, Undead Fortitude's 1 HP, Relentless Endurance |
+| `attack_hit` | an attack hit, its dice and Sneak Attack rolled | append `extra` damage `{dice, amount, type, why}` (rolled in order, dice doubled on a crit); mark a once-a-turn use |
+| `attack_after` | the attack is over, its damage applied (a felled creature is gone) | riders: Prone, Grappled, a save against poison or paralysis |
+| `healing` (pure) | HP about to be regained (potions, Second Wind, Divine Spark, Hit Point Dice) | change `amount` (Disciple of Life) |
+| `turn_start` | a hero's turn after its resources reset, before `turn_start` is emitted; a creature's before it acts | set `skip` to a reason (Incapacitated: the turn passes); change state (Speed 0, a condition ending) |
+| `turn_end` | the hero ends its turn (or it ends by itself); a creature after it acted | save-ends conditions, "until the end of its turn" effects |
+| `combat_end` | the fight is over, before stable heroes wake | end effects that last a fight |
+| `short_rest` | each standing hero, after Second Wind and feature uses come back | Arcane Recovery; append words to `told` for the GM |
+
+Rules for providers: never roll dice (ask for them in the context: Resolve rolls them after the
+d20 or the damage, in list order); never set a creature's `pos` (use `move_monster`); read numbers
+from `game/data/`; emit an event for anything the player sees. A provider runs in
+`(order, id)` order, so results never depend on load order. A dying hero who stays down only
+rolls its death save: no `turn_start` or `turn_end` for that turn. A skipped turn emits no
+`turn_start` event; the provider says why in the log.
+
+The data the built-in rules read (all optional, absent in 0.7.0): on a hero or creature
+`resistances`, `vulnerabilities`, `immunities` (damage type ids); on a hero `save_proficiencies`
+(ability ids) and `damage_type` (its melee weapon's); on a creature `saves` (`{ability: bonus}`,
+from its stat block), `damage_type` and its `ranged.damage_type`.
+
+### How to add ...
+
+- **A condition** (T1, `scripts/core/conditions.gd`): keep the hero's or creature's conditions in
+  its dictionary (`conditions: [{id, until, source}]`, a save-format bump), with each condition's
+  effects as data flags in `data/rules/conditions.json`. One `d20` provider turns the flags into
+  reasons (Poisoned: `disadvantage` on its attacks and checks; Restrained: `advantage` on attacks
+  against it, `disadvantage` on its Dexterity saves; Paralyzed: `auto_fail` on Strength and
+  Dexterity saves, `auto_crit` for an attacker within 5 ft), a `turn_start` provider does Speed 0
+  and `skip` for Incapacitated, and `turn_end` / `combat_end` providers end durations. Then add
+  `Conditions.install()` to `Hooks.install()` (its own line).
+- **A creature trait** (T3, `scripts/core/traits.gd`, `traits` in `monsters.json`): Pack Tactics
+  is a `d20` provider (`advantage` when an ally of the attacker stands within 5 ft of the target);
+  the Goblin's extra damage an `attack_hit` provider (`ctx.mode > 0`); Undead Fortitude a
+  `damaged` provider (a Constitution save with `Resolve.saving_throw`, then 1 HP); the Wolf's
+  Prone bite and the Ghoul's paralysing claw `attack_after` providers. Multiattack is the creature
+  turn calling `Resolve.monster_melee` more than once (`GameState._monster_turn`).
+- **A damage type**: put the type on the source (a weapon's `damage_type`, a spell's, a creature's
+  attack's) and the creature's or hero's `resistances` / `vulnerabilities` / `immunities` in its
+  data; `Resolve.adjust_damage` does the rest, and every event of a blow that was adjusted gets
+  `adjust` ("resisted", "vulnerable", "immune") for the floater. A rule that is not a list
+  (Heavy Armor Master, a Shield of Faith) is a `damage_in` provider.
+- **A spell** (T2): its attack roll is `Resolve.attack_test(..., "spell")` + `roll_attack`; its
+  save `Resolve.saving_throw`; its damage `adjust_damage` + `take_damage`; concentration a
+  `damaged` provider (Constitution save DC 10 or half the damage, at most 30).
+
+### Proof of no change
+
+`tests/replay_fixtures/` holds 22 bot games recorded on 0.7.0 before the move (parties of 2-6,
+every class, levels 1-5); `run-tests.sh` replays each to the same state hash, the same event
+stream and the same log text ([TESTING.md](TESTING.md#rules-regression-fixtures)). A change that is
+meant to change games records them again, on purpose.
+
 ## Files
 
 | Path | Role |
 |---|---|
-| `game/scripts/core/game_state.gd` | Autoload `GameState`. Heroes, monsters, items, modes, initiative, log. Intent handling, combat, room population, GM action validation, snapshots. |
+| `game/scripts/core/game_state.gd` | Autoload `GameState`. Heroes, monsters, items, modes, initiative, log. Intent handling, turn order, creature turns (where they go), room population, GM action validation, snapshots. How an attack, save, damage, healing or a turn's start resolves is `Resolve`'s. |
+| `game/scripts/core/resolve.gd` | `Resolve`: how the rules resolve, called by `GameState` with itself as `gs`: d20 Tests through one modifier pipeline, attacks, saving throws, damage with a type (resistance, vulnerability, immunity), healing, turn start and end, death saves, traps. See [Resolution and hooks](#resolution-and-hooks). |
+| `game/scripts/core/hooks.gd` | `Hooks`: the rules' extension points (`POINTS`), where conditions, spells, creature traits and class features plug in; one `install()` line per rules module. |
+| `game/scripts/core/odds.gd` | `Odds`: the odds on screen (hover, targeting, the sheet), from the same pipeline as the rolls (`Resolve.attack_test`, `save_test`, preview on). |
 | `game/scripts/core/game_data.gd` | `GameData`: loads and validates every file in `game/data/` into typed rules (balance, dungeon, classes, monsters, items); data fingerprint. See [DATA.md](DATA.md). |
 | `game/scripts/core/dice.gd` | `Dice`: seeded roller, `NdM+K` parser, d20 with advantage. |
 | `game/scripts/core/rules.gd` | `Rules`: SRD math (modifiers, checks, attacks, damage). Pure functions. |
@@ -93,6 +210,9 @@ death_successes, death_failures, stable, dead}` (made by `Character.build()`; `s
 `background` are "" for heroes from saves before character creation)
 
 Monster: `{id, key, name, pos, hp, max_hp, ac, attack_bonus, damage, speed, dex, awake, room, lost_turns}`
+
+Both may carry what `Resolve` reads ([Resolution and hooks](#resolution-and-hooks)): `resistances`,
+`vulnerabilities`, `immunities`, `damage_type`; a hero `save_proficiencies`, a creature `saves`.
 
 ## Scaling rules
 

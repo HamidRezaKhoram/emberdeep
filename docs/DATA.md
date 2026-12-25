@@ -246,7 +246,7 @@ tool.
 
 Features played at level 1, and where (later levels: [Levels](#levels)): Sneak Attack (`classes.*.sneak_attack`; once per turn, with the
 melee weapon or the shortbow, when the roll has Advantage, or another conscious hero is within 5 feet of the target and the
-roll has no Disadvantage, `GameState._sneak_attack()`), Second Wind (`second_wind`), the class's
+roll has no Disadvantage, `Resolve.sneak_attack()`), Second Wind (`second_wind`), the class's
 ranged option (`ranged`: [Combat choices](#combat-choices)), Savage Attacker and Alert
 (`feats.*`; damage and initiative), Halfling Luck (`species.*.lucky`; attack rolls, checks and
 death saves, `Dice.d20(mode, lucky)`). Everything else in the SRD's class and origin descriptions

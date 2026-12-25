@@ -16,7 +16,7 @@ one goes over its budget in `game/tests/budgets.json`. CI runs it on every push.
 | awareness check (who wakes up) | 1 ms | 0.08 ms |
 | a hero's step while exploring | 2 ms | 0.10 ms |
 | a full round of a 20-monster fight | 10 ms | 1.9 ms |
-| a creature's turn in a close fight (8 creatures shoot and strike a sturdy hero; the rules' hot path) | 1 ms | 0.026 ms (Linux CI box, 2026-12-25) |
+| a creature's turn in a close fight (8 creatures shoot and strike a sturdy hero; the rules' hot path) | 1 ms | 0.026 ms on 0.7.0; 0.035 ms with the rules' hooks (0.8.0 T0, no provider yet) (Linux CI box, 2026-12-25) |
 | a search (the room's doors, among every unexplored door) | 2 ms | 0.02 ms (Linux CI box, 2026-12-25) |
 | taking the stairs (a new level, the party moved) | 20 ms | 1.1 ms (Linux CI box, 2026-12-25) |
 | save write / load, 300 rooms | 400 / 800 ms | 11 / 28 ms |

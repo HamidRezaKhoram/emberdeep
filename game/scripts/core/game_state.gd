@@ -863,7 +863,7 @@ func _intent_move(hero: Dictionary, d: Vector2i) -> void:
 		if mode == "combat" and not can_attack(hero):
 			add_log("system", "%s has already attacked this turn (Space ends the turn)." % hero["name"])
 			return
-		_hero_attacks(hero, monsters[mid])
+		Resolve.hero_melee(self, hero, monsters[mid])
 		if monsters.has(mid):
 			_wake(mid, "is attacked")   # a sleeping creature you hit wakes up
 		if mode == "combat":
@@ -960,15 +960,8 @@ func _intent_use_item(hero: Dictionary, intent: Dictionary) -> void:
 	inv.remove_at(index)
 	var r := dice.roll(spec.amount)
 	var rolled := maxi(1, int(r["total"]))
-	var before := int(target["hp"])
-	var was_down := before <= 0
-	if was_down:
-		_revive(target, rolled)   # back on their feet: death saves reset
-	else:
-		target["hp"] = mini(int(target["max_hp"]), before + rolled)
-	var gained := int(target["hp"]) - maxi(0, before)
-	_emit("healed", {"actor": target["id"], "by": hero["id"], "item": spec.name, "item_id": spec.id,
-		"amount": gained, "rolled": rolled, "hp": int(target["hp"])})
+	var was_down := int(target["hp"]) <= 0   # back on their feet: death saves reset
+	var gained := Resolve.heal(self, target, rolled, str(hero["id"]), spec.name, spec.id)
 	var rolled_text := "%d HP (rolled %s = %d)" % [gained, spec.amount, rolled]
 	if target["id"] == hero["id"]:
 		add_log("roll", "%s drinks %s and regains %s." % [hero["name"], item_display_name(spec.name), rolled_text])
@@ -1031,6 +1024,8 @@ func _intent_rest(hero: Dictionary) -> void:
 			_emit("second_wind_back", {"actor": id, "uses": int(h["second_wind"])})
 			told.append("%s has a Second Wind again" % h["name"])
 		told.append_array(_rest_feature_uses(h))
+		if Hooks.any("short_rest"):
+			Hooks.run("short_rest", self, {"hero": h, "told": told})
 		var n := _hit_dice_to_spend(h)
 		if n == 0:
 			continue
@@ -1038,17 +1033,13 @@ func _intent_rest(hero: Dictionary) -> void:
 		var die := int(h["hit_die"])
 		var rolls: Array = []
 		var rolled := 0
-		var before := int(h["hp"])
 		for i in n:
 			var r := dice.roll_die(die)
 			rolls.append(r)
 			rolled += maxi(1, r + con)   # SRD: each die gives at least 1 HP
 		h["hit_dice"] = int(h["hit_dice"]) - n
-		h["hp"] = mini(int(h["max_hp"]), before + rolled)
-		var gained := int(h["hp"]) - before
-		_emit("healed", {"actor": id, "by": hero["id"], "item": "Hit Point Dice", "item_id": "hit_dice",
-			"amount": gained, "rolled": rolled, "hp": int(h["hp"]), "dice": n, "rolls": rolls, "con": con,
-			"hit_dice": int(h["hit_dice"])})
+		var gained := Resolve.heal(self, h, rolled, str(hero["id"]), "Hit Point Dice", "hit_dice",
+			{"dice": n, "rolls": rolls, "con": con, "hit_dice": int(h["hit_dice"])})
 		add_log("roll", "%s spends %d Hit Point %s (d%d: %s, %+d Con each) and regains %d HP (%d/%d; %d left)." % [
 			h["name"], n, "Die" if n == 1 else "Dice", die, ", ".join(rolls.map(func(v): return str(v))), con,
 			gained, h["hp"], h["max_hp"], h["hit_dice"]])
@@ -1071,58 +1062,9 @@ func _hit_dice_to_spend(h: Dictionary) -> int:
 	return n
 
 
-## A hero's melee attack (walking into a foe, or an opportunity attack). Origin and
-## class features (SRD 5.2.1) that apply: Halfling Luck rerolls a natural 1; Savage
-## Attacker rolls the weapon's damage twice and keeps the higher; Sneak Attack adds its
-## dice once per turn (anyone's turn) when another conscious hero stands within 5 feet
-## (next to, diagonals too) of the target and the roll has no Disadvantage (melee rolls
-## never have it here). opportunity: made with the hero's Reaction as the foe leaves.
+## A hero's melee attack (walking into a foe, or an opportunity attack): Resolve.hero_melee().
 func _hero_attacks(hero: Dictionary, m: Dictionary, opportunity: bool = false) -> void:
-	var roll_mode := 0 if opportunity else _take_steady_aim(hero)
-	var r := Rules.attack_roll(dice, int(hero["attack_bonus"]), int(m["ac"]), roll_mode, Character.is_lucky(hero), Character.crit_on(hero))
-	var dmg := 0
-	var sneak := 0
-	var luck_text := " after a lucky reroll" if r["rerolled"] else ""
-	if roll_mode > 0:
-		luck_text += " with Advantage from Steady Aim (%s)" % str(r["rolls"])
-	if r["hit"]:
-		dmg = _weapon_damage(hero, str(hero["damage"]), r["crit"])
-		sneak = _sneak_attack(hero, m, Character.sneak_attack_dice(hero), r["crit"], roll_mode)
-		dmg += sneak
-		m["hp"] = int(m["hp"]) - dmg
-		add_log("combat", "%s %s the %s with a %s%s: %d damage%s (rolled %d%s, total %d vs AC %d)." % [
-			hero["name"], "CRITS" if r["crit"] else "hits", m["name"], hero["weapon"], " as it pulls away" if opportunity else "", dmg,
-			" including %d from a Sneak Attack" % sneak if sneak > 0 else "", r["natural"], luck_text, r["total"], m["ac"]])
-	else:
-		add_log("combat", "%s misses the %s%s (rolled %d%s, total %d vs AC %d)." % [hero["name"], m["name"], " as it pulls away" if opportunity else "", r["natural"], luck_text, r["total"], m["ac"]])
-	var ev := {"attacker": hero["id"], "target": m["id"], "hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"], "sneak_attack": sneak, "lucky": r["rerolled"],
-		"bonus": int(hero["attack_bonus"]), "total": r["total"], "ac": int(m["ac"]), "why": Odds.bonus_why(hero, false)}   # the dice roller's sum (EVENTS.md)
-	if opportunity:
-		ev["opportunity"] = true
-	if roll_mode > 0:
-		ev["mode"] = roll_mode
-		ev["rolls"] = r["rolls"]
-	_emit("attack", ev)
-	_monster_fell_check(m)
-
-
-## Weapon damage, with Savage Attacker (roll the weapon's dice twice, keep the higher).
-func _weapon_damage(hero: Dictionary, expr: String, crit: bool) -> int:
-	var dmg := Rules.damage(dice, expr, crit)
-	if Character.rerolls_damage(hero):
-		dmg = maxi(dmg, Rules.damage(dice, expr, crit))
-	return dmg
-
-
-## Sneak Attack damage for a hit, or 0 (SRD 5.2.1 Rogue): the class has the dice for this
-## weapon, it hasn't been used this turn, the roll had no Disadvantage (roll_mode -1), and
-## another conscious hero is within 5 feet of the target. Marks it used.
-func _sneak_attack(hero: Dictionary, m: Dictionary, sneak_dice: String, crit: bool, roll_mode: int) -> int:
-	# SRD 5.2.1: Advantage on the roll, or an ally within 5 feet of the target and no Disadvantage
-	if sneak_dice == "" or hero.get("sneak_used", false) or roll_mode < 0 or (roll_mode == 0 and not _ally_next_to(m["pos"], str(hero["id"]))):
-		return 0
-	hero["sneak_used"] = true
-	return Rules.damage(dice, sneak_dice, crit)
+	Resolve.hero_melee(self, hero, m, opportunity)
 
 
 ## A creature at 0 HP falls: removed, and the fight may be over.
@@ -1137,37 +1079,14 @@ func _monster_fell_check(m: Dictionary) -> void:
 			_check_level_ups()   # felled outside a fight (an opening blow): level up at once
 
 
-## A creature's melee attack on a hero. opportunity: made with its Reaction as the hero leaves.
+## A creature's melee attack on a hero: Resolve.monster_melee().
 func _monster_attacks(m: Dictionary, hero: Dictionary, opportunity: bool = false) -> void:
-	var r := Rules.attack_roll(dice, int(m["attack_bonus"]), int(hero["ac"]))
-	var dmg := 0
-	if r["hit"]:
-		dmg = _uncanny_dodge(hero, m, Rules.damage(dice, str(m["damage"]), r["crit"]))
-	var ev := {"attacker": m["id"], "attacker_key": m["key"], "target": hero["id"], "hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"],
-		"bonus": int(m["attack_bonus"]), "total": r["total"], "ac": int(hero["ac"])}
-	if opportunity:
-		ev["opportunity"] = true
-	_emit("attack", ev)
-	var how := " as %s pulls away" % hero["name"] if opportunity else ""
-	if r["hit"]:
-		add_log("combat", "The %s hits %s%s for %d damage (rolled %d)." % [m["name"], hero["name"], how, dmg, r["natural"]])
-		_hero_takes(hero, dmg)
-	else:
-		add_log("combat", "The %s misses %s%s (rolled %d)." % [m["name"], hero["name"], how, r["natural"]])
+	Resolve.monster_melee(self, m, hero, opportunity)
 
 
-## Damage to a hero; at 0 HP they drop, dying.
+## Damage to a hero (already adjusted for its type); at 0 HP they drop, dying: Resolve.take_damage().
 func _hero_takes(hero: Dictionary, dmg: int) -> void:
-	if dev.has("god"):
-		dmg = 0   # dev mode: god mode
-	var was_up := int(hero["hp"]) > 0
-	hero["hp"] = maxi(0, int(hero["hp"]) - dmg)
-	if was_up and int(hero["hp"]) == 0:
-		_emit("hero_down", {"actor": hero["id"]})
-		hero["death_successes"] = 0
-		hero["death_failures"] = 0
-		hero["stable"] = false
-		add_log("combat", "%s drops, unconscious and dying!" % hero["name"])
+	Resolve.take_damage(self, hero, dmg)
 
 
 ## No hero is conscious: the game is over.
@@ -1202,7 +1121,8 @@ func foe_within_5ft(p: Vector2i) -> String:
 
 
 ## Can `hero` shoot or cast at creature `mid` now, and how? {ok, why (when not ok),
-## mode (-1: Disadvantage), reasons: [why Disadvantage], squares, option (Character.ranged_option)}.
+## mode (-1: Disadvantage, 1: Advantage), reasons: [why Disadvantage], advantage: [why
+## Advantage] (from the "d20" hook; Steady Aim is left out), squares, option (Character.ranged_option)}.
 ## SRD 5.2.1 (Playing the Game, Ranged Attacks; Spells, Targets): the target must be seen
 ## and within the long range; beyond the normal range, or with an awake foe within 5 feet,
 ## an attack roll has Disadvantage. A saving-throw spell (Sacred Flame) rolls no attack, so
@@ -1229,13 +1149,12 @@ func ranged_check(hero: Dictionary, mid: String, from: Vector2i = NO_TILE) -> Di
 		return out
 	out["ok"] = true
 	if str(opt["kind"]) != "save":
-		var reasons: Array = []
-		if squares > int(opt["normal"]):
-			reasons.append("beyond %d ft" % int(opt["normal_ft"]))
-		if foe_within_5ft(at) != "":
-			reasons.append("a foe within 5 ft")
-		out["reasons"] = reasons
-		out["mode"] = -1 if not reasons.is_empty() else 0
+		# the situation's sources and the "d20" hook's, without Steady Aim (Odds adds it)
+		var test := Resolve.attack_test(self, hero, m, "ranged" if str(opt["kind"]) == "weapon" else "spell",
+			{"from": at, "disadvantage": Resolve.range_reasons(self, hero, m, opt, at), "preview": true, "ignore_steady_aim": true})
+		out["reasons"] = test["disadvantage"]
+		out["advantage"] = test["advantage"]
+		out["mode"] = int(test["mode"])
 	return out
 
 
@@ -1296,88 +1215,14 @@ func _intent_ranged(hero: Dictionary, intent: Dictionary) -> void:
 			return
 	var m: Dictionary = monsters[mid]
 	if str(opt["kind"]) == "save":
-		_hero_casts_save(hero, m, opt)
+		Resolve.hero_save_spell(self, hero, m, opt)
 	else:
-		_hero_shoots(hero, m, opt, int(chk["mode"]), chk["reasons"])
+		Resolve.hero_ranged(self, hero, m, opt)
 	if monsters.has(mid):
 		_wake(mid, "is attacked")
 	_update_awareness()
 	if mode == "combat":
 		_maybe_auto_end(hero)
-
-
-## A ranged weapon or spell attack roll. Halfling Luck applies (a d20 Test); Savage Attacker
-## and Sneak Attack only with a weapon (SRD 5.2.1: Sneak Attack needs a Finesse or Ranged
-## weapon; Savage Attacker, a weapon).
-func _hero_shoots(hero: Dictionary, m: Dictionary, opt: Dictionary, roll_mode: int, reasons: Array) -> void:
-	var weapon := str(opt["kind"]) == "weapon"
-	var aim := _take_steady_aim(hero)
-	if aim > 0:
-		roll_mode = clampi(roll_mode + aim, -1, 1)   # SRD: Advantage and Disadvantage cancel out
-		reasons = reasons.duplicate()
-		reasons.append("Steady Aim")
-	var r := Rules.attack_roll(dice, int(opt["bonus"]), int(m["ac"]), roll_mode, Character.is_lucky(hero), Character.crit_on(hero) if weapon else 20)
-	var dmg := 0
-	var sneak := 0
-	var potent := false
-	if r["hit"]:
-		dmg = _weapon_damage(hero, str(opt["damage"]), r["crit"]) if weapon else Rules.damage(dice, str(opt["damage"]), r["crit"])
-		if weapon:
-			sneak = _sneak_attack(hero, m, Character.sneak_attack_dice(hero, true), r["crit"], roll_mode)
-		dmg += sneak
-		m["hp"] = int(m["hp"]) - dmg
-	elif not weapon and Character.has_feature(hero, "potent_cantrip"):
-		# SRD 5.2.1 Evoker, Potent Cantrip: a miss still deals half the cantrip's damage (round down)
-		dmg = Rules.damage(dice, str(opt["damage"])) / 2
-		potent = true
-		m["hp"] = int(m["hp"]) - dmg
-	var rolled := "rolled %s, keeping %d" % [str(r["rolls"]), r["natural"]] if roll_mode != 0 else "rolled %d" % r["natural"]
-	if r["rerolled"]:
-		rolled += " after a lucky reroll"
-	var how := (" with Disadvantage (%s)" % ", ".join(reasons)) if roll_mode < 0 else (" with Advantage (Steady Aim)" if roll_mode > 0 else "")
-	var verb := ("shoots the %s with a %s" if weapon else "hurls %s at the %s") % ([m["name"], opt["name"]] if weapon else [opt["name"], m["name"]])
-	if r["hit"]:
-		add_log("combat", "%s %s%s: %s, %d %sdamage%s (%s, total %d vs AC %d)." % [hero["name"], verb, how, "CRIT" if r["crit"] else "a hit", dmg,
-			(str(opt["damage_type"]) + " ") if str(opt["damage_type"]) != "" else "", " including %d from a Sneak Attack" % sneak if sneak > 0 else "",
-			rolled, r["total"], m["ac"]])
-	elif potent:
-		add_log("combat", "%s %s%s and misses, but the spell still sears it: %d %sdamage (Potent Cantrip; %s, total %d vs AC %d)." % [hero["name"], verb, how, dmg,
-			(str(opt["damage_type"]) + " ") if str(opt["damage_type"]) != "" else "", rolled, r["total"], m["ac"]])
-	else:
-		add_log("combat", "%s %s%s and misses (%s, total %d vs AC %d)." % [hero["name"], verb, how, rolled, r["total"], m["ac"]])
-	_emit("ranged_attack", {"attacker": hero["id"], "target": m["id"], "from": hero["pos"], "to": m["pos"], "hit": r["hit"], "crit": r["crit"],
-		"damage": dmg, "natural": r["natural"], "rolls": r["rolls"], "mode": roll_mode, "reasons": reasons.duplicate(), "with": str(opt["id"]),
-		"spell": not weapon, "sneak_attack": sneak, "lucky": r["rerolled"], "potent": potent,
-		"bonus": int(opt["bonus"]), "total": r["total"], "ac": int(m["ac"]), "why": Odds.bonus_why(hero, true)})
-	_monster_fell_check(m)
-
-
-## A saving-throw cantrip (Sacred Flame): the creature rolls d20 + its ability modifier
-## against the hero's spell save DC (8 + spellcasting modifier + Proficiency Bonus); on a
-## failure it takes the damage, on a success none. Creatures' save proficiencies are not
-## modelled, and only Dexterity is stored, so other abilities count +0.
-func _hero_casts_save(hero: Dictionary, m: Dictionary, opt: Dictionary) -> void:
-	var ability := str(opt["save"])
-	var mod := Rules.ability_modifier(int(m.get("dex", 10))) if ability == "dex" else 0
-	var dc := int(opt["dc"])
-	var r := Rules.ability_check(dice, mod, dc)
-	var dmg := 0
-	if not r["success"]:
-		dmg = Rules.damage(dice, str(opt["damage"]))
-		m["hp"] = int(m["hp"]) - dmg
-	elif Character.has_feature(hero, "potent_cantrip"):
-		dmg = Rules.damage(dice, str(opt["damage"])) / 2   # Potent Cantrip: half on a successful save
-		m["hp"] = int(m["hp"]) - dmg
-	var save_name: String = Rules.ABILITY_NAMES.get(ability, ability)
-	if r["success"] and dmg > 0:
-		add_log("combat", "%s calls down %s on the %s: it half dodges, %d %s damage (Potent Cantrip; %s save %d%+d = %d vs DC %d)." % [hero["name"], opt["name"], m["name"], dmg, opt["damage_type"], save_name, r["natural"], mod, r["total"], dc])
-	elif r["success"]:
-		add_log("combat", "%s calls down %s on the %s: it dodges (%s save %d%+d = %d vs DC %d)." % [hero["name"], opt["name"], m["name"], save_name, r["natural"], mod, r["total"], dc])
-	else:
-		add_log("combat", "%s calls down %s on the %s: %d %s damage (%s save %d%+d = %d vs DC %d, failed)." % [hero["name"], opt["name"], m["name"], dmg, opt["damage_type"], save_name, r["natural"], mod, r["total"], dc])
-	_emit("save", {"actor": m["id"], "actor_key": m["key"], "by": hero["id"], "from": hero["pos"], "to": m["pos"], "ability": ability, "dc": dc,
-		"natural": r["natural"], "modifier": mod, "total": r["total"], "success": r["success"], "damage": dmg, "with": str(opt["id"])})
-	_monster_fell_check(m)
 
 
 ## {type: "second_wind", actor}: SRD 5.2.1 Fighter, Second Wind: a Bonus Action to regain
@@ -1407,12 +1252,8 @@ func _intent_second_wind(hero: Dictionary) -> void:
 	var expr := Character.second_wind_dice(hero)
 	var level := int(hero.get("level", 1))
 	var rolled := maxi(1, int(dice.roll(expr)["total"]) + level)
-	var before := int(hero["hp"])
-	hero["hp"] = mini(int(hero["max_hp"]), before + rolled)
-	var gained := int(hero["hp"]) - before
 	_emit("second_wind", {"actor": hero["id"], "uses": int(hero["second_wind"]), "of": most})
-	_emit("healed", {"actor": hero["id"], "by": hero["id"], "item": "Second Wind", "item_id": "second_wind",
-		"amount": gained, "rolled": rolled, "hp": int(hero["hp"])})
+	var gained := Resolve.heal(self, hero, rolled, str(hero["id"]), "Second Wind", "second_wind")
 	add_log("roll", "%s catches a Second Wind and regains %d HP (rolled %s + %d = %d; %d of %d left)." % [
 		hero["name"], gained, expr, level, rolled, hero["second_wind"], most])
 	if mode == "combat":
@@ -1463,7 +1304,7 @@ func _opportunity_attacks_on_hero(hero: Dictionary, to: Vector2i) -> void:
 			continue
 		m["has_reaction"] = false
 		_emit("opportunity_attack", {"attacker": mid, "attacker_key": m["key"], "target": hero["id"], "from": m["pos"], "to": hero["pos"]})
-		_monster_attacks(m, hero, true)
+		Resolve.monster_melee(self, m, hero, true)
 
 
 ## The same for a creature stepping from its tile to `to`: each conscious hero it leaves
@@ -1478,7 +1319,7 @@ func _opportunity_attacks_on_monster(m: Dictionary, to: Vector2i) -> bool:
 			continue
 		h["has_reaction"] = false
 		_emit("opportunity_attack", {"attacker": hid, "target": m["id"], "from": h["pos"], "to": m["pos"]})
-		_hero_attacks(h, m, true)
+		Resolve.hero_melee(self, h, m, true)
 	return monsters.has(str(m["id"]))
 
 
@@ -1501,22 +1342,6 @@ func _monster_ranged_target(m: Dictionary) -> String:
 			best = hid
 			best_d = d
 	return best
-
-
-func _monster_shoots(m: Dictionary, hero: Dictionary) -> void:
-	var rg: Dictionary = m["ranged"]
-	var r := Rules.attack_roll(dice, int(rg["attack_bonus"]), int(hero["ac"]))
-	var dmg := 0
-	if r["hit"]:
-		dmg = _uncanny_dodge(hero, m, Rules.damage(dice, str(rg["damage"]), r["crit"]))
-	_emit("ranged_attack", {"attacker": m["id"], "attacker_key": m["key"], "target": hero["id"], "from": m["pos"], "to": hero["pos"],
-		"hit": r["hit"], "crit": r["crit"], "damage": dmg, "natural": r["natural"], "rolls": r["rolls"], "mode": 0, "reasons": [],
-		"with": str(rg["name"]), "spell": false, "bonus": int(rg["attack_bonus"]), "total": r["total"], "ac": int(hero["ac"])})
-	if r["hit"]:
-		add_log("combat", "The %s looses its %s at %s: %d damage (rolled %d)." % [m["name"], rg["name"], hero["name"], dmg, r["natural"]])
-		_hero_takes(hero, dmg)
-	else:
-		add_log("combat", "The %s looses its %s at %s and misses (rolled %d)." % [m["name"], rg["name"], hero["name"], r["natural"]])
 
 
 ## Is a bonus action worth keeping the turn open for? (A hurt hero with a potion or a
@@ -1556,19 +1381,13 @@ func _start_combat() -> void:
 		names.append("%s (%d)" % [_actor_name(id), _init_order[id][0]])
 	add_log("combat", "Roll for initiative! " + ", ".join(names))
 	turn_index = -1
-	_advance_turn()
+	_advance_turn(false)
 
 
-## Heroes add Character.initiative_bonus() (Dexterity, plus proficiency with Alert).
+## Initiative: Resolve.initiative() (heroes add Character.initiative_bonus(): Dexterity,
+## plus proficiency with Alert).
 func _roll_initiative(id: String) -> void:
-	if players.has(id):
-		var h: Dictionary = players[id]
-		# Remarkable Athlete (Champion, Fighter level 3): Advantage on Initiative rolls
-		var d20 := int(dice.d20(1)["natural"]) if Character.has_feature(h, "remarkable_athlete") else dice.roll_die(20)
-		_init_order[id] = [d20 + Character.initiative_bonus(h), int(h["abilities"]["dex"])]
-	else:
-		var dex := int(monsters[id]["dex"])
-		_init_order[id] = [dice.roll_die(20) + Rules.ability_modifier(dex), dex]
+	_init_order[id] = Resolve.initiative(self, id)
 
 
 func _goes_before(a: String, b: String) -> bool:
@@ -1606,7 +1425,15 @@ func _join_initiative(id: String) -> void:
 	add_log("combat", "%s%s joins the fight (initiative %d)." % ["The " if monsters.has(id) else "", _actor_name(id), _init_order[id][0]])
 
 
-func _advance_turn() -> void:
+## The current turn ends and the next actor's begins; creatures play theirs right away,
+## until a hero's turn starts (or the fight ends). end_current: the actor whose turn it is
+## ends it (the "turn_end" hook); false when the fight has just begun or that actor has just
+## left the initiative.
+func _advance_turn(end_current: bool = true) -> void:
+	if end_current and mode == "combat" and not game_over:
+		var ending := current_actor()
+		if players.has(ending):
+			Resolve.turn_end(self, ending, players[ending])
 	# Each actor gets at most a few passes; the cap only guards against bugs.
 	var guard := initiative.size() * 3 + 3
 	while guard > 0:
@@ -1624,24 +1451,17 @@ func _advance_turn() -> void:
 			var hero: Dictionary = players[id]
 			if hero.get("dead", false) or (int(hero["hp"]) <= 0 and hero.get("stable", false)):
 				continue
-			if int(hero["hp"]) <= 0:
-				_death_save(hero)
-				if int(hero["hp"]) <= 0:
-					continue   # still down: the turn passes on
-			hero["moves_left"] = int(hero.get("speed", GameData.balance.speed_tiles))
-			hero["has_action"] = true
-			hero["has_bonus_action"] = true
-			hero["has_reaction"] = true   # SRD: a Reaction comes back at the start of your turn
-			hero["disengaged"] = false
-			hero["attacks_left"] = 0     # Extra Attack: a new turn, a new Attack action
-			hero["steady_aim"] = false
-			_emit("turn_start", {"actor": id, "round": round_num})
-			add_log("system", "Round %d: %s's turn (move %d, attack by walking into a foe, Space to end)." % [round_num, hero["name"], hero["moves_left"]])
-			return
+			if Resolve.start_hero_turn(self, hero):
+				return
+			continue   # dying (the death save rolled), or a hook skipped the turn: it passes on
 		if monsters.has(id):
-			monsters[id]["has_reaction"] = true
+			var m: Dictionary = monsters[id]
+			m["has_reaction"] = true
 			_acting_monster = id
-			_monster_turn(monsters[id])
+			if Resolve.turn_start(self, id, m) == "":
+				_monster_turn(m)
+			if monsters.has(id):
+				Resolve.turn_end(self, id, m)
 			_acting_monster = ""
 			if game_over:
 				return
@@ -1669,7 +1489,7 @@ func _remove_from_initiative(id: String) -> void:
 	elif was_current:
 		turn_index -= 1
 		if id != _acting_monster:   # a creature falling on its own turn: _advance_turn() goes on from here
-			_advance_turn()
+			_advance_turn(false)
 
 
 ## Ends the hero's turn by itself once nothing is left to do: no moves, no action, and no
@@ -1688,7 +1508,7 @@ func _monster_turn(m: Dictionary) -> void:
 	var shot := _monster_ranged_target(m)
 	if shot != "":
 		m["lost_turns"] = 0
-		_monster_shoots(m, players[shot])
+		Resolve.monster_ranged(self, m, players[shot])
 		_check_party_fallen()
 		return
 	var chase := _find_chase(m)
@@ -1714,11 +1534,11 @@ func _monster_turn(m: Dictionary) -> void:
 		i += 1
 		steps -= 1
 	if _manhattan(m["pos"], target["pos"]) == 1 and int(target["hp"]) > 0:
-		_monster_attacks(m, target)
+		Resolve.monster_melee(self, m, target)
 	elif _manhattan(m["pos"], target["pos"]) > 1:
 		var late := _monster_ranged_target(m)   # it couldn't close in: a shot from where it stands
 		if late != "":
-			_monster_shoots(m, players[late])
+			Resolve.monster_ranged(self, m, players[late])
 	_check_party_fallen()
 
 
@@ -1757,6 +1577,7 @@ func _check_combat_over() -> bool:
 		_init_order.clear()
 		add_log("combat", "The fight is over.")
 		_emit("combat_end", {})
+		Resolve.combat_end(self)
 		_recover_stable_heroes()
 		gm_event.emit({"kind": "combat_over", "text": "The party won the fight.", "actor": living_players()[0] if not living_players().is_empty() else "", "chain": 0})
 		_check_level_ups()   # levels come out of a fight: right after it ends
@@ -1819,32 +1640,9 @@ func _sleep(id: String) -> void:
 
 # --- dying, death saves and stabilizing (SRD 5.2.1) ---------------------------------
 
-## At the start of a dying hero's turn: d20, no modifiers. 10+ is a success, 9 or
-## lower a failure, a natural 1 counts as two failures, a natural 20 brings the hero
-## back with 1 HP. Three successes: stable. Three failures: dead.
+## At the start of a dying hero's turn: a death saving throw (Resolve.death_save()).
 func _death_save(hero: Dictionary) -> void:
-	var n := int(dice.d20(0, Character.is_lucky(hero))["natural"])
-	_emit("death_save", {"actor": hero["id"], "natural": n, "success": n >= 10})
-	if n == 20:
-		_revive(hero, 1)
-		add_log("roll", "%s rolls a death saving throw: natural 20! They regain consciousness with 1 HP." % hero["name"])
-		return
-	if n == 1:
-		hero["death_failures"] = int(hero["death_failures"]) + 2
-	elif n >= 10:
-		hero["death_successes"] = int(hero["death_successes"]) + 1
-	else:
-		hero["death_failures"] = int(hero["death_failures"]) + 1
-	add_log("roll", "%s rolls a death saving throw: %d (%s). Successes %d, failures %d." % [
-		hero["name"], n, "success" if n >= 10 else "failure", mini(hero["death_successes"], 3), mini(hero["death_failures"], 3)])
-	if int(hero["death_failures"]) >= 3:
-		hero["dead"] = true
-		add_log("combat", "%s dies." % hero["name"])
-		_emit("hero_die", {"actor": hero["id"]})
-	elif int(hero["death_successes"]) >= 3:
-		hero["stable"] = true
-		add_log("combat", "%s is stable, but unconscious." % hero["name"])
-		_emit("stabilized", {"actor": hero["id"]})
+	Resolve.death_save(self, hero)
 
 
 ## Another conscious hero within 5 feet (one square, diagonals too) of `p`.
@@ -1876,10 +1674,10 @@ func _try_stabilize(hero: Dictionary, ally: Dictionary) -> void:
 	var proficiency := Rules.skill_proficiency(hero, "medicine")
 	var proficient := proficiency > 0
 	var dc := GameData.balance.stabilize_dc
-	var r := Rules.ability_check(dice, mod, dc, 0, Character.is_lucky(hero))
+	var r := Resolve.ability_check(self, hero, "wis", "medicine", mod, dc)
 	_emit("check_success" if r["success"] else "check_fail", {
 		"actor": hero["id"], "ability": "wis", "skill": "medicine", "modifier": mod, "target": ally["id"],
-		"mode": "normal", "proficient": proficient, "proficiency": proficiency,
+		"mode": _mode_name(int(r["mode"])), "proficient": proficient, "proficiency": proficiency,
 		"natural": r["natural"], "rolls": r["rolls"], "dc": dc, "total": r["total"],
 	})
 	add_log("roll", "%s tends to %s: Wisdom (Medicine)%s check, rolled %d%+d = %d vs DC %d, %s." % [
@@ -1973,19 +1771,9 @@ func _cunning(hero: Dictionary, intent: Dictionary) -> bool:
 	return Character.has_feature(hero, "cunning_action") and hero.get("has_bonus_action", true) and str(intent.get("with", "")) != "action"
 
 
-## Uncanny Dodge (Rogue level 5): when an attacker the hero can see hits it with an
-## attack roll, the hero's Reaction halves the damage (round down). Taken for the player
-## whenever the Reaction is free (as the heroes' opportunity attacks are). Returns the damage.
+## Uncanny Dodge (Rogue level 5) on a hit for dmg: Resolve.uncanny_dodge(). Returns the damage.
 func _uncanny_dodge(hero: Dictionary, m: Dictionary, dmg: int) -> int:
-	if dmg <= 0 or int(hero["hp"]) <= 0 or not hero.get("has_reaction", true) or not Character.has_feature(hero, "uncanny_dodge") \
-			or not can_see(hero["pos"], m["pos"]):
-		return dmg
-	hero["has_reaction"] = false
-	@warning_ignore("integer_division")
-	var halved := dmg / 2
-	_emit("uncanny_dodge", {"actor": hero["id"], "attacker": m["id"], "before": dmg, "damage": halved})
-	add_log("combat", "%s twists aside (Uncanny Dodge, a reaction): %d damage becomes %d." % [hero["name"], dmg, halved])
-	return halved
+	return Resolve.uncanny_dodge(self, hero, m, dmg)
 
 
 ## {type: "action_surge", actor}: SRD 5.2.1 Fighter level 2, Action Surge: on your turn,
@@ -2140,24 +1928,24 @@ func _intent_divine_spark(hero: Dictionary, intent: Dictionary) -> void:
 		"uses": int(hero["channel_divinity"]), "of": max_uses})
 	if heal:
 		var before := int(target["hp"])
-		if before <= 0:
-			_revive(target, rolled)
-		else:
-			target["hp"] = mini(int(target["max_hp"]), before + rolled)
-		var gained := int(target["hp"]) - maxi(0, before)
-		_emit("healed", {"actor": tid, "by": hero["id"], "item": "Divine Spark", "item_id": "divine_spark", "amount": gained, "rolled": rolled, "hp": int(target["hp"])})
+		var gained := Resolve.heal(self, target, rolled, str(hero["id"]), "Divine Spark", "divine_spark")
 		add_log("roll", "%s calls on the divine: a spark of light gives %s %d HP (rolled %s %+d = %d)%s." % [
 			hero["name"], "themself" if tid == hero["id"] else target["name"], gained, f.dice, wis, rolled, " and they are back on their feet" if before <= 0 else ""])
 	else:
 		var dc := 8 + Rules.proficiency_bonus(int(hero.get("level", 1))) + wis
-		var r := Rules.ability_check(dice, 0, dc)   # creatures' Constitution isn't stored: +0, as for Sacred Flame's other saves
+		# creatures' Constitution isn't stored: +0 (Resolve.save_modifier), as for Sacred Flame's other saves
+		var r := Resolve.saving_throw(self, target, "con", dc, {"source": hero, "with": "divine_spark"})
 		@warning_ignore("integer_division")
-		var dmg := rolled / 2 if r["success"] else rolled
-		target["hp"] = int(target["hp"]) - dmg
-		_emit("save", {"actor": tid, "actor_key": target["key"], "by": hero["id"], "from": hero["pos"], "to": target["pos"], "ability": "con", "dc": dc,
-			"natural": r["natural"], "modifier": 0, "total": r["total"], "success": r["success"], "damage": dmg, "with": "divine_spark"})
-		add_log("combat", "%s hurls a divine spark at the %s: %d radiant damage (Constitution save %d vs DC %d, %s)." % [
-			hero["name"], target["name"], dmg, r["total"], dc, "half on a success" if r["success"] else "failed"])
+		var d := Resolve.adjust_damage(self, target, rolled / 2 if r["success"] else rolled, "radiant", hero)
+		var dmg := int(d["amount"])
+		var ev := {"actor": tid, "actor_key": target["key"], "by": hero["id"], "from": hero["pos"], "to": target["pos"], "ability": "con", "dc": dc,
+			"natural": r["natural"], "modifier": int(r["modifier"]), "total": r["total"], "success": r["success"], "damage": dmg, "with": "divine_spark"}
+		Resolve.add_save_keys(ev, r, d)
+		_emit("save", ev)
+		add_log("combat", "%s hurls a divine spark at the %s: %d radiant damage%s (Constitution save%s %d vs DC %d, %s)." % [
+			hero["name"], target["name"], dmg, (" (%s)" % d["adjust"]) if d["adjust"] != "" else "", Resolve.save_words(r), r["total"], dc,
+			"half on a success" if r["success"] else "failed"])
+		Resolve.take_damage(self, target, dmg, "radiant", hero)
 		_monster_fell_check(target)
 		if monsters.has(tid):
 			_wake(tid, "is attacked")
@@ -2521,13 +2309,14 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 			var mod := Rules.check_modifier(hero, ab, skill_id)
 			var proficiency := Rules.skill_proficiency(hero, skill_id)
 			var proficient := proficiency > 0
-			var r := Rules.ability_check(dice, mod, dc, d20_mode, Character.is_lucky(hero))
+			var r := Resolve.ability_check(self, hero, ab, skill_id, mod, dc, d20_mode, "the game master")
+			roll_mode = _mode_name(int(r["mode"]))   # the GM's mode, with any the "d20" hook adds
 			var check_name: String = Rules.ABILITY_NAMES[ab]
 			if skill_id != "":
 				check_name += " (%s)" % GameData.skill(skill_id).name
 			var dice_text := str(r["natural"])
 			var mode_text := ""
-			if d20_mode != 0:
+			if int(r["mode"]) != 0:
 				dice_text = "%s, keeping %d" % [str(r["rolls"]), r["natural"]]
 				mode_text = " with " + roll_mode
 			var proficiency_text := (" (expertise)" if proficiency > Rules.proficiency_bonus(int(hero["level"])) else " (proficient)") if proficient else ""
@@ -2750,16 +2539,16 @@ func _try_lock(hero: Dictionary, p: Vector2i) -> bool:
 			return false
 		hero["has_action"] = false
 	var opt := lock_option(hero)
-	var r := Rules.ability_check(dice, int(opt["modifier"]), int(opt["dc"]), int(opt["mode"]), Character.is_lucky(hero))
+	var r := Resolve.ability_check(self, hero, str(opt["ability"]), str(opt["skill"]), int(opt["modifier"]), int(opt["dc"]), int(opt["mode"]), GameData.thieves_tools.name)
 	var picking: bool = opt["method"] == "pick"
 	var what := "%s check with %s" % [Rules.ABILITY_NAMES[opt["ability"]], GameData.thieves_tools.name] if picking \
 		else "Strength (Athletics) check"
-	var dice_text := str(r["natural"]) if int(opt["mode"]) == 0 else "%s with advantage, keeping %d" % [str(r["rolls"]), r["natural"]]
+	var dice_text := str(r["natural"]) if int(r["mode"]) == 0 else "%s with %s, keeping %d" % [str(r["rolls"]), _mode_name(int(r["mode"])), r["natural"]]
 	add_log("roll", "%s %s the lock: %s (DC %d), rolled %s%+d = %d, %s." % [hero["name"], "picks at" if picking else "throws a shoulder at",
 		what, int(opt["dc"]), dice_text, int(opt["modifier"]), r["total"], "SUCCESS" if r["success"] else "FAILURE"])
 	_emit("check_success" if r["success"] else "check_fail", {
 		"actor": hero["id"], "ability": opt["ability"], "skill": opt["skill"], "modifier": opt["modifier"],
-		"mode": "advantage" if int(opt["mode"]) > 0 else "normal", "natural": r["natural"], "rolls": r["rolls"],
+		"mode": _mode_name(int(r["mode"])), "natural": r["natural"], "rolls": r["rolls"],
 		"dc": opt["dc"], "total": r["total"], "door": p, "method": opt["method"]})
 	if r["success"]:
 		dungeon.set_door(p, {"lock": false})
@@ -2794,42 +2583,15 @@ func _make_noise(p: Vector2i, hero: Dictionary) -> void:
 		_start_combat()
 
 
-## A trap goes off on the hero opening its door (SRD 5.2.1 Gameplay Toolbox, Traps): a
-## saving throw where the trap has one (d20 + the ability's modifier; saving-throw
-## proficiencies aren't in the engine yet), damage at the party's level tier, half on a
-## success where the trap says so. The trap is spent.
+## A trap goes off on the hero opening its door (SRD 5.2.1 Gameplay Toolbox, Traps): its
+## saving throw and damage at the party's level tier (Resolve.spring_trap()). The trap is spent.
 func _trigger_trap(hero: Dictionary, p: Vector2i, trap_id: String) -> void:
 	var t := GameData.trap(trap_id)
 	dungeon.set_door(p, {"trap": "", "trap_found": false})
 	map_version += 1
 	if t == null:
 		return
-	var tier := t.at_level(_party_tier_level())
-	var ev := {"actor": hero["id"], "pos": p, "trap": trap_id, "name": t.name, "save": t.save, "damage": 0, "success": false}
-	var saved := false
-	var text := "A %s! " % t.name
-	if t.save != "":
-		var mod := Rules.ability_modifier(int(hero["abilities"][t.save]))
-		var r := Rules.ability_check(dice, mod, int(tier["dc"]), 0, Character.is_lucky(hero))
-		saved = bool(r["success"])
-		ev.merge({"natural": r["natural"], "rolls": r["rolls"], "modifier": mod, "total": r["total"], "dc": tier["dc"], "success": saved}, true)
-		text += "%s makes a %s saving throw (DC %d): rolled %d%+d = %d, %s. " % [hero["name"], Rules.ABILITY_NAMES[t.save],
-			int(tier["dc"]), r["natural"], mod, r["total"], "SUCCESS" if saved else "FAILURE"]
-	var dmg := 0
-	if not saved or t.half_on_save:
-		var times := 1 if t.count == "" else maxi(1, int(dice.roll(t.count)["total"]))
-		for i in times:
-			dmg += Rules.damage(dice, str(tier["damage"]))
-		if str(tier["extra_damage"]) != "":
-			dmg += Rules.damage(dice, str(tier["extra_damage"]))
-		if saved:
-			dmg = floori(dmg / 2.0)
-	ev["damage"] = dmg
-	_emit("trap_triggered", ev)
-	text += "%s takes %d %s damage." % [hero["name"], dmg, t.damage_type] if dmg > 0 else "%s escapes unhurt." % hero["name"]
-	add_log("combat", text + _door_line("trapped", p))
-	if dmg > 0:
-		_hero_takes(hero, dmg)
+	Resolve.spring_trap(self, hero, p, trap_id, t, t.at_level(_party_tier_level()), _door_line("trapped", p))
 
 
 ## Working on a found trap: the traps the SRD lets you wedge or cut need no check; the
@@ -2864,11 +2626,11 @@ func _disarm_trap(hero: Dictionary, p: Vector2i) -> void:
 			roll_mode = int(tc["mode"])
 			with = "%s with %s" % [Rules.ABILITY_NAMES[GameData.thieves_tools.ability], GameData.thieves_tools.name]
 			dc = GameData.thieves_tools.disarm_dc
-	var r := Rules.ability_check(dice, mod, dc, roll_mode, Character.is_lucky(hero))
+	var r := Resolve.ability_check(self, hero, "dex", t.disarm_skill, mod, dc, roll_mode, GameData.thieves_tools.name)
 	add_log("roll", "%s works at the %s: %s check (DC %d), rolled %d%+d = %d, %s." % [hero["name"], t.name, with, dc,
 		r["natural"], mod, r["total"], "SUCCESS" if r["success"] else "FAILURE"])
 	_emit("check_success" if r["success"] else "check_fail", {"actor": hero["id"], "ability": "dex", "skill": t.disarm_skill,
-		"modifier": mod, "mode": "advantage" if roll_mode > 0 else "normal", "natural": r["natural"], "rolls": r["rolls"],
+		"modifier": mod, "mode": _mode_name(int(r["mode"])), "natural": r["natural"], "rolls": r["rolls"],
 		"dc": dc, "total": r["total"], "door": p})
 	if r["success"]:
 		dungeon.set_door(p, {"trap": "", "trap_found": false})
@@ -2948,7 +2710,9 @@ func _intent_search(hero: Dictionary) -> void:
 	searched[rid] = done
 	if mode == "combat":
 		hero["has_action"] = false
-	var adv := 1 if hinted.has(rid) else 0
+	# one d20 for both skills; a room the GM hinted at gives Advantage (as passive_perception's +5)
+	var test := Resolve.check_test(self, hero, "wis", "perception", 0, 1 if hinted.has(rid) else 0, "a hint")
+	var adv := int(test["mode"])
 	var d := dice.d20(adv, Character.is_lucky(hero))
 	var natural := int(d["natural"])
 	var per := natural + Rules.check_modifier(hero, "wis", "perception")
@@ -2963,10 +2727,10 @@ func _intent_search(hero: Dictionary) -> void:
 		if t != null and not rec.get("trap_found", false) and (per if t.detect_skill == "perception" else inv) >= t.detect_dc:
 			_find_trap(hero, p, "finds")
 			found += 1
-	var dice_text := str(natural) if adv == 0 else "%s with advantage, keeping %d" % [str(d["rolls"]), natural]
+	var dice_text := str(natural) if adv == 0 else "%s with %s, keeping %d" % [str(d["rolls"]), _mode_name(adv), natural]
 	add_log("roll", "%s searches %s: rolled %s, Perception %d, Investigation %d.%s" % [hero["name"], room_name(dungeon.rooms[rid]),
 		dice_text, per, inv, "" if found > 0 else " Nothing turns up."])
-	_emit("search", {"actor": hero["id"], "room": rid, "natural": natural, "rolls": d["rolls"], "mode": "advantage" if adv > 0 else "normal",
+	_emit("search", {"actor": hero["id"], "room": rid, "natural": natural, "rolls": d["rolls"], "mode": _mode_name(adv),
 		"perception": per, "investigation": inv, "found": found})
 	if mode == "combat":
 		_maybe_auto_end(hero)
@@ -3143,6 +2907,11 @@ func _actor_name(id: String) -> String:
 	if monsters.has(id):
 		return monsters[id]["name"]
 	return id
+
+
+## A d20 roll mode as events and log lines name it: "advantage", "disadvantage", "normal".
+static func _mode_name(roll_mode: int) -> String:
+	return "advantage" if roll_mode > 0 else ("disadvantage" if roll_mode < 0 else "normal")
 
 
 func _manhattan(a: Vector2i, b: Vector2i) -> int:

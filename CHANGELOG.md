@@ -5,6 +5,33 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- **Rules regression fixtures** (0.8.0 T0): 22 bot games recorded on 0.7.0 (parties of 2-6, every
+  class, levels 1-5, doors, traps, rests, every class feature) in `game/tests/replay_fixtures/`;
+  `run-tests.sh` replays each to the same state hash, the same events and the same log text
+  (`tests/replay_fixtures.gd`, re-record with `tests/record_fixtures.tscn`; docs/TESTING.md).
+  `Playtest.start_level` starts the bot's heroes at a level (recorded dev-mode inputs).
+- **Bench `creature_turn_ms`**: 8 creatures shoot and strike a sturdy hero for 40 rounds (budget 1 ms).
+- **Hook tests** (`tests/test_resolve.gd`): every hook point fires where it says, and what a
+  provider writes changes the roll, the damage, the healing or the turn, in the log and the events.
+
+### Changed
+- **Internal: the rules' resolution moved out of `game_state.gd`** (0.8.0 T0, no behaviour change:
+  the fixtures, `playtest.sh` seeds 1-25 and 101-125, the sound census, the smoke runs and the
+  0.7.0 net-scenario host replays all match exactly). `scripts/core/resolve.gd` (`Resolve`) does
+  attack rolls, saving throws, ability checks, Initiative and death saves through one modifier
+  pipeline (`attack_test`, `save_test`, `check_test`: Advantage and Disadvantage with reasons,
+  bonuses with a "why", AC bonuses, automatic failure, automatic critical hits), damage with a
+  type (`adjust_damage`: resistance, vulnerability and immunity read from the target's data;
+  `take_damage`), healing (`heal`), and the start and end of turns. `scripts/core/hooks.gd`
+  (`Hooks`) has ten extension points (`d20`, `damage_in`, `damaged`, `attack_hit`,
+  `attack_after`, `healing`, `turn_start`, `turn_end`, `combat_end`, `short_rest`) for
+  conditions, spells, creature traits and class features to plug into; none has a provider yet.
+  `Odds` reads the same pipeline, so the odds on screen follow every new source.
+  `game_state.gd`: 3,176 lines to 2,945. A creature's attack costs about 5 µs more
+  (`creature_turn_ms` 0.026 to 0.035 ms; `fight_round_ms` unchanged). docs/ARCHITECTURE.md,
+  "Resolution and hooks", has the API and how to add a condition, a creature trait or a damage type.
+
 ## [0.7.0] - 2026-12-25 - The workbench: dev mode and a readable fight
 
 0.7.0 "The workbench" (docs/ROADMAP.md): a dev mode to see every feature in minutes, a fight you

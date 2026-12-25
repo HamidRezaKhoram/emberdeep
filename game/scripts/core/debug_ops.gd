@@ -612,7 +612,7 @@ static func _set_hp(hero: Dictionary, hp: int) -> void:
 	var gs := GameState
 	hp = clampi(hp, 0, int(hero["max_hp"]))
 	if hp == 0:
-		if int(hero["hp"]) > 0:   # as _hero_takes() drops a hero (god mode or not)
+		if int(hero["hp"]) > 0:   # as Resolve.take_damage() drops a hero (god mode or not)
 			hero["hp"] = 0
 			gs._emit("hero_down", {"actor": hero["id"]})
 			hero["death_successes"] = 0
