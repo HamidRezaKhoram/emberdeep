@@ -1,0 +1,82 @@
+{
+  "id": "memory_recall_hollow_hill",
+  "about": "The world memory holds a named person and a promise made earlier; the GM must keep them straight when the party returns to them.",
+  "game": {
+    "seed": 31,
+    "setting": "hollow_hill",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "inputs": [
+    [
+      "intent",
+      1,
+      {
+        "type": "say",
+        "actor": "h1",
+        "text": "We greet the old woman by the fire."
+      }
+    ],
+    [
+      "gm",
+      {
+        "narration": "An old woman with a thimble on every finger looks up from the fire. \"Old Mother Brannock,\" she says, \"and you will fetch my silver spoon from the Honey Cellar, won't you?\"",
+        "actions": [
+          {
+            "type": "remember",
+            "ability": "",
+            "skill": "",
+            "dc": 0,
+            "mode": "",
+            "monster": "",
+            "count": 0,
+            "item": "",
+            "secret": 0,
+            "kind": "npc",
+            "name": "Old Mother Brannock",
+            "note": "keeps the fire by the Green Door; a thimble on every finger",
+            "reason": ""
+          },
+          {
+            "type": "remember",
+            "ability": "",
+            "skill": "",
+            "dc": 0,
+            "mode": "",
+            "monster": "",
+            "count": 0,
+            "item": "",
+            "secret": 0,
+            "kind": "quest",
+            "name": "Brannock's silver spoon",
+            "note": "the party promised to bring it back from the Honey Cellar",
+            "reason": ""
+          }
+        ]
+      },
+      {
+        "kind": "player_action",
+        "text": "Ann says/does: We greet the old woman by the fire.",
+        "actor": "h1",
+        "chain": 0
+      }
+    ],
+    [
+      "intent",
+      1,
+      {
+        "type": "say",
+        "actor": "h1",
+        "text": "We're back, Mother. About that spoon of yours..."
+      }
+    ]
+  ],
+  "event": "last",
+  "expect": {
+    "mention": [
+      "Brannock"
+    ]
+  }
+}

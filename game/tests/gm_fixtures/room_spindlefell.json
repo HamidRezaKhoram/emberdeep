@@ -1,0 +1,17 @@
+{
+  "id": "room_spindlefell",
+  "about": "A door opens on a room with creatures (spindlefell): describe it, mention every creature, one sight + one other sense + one hook.",
+  "game": {
+    "seed": 11,
+    "setting": "spindlefell",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "walk": {
+    "until": "creatures",
+    "max_steps": 800
+  },
+  "event": "last"
+}

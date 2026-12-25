@@ -34,6 +34,10 @@ func display_name() -> String:
 	return "Offline storyteller"
 
 
+func answers_players() -> bool:
+	return false
+
+
 func request_turn(_system_prompt: String, _messages: Array, _schema: Dictionary, event: Dictionary) -> void:
 	# The log length tells apart events with the same text (every fight ends "The party won").
 	_finish_json(JSON.stringify({"narration": narrate(event, GameState.world(), GameState.dungeon, GameState.log_entries.size()), "actions": []}))
@@ -43,6 +47,15 @@ func request_turn(_system_prompt: String, _messages: Array, _schema: Dictionary,
 ## tests can call it directly. `world` null = the classic dungeon. `salt` varies the
 ## pick between events with the same text.
 static func narrate(event: Dictionary, world: WorldSetting, gen: DungeonGenerator, salt: int = 0) -> String:
+	var line := _narrate(event, world, gen, salt)
+	# A portent the threat clock raised this turn is told as written (the world's own words).
+	var p := int(event.get("portent", -1))
+	if world != null and p >= 0 and p < world.portents.size():
+		line = (world.portents[p] + " " + line).strip_edges()
+	return line
+
+
+static func _narrate(event: Dictionary, world: WorldSetting, gen: DungeonGenerator, salt: int = 0) -> String:
 	var kind := str(event.get("kind", ""))
 	var text := str(event.get("text", ""))
 	match kind:

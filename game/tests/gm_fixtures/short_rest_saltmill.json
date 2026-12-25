@@ -1,0 +1,16 @@
+{
+  "id": "short_rest_saltmill",
+  "about": "A short rest: one or two quiet sentences in the world's colors, no monsters.",
+  "game": {
+    "seed": 27,
+    "setting": "saltmill",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "event": {
+    "kind": "short_rest",
+    "text": "The party rests for about an hour: Ann regains 5 HP, Bob regains 3 HP."
+  }
+}

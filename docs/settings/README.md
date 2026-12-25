@@ -100,9 +100,11 @@ that differs from its file name is left out.
 5. [~] **UI**: creature names, room names in the door log line and the `door_open` event,
    `potion_name` in the log. Still open: a chapter heading in the log when a door opens, and the
    HUD's potion label (UI work, see ROADMAP G5/G6).
-6. [~] **Secrets**: STATE `secrets` offers three unrevealed ones; the GM's `reveal_secret` action
-   marks one known (saved, replayed, `secret_revealed` event). **Portents** still need the
-   engine's threat clock (DESIGN_NOTES, recommendation 8).
+6. [x] **Secrets**: STATE `secrets` offers three unrevealed ones; the GM's `reveal_secret` action
+   marks one known (saved, replayed, `secret_revealed` event) and the world memory keeps its words.
+   **Portents**: the threat clock (DESIGN_NOTES, recommendation 8) brings them in order at 2, 4 and
+   6 of 6, in STATE `threat.portent` for the GM and as written by the offline storyteller
+   ([AI_GAME_MASTER.md](../AI_GAME_MASTER.md#the-threat-clock)).
 7. [x] **Tests**: `game/tests/test_worlds.gd` checks every shipped file against the rules above
    and a deliberately broken one against every error message, plus the random pick, replays,
    saves, snapshots, offline lines, STATE, secrets and the prompt.

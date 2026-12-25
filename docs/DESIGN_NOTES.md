@@ -204,7 +204,10 @@ would carry it: the GM **prompt**, the **STATE** block the GM reads, the **engin
 Ranked by impact for effort. **QW** marks a quick win: under an hour, no new systems, low risk.
 
 Status (0.4): **done** 1, 2, 3, 4, 7, and 6 (secrets, with `reveal_secret`); 5 half done (the
-door's log line names the room the world's way; the heading in the log is UI work). Open: 8-15.
+door's log line names the room the world's way; the heading in the log is UI work). Since 0.4:
+8 (the threat clock and portents; raising the stakes at the end of the clock is still open) and 14
+(the GM eval harness checks names, senses, creatures, numbers and gore;
+[AI_GAME_MASTER.md](AI_GAME_MASTER.md#eval-harness)). Open: 9-13, 15.
 How each is wired: [settings/README.md](settings/README.md#wiring-done-in-04-except-where-noted).
 
 | Rank | Change | Principles | Impact | Effort | QW | Where |

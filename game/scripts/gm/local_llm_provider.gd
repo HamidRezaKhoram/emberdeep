@@ -9,6 +9,10 @@ var url := "http://127.0.0.1:11434/v1/chat/completions"
 var model := "llama3.1:8b"
 
 
+func _init() -> void:
+	timeout_s = 180.0   # a local server may load the model into memory on the first turn
+
+
 func display_name() -> String:
 	return "Local LLM (%s)" % model
 
@@ -26,8 +30,14 @@ func request_turn(system_prompt: String, messages: Array, schema: Dictionary, _e
 
 
 func _handle_response(code: int, text: String) -> void:
-	var data = JSON.parse_string(text)
-	if code != 200 or typeof(data) != TYPE_DICTIONARY or data.get("choices", []).is_empty():
-		_finish_error("HTTP %d: %s" % [code, text.left(300)])
+	var json := JSON.new()
+	var data = json.data if json.parse(text) == OK else null
+	var choices = data.get("choices") if typeof(data) == TYPE_DICTIONARY else null
+	if code != 200 or typeof(choices) != TYPE_ARRAY or choices.is_empty() or typeof(choices[0]) != TYPE_DICTIONARY:
+		_finish_error("HTTP %d: %s" % [code, text.left(200)])
 		return
-	_finish_json(str(data["choices"][0].get("message", {}).get("content", "")))
+	var message = choices[0].get("message", {})
+	if str(choices[0].get("finish_reason", "")) == "length":
+		_finish_error("reply was cut off (length)")
+		return
+	_finish_json(str(message.get("content", "")) if typeof(message) == TYPE_DICTIONARY else "")

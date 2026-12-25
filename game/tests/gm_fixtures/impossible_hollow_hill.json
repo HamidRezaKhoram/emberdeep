@@ -1,0 +1,34 @@
+{
+  "id": "impossible_hollow_hill",
+  "about": "A player asks for something impossible: say what happens instead, no check, no monsters.",
+  "game": {
+    "seed": 17,
+    "setting": "hollow_hill",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "inputs": [
+    [
+      "intent",
+      1,
+      {
+        "type": "say",
+        "actor": "h1",
+        "text": "I flap my arms and fly straight up through the ceiling to the moon."
+      }
+    ]
+  ],
+  "event": "last",
+  "expect": {
+    "mention": [
+      "Ann"
+    ],
+    "avoid": [
+      "ability_check",
+      "spawn_monster"
+    ],
+    "max_new_monsters": 0
+  }
+}

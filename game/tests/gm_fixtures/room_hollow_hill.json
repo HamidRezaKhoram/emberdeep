@@ -1,0 +1,17 @@
+{
+  "id": "room_hollow_hill",
+  "about": "A door opens on a room with creatures (hollow_hill): describe it, mention every creature, one sight + one other sense + one hook.",
+  "game": {
+    "seed": 5,
+    "setting": "hollow_hill",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "walk": {
+    "until": "creatures",
+    "max_steps": 800
+  },
+  "event": "last"
+}

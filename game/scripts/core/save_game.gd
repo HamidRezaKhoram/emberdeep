@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 5
+const FORMAT := 6
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -116,7 +116,9 @@ static func load_slot(slot: String) -> Dictionary:
 ##   1: initial layout; 2 adds each hero's skill proficiencies; 3 adds character
 ##   creation (class_id, species, background, expertise, speed per hero); 4 adds the
 ##   setting ("world") and the secrets the GM revealed; 5 adds Hit Point Dice (hit_die,
-##   hit_dice per hero; old heroes get a full pool)
+##   hit_dice per hero; old heroes get a full pool); 6 adds the GM's world memory
+##   (`memory`, WorldMemory entries) and the threat clock (`threat`, `portent_pending`);
+##   older saves start with an empty memory and an empty clock
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -155,6 +157,15 @@ static func _migrate(data: Dictionary) -> Dictionary:
 						if typeof(state["players"][id]) == TYPE_DICTIONARY:
 							Character.upgrade_hero(state["players"][id])   # adds hit_die and a full hit_dice pool
 				data["format"] = 5
+			5:
+				# World memory (feat/gm). Older delves remember nothing yet; the GM's story
+				# so far (extra.gm_story) is kept as it was.
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY and not state.has("memory"):
+					state["memory"] = []
+					state["threat"] = 0           # the threat clock starts empty
+					state["portent_pending"] = -1
+				data["format"] = 6
 			_:
 				break
 	return data
