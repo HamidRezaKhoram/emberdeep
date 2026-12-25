@@ -14,6 +14,11 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   of death). `docs/TESTING.md`.
 
 ### Changed
+- Balance, tuned with the playtest bots (`balance.json` notes say why): two starting potions,
+  monsters in 40% of rooms (was 45%), CR budget 1/8 + 3/32 per depth (was 1/4 + 1/8, so CR 1/2
+  creatures arrive at depth 4, not 2), groups at most 1.5 budgets of CR (was 2). Parties of 2 / 3
+  / 4 now survive 8 rooms in 80 / 97 / 99% of bot games (was 64 / 80 / 97%); see
+  `docs/DESIGN_NOTES.md` (Balance playtests).
 - Save format 4 (heroes carry `hit_die` and `hit_dice`; old saves migrate with a full pool) and
   protocol `emberdeep/4`. Replays recorded before this run but no longer verify (heroes have
   new fields).

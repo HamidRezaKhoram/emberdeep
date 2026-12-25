@@ -15,7 +15,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 |---|---|---|---|
 | G1 | Friends can play together | LAN host/join, restart after a wipe, builds for Linux/Windows/macOS, `net-test.sh` and `net-scenarios.sh` pass | done (0.2.0, 0.3.0) |
 | G2 | Heroes worth choosing | 4 SRD classes, species, backgrounds; each class plays differently in a bot session | done for the SRD defaults (0.3.0); hand-picked stats open |
-| G3 | A session with a shape | A bot party of 2-4 survives at least 8 rooms on most seeds; fights last 2-6 rounds; there is a way to recover (potions, short rest); a wipe feels earned, not random | open |
+| G3 | A session with a shape | A bot party of 2-4 survives at least 8 rooms on most seeds; fights last 2-6 rounds; there is a way to recover (potions, short rest); a wipe feels earned, not random | checks met by the bot playtest (`scripts/playtest.sh`: 80 / 97 / 99% of 2 / 3 / 4-hero parties survive 8 rooms, fights median 3 rounds, short rests, early wipes down from 29 to 8 in 300 games; [DESIGN_NOTES.md](DESIGN_NOTES.md#balance-playtests-g3)); open: encounters that scale with party size, a human playtest |
 | G4 | A world with a mood | Each delve picks one of the open settings (`game/data/settings/`); offline narration, room kinds and monster names follow it; the GM prompt carries the tone | open |
 | G5 | Clear first five minutes | A title screen, a settings screen (GM provider, model, local URL, privacy note, volume, UI scale), first-run hints for move/attack/end turn/potion/talk, readable HUD that never overlaps | open |
 | G6 | Game feel | Dice roll animation, narration typed out as it arrives, light radius and remembered tiles, hit/heal feedback, music and ambience per setting | open |

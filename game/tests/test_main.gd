@@ -656,7 +656,9 @@ func _test_potions() -> void:
 	GameState.new_game(1212, ["Ava", "Bo"], 1)
 	var a: Dictionary = GameState.players[GameState.player_order[0]]
 	var b: Dictionary = GameState.players[GameState.player_order[1]]
-	check(GameState.potion_count(a) == 1 and a["inventory"] == ["a potion of healing"], "a new hero carries one potion")
+	var starting: Array = Array(GameData.balance.starting_items)
+	check(a["inventory"] == starting and GameState.potion_count(a) == starting.count("a potion of healing") and GameState.potion_count(a) >= 1, "a new hero carries the starting items, potions among them (%s)" % str(a["inventory"]))
+	b["inventory"] = ["a potion of healing"]   # one each from here on, whatever the starting items are
 	# heal amount: always 2d4+2 (4..10), checked against a twin of the dice, capped at max HP
 	var seen := {}
 	for s in range(1, 120):
@@ -733,6 +735,8 @@ func _test_potions() -> void:
 	GameState.new_game(1313, ["Cy", "Di"], 1)
 	var cy: Dictionary = GameState.players[GameState.player_order[0]]
 	var di: Dictionary = GameState.players[GameState.player_order[1]]
+	cy["inventory"] = ["a potion of healing"]
+	di["inventory"] = ["a potion of healing"]
 	GameState.apply_gm_response({"narration": "", "actions": [{"type": "spawn_monster", "ability": "", "dc": 0, "monster": "zombie", "count": 1, "item": "", "reason": ""}]}, {"kind": "player_action", "text": "", "actor": cy["id"], "chain": 0})
 	check(GameState.mode == "combat", "a fight started")
 	var mid: String = GameState.monsters.keys()[0]

@@ -38,21 +38,25 @@ every field, a page between 258 and 364 (the SRD's creature chapters), and numbe
 SRD creatures of CR 0-2 (AC 5-19, attack +0 to +7, average damage 1-20 …); raise those ranges when
 stronger creatures arrive.
 
-**Encounters** (`GameState.roll_monster_group`): 45% of new rooms (`monster_chance`) get a group
+**Encounters** (`GameState.roll_monster_group`): 40% of new rooms (`monster_chance`) get a group
 of one kind of creature, picked evenly among those with CR at most `cr_budget_base +
-cr_budget_per_depth × depth` (1/4 at the start, 1 at depth 6, 2 at depth 14). The group has
-1 to `1 + depth / 2` creatures (at most `max_group`), and its total CR stays within
-`group_cr_factor × budget` (one creature always fits). With the shipped numbers, sampled over
-3000 rooms per depth (printed by the tests):
+cr_budget_per_depth × depth` (1/8 at the start, 1/4 from depth 2, 1/2 from depth 4, 1 from depth
+10, 2 from depth 20). The group has 1 to `1 + depth / 2` creatures (at most `max_group`), and its
+total CR stays within `group_cr_factor × budget` (1.5; one creature always fits). With the shipped
+numbers, sampled over 3000 rooms per depth (printed by the tests):
 
 | Depth | CR budget | Kinds | Largest group | Mean group CR |
 |---|---|---|---|---|
-| 0 | 1/4 | 12 | 1 | 0.20 |
-| 2 | 1/2 | 16 | 2 | 0.41 |
-| 4 | 3/4 | 16 | 3 | 0.54 |
-| 6 | 1 | 20 | 4 | 0.88 |
-| 8 | 1 1/4 | 20 | 4 | 0.83 |
-| 14 | 2 | 23 | 4 | 1.31 |
+| 0 | 1/8 | 5 | 1 | 0.12 |
+| 2 | 5/16 | 12 | 2 | 0.22 |
+| 4 | 1/2 | 16 | 3 | 0.42 |
+| 6 | 11/16 | 16 | 4 | 0.57 |
+| 8 | 7/8 | 16 | 4 | 0.55 |
+| 14 | 1 7/16 | 20 | 4 | 0.87 |
+
+These numbers were tuned with `scripts/playtest.sh` (bots, parties of 2-4); every change and why
+is in the `_note`s of `balance.json`, and the before/after tables are in
+[DESIGN_NOTES.md](DESIGN_NOTES.md#balance-playtests-g3). Re-run it after changing any of them.
 
 Changing the list or the budget changes what a seed spawns (not the map): the data fingerprint
 changes with it, so old saves load with a warning and old replays report the mismatch.

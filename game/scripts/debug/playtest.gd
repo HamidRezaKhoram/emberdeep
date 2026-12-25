@@ -11,7 +11,8 @@ extends RefCounted
 ##   before opening a door; it fights only creatures that are awake, focusing the
 ##   weakest; drinks a potion below 1/3 HP in a fight (below 40 % outside one); gives
 ##   a potion to a dying ally, or walks over to stabilize them; takes a short rest
-##   when someone is hurt and has Hit Point Dice left. It does not retreat or flee.
+##   when someone is hurt and has Hit Point Dice left; picks up items in the room it stands in.
+##   The sturdiest hero (Armor Class, then HP) opens doors. It does not retreat or flee.
 ##
 ## play_game() returns one game's numbers; table() turns many into the text table.
 
@@ -31,6 +32,9 @@ var _stats: Dictionary = {}
 var _fight: Dictionary = {}
 var _last_hit_by: Dictionary = {}   # hero id -> monster key that last hit it
 var _no_gather: Dictionary = {}     # followers that couldn't move closer since the last door
+var _leader := ""                   # who walks to the next door (sensible bot)
+var _seen: Dictionary = {}          # party positions seen since the last door
+var _gather_off := false            # the party went round in circles: no gathering until the next door
 
 
 ## Plays one seeded game. `classes`: one class id per hero, in party order.
@@ -48,6 +52,9 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 	_fight = {}
 	_last_hit_by = {}
 	_no_gather = {}
+	_leader = ""
+	_seen = {}
+	_gather_off = false
 	GameState.game_event.connect(_on_event)
 	GameState.new_game(seed_value, names, 1, choices)
 	var idle := 0
@@ -74,6 +81,12 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 		else:
 			idle = 0
 	GameState.game_event.disconnect(_on_event)
+	if int(_stats["steps"]) >= max_steps - 1:
+		var tail: Array = GameState.recording["inputs"].slice(-12)
+		var where: Array = []
+		for id in GameState.player_order:
+			where.append("%s@%s hp%d" % [id, GameState.players[id]["pos"], GameState.players[id]["hp"]])
+		print("PLAYTEST loop seed=%d mode=%s %s %s" % [seed_value, GameState.mode, where, tail])
 	if not _fight.is_empty():
 		_close_fight()
 	return _stats.duplicate(true)
@@ -148,6 +161,9 @@ func _explore_naive() -> Dictionary:
 			return {"type": "use_item", "actor": id, "target": ally}
 		if int(h["hp"]) * 2 < int(h["max_hp"]):
 			return {"type": "use_item", "actor": id}
+	var dying := GameState.dying_ally_next_to(h["pos"])
+	if not dying.is_empty():
+		return {"type": "move", "dir": GameState.players[dying]["pos"] - h["pos"], "actor": id}   # stabilize
 	var d := _step(h["pos"], _around_dying(), true)
 	return {} if d == Vector2i.ZERO else {"type": "move", "dir": d, "actor": id}
 
@@ -178,34 +194,61 @@ func _explore_sensible() -> Dictionary:
 		var h: Dictionary = GameState.players[id]
 		if GameState.potion_count(h) > 0 and int(h["hp"]) < int(h["max_hp"]) * potion_below_explore:
 			return {"type": "use_item", "actor": id}
-	# 4. the hero nearest an unexplored door leads; the others gather within 2 squares
-	#    of them before the door is opened
-	var field := _door_field()
-	var leader := ""
-	var lead_dir := Vector2i.ZERO
-	var lead_dist := 1 << 30
+	# 4. pick up what lies in the room a hero stands in (a potion may be among it)
+	var best := ""
+	var best_r: Array = [Vector2i.ZERO, 0]
 	for id in alive:
-		var hp: Vector2i = GameState.players[id]["pos"]
-		if int(field.get(hp, 1 << 30)) >= lead_dist:
-			continue
-		for d in DIRS:   # downhill, around anyone standing in the way
-			var q: Vector2i = hp + d
-			if field.has(q) and int(field[q]) < int(field[hp]) and GameState.player_at(q).is_empty() and GameState.monster_at(q).is_empty():
-				leader = id
-				lead_dir = d
-				lead_dist = int(field[hp])
+		var rid := GameState.dungeon.room_at(GameState.players[id]["pos"])
+		var loot := {}
+		for it in GameState.items:
+			if rid >= 0 and GameState.dungeon.room_at(it["pos"]) == rid:
+				loot[it["pos"]] = true
+		if not loot.is_empty():
+			var r := _route(GameState.players[id]["pos"], loot, false)
+			if r[0] != Vector2i.ZERO and (best.is_empty() or int(r[1]) < int(best_r[1])):
+				best = id
+				best_r = r
+	if not best.is_empty():
+		return {"type": "move", "dir": best_r[0], "actor": best}
+	# 5. the sturdiest hero (Armor Class, then HP) leads to the nearest unexplored door,
+	#    so the front line opens it; the others gather within 2 squares of them first.
+	var field := _door_field()
+	var order := alive.duplicate()
+	order.sort_custom(func(x, y):
+		var hx: Dictionary = GameState.players[x]
+		var hy: Dictionary = GameState.players[y]
+		if int(hx["ac"]) != int(hy["ac"]):
+			return int(hx["ac"]) > int(hy["ac"])
+		return int(hx["hp"]) > int(hy["hp"]) if int(hx["hp"]) != int(hy["hp"]) else alive.find(x) < alive.find(y))
+	# The leader stays the same until the next door opens, so the party doesn't dither.
+	if not _leader in alive:
+		_leader = str(order[0])
+	var lead_dir := _downhill(_leader, field)
+	if lead_dir == Vector2i.ZERO:
+		for id in order:   # someone in the way: whoever can move on leads instead
+			if _downhill(id, field) != Vector2i.ZERO:
+				_leader = str(id)
+				lead_dir = _downhill(id, field)
 				break
+	var leader := _leader if lead_dir != Vector2i.ZERO else ""
 	if leader.is_empty():
 		return {}
 	var lp: Vector2i = GameState.players[leader]["pos"]
-	for id in alive:
+	# Crowded rooms and corridors can make the party shuffle in circles: the first time the
+	# same positions come round again, stop gathering until the next door (only downhill
+	# steps are left, so the walk always ends).
+	var key := str(alive.map(func(i): return GameState.players[i]["pos"]))
+	if _seen.has(key):
+		_gather_off = true
+	_seen[key] = true
+	for id in alive if not _gather_off else []:
 		var f: Dictionary = GameState.players[id]
 		if id == leader or _no_gather.has(id) or _manhattan(f["pos"], lp) <= 2:
 			continue
 		var d := _step(f["pos"], _around(lp, 2), false)
 		if d != Vector2i.ZERO:
 			return {"type": "move", "dir": d, "actor": id, "_gather": true}
-	# 5. the leader walks on
+	# 6. the leader walks on
 	return {"type": "move", "dir": lead_dir, "actor": leader}
 
 
@@ -251,6 +294,18 @@ func _route(start: Vector2i, goals: Dictionary, doors: bool) -> Array:
 			dist[q] = int(dist[p]) + 1
 			queue.append(q)
 	return [Vector2i.ZERO, 0]
+
+
+## A step for hero `id` that gets it closer to a door on `field`, onto a free tile, or ZERO.
+func _downhill(id: String, field: Dictionary) -> Vector2i:
+	var hp: Vector2i = GameState.players[id]["pos"]
+	if not field.has(hp):
+		return Vector2i.ZERO
+	for d in DIRS:
+		var q: Vector2i = hp + d
+		if field.has(q) and int(field[q]) < int(field[hp]) and GameState.player_at(q).is_empty() and GameState.monster_at(q).is_empty():
+			return d
+	return Vector2i.ZERO
 
 
 ## Steps from every reachable tile to the nearest unexplored door (doors are 0),
@@ -352,6 +407,9 @@ func _on_event(ev: Dictionary) -> void:
 	match str(ev["type"]):
 		"door_open":
 			_no_gather.clear()
+			_leader = ""
+			_seen.clear()
+			_gather_off = false
 			_stats["rooms"] = int(_stats["rooms"]) + 1
 			var room: Dictionary = GameState.dungeon.rooms[int(ev["room"])] if int(ev["room"]) < GameState.dungeon.rooms.size() else {}
 			_stats["max_depth"] = maxi(int(_stats["max_depth"]), int(room.get("depth", 0)))
@@ -449,6 +507,13 @@ static func table(games: Array, survive_rooms: int = 8) -> String:
 		for c in g["wipe_kinds"]:
 			wipes[c] = int(wipes.get(c, 0)) + 1
 	lines.append("Creatures in the wiping fight: " + _top(wipes))
+	var long := {}
+	for g in games:
+		for f in g["fights"]:
+			if int(f["rounds"]) > 6:
+				for c in f["kinds"]:
+					long[c] = int(long.get(c, 0)) + 1
+	lines.append("Creatures in fights of 7+ rounds: " + _top(long))
 	var mix_rows: Array = []
 	var by_mix := {}
 	for g in games:
@@ -479,12 +544,14 @@ static func _row(label: String, list: Array, n: int) -> String:
 	var rounds: Array = fights.map(func(f): return int(f["rounds"]))
 	var dmg: Array = fights.map(func(f): return int(f["damage"]))
 	var in_range := fights.filter(func(f): return int(f["rounds"]) >= 2 and int(f["rounds"]) <= 6).size()
+	var short := fights.filter(func(f): return int(f["rounds"]) < 2).size()
 	var games := maxi(1, list.size())
 	var ok := list.filter(func(g): return _survived(g, n)).size()
-	return "| %s | %d | %d%% | %s | %d | %.1f | %s, %s | %d%% | %s | %.2f | %.2f | %.2f | %.2f | %.2f |" % [
+	return "| %s | %d | %d%% | %s | %d | %.1f | %s, %s | %d%% (1: %d%%, 7+: %d%%) | %s | %.2f | %.2f | %.2f | %.2f | %.2f |" % [
 		label, list.size(), roundi(100.0 * ok / games), _median(list.map(func(g): return int(g["rooms"]))),
 		list.filter(func(g): return g["wiped"]).size(), float(fights.size()) / games,
-		_median(rounds), _pct(rounds, 0.9), roundi(100.0 * in_range / maxi(1, fights.size())), _median(dmg),
+		_median(rounds), _pct(rounds, 0.9), roundi(100.0 * in_range / maxi(1, fights.size())),
+		roundi(100.0 * short / maxi(1, fights.size())), roundi(100.0 * (fights.size() - in_range - short) / maxi(1, fights.size())), _median(dmg),
 		_sum(list, "potions") / games, _sum(list, "rests") / games, _sum(list, "hit_dice") / games,
 		_sum(list, "downs") / games, list.reduce(func(a, g): return a + g["deaths"].size(), 0) / float(games)]
 

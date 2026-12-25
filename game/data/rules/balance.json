@@ -9,8 +9,8 @@
   "max_log": 200,
   "max_party": 6,
   "_max_party_note": "Most heroes in one game (hot-seat heroes plus online friends, 1 to 8). Joins beyond it are turned away.",
-  "_starting_items_note": "What every new hero carries (item names; consumables in items.json can be used). An Emberdeep choice, not SRD starting equipment: one potion so a party can recover.",
-  "starting_items": ["a potion of healing"],
+  "_starting_items_note": "What every new hero carries (item names; consumables in items.json can be used). An Emberdeep choice, not SRD starting equipment. Two potions (was one): with one, a party of two had nothing left after its first bad fight and wiped at depth 2-3 in a quarter of the bot playtests; level-1 heroes have a single Hit Point Die, so potions are most of their recovery (docs/DESIGN_NOTES.md, Pacing).",
+  "starting_items": ["a potion of healing", "a potion of healing"],
   "gm": {
     "max_spawns_per_room": 3,
     "max_actions_per_turn": 4,
@@ -20,13 +20,15 @@
     "max_spawn_count": 3
   },
   "encounters": {
-    "monster_chance": 0.45,
+    "_monster_chance_note": "Share of new rooms with creatures. 0.40 (was 0.45): about one fight every three or four rooms, the 'a few rooms of poking around, a fight, then a breath' of DESIGN_NOTES.md (Pacing); fewer fights per room also gives the single Hit Point Die and the potions time to matter.",
+    "monster_chance": 0.4,
     "item_chance": 0.3,
-    "cr_budget_base": 0.25,
-    "cr_budget_per_depth": 0.125,
+    "_cr_budget_note": "The CR budget at a room's depth (doors from the entrance) is cr_budget_base + cr_budget_per_depth x depth. 1/8 + 3/32 per depth (was 1/4 + 1/8): the first rooms hold only CR 1/8 creatures, CR 1/4 from depth 2, CR 1/2 (Hobgoblin Warrior, Shadow, Gray Ooze) from depth 4 instead of 2, CR 1 from depth 10 and CR 2 from depth 20. Before, a Hobgoblin's 2d10+1 at depth 2 felled a level-1 hero in one hit and caused a third of early wipes.",
+    "cr_budget_base": 0.125,
+    "cr_budget_per_depth": 0.09375,
     "max_group": 4,
-    "_group_cr_factor_note": "A room's group of one kind of monster has total CR at most this x the depth's CR budget (cr_budget_base + cr_budget_per_depth x depth), and at least one creature. 2 keeps the old groups of CR 1/2 creatures and stops packs of four CR 1-2 creatures.",
-    "group_cr_factor": 2.0
+    "_group_cr_factor_note": "A room's group of one kind of monster has total CR at most this x the depth's CR budget, and at least one creature. 1.5 (was 2): a group is at most one and a half budgets, so a second creature of the depth's top CR waits a few depths; packs of the weakest creatures still come. Tuned with scripts/playtest.sh for parties of 2-4 (docs/DESIGN_NOTES.md, Pacing).",
+    "group_cr_factor": 1.5
   },
   "rest": {
     "_note": "Short rests (SRD 5.2.1 Rules Glossary, Short Rest: spend Hit Point Dice, each rolled + Constitution modifier, at least 1 HP; you need at least 1 HP to start). How many dice a hero has is in heroes.json (hit_dice_per_level). Emberdeep's own limits: no rest during a fight, while an ally is dying, or with a creature (asleep or awake) within safe_tiles grid steps of a standing hero.",

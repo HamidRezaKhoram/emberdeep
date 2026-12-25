@@ -1,7 +1,8 @@
 extends Node
 ## Balance playtest: bots play many seeded games and print a table (roadmap G3).
 ## Run: scripts/playtest.sh [--seeds=N] [--first-seed=S] [--sizes=2,3,4] [--bot=sensible|naive]
-##      [--no-rest] [--rooms=12] [--survive=8] [--games] [--log]
+##      [--no-rest] [--rooms=12] [--survive=8] [--games] [--log] [--set=encounters.monster_chance=0.4 ...]
+## --set tries a balance.json value without editing the file (dotted path = JSON value).
 ## Deterministic: the same flags and data give the same table. See docs/TESTING.md.
 
 
@@ -34,6 +35,12 @@ func _ready() -> void:
 			per_game = true
 		elif a == "--log":
 			show_log = true
+	var overrides: Array = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--set="):
+			overrides.append(a.trim_prefix("--set="))
+	if not overrides.is_empty():
+		_override_balance(overrides)
 	var t := Time.get_ticks_msec()
 	var games: Array = []
 	for size in sizes:
@@ -47,7 +54,24 @@ func _ready() -> void:
 				if show_log:
 					for e in GameState.log_entries:
 						print("  [%s] %s" % [e["kind"], e["text"]])
-	print("PLAYTEST bot=%s rest=%s seeds=%d..%d sizes=%s goal=%d rooms data=%s (%.1f s)" % [
-		bot.style, bot.rest, first, first + seeds - 1, sizes, bot.room_goal, GameData.fingerprint.left(12), (Time.get_ticks_msec() - t) / 1000.0])
+	print("PLAYTEST bot=%s rest=%s seeds=%d..%d sizes=%s goal=%d rooms data=%s%s (%.1f s)" % [
+		bot.style, bot.rest, first, first + seeds - 1, sizes, bot.room_goal, GameData.fingerprint.left(12),
+		"" if overrides.is_empty() else " set=" + " ".join(overrides), (Time.get_ticks_msec() - t) / 1000.0])
 	print(Playtest.table(games, survive))
 	get_tree().quit(0)
+
+
+## Rebuilds GameData.balance from balance.json with `path=value` overrides (value is JSON).
+func _override_balance(overrides: Array) -> void:
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(GameData.BALANCE_PATH))
+	for o in overrides:
+		var eq := str(o).find("=")
+		var keys := str(o).left(eq).split(".")
+		var node: Dictionary = raw
+		for i in keys.size() - 1:
+			node = node[keys[i]]
+		node[keys[keys.size() - 1]] = JSON.parse_string(str(o).substr(eq + 1))
+	var errors: Array[String] = []
+	GameData.balance = GameData.Balance.new(GameData._Reader.new(raw, GameData.BALANCE_PATH, errors))
+	for e in errors:
+		printerr("PLAYTEST bad --set: " + e)

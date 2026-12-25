@@ -24,18 +24,22 @@ scripts/playtest.sh                                  # sensible bot, 25 seeds, p
 scripts/playtest.sh --seeds=50 --sizes=2             # more seeds, one size
 scripts/playtest.sh --bot=naive --no-rest            # the old test bot, for comparison
 scripts/playtest.sh --seeds=1 --first-seed=7 --sizes=3 --games --log   # one game, its whole log
+scripts/playtest.sh --set=encounters.monster_chance=0.35 --set='starting_items=["a potion of healing"]'
 ```
 
 Flags: `--seeds=N`, `--first-seed=S`, `--sizes=2,3,4`, `--bot=sensible|naive`, `--no-rest`,
 `--rooms=N` (stop when N rooms past the entrance are open, default 12), `--survive=N` (the
-column's threshold, default 8), `--games` (a line per game), `--log` (with `--games`: its log).
+column's threshold, default 8), `--games` (a line per game), `--log` (with `--games`: its log),
+`--set=path.to.key=JSON` (try a `balance.json` value without editing the file; repeatable). A
+game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, for bot bugs.
 
 - Each party size plays every class mix: each class leads once and the others follow in file
   order, as hot-seat companions do (Fighter+Rogue, Rogue+Cleric, Cleric+Wizard, Wizard+Fighter for 2).
 - **sensible** plays like a careful human: the party walks together and gathers before a door,
-  fights only what is awake (the weakest first), drinks below 1/3 HP in a fight (40 % outside),
-  gives a potion to or stabilizes a dying ally, and takes a short rest when someone below 75 %
-  has Hit Point Dice. It never retreats or flees. **naive** is the old test bot: only the first
+  which the sturdiest hero (Armor Class, then HP) opens; it fights only what is awake (the
+  weakest first), drinks below 1/3 HP in a fight (40 % outside), gives a potion to or stabilizes
+  a dying ally, takes a short rest when someone below 75 % has Hit Point Dice, and picks up what
+  lies in the room it stands in. It never retreats or flees. **naive** is the old test bot: only the first
   hero explores, potion below half HP, no rests.
 - "Survive 8 rooms": still standing when the goal is reached, or wiped only after opening the
   9th room past the entrance. No GM is attached, so the GM never spawns anything.
