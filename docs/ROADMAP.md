@@ -20,7 +20,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 | G2 | Heroes worth choosing | 4 SRD classes, species, backgrounds; each class plays differently in a bot session | done (0.6.0): the SRD defaults (0.3.0) and character creation by hand (point buy or the array in any order, the background increase, skills, Versatile, Expertise, the Fighter's kit B) in the hero creator; open: hand-picked hot-seat companions, gold to buy gear |
 | G3 | A session with a shape | A bot party of 2-4 survives at least 8 rooms on most seeds; fights last 2-6 rounds; there is a way to recover (potions, short rest); a wipe feels earned, not random | checks met by the bot playtest (`scripts/playtest.sh`); encounters scale with party size (Unreleased: the SRD 5.2.1 XP budget per hero, [DATA.md](DATA.md#monsters)): 87 / 89 / 89% of 2 / 3 / 4-hero parties survive 8 rooms (0.4.0: 80 / 97 / 99%), two thirds of fights 2-6 rounds, median 3 rounds (4 for 4 heroes), short rests, early wipes 8 in 300 games ([DESIGN_NOTES.md](DESIGN_NOTES.md#balance-playtests-g3)); open: a human playtest, shorter fights for 4 heroes (G7) | | checks met by the bot playtest (`scripts/playtest.sh`), re-tuned with G7's combat choices (0.5.0): encounters spend the SRD 5.2.1 XP budget per hero ([DATA.md](DATA.md#monsters)); seeds 1-25: 85 / 91 / 92% of 2 / 3 / 4-hero parties survive 8 rooms (0.4.0: 80 / 97 / 99%), median fight 3 rounds (2 for pairs), 67 / 70 / 64% of fights 2-6 rounds, early wipes 9 in 300 games; holdout seeds 101-125: 82 / 96 / 95% ([DESIGN_NOTES.md](DESIGN_NOTES.md#encounters-and-combat-choices-together-re-tuned-after-both-landed)); short rests; open: a human playtest, 4-hero packs run long (12% 7+ rounds: mixed groups or fleeing packs, in code) |
 | G4 | A world with a mood | Each delve picks one of the open settings (`game/data/settings/`); offline narration, room kinds and monster names follow it; the GM prompt carries the tone | done (0.4.0): World menu, Random from the seed, saves/replays/snapshots carry it, offline lines, prompt tone ([settings/README.md](settings/README.md)); playtest with a Local LLM and Claude open |
-| G5 | Clear first five minutes | A title screen, a settings screen (GM provider, model, local URL, privacy note, volume, UI scale), first-run hints for move/attack/end turn/potion/talk, readable HUD that never overlaps | done (0.4.0): title, settings, Esc menu, hints and HUD in `game/scripts/ui/`; `_test_hud_layout` and `_test_ui_screens` check nothing overlaps at four window sizes and UI scales 0.75 to 2.0. Rebinding is still done in `settings.cfg` (the Settings screen lists the bindings) |
+| G5 | Clear first five minutes | A title screen, a settings screen (GM provider, model, local URL, privacy note, volume, UI scale), first-run hints for move/attack/end turn/potion/talk, readable HUD that never overlaps | done (0.4.0): title, settings, Esc menu, hints and HUD in `game/scripts/ui/`; `_test_hud_layout` and `_test_ui_screens` check nothing overlaps at four window sizes and UI scales 0.75 to 2.0. Rebinding: Settings > Controls > Change controls… (Unreleased, 0.7.0), with button pictures for keyboard and pads |
 | G6 | Game feel | Dice roll animation, narration typed out as it arrives, light radius and remembered tiles, hit/heal feedback, music and ambience per setting | mostly done (0.4.0): dice, typed narration, light and remembered tiles, feedback for hits/misses/crits/heals/doors/turns, reduce motion (Settings > Display) done; per-world music and ambience are looked up by file name (`music/<world>/`, `ambience/<world>/`, from G4) but the tracks themselves, and streaming the GM's tokens, are open |
 | G7 | Combat with choices | Ranged attacks with line of sight, opportunity attacks, a class feature per class used in play (Second Wind, Sneak Attack, a cantrip-like attack) | checks met (0.5.0): SRD 5.2.1 ranged attacks (range, Disadvantage beyond normal range or with a foe within 5 ft, line of sight), opportunity attacks both ways with Reactions, Disengage, bonus actions (potions, Second Wind), the Rogue's shortbow with Sneak Attack, Fire Bolt and Sacred Flame, creatures' ranged attacks; a targeting mode (F); the bot playtest uses them (shots 3.5, cantrips 8.1, Second Winds 0.5 a game after the re-tune) and encounters were re-tuned with them (G3: 85 / 91 / 92 % survive 8 rooms, median fight 3 rounds, one-round fights 25 %, was 31-35 %) ([DATA.md](DATA.md#combat-choices), [DESIGN_NOTES.md](DESIGN_NOTES.md#combat-choices-g7)); open: cover, a human playtest |
 | G8 | A GM that remembers | Rolling "story so far", sleeping creatures and secrets in the GM's view, GM eval fixtures | done (0.5.0): story so far, who sleeps, creature wants, secrets with `reveal_secret` (0.4.0); a bounded world memory (people, promises, places, revealed secrets, the fallen; the GM's `remember` action), the threat clock with portents, and the GM eval harness (`scripts/gm-eval.sh`, 17 fixtures, offline in CI) ([AI_GAME_MASTER.md](AI_GAME_MASTER.md#world-memory)); open: scoring a Local LLM and Claude on the pack (needs a server or a key) |
@@ -169,40 +169,53 @@ numbers must not move.
 
 - `game/tests/test_dev.gd`: every dev op changes the state as it says, is recorded, and a replay
   of a dev session reproduces its state hash; a peer other than 1, or `debug_enabled` off, is
-  refused with the state unchanged. **Met (T1).**
+  refused with the state unchanged. **Met (T1; still after integration).**
 - The exported release build run with `-- --dev --dev-probe` prints `DEV=off` (a CI step in the
-  export job); a debug build prints `DEV=on tabs=…`. **Met (T2; CI build job step).**
+  export job); a debug build prints `DEV=on tabs=…`. **Met (T2; CI build job step; after
+  integration the exported Linux build prints `DEV=off`, a debug run `DEV=on tabs=Jump,Spawn,Heroes,Map,Story,Gallery,Bots,Record ops=28`).**
 - `--dev-shots` makes one picture per tab and one per gallery effect; a test checks the gallery
   has a sample for every event type in [EVENTS.md](EVENTS.md) and every sound name in `AudioDirector`.
-  **Met (T2).**
+  **Met (T2; integration: 83 pictures at 1280x720 and at 1280x800 x1.5; the test checks every
+  `AudioDirector.sound_names()` name and that the gallery's statuses and variants are the sound
+  manifest's).**
 - `Rules.hit_chance()` agrees with 200,000 seeded rolls within 0.5 % for normal, Advantage and
   Disadvantage rolls, natural 1 and 20, Halfling Luck and the Champion's 19-20. **Passes (T3):** 15
   cases x 200,000 rolls, worst difference 0.21 % (`tests/test_readability.gd`).
 - HUD layout tests: the turn bar with 12 combatants fits and overlaps nothing at 1280x720,
   1280x800, 1920x1080 and UI scales 0.75-2.0; no text in the HUD is under 12 px at 1280x800 and
   scale 1.0, or under 9 px at 0.75 (the Steam Deck criteria). **Passes (T3):** also at 1600x900
-  and scale 1.25, with the banner, the risky-move question, the hint and the dice roller.
+  and scale 1.25, with the banner, the risky-move question, the hint and the dice roller; still
+  after the integration (the question now with button pictures, the turn bar with badges).
 - Palette test: every pair of the six hero colours stays apart under simulated protanopia,
   deuteranopia and tritanopia (CIEDE2000 distance of 10 or more), and each has its badge.
+  **Met (T4; `tests/test_controls.gd`, every colour set; the fight's colours read `Palette`
+  since the integration).**
 - Rebinding test: bind, conflict, reset and the `settings.cfg` round trip through the screen's
-  model; the screen at every window size and scale; usable by pad events alone.
+  model; the screen at every window size and scale; usable by pad events alone. **Met (T4;
+  integration adds: a debug key gives way to a game action bound to it).**
 - `scripts/playtest.sh` seeds 1-25: the same table as 0.6.0 (no rule changed). **Passes after T3**
-  (seeds 1-20 and 1-25, identical).
+  (seeds 1-20 and 1-25, identical), **and after the integration** (seeds 1-25, the same table as
+  `main` at 0.6.0, line for line).
 - `--ui-shots` adds `turnbar`, `odds-melee`, `odds-ranged`, `dice-sum`, `bloodied`,
-  `settings-controls`, `rebind`, `glyphs-pad`, `palette-cb`. T3's five are in (and `confirm`).
+  `settings-controls`, `rebind`, `glyphs-pad`, `palette-cb`. **Met:** all nine (and `confirm`,
+  `settings-colours`, `rebind-capture`, `rebind-conflict`, `rebind-pad`): 40 pictures.
 
 **Needs the owner:** a 15-minute tour of the dev mode (is anything missing to "see it without
 playing"?); a look at the pad glyphs and the stand-in sounds (keep, or say what feels wrong).
 
-**Tracks** (merge in this order)
+**Tracks** (merge in this order). Integrated on `integrate7` (sound, dev, controls, fight):
+the gallery reads the sound manifest and `Palette`, the fight's colours come from `Palette`, F10
+is a debug action, the risky-move question uses button pictures; every check passes (tests,
+bench, smoke with keys and mouse, net-test x3, net-scenarios x2, gm-eval, a 5-minute soak, the
+playtest table, the three exports and `DEV=off`).
 
 | Track | What | Files |
 |---|---|---|
 | T1 dev ops | the new debug ops and their tests (**done**, `feat/dev`) | `scripts/core/debug_ops.gd` (new, called from `GameState._intent_debug()`), `scripts/debug/debug_tools.gd`, `tests/test_dev.gd` (new), `docs/DEBUG.md` |
 | T2 dev panel and gallery | the panel, the gallery, `--dev`, `--dev-shots` (**done**, `feat/dev`; no change to `presenter.gd` or `audio_director.gd` was needed: the gallery reads their public API) | `scripts/debug/dev_panel.gd`, `dev_gallery.gd` (new), `scripts/debug/ui_shots.gd`, a hook in `main.gd`, read-only sample API in `scripts/view/presenter.gd` and `audio_director.gd` |
 | T3 readable fight (done on `feat/fight`: 200k-roll check worst 0.21 %, layout at 4 sizes x 5 scales, font sizes, playtest table unchanged) | turn bar, odds, Bloodied, camera, fast enemy turns, confirm | `scripts/ui/turn_bar.gd` (new), `scripts/ui/hud.gd`, `map_tooltip.gd`, `scripts/view/dice_roller.gd`, `presenter.gd` (speed), `scripts/core/rules.gd` (`hit_chance`), `scripts/world/map_view.gd`, camera in `main.gd`, `tests/test_readability.gd` (new) |
-| T4 controls and colour (**built**: feat/controls; Kenney files wait for `scripts/fetch-glyphs.py`) | rebinding, glyphs, palette | `scripts/ui/rebind_screen.gd`, `scripts/ui/glyphs.gd`, `scripts/ui/palette.gd` (new), `scripts/fetch-glyphs.py` (new), `tests/test_controls.gd` (new), `settings_screen.gd`, `scripts/input/input_bindings.gd`, `hints.gd`, `ui_theme.gd`, `art/ui/glyphs/`, `docs/INPUT.md` |
-| T5 sound | UI sounds, stand-ins, credits | `scripts/view/audio_director.gd`, `game/audio/`, `scripts/make-placeholders.py`, `CREDITS.md`, `data/credits.json`, `docs/ASSETS.md` |
+| T4 controls and colour (**done**, `feat/controls`; Kenney files wait for `scripts/fetch-glyphs.py`) | rebinding, glyphs, palette | `scripts/ui/rebind_screen.gd`, `scripts/ui/glyphs.gd`, `scripts/ui/palette.gd` (new), `scripts/fetch-glyphs.py` (new), `tests/test_controls.gd` (new), `settings_screen.gd`, `scripts/input/input_bindings.gd`, `hints.gd`, `ui_theme.gd`, `art/ui/glyphs/`, `docs/INPUT.md` |
+| T5 sound (**done** but for the CC0 files, `feat/sound`; they wait for `scripts/fetch-standins.py`) | UI sounds, stand-ins, credits | `scripts/view/audio_director.gd`, `game/audio/`, `scripts/make-placeholders.py`, `CREDITS.md`, `data/credits.json`, `docs/ASSETS.md` |
 
 ### 0.8.0: Spells and tricks (SRD 5.2.1 depth)
 
