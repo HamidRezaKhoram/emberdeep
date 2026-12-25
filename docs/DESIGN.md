@@ -95,10 +95,10 @@ The GM may only change the world through the action list in its reply; see
 
 ## Content and tone
 
-Dark fantasy with warmth and humor; violence at tabletop level, not gore. The GM prompt sets
-tone in `game/data/prompts/gm_system.md`. The target tone, "cozy, old, mystic, fun, but grim at
-times", and GM craft notes are in [DESIGN_NOTES.md](DESIGN_NOTES.md); four example worlds are in
-[settings/](settings/README.md). Player text goes only to the GM provider the host chose;
+Cozy, old, mystic, fun, but grim at times: a folk-tale dungeon with a lamp in it; violence at
+tabletop level, not gore. The GM prompt sets this tone in `game/data/prompts/gm_system.md`, and
+each delve's world (one of the four in [settings/](settings/README.md), or the classic dungeon)
+adds its own tone under "This world". GM craft notes are in [DESIGN_NOTES.md](DESIGN_NOTES.md). Player text goes only to the GM provider the host chose;
 with Local LLM or Offline, nothing leaves the host machine.
 
 ## Open questions

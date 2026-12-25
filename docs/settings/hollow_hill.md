@@ -37,9 +37,26 @@ Folk-tale mystery. The hill is old, polite and dangerous: its people keep strict
 | `giant_rat` | mead-rat | Fat, sleek rats grown huge on a century of spilled feast. | to steal food and flee with it |
 | `goblin` | hob of the hill | Small, bright-eyed servants of the Court in green coats too big for them; they collect names and bargains. | to trade, trick and keep a bargain to the letter |
 | `skeleton` | lingering guest | Guests who stayed at the feast too long and did not notice their flesh leave; they still raise their cups. | to keep the party going and stop anyone leaving early |
-| `zombie` | the unspeaking | The dead returned by the cauldron: strong, cold and without a word left in them. | to guard the cauldron that made them |
+| `zombie` | unspeaking one | The dead returned by the cauldron: strong, cold and without a word left in them. | to guard the cauldron that made them |
 | `wolf` | hill-hound | Hunting hounds white as frost, with ears red as a fresh cut. | to run down whatever their master has not named a guest |
-| `orc` | bogle | A big, lumpen bogey of the hill's back corridors, wrapped in moss and spite. | to frighten trespassers, and eat the ones who stay frightened |
+| `kobold_warrior` | brownie of the buttery | Thumb-high house-spirits who kept the Court's pantries and now keep them against everyone. | to guard the larder and be thanked properly, but never paid in clothes |
+| `stirge` | thimble-midge | Midges the size of thimbles that drink a sip of you and leave a red ring like a fairy kiss. | a sip of mortal blood, which tastes of the sun |
+| `cultist` | feast-sworn | Lowmoss folk who ate the hill's food long ago and serve the Court now with glazed, happy eyes. | to have you eat, and stay |
+| `bandit` | hill-thief | Village folk who came in to steal silver cups and never found the way out again. | to grab a cup and run for a door that isn't there |
+| `giant_centipede` | root-crawler | Long pale crawlers that live among the hill's roots and taste of soil. | to coil around anything warm |
+| `giant_bat` | candle-bat | Great soft bats that once carried the Court's candles in their feet, and still dive at any flame. | to snatch the light |
+| `grimlock` | eyeless reveller | Revellers who danced so long in the dark that their eyes closed over; they hunt by the sound of a heartbeat. | to find the music and the warm thing making it |
+| `hobgoblin_warrior` | Court sentinel | Tall hill-folk in green lacquered mail who keep the Court's doors and its etiquette. | to demand the password, and punish rudeness |
+| `shadow` | stolen shadow | A guest's shadow the Court kept as a fee; it wants a body to belong to again. | to fasten on someone and pull them thin |
+| `gray_ooze` | spilt-mead slick | A century of spilled mead gone grey and hungry, eating its way through the silver cups. | to creep toward metal |
+| `darkmantle` | candle-snuffer | A hood-shaped thing clinging in the rafters that drops on lights and on the heads under them. | to put out every flame |
+| `ghoul` | grave-guest | Mourners who ate the funeral meats of the hill's barrows and could not stop. | to finish the funeral feast |
+| `giant_spider` | weaver of the bower | A great spider that weaves the Court's tapestries, and wraps its guests into them. | to add you to the pattern |
+| `animated_armor` | empty champion | The Court's champion's armour, which kept fighting after its wearer walked out of it. | to win a duel by the old rules |
+| `bugbear_warrior` | bugaboo | A shaggy bogey that waits behind doors and in cupboards to snatch the unwary. | to jump out, grab, and carry off |
+| `ghast` | hungry host | The Court's old cupbearer, dead and starving, who leads the grave-guests to table. | to seat everyone, living or not, at the long feast |
+| `gelatinous_cube` | aspic of the feast | A great trembling jelly set in the feast-mould a century ago, with old spoons floating in it. | to fill the passage and keep whatever it swallows |
+| `ogre` | bogle | A big, lumpen bogey of the hill's back corridors, wrapped in moss and spite. | to frighten trespassers, and eat the ones who stay frightened |
 
 Later, if these stat blocks are added: Will-o'-Wisp as corpse-candle that leads guests astray; Green Hag as the Court's housekeeper, who wants a servant for another hundred years; Swarm of Ravens as the hill's tale-bearers (check each against the SRD 5.2.1 first).
 

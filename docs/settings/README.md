@@ -1,9 +1,15 @@
 # Settings ("worlds")
 
 A setting re-skins the same dungeon engine: same room kinds, same SRD monsters, same rules,
-different names, descriptions, people and tone. Four exist as data today. **None is wired into
-code yet**: nothing in `game/scripts/` reads `game/data/settings/`. The design reasons behind them
-are in [DESIGN_NOTES.md](../DESIGN_NOTES.md).
+different names, descriptions, people and tone. Four exist as data. The host picks one per
+delve in the menu (**World**: Random, Classic dungeon, or a setting by name); Random picks from
+the seed, so a seed always gives the same world. The map, the creatures' numbers and the dice
+are the same whatever the world: only words change. The design reasons behind them are in
+[DESIGN_NOTES.md](../DESIGN_NOTES.md).
+
+Adding a world: drop a new `<id>.json` in `game/data/settings/` that follows the schema below.
+It appears in the menu by itself; `scripts/run-tests.sh` checks it (the shipped files must load
+without errors).
 
 | Setting | Mood | Inspired by (public domain) | Page |
 |---|---|---|---|
@@ -34,7 +40,7 @@ File: `game/data/settings/<id>.json`. `<id>` is lowercase with underscores and m
 | `gm_tone` | string | tone guidance for the GM, to append to `gm_system.md` (see below) |
 | `sources` | object[] | `{title, author, url, license, used}`: what was taken from each source |
 | `room_kinds` | object[] | one entry per engine room kind: `{kind, name, lines}` |
-| `monster_flavor` | object | keyed by monster `key` from `game/data/srd/monsters.json`: `{name, description, instinct, voice}` |
+| `monster_flavor` | object | keyed by monster `key` from `game/data/srd/monsters.json`: `{name, description, instinct, voice}`. Monsters it leaves out keep their SRD name and the default want in `data/rules/instincts.json`; the shipped settings name all of them (a test checks) |
 | `monster_wishlist` | object[] | `{srd_name, as, note}`: SRD 5.2.1 creatures this setting would use if their stat blocks are added |
 | `items` | string[] | flavor item names, lowercase with an article ("a dented gold cup") |
 | `potion_name` | string | how this world names the Potion of Healing (display only) |
@@ -50,22 +56,53 @@ Rules for the data:
   `name` is the setting's name for the room; `lines` are 2+ one- or two-sentence descriptions,
   second person, present tense, no creatures (the engine adds those).
 - `monster_flavor` keys must exist in `monsters.json`. The flavor changes words, never numbers.
+  `name` has no article ("hill-hound", not "the hill-hound"): the engine writes "The hill-hound
+  hits Ann". At most 40 characters (room names too).
 - Do not give a flavor item the exact name of a consumable (`"a potion of healing"`): that would
   make it a real potion. Use `potion_name` for the display name instead.
+- Flavor items are at most 48 characters. A room keeps the engine's item roll: a potion stays a
+  real potion (shown as `potion_name`), any other item becomes one of the setting's `items`.
 - Keep it free of the "D&D" trademark and of named official settings (see [LEGAL.md](../LEGAL.md)).
+  The loader refuses the trademark anywhere in the file's text.
 
-## Intended wiring (a later step)
+The loader is `WorldSetting.from_data()` (`game/scripts/core/world_setting.gd`), called by
+`GameData.load_all()`. Problems are reported as `file: key: what is wrong` and fall back (the
+classic room line, the SRD name); a file that is not an object, has another `schema` or an `id`
+that differs from its file name is left out.
 
-1. **Pick a setting** per delve: host menu, saved with the seed (`SaveGame`), sent to clients in
-   the snapshot. Bump `SaveGame.FORMAT` when this is added.
-2. **GM prompt**: append `gm_tone`, `blurb` and `dungeon` to the system prompt (still identical
-   every turn, so still cacheable).
-3. **STATE**: add `setting: {id, room_name, monster_names}` for the current room, so the GM uses
-   "hill-hound" for `wolf`. Add the creature's `instinct` to each creature entry.
-4. **Offline storyteller**: choose a line from `room_kinds[kind].lines` with the room's RNG
-   (`DungeonGenerator.rng_for("room_text:<id>")`, never `randi()`), and `offline` lines for the
-   other events. Name creatures with `monster_flavor[key].name`.
-5. **UI**: room name in the log header ("Feasting Hall"), monster display names, `potion_name`.
-6. **Secrets and portents** need engine support first (DESIGN_NOTES, recommendations 6 and 8).
-7. **Tests**: a data test that checks every setting file against the rules above (kinds, monster
-   keys, no consumable names, non-empty lines), so a typo fails CI instead of a playtest.
+## What a player sees
+
+- The menu's World list shows each setting's name and first mood words; its tooltip, the blurb.
+- The first log line: "A new delve begins in The Hollow Hill (seed 42)."
+- Doors: "Ann opens a door: Feasting Hall." (`door_open` events carry `name` for the UI).
+- Creatures by the setting's names in the log, on the map and in narration; potions by
+  `potion_name` when picked up or drunk; the setting's flavor items in rooms.
+- The offline storyteller reads the setting's room lines and `offline` lines.
+- With a Local LLM or Claude, the GM's prompt carries the setting (below) and STATE names rooms
+  and creatures the setting's way, with each creature's want and three secrets to reveal.
+- Music and ambience: `audio/music/<id>/<track>.ogg` and `audio/ambience/<id>/<room kind>.ogg`
+  are played when they exist, else the plain files (docs/ASSETS.md).
+
+## Wiring (done in 0.4, except where noted)
+
+1. [x] **Pick a setting** per delve: host menu (`main.gd`, `[world] setting` in settings.cfg,
+   `--world=ID|random|classic` on the command line), `GameState.new_game(..., setting)`; Random
+   uses `DungeonGenerator.rng_for("setting")`, so the dungeon's own RNG is untouched. Recorded
+   in the replay's start as the id used, saved (`SaveGame.FORMAT` 4, older saves migrate to the
+   classic dungeon) and sent in the snapshot (`setting`).
+2. [x] **GM prompt**: `GameMaster.prompt_for()` appends `## This world: <name>` with `blurb`,
+   `dungeon`, `gm_tone`, the potion name and the `npcs` (identical every turn, so cacheable).
+3. [x] **STATE**: `world: {name, potion_name}`, `location.name` (the room's name here), creature
+   names from `monster_flavor`, `location.creature_wants` from each creature's `instinct`.
+4. [x] **Offline storyteller**: a line from `room_kinds[kind].lines` picked with
+   `DungeonGenerator.rng_for("room_text:<id>")`, `offline` lines for checks, fights and player
+   words (an RNG keyed on the event), creatures by their setting names.
+5. [~] **UI**: creature names, room names in the door log line and the `door_open` event,
+   `potion_name` in the log. Still open: a chapter heading in the log when a door opens, and the
+   HUD's potion label (UI work, see ROADMAP G5/G6).
+6. [~] **Secrets**: STATE `secrets` offers three unrevealed ones; the GM's `reveal_secret` action
+   marks one known (saved, replayed, `secret_revealed` event). **Portents** still need the
+   engine's threat clock (DESIGN_NOTES, recommendation 8).
+7. [x] **Tests**: `game/tests/test_worlds.gd` checks every shipped file against the rules above
+   and a deliberately broken one against every error message, plus the random pick, replays,
+   saves, snapshots, offline lines, STATE, secrets and the prompt.

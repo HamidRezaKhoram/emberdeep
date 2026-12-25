@@ -8,6 +8,8 @@ extends Node
 ##   audio/music/explore.ogg, combat.ogg, defeat.ogg   crossfaded; all loop but defeat
 ##   (.wav works too)
 ##   audio/ambience/<room kind>.ogg   follows the room the focused hero is in
+##   A world ("setting") may have its own: music/<setting>/explore.ogg,
+##   ambience/<setting>/<room kind>.ogg; missing files fall back to the plain ones.
 
 const AUDIO_DIR := "res://audio/"
 const VOICES := 8                 # sound effects that can overlap
@@ -20,6 +22,7 @@ var _voices: Array[AudioStreamPlayer] = []
 var _next_voice := 0
 var _music: Array[AudioStreamPlayer] = []   # two players, for crossfades
 var _music_track := ""
+var _music_key := ""              # track and world: a new world's delve restarts the music
 var _ambience: Array[AudioStreamPlayer] = []
 var _ambience_track := ""
 var _rng := RandomNumberGenerator.new()   # picks variants; view-only, never the game's dice
@@ -121,7 +124,7 @@ static func sound_for(ev: Dictionary, by_hero: bool) -> Array[String]:
 			if by_hero:
 				out.append("turn_start")
 		"door_open", "door_blocked", "combat_start", "combat_end", "hero_down", "hero_die", \
-		"check_success", "check_fail", "pickup", "woke", "lost_track", "stabilized", "revived":
+		"check_success", "check_fail", "pickup", "woke", "lost_track", "stabilized", "revived", "secret_revealed":
 			out.append(str(ev["type"]))
 	return out
 
@@ -141,10 +144,40 @@ func play_sfx(names: Array[String]) -> String:
 
 
 func _play_music(track: String) -> void:
-	if track == _music_track:
+	var stems := music_stems(GameState.setting_id, track)
+	var key := track + "|" + GameState.setting_id
+	if key == _music_key:
 		return
 	_music_track = track
-	_crossfade(_music, assets.sounds("music/" + track))
+	_music_key = key
+	_crossfade(_music, _first_sounds(stems))
+
+
+## Music files for a track, most specific first: the world's own, then the plain one.
+static func music_stems(setting_id: String, track: String) -> Array[String]:
+	var out: Array[String] = []
+	if setting_id != "":
+		out.append("music/%s/%s" % [setting_id, track])
+	out.append("music/" + track)
+	return out
+
+
+## Ambience files for a room kind ("well room" -> well_room), most specific first.
+static func ambience_stems(setting_id: String, kind: String) -> Array[String]:
+	var k := kind.replace(" ", "_")
+	var out: Array[String] = []
+	if setting_id != "":
+		out.append("ambience/%s/%s" % [setting_id, k])
+	out.append("ambience/" + k)
+	return out
+
+
+func _first_sounds(stems: Array[String]) -> Array:
+	for st in stems:
+		var found := assets.sounds(st)
+		if not found.is_empty():
+			return found
+	return []
 
 
 func _update_ambience() -> void:
@@ -153,11 +186,11 @@ func _update_ambience() -> void:
 	var rid := GameState.dungeon.room_at(GameState.players[focus_id]["pos"])
 	if rid < 0:
 		return   # corridors keep the last room's ambience
-	var kind := str(GameState.dungeon.rooms[rid]["kind"]).replace(" ", "_")
-	if kind == _ambience_track:
+	var stems := ambience_stems(GameState.setting_id, str(GameState.dungeon.rooms[rid]["kind"]))
+	if stems[0] == _ambience_track:
 		return
-	_ambience_track = kind
-	_crossfade(_ambience, assets.sounds("ambience/" + kind))
+	_ambience_track = stems[0]
+	_crossfade(_ambience, _first_sounds(stems))
 
 
 ## Music and ambience repeat; a file's own loop setting is overridden.

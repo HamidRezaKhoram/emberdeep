@@ -37,6 +37,7 @@ Put these after `--`, e.g. `"$GODOT" --path game -- --play --seed=42 --heroes=2 
 | `--play` | skip the menu: start a local game at once |
 | `--seed=N`, `--heroes=N` | with `--play` |
 | `--class=ID`, `--species=ID`, `--background=ID` | pick the menu's hero (ids from `data/rules/heroes.json`; unknown ones fall back), e.g. `--play --class=rogue`; also with `--host` / `--join` |
+| `--world=ID` | pick the menu's world: a setting id from `data/settings/` (`hollow_hill`, `merehall`, `saltmill`, `spindlefell`), `random` or `classic`; e.g. `--play --seed=42 --world=saltmill`; also with `--host` and `--smoke` (which otherwise uses Random) |
 | `--overlay` | start with the F1 overlay on (handy for performance screenshots) |
 | `--ui-shots=DIR [--ui-scale=S]` | debug builds, in a window: open every screen in turn (title, play, host, join, settings top and bottom, a 3-hero game with its first hint, a fight, the Esc menu and its leave confirm, the title after leaving, a hosted game on `--port` or 24860 and its leave confirm), save `DIR/<screen>.png` for each, then quit. Nothing is saved to settings. Pick the window with Godot's `--resolution`, e.g. `xvfb-run -a "$GODOT" --path game --resolution 1920x1080 -- --ui-shots=$PWD/build/shots --ui-scale=1.5` |
 | `--smoke [--steps=N] [--shot=file.png] [--record=file.replay]` | a bot plays through real key events |

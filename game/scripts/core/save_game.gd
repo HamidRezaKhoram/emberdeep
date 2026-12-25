@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 3
+const FORMAT := 4
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -114,7 +114,8 @@ static func load_slot(slot: String) -> Dictionary:
 
 ## Upgrades older save layouts one format at a time. Add a case per format bump:
 ##   1: initial layout; 2 adds each hero's skill proficiencies; 3 adds character
-##   creation (class_id, species, background, expertise, speed per hero)
+##   creation (class_id, species, background, expertise, speed per hero); 4 adds the
+##   setting ("world") and the secrets the GM revealed
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -138,6 +139,13 @@ static func _migrate(data: Dictionary) -> Dictionary:
 							# The pregenerated Fighter keeps its numbers; it has no species or background.
 							Character.upgrade_hero(state["players"][id])
 				data["format"] = 3
+			3:
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY:
+					# Before worlds, every delve was the classic dungeon.
+					state["setting"] = ""
+					state["secrets_known"] = []
+				data["format"] = 4
 			_:
 				break
 	return data

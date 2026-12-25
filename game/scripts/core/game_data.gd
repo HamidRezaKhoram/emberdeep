@@ -13,7 +13,10 @@ const HEROES_PATH := "res://data/rules/heroes.json"
 const ITEMS_PATH := "res://data/rules/items.json"
 const SKILLS_PATH := "res://data/srd/skills.json"
 const MONSTERS_PATH := "res://data/srd/monsters.json"
-const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH]
+const INSTINCTS_PATH := "res://data/rules/instincts.json"
+const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH]
+## One file per setting ("world"): <id>.json (docs/settings/README.md). Every file here is read.
+const SETTINGS_DIR := "res://data/settings/"
 
 static var balance: Balance
 static var dungeon: DungeonRules
@@ -30,6 +33,8 @@ static var monsters: Dictionary = {}       # monster key -> MonsterSpec, in file
 static var flavor_items: Array[String] = []
 static var consumables: Dictionary = {}    # consumable id -> ConsumableSpec, in file order
 static var _consumable_by_name: Dictionary = {}   # item name -> consumable id
+static var instincts: Dictionary = {}      # monster key -> what it wants, when no setting says otherwise
+static var settings: Dictionary = {}       # setting id -> WorldSetting, sorted by id
 ## Problems found by the last load, as "file: key: what is wrong". Empty when all is well.
 static var errors: Array[String] = []
 ## SHA-256 of every data file. Saves and replays record it, so a game is only
@@ -58,6 +63,12 @@ static func load_all() -> Array[String]:
 			errors.append("%s: not a JSON object (missing file or syntax error)" % path)
 			data = {}
 		raw[path] = data
+	var setting_raw := {}
+	for file in _setting_files():
+		var text := FileAccess.get_file_as_string(SETTINGS_DIR + file)
+		ctx.update(file.to_utf8_buffer())
+		ctx.update(text.to_utf8_buffer())
+		setting_raw[file] = JSON.parse_string(text)
 	fingerprint = ctx.finish().hex_encode()
 	balance = Balance.new(_Reader.new(raw[BALANCE_PATH], BALANCE_PATH, errors))
 	dungeon = DungeonRules.new(_Reader.new(raw[DUNGEON_PATH], DUNGEON_PATH, errors))
@@ -65,6 +76,8 @@ static func load_all() -> Array[String]:
 	_load_heroes(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors))
 	_load_items(_Reader.new(raw[ITEMS_PATH], ITEMS_PATH, errors))
 	_load_monsters(_Reader.new(raw[MONSTERS_PATH], MONSTERS_PATH, errors))
+	_load_instincts(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))
+	_load_settings(setting_raw)
 	for e in errors:
 		push_error("Game data: " + e)
 	_loaded = true
@@ -234,6 +247,51 @@ static func _load_monsters(r: _Reader) -> void:
 			errors.append("%s: monsters[%d]: key '%s' is empty or repeated" % [r.path, i, spec.key])
 			continue
 		monsters[spec.key] = spec
+
+
+## A setting by id, or null for "" (the classic dungeon) and unknown ids.
+static func setting(id: String) -> WorldSetting:
+	ensure_loaded()
+	return settings.get(id)
+
+
+## What a creature wants, for the GM: the setting's instinct, else the default one, else "".
+static func instinct(key: String, world: WorldSetting = null) -> String:
+	ensure_loaded()
+	if world != null and world.instinct(key) != "":
+		return world.instinct(key)
+	return str(instincts.get(key, ""))
+
+
+## The JSON files in SETTINGS_DIR, sorted (so a random pick by index is stable).
+static func _setting_files() -> Array:
+	var files: Array = []
+	for f in DirAccess.get_files_at(SETTINGS_DIR):
+		if f.ends_with(".json"):
+			files.append(f)
+	files.sort()
+	return files
+
+
+static func _load_settings(raw: Dictionary) -> void:
+	settings.clear()
+	for file in raw:
+		var path: String = SETTINGS_DIR + file
+		var s := WorldSetting.from_data(raw[file], path, str(file).get_basename(), errors)
+		if s != null:
+			settings[s.id] = s
+
+
+static func _load_instincts(r: _Reader) -> void:
+	instincts.clear()
+	var section := r.child("instincts")
+	for key in section.keys():
+		if not monsters.has(key):
+			section.fail(key, "is not a monster key in monsters.json")
+		elif typeof(section.data[key]) != TYPE_STRING or str(section.data[key]).strip_edges().is_empty():
+			section.fail(key, "expected text: what the creature wants")
+		else:
+			instincts[key] = str(section.data[key]).strip_edges()
 
 
 ## An error list for built-in fallbacks, whose own defaults needn't be reported.

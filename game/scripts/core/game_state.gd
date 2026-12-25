@@ -39,6 +39,10 @@ const MAX_EVENTS := 256
 var _next_id: int = 1
 var _gm_spawned: Dictionary = {}     # room id -> monsters the GM added there
 var _gm_actions: int = 0             # GM actions applied this game; seeds GM placement RNGs
+## The setting ("world") this delve is dressed in: a GameData.settings id, or "" for the
+## classic dungeon. Words only: names, room lines, the GM's tone (docs/settings/README.md).
+var setting_id: String = ""
+var secrets_known: Array = []        # indexes into the setting's secrets the GM has revealed, in order
 # Indexes, so lookups stay O(1) however many creatures the dungeon holds.
 # Derived from `monsters`: kept in step by _place_monster/_remove_monster/_wake/_sleep
 # and rebuilt by _rebuild_indexes() after a snapshot. Never sent over the network.
@@ -64,11 +68,14 @@ func _ready() -> void:
 
 ## choices: one {class, species, background} per hero (Character.choice()); missing
 ## or unknown entries get the default class and its suggestions.
-func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: Array = []) -> void:
+## setting: a setting id, "random" (picked from the seed) or "" for the classic dungeon.
+func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: Array = [], setting: String = "") -> void:
 	world_seed = seed_value if seed_value != 0 else randi_range(1, 2000000000)
 	dice = Dice.new(world_seed)
 	dungeon = DungeonGenerator.new(world_seed)
 	GameData.ensure_loaded()
+	setting_id = resolve_setting(setting, dungeon)
+	secrets_known = []
 	players.clear()
 	player_order.clear()
 	monsters.clear()
@@ -93,14 +100,15 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 		names.append(str(hero_names[i]))
 		picks.append(Character.choice(choices[i] if i < choices.size() else {}))
 	_debug_ops = 0
-	_start_recording({"kind": "new", "seed": world_seed, "heroes": names, "choices": picks, "owner": owner_peer})
+	_start_recording({"kind": "new", "seed": world_seed, "heroes": names, "choices": picks, "owner": owner_peer, "setting": setting_id})
 	var start := dungeon.create_start_room()
 	map_version += 1
 	_record_paused = true   # these joins are part of "new", not separate inputs
 	for i in names.size():
 		add_player(names[i], owner_peer, picks[i])
 	_record_paused = false
-	add_log("system", "A new delve begins (seed %d). Arrow keys or WASD to move, Enter to speak to the GM." % world_seed)
+	var where := "" if world() == null else " in %s" % world().name
+	add_log("system", "A new delve begins%s (seed %d). Arrow keys or WASD to move, Enter to speak to the GM." % [where, world_seed])
 	if not player_order.is_empty():
 		gm_event.emit({"kind": "room_revealed", "text": _describe_room(start), "actor": player_order[0], "chain": 0})
 	changed.emit()
@@ -110,14 +118,14 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 ## everyone else rejoins as a fresh hero with the same name and owner. Each rejoin is
 ## a recorded "join" input after the "new" start, so replays reproduce the restart.
 ## party: [{name, owner, choice}] in order, as party_for_restart() makes it.
-func new_game_with_party(seed_value: int, party: Array) -> void:
+func new_game_with_party(seed_value: int, party: Array, setting: String = "") -> void:
 	var host_names: Array = []
 	var host_choices: Array = []
 	for p in party:
 		if int(p.get("owner", 1)) == 1:
 			host_names.append(str(p.get("name", "")))
 			host_choices.append(p.get("choice", {}))
-	new_game(seed_value, host_names, 1, host_choices)
+	new_game(seed_value, host_names, 1, host_choices, setting)
 	for p in party:
 		if int(p.get("owner", 1)) != 1:
 			add_player(str(p.get("name", "")), int(p["owner"]), p.get("choice", {}))
@@ -219,6 +227,63 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 	changed.emit()
 
 
+## The setting this delve uses, or null for the classic dungeon.
+func world() -> WorldSetting:
+	return GameData.setting(setting_id)
+
+
+## Which setting a new game uses. "random" picks one of the settings from the seed
+## (DungeonGenerator.rng_for, so the same seed picks the same world; the dungeon's own
+## RNG is untouched, so the map is the same whatever the world). Unknown ids: classic.
+static func resolve_setting(choice: String, gen: DungeonGenerator) -> String:
+	if choice == "random":
+		var ids: Array = GameData.settings.keys()
+		ids.sort()
+		if ids.is_empty():
+			return ""
+		return str(ids[gen.rng_for("setting").randi() % ids.size()])
+	return choice if GameData.setting(choice) != null else ""
+
+
+## A room's name in this delve's setting ("Feasting Hall"), or its kind in the classic dungeon.
+func room_name(room: Dictionary) -> String:
+	var w := world()
+	return w.room_name(str(room["kind"])) if w != null else str(room["kind"])
+
+
+## How an item is shown: the setting's potion name for a healing potion, else its name.
+## Inventories keep the real name, so a re-skinned potion is still a potion.
+func item_display_name(item_name: String) -> String:
+	var w := world()
+	if w != null:
+		var spec := GameData.consumable_named(item_name)
+		if spec != null and spec.effect == "heal":
+			return w.potion_name
+	return item_name
+
+
+## The setting's secrets the GM may reveal now: up to three not yet known, in an order
+## shuffled per seed (so each delve tells its world differently). [{id, text}].
+func offered_secrets() -> Array:
+	var w := world()
+	if w == null or dungeon == null:
+		return []
+	var order: Array = range(w.secrets.size())
+	var rng := dungeon.rng_for("secrets")
+	for i in range(order.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = order[i]
+		order[i] = order[j]
+		order[j] = t
+	var out: Array = []
+	for i in order:
+		if not i in secrets_known:
+			out.append({"id": i, "text": w.secrets[i]})
+			if out.size() >= 3:
+				break
+	return out
+
+
 func current_actor() -> String:
 	if mode != "combat" or initiative.is_empty():
 		return ""
@@ -317,10 +382,17 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 	var recent: Array = []
 	for e in log_entries.slice(maxi(0, log_entries.size() - 8)):
 		recent.append("[%s] %s" % [e["kind"], e["text"]])
-	return {
+	var out := {
 		"mode": mode, "round": round_num, "acting_hero": actor_id, "party": party,
 		"location": room_info, "allowed_monsters": GameData.monsters.keys(), "allowed_skills": GameData.skills.keys(), "recent_log": recent,
 	}
+	var w := world()
+	if w != null:
+		out["world"] = {"name": w.name, "potion_name": w.potion_name}
+		var secrets := offered_secrets()
+		if not secrets.is_empty():
+			out["secrets"] = secrets
+	return out
 
 
 # --- network snapshots ----------------------------------------------------------
@@ -334,6 +406,9 @@ func to_snapshot(include_map: bool, events_after: int = -1) -> Dictionary:
 		"round": round_num, "game_over": game_over, "map_version": map_version,
 		"log": log_entries.slice(maxi(0, log_entries.size() - 60)),
 	}
+	if setting_id != "":   # left out for the classic dungeon: older peers and hashes stay as they were
+		s["setting"] = setting_id
+		s["secrets_known"] = secrets_known.duplicate()
 	if include_map:
 		s["map"] = dungeon.to_dict()
 	if events_after >= 0:
@@ -349,6 +424,8 @@ func apply_snapshot(s: Dictionary, fresh: bool = false) -> void:
 		log_seq = 0
 		event_seq = 0
 	world_seed = int(s.get("seed", world_seed))
+	setting_id = str(s.get("setting", ""))   # the same names on every screen
+	secrets_known = s.get("secrets_known", [])
 	players = s.get("players", {})
 	player_order = s.get("player_order", [])
 	monsters = s.get("monsters", {})
@@ -433,7 +510,7 @@ func state_hash() -> String:
 ## they can, which lets two machines in one online game check they agree.
 func view_hash() -> String:
 	var view := [_canonical(players), player_order, _canonical(monsters), _canonical(items), mode, initiative,
-		turn_index, round_num, game_over, dungeon.map_hash() if dungeon else ""]
+		turn_index, round_num, game_over, dungeon.map_hash() if dungeon else "", setting_id]
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(var_to_bytes(view))
@@ -466,6 +543,7 @@ func to_save() -> Dictionary:
 		"game_over": game_over, "log": log_entries.duplicate(true), "next_id": _next_id,
 		"gm_spawned": _gm_spawned.duplicate(), "gm_actions": _gm_actions, "init_order": _init_order.duplicate(true),
 		"dice_state": dice.rng.state, "debug_ops": _debug_ops,
+		"setting": setting_id, "secrets_known": secrets_known.duplicate(),
 	}
 
 
@@ -510,6 +588,14 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 	_gm_spawned = d["gm_spawned"].duplicate()
 	_gm_actions = int(d["gm_actions"])
 	_init_order = d["init_order"].duplicate(true)
+	# Saves before format 4 have no setting: the classic dungeon. A setting whose file is
+	# gone also falls back to classic (creature names were saved with the creatures).
+	setting_id = str(d.get("setting", ""))
+	var missing_world := ""
+	if setting_id != "" and GameData.setting(setting_id) == null:
+		missing_world = setting_id
+		setting_id = ""
+	secrets_known = d.get("secrets_known", []).duplicate() if typeof(d.get("secrets_known")) == TYPE_ARRAY else []
 	dice = Dice.new(world_seed)
 	dice.rng.state = int(d["dice_state"])
 	_rebuild_indexes()
@@ -518,6 +604,8 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 	_start_recording({"kind": "save", "save": d.duplicate(true)})
 	for e in log_entries:
 		log_added.emit(e)
+	if missing_world != "":
+		add_log("system", "This save's world '%s' is not installed; the classic dungeon's names are used." % missing_world)
 	changed.emit()
 	return ""
 
@@ -609,8 +697,8 @@ func _intent_move(hero: Dictionary, d: Vector2i) -> void:
 			_emit("door_blocked", {"actor": hero["id"], "pos": target})
 			return
 		_populate_room(room)
-		add_log("system", "%s opens a door: %s." % [hero["name"], room["kind"]])
-		_emit("door_open", {"actor": hero["id"], "pos": target, "room": room["id"], "kind": room["kind"]})
+		add_log("system", "%s opens a door: %s." % [hero["name"], room_name(room)])
+		_emit("door_open", {"actor": hero["id"], "pos": target, "room": room["id"], "kind": room["kind"], "name": room_name(room)})
 		gm_event.emit({"kind": "room_revealed", "text": _describe_room(room), "actor": hero["id"], "chain": 0})
 	if not dungeon.is_walkable(target) or not player_at(target).is_empty():
 		return
@@ -691,10 +779,10 @@ func _intent_use_item(hero: Dictionary, intent: Dictionary) -> void:
 		"amount": gained, "rolled": rolled, "hp": int(target["hp"])})
 	var rolled_text := "%d HP (rolled %s = %d)" % [gained, spec.amount, rolled]
 	if target["id"] == hero["id"]:
-		add_log("roll", "%s drinks %s and regains %s." % [hero["name"], spec.name, rolled_text])
+		add_log("roll", "%s drinks %s and regains %s." % [hero["name"], item_display_name(spec.name), rolled_text])
 	else:
 		add_log("roll", "%s gives %s %s: %s regains %s%s." % [
-			hero["name"], target["name"], spec.name, target["name"], rolled_text, " and is back on their feet" if was_down else ""])
+			hero["name"], target["name"], item_display_name(spec.name), target["name"], rolled_text, " and is back on their feet" if was_down else ""])
 	if mode == "combat":
 		_maybe_auto_end(hero)
 
@@ -1110,7 +1198,18 @@ func _populate_room(room: Dictionary) -> void:
 	for i in group.get("count", 0):
 		_spawn_monster(group["key"], room, rng, false)   # asleep until a hero sees it
 	if rng.randf() < b.item_chance:
-		_place_item(GameData.flavor_items[rng.randi() % GameData.flavor_items.size()], room, rng)
+		var r := rng.randi()   # one draw, as without a setting, so the map and the dice don't change
+		_place_item(_room_item(r), room, rng)
+
+
+## The item a room roll `r` gives: the rules' item, re-skinned by the setting unless it
+## is a consumable (a potion stays a real potion; only its display name changes).
+func _room_item(r: int) -> String:
+	var item_name: String = GameData.flavor_items[r % GameData.flavor_items.size()]
+	var w := world()
+	if w == null or w.items.is_empty() or GameData.consumable_named(item_name) != null:
+		return item_name
+	return w.items[r % w.items.size()]
 
 
 ## What monsters a new room at `depth` holds: {key, count}, or {} for none.
@@ -1144,7 +1243,7 @@ func _spawn_monster(key: String, room: Dictionary, rng: RandomNumberGenerator, a
 	_next_id += 1
 	var hp := maxi(1, int(dice.roll(spec.hp)["total"]))
 	monsters[id] = {
-		"id": id, "key": key, "name": spec.name, "pos": p, "hp": hp, "max_hp": hp,
+		"id": id, "key": key, "name": monster_display_name(key), "pos": p, "hp": hp, "max_hp": hp,
 		"ac": spec.ac, "attack_bonus": spec.attack_bonus, "damage": spec.damage,
 		"speed": spec.speed, "dex": spec.dex, "awake": false, "room": room["id"], "lost_turns": 0,
 	}
@@ -1156,6 +1255,15 @@ func _spawn_monster(key: String, room: Dictionary, rng: RandomNumberGenerator, a
 		if mode == "combat":
 			_join_initiative(id)
 	return true
+
+
+## A creature's name in this delve: the setting's flavor name ("hill-hound" for a
+## wolf), else the SRD name. Stats always come from the SRD key.
+func monster_display_name(key: String) -> String:
+	var w := world()
+	if w != null and w.monster_name(key) != "":
+		return w.monster_name(key)
+	return GameData.monster(key).name
 
 
 func _remove_monster(id: String) -> void:
@@ -1179,7 +1287,7 @@ func _pick_up_items(hero: Dictionary) -> void:
 		if it["pos"] == hero["pos"]:
 			hero["inventory"].append(it["name"])
 			items.erase(it)
-			add_log("system", "%s picks up %s." % [hero["name"], it["name"]])
+			add_log("system", "%s picks up %s." % [hero["name"], item_display_name(it["name"])])
 			_emit("pickup", {"actor": hero["id"], "item": it["name"], "pos": it["pos"]})
 
 
@@ -1264,6 +1372,19 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 			if item_name.is_empty() or rid < 0:
 				return
 			_place_item(item_name, dungeon.rooms[rid], dungeon.rng_for("gm-item:%d:%d" % [rid, _gm_actions]))
+		"reveal_secret":
+			# Only one of the secrets STATE offered this turn, each once.
+			var w := world()
+			var v = a.get("secret")
+			if w == null or typeof(v) not in [TYPE_INT, TYPE_FLOAT] or float(v) != floorf(float(v)):
+				return
+			var index := int(v)
+			if not offered_secrets().any(func(e): return int(e["id"]) == index):
+				return
+			secrets_known.append(index)
+			add_log("system", "A secret of %s comes to light (%d of %d known)." % [w.name, secrets_known.size(), w.secrets.size()])
+			_emit("secret_revealed", {"actor": actor_id, "index": index, "text": w.secrets[index],
+				"known": secrets_known.size(), "of": w.secrets.size()})
 
 
 # --- helpers ---------------------------------------------------------------------
@@ -1271,9 +1392,15 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 func _room_facts(room: Dictionary) -> Dictionary:
 	var rect: Rect2i = room["rect"]
 	var here: Array = []
+	var wants := {}
+	var w := world()
 	for id in monsters:
-		if int(monsters[id]["room"]) == int(room["id"]):
-			here.append("%s (%s)" % [monsters[id]["name"], _hp_state(monsters[id])])
+		var m: Dictionary = monsters[id]
+		if int(m["room"]) == int(room["id"]):
+			here.append("%s (%s, %s)" % [m["name"], _hp_state(m), "awake" if m.get("awake", false) else "asleep"])
+			var want := GameData.instinct(str(m.get("key", "")), w)
+			if want != "":
+				wants[str(m["name"])] = want
 	var stuff: Array = []
 	for it in items:
 		if rect.has_point(it["pos"]):
@@ -1282,11 +1409,16 @@ func _room_facts(room: Dictionary) -> Dictionary:
 	for p in dungeon.doors:
 		if int(dungeon.doors[p]["room"]) == int(room["id"]):
 			exits += 1
-	return {
+	var facts := {
 		"room_id": room["id"], "kind": room["kind"], "depth": room["depth"],
 		"size_ft": "%dx%d" % [rect.size.x * 5, rect.size.y * 5],
 		"creatures": here, "items": stuff, "unexplored_exits": exits,
 	}
+	if w != null:
+		facts["name"] = room_name(room)
+	if not wants.is_empty():
+		facts["creature_wants"] = wants
+	return facts
 
 
 func _describe_room(room: Dictionary) -> String:

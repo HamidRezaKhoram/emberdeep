@@ -50,7 +50,9 @@ Crawford), *Beowulf* (trans. F. B. Gummere) and *The Story of Grettir the Strong
 E. Magnússon and W. Morris). These were published before 1929 and their authors and translators
 died more than 70 years ago, so they are public domain in the US and in life+70 countries. We use
 the texts only, never the illustrations in modern editions. Monster stats stay SRD 5.2.1; the
-settings only rename them.
+settings only rename them (in play, a creature keeps its SRD key and numbers and shows the
+setting's name). `game/data/rules/instincts.json` (what each creature wants) is original text too.
+The loader refuses the "D&D" trademark anywhere in a setting's text.
 
 `docs/DESIGN_NOTES.md` draws ideas from open game-master guides, summarised in our own words.
 No text from them is copied into the repository. Ideas and game mechanics are generally not

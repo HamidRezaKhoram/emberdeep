@@ -133,6 +133,10 @@ would carry it: the GM **prompt**, the **STATE** block the GM reads, the **engin
 
 Ranked by impact for effort. **QW** marks a quick win: under an hour, no new systems, low risk.
 
+Status (0.4): **done** 1, 2, 3, 4, 7, and 6 (secrets, with `reveal_secret`); 5 half done (the
+door's log line names the room the world's way; the heading in the log is UI work). Open: 8-15.
+How each is wired: [settings/README.md](settings/README.md#wiring-done-in-04-except-where-noted).
+
 | Rank | Change | Principles | Impact | Effort | QW | Where |
 |---|---|---|---|---|---|---|
 | 1 | **Apply the prompt change in section 5**: tone line, roll only when it matters, failure moves the story, one sight / one sense / one hook, hero names, creature wants, a breath after fights. | P1 P2 P6 P11 P12 P14 P15 | high | tiny | **QW** | `gm_system.md` |
@@ -190,7 +194,12 @@ world (each setting in [settings/](settings/README.md) follows them).
 
 ---
 
-## 5. Changes to the GM prompt (proposal, not applied)
+## 5. Changes to the GM prompt (applied in 0.4)
+
+Applied to `gm_system.md` together with recommendation 2 (sleep in STATE), with the extra lines
+that STATE's new fields and `reveal_secret` need. Still to do: check the narration with a Local
+LLM and with Claude on a few seeds, because small models may follow "one sight, one sense, one
+hook" too literally. The diff as proposed:
 
 A proposed diff of `game/data/prompts/gm_system.md`. It changes only tone and craft; every rule
 about who decides what, the schema and the actions stays as it is. It applies cleanly to the

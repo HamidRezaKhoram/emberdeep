@@ -24,6 +24,8 @@ game/audio/
   sfx/<sound>.wav|ogg                           names: CONTENT_PLAN.md "Integration contract: audio"
   music/explore.ogg  combat.ogg  defeat.ogg
   ambience/<room kind>.ogg                      spaces as _ ("well_room.ogg")
+  music/<setting>/explore.ogg  ambience/<setting>/<room kind>.ogg   a world's own, found first
+                                                (setting ids: game/data/settings/; e.g. hollow_hill)
 ```
 
 - **Size:** tiles and tokens are **32×32 px** PNGs. Bigger images use their top-left 32×32

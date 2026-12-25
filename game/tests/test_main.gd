@@ -57,6 +57,7 @@ func _ready() -> void:
 	_test_character_saves()
 	_test_leave_and_join_in_combat()
 	_test_intent_spam()
+	WorldTests.run(self)   # settings ("worlds"), secrets, story so far: tests/test_worlds.gd
 	_test_hints()
 	_test_settings_roundtrip()
 	await _test_ui_screens()
@@ -1888,7 +1889,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 3, "save format 3 holds character creation")
+	check(SaveGame.FORMAT >= 3, "save format 3 or later holds character creation")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]
@@ -1904,7 +1905,7 @@ func _test_character_saves() -> void:
 	var before: Dictionary = old["state"]["players"][rid].duplicate(true)
 	var migrated := SaveGame.check(old)
 	var mh: Dictionary = migrated["data"]["state"]["players"][rid]
-	check(migrated["error"] == "" and int(migrated["data"]["format"]) == 3, "a format-2 save migrates to format 3 (%s)" % migrated["error"])
+	check(migrated["error"] == "" and int(migrated["data"]["format"]) == SaveGame.FORMAT, "a format-2 save migrates to the current format (%s)" % migrated["error"])
 	check(mh["class_id"] == "fighter" and mh["species"] == "" and mh["background"] == "" and mh["expertise"] == [] and mh["speed"] == GameData.balance.speed_tiles, "migrated heroes are the pregenerated Fighter, with no species or background")
 	check(mh["hp"] == before["hp"] and mh["ac"] == before["ac"] and mh["damage"] == before["damage"] and mh["skills"] == before["skills"], "migration keeps every number the hero had")
 	check(GameState.load_save(migrated["data"]["state"]) == "" and Character.title(GameState.players[rid]) == "Fighter", "a migrated save loads and shows a Fighter")

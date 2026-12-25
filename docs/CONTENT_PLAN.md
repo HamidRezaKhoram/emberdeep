@@ -29,7 +29,7 @@ Keep it short and usable. The AI game master reads it, so write facts and tone, 
    mysterious, small moments of warmth and humor).
 
 Four worked examples of this, built from public-domain folklore, are in
-[settings/](settings/README.md) (data in `game/data/settings/`, not wired into code yet).
+[settings/](settings/README.md) (data in `game/data/settings/`; the host picks one per delve).
 
 ### Legal limits (from [LEGAL.md](LEGAL.md))
 
@@ -195,6 +195,7 @@ game/audio/
   music/explore.ogg  music/combat.ogg
   music/<region id>.ogg  music/<region id>_combat.ogg
   music/victory.ogg  music/defeat.ogg
+  music/<setting id>/explore.ogg  ambience/<setting id>/<room kind>.ogg   # per world (built)
 ```
 
 | Event name | When |
@@ -217,6 +218,7 @@ game/audio/
 | `woke` / `lost_track` | a monster notices you / gives up |
 | `stabilized` / `revived` | a dying hero is stable / back on their feet |
 | `healed` (or `healed_potion_of_healing`) | a hero drinks or is given a potion |
+| `secret_revealed` | the GM reveals one of the world's secrets |
 | `gm_speak` | GM narration arrives (a soft page-turn or quill sound) |
 | `ui_click` / `ui_confirm` | menus |
 

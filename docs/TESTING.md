@@ -2,7 +2,7 @@
 
 | Command | What it checks | Time |
 |---|---|---|
-| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0): ~1760 checks in one headless scene (`game/tests/test_main.gd`) | ~6 s |
+| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, worlds, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0), light, dice and narration: ~2000 checks in one headless scene (`game/tests/test_main.gd`, which also runs `test_worlds.gd`) | ~10 s |
 | `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
 | `scripts/smoke.sh` | a bot plays through real key events in a window; screenshot | ~30 s |
 | `scripts/net-test.sh` | headless host + 2 bot friends on 127.0.0.1 agree over 2 delves; wrong version refused; friends back in the menu when the host quits | ~25 s |

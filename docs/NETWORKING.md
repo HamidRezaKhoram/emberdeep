@@ -80,9 +80,14 @@ no relay or NAT punching of our own.
   most once per frame; the map is included only when `map_version` changed. A client counts as
   joined once it has the map; that first snapshot restarts its log and event numbering
   (`apply_snapshot(s, fresh)`), since it may have seen higher ones in an earlier game.
+  A delve with a world adds `setting` (its id) and `secrets_known` to the snapshot, so clients
+  name rooms and potions the same way from their own copy of `game/data/settings/` (creature
+  names travel with the creatures). A classic delve leaves both keys out and a snapshot without
+  them means the classic dungeon. The change is additive, so the protocol stays `emberdeep/3`
+  (a copy without worlds still plays, showing the host's names in the log and on creatures).
   `_rpc_rejected(reason)` as above.
 - Agreement check: `GameState.view_hash()` hashes heroes, monsters, items, mode, initiative,
-  turn, round and the map. Clients can compute it (they have no dice, so not `state_hash()`);
+  turn, round, the map and the world. Clients can compute it (they have no dice, so not `state_hash()`);
   `/hash` prints both, and `scripts/net-test.sh` compares it across peers.
 - Security: the host checks that the sender owns the hero in every intent, ignores peers whose
   hello didn't pass, and trims names to 24 characters. Object decoding stays off (Godot

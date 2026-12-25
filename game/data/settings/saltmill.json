@@ -1,5 +1,5 @@
 {
-  "_note": "Setting data, not wired into code yet (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
+  "_note": "Setting data, chosen per delve in the menu (schema: docs/settings/README.md). Original text written for Emberdeep; elements inspired by public-domain works listed in sources. Monster keys refer to game/data/srd/monsters.json (SRD 5.2.1, CC-BY-4.0); names here are flavor only.",
   "schema": 1,
   "id": "saltmill",
   "name": "The Saltmill Under Copperfell",
@@ -131,7 +131,7 @@
       "voice": "a dry voice that starts a verse and waits for you to answer it"
     },
     "zombie": {
-      "name": "the raked",
+      "name": "raked one",
       "description": "Dead hauled back out of the black river and patched together badly.",
       "instinct": "to find the one who raked them out, and to drag the warm back with them",
       "voice": "the sound of river water over stones"
@@ -142,7 +142,109 @@
       "instinct": "to hunt in a pack and herd prey toward the river",
       "voice": "a howl that makes your breath freeze"
     },
-    "orc": {
+    "kobold_warrior": {
+      "name": "keyling",
+      "description": "Small copper-skinned folk who guard the locks of Copperfell, each holding a single key.",
+      "instinct": "to keep their key and their lock",
+      "voice": "jangling and counting"
+    },
+    "stirge": {
+      "name": "frost-gnat",
+      "description": "Gnats born of the Northwife's breath; they drink warmth before they drink blood.",
+      "instinct": "to drink the warmth out of you",
+      "voice": "a whine like wind in a keyhole"
+    },
+    "cultist": {
+      "name": "Northwife's singer",
+      "description": "Mortals who sold their songs to the Northwife and sing only her cold verses now.",
+      "instinct": "to sing you to sleep in the snow",
+      "voice": "a lullaby with no warmth in it"
+    },
+    "bandit": {
+      "name": "salt-thief",
+      "description": "Thieves who came for the mill's salt and silver and lost their way between the locks.",
+      "instinct": "to fill their sacks and get out",
+      "voice": "boasting rhymes, badly made"
+    },
+    "giant_centipede": {
+      "name": "root-worm",
+      "description": "Pale many-legged worms that live in the mill's roots, deep in the copper.",
+      "instinct": "to burrow toward warmth",
+      "voice": "a scrape of legs on metal"
+    },
+    "giant_bat": {
+      "name": "night-flitter",
+      "description": "Big bats of the long night that the Northwife sends to put out hearths.",
+      "instinct": "to put out the fire",
+      "voice": "a rush of cold air"
+    },
+    "grimlock": {
+      "name": "blind miner",
+      "description": "Men who went into Copperfell for its copper and gave their eyes to its darkness.",
+      "instinct": "to hunt by the sound of a heartbeat",
+      "voice": "a hammer tapping stone"
+    },
+    "hobgoblin_warrior": {
+      "name": "north-guard",
+      "description": "The Northwife's soldiers in frost-white leather, disciplined and patient as winter.",
+      "instinct": "to hold the lock until spring, which never comes",
+      "voice": "short commands, no wasted breath"
+    },
+    "shadow": {
+      "name": "frost-shade",
+      "description": "A shape of cold that walks through walls and leaves frost on the heart.",
+      "instinct": "to make the warm cold",
+      "voice": "breath frosting where no one breathes"
+    },
+    "gray_ooze": {
+      "name": "copper-rot",
+      "description": "Green-grey slime that eats copper, and iron, and whatever holds them.",
+      "instinct": "to eat the metal",
+      "voice": "a fizz like vinegar"
+    },
+    "darkmantle": {
+      "name": "hearth-thief",
+      "description": "A soot-black thing that hangs in chimneys and drops on firelight.",
+      "instinct": "to smother the fire",
+      "voice": "a muffled thump"
+    },
+    "ghoul": {
+      "name": "river-eater",
+      "description": "Dead who climbed out of the black river hungry, and stayed hungry.",
+      "instinct": "to feed before they are raked back",
+      "voice": "wet chewing"
+    },
+    "giant_spider": {
+      "name": "flax-spinner",
+      "description": "A spider that spins the Northwife's thread, grey and fine, across the passages.",
+      "instinct": "to wrap the warm in grey thread",
+      "voice": "a whirr like a spinning wheel"
+    },
+    "animated_armor": {
+      "name": "angry iron",
+      "description": "A suit of iron that remembers being ore and hates whoever forged it; tell it where iron came from and it may calm.",
+      "instinct": "to strike whoever shaped it, and everyone else",
+      "voice": "a grinding hum"
+    },
+    "bugbear_warrior": {
+      "name": "birch-lurker",
+      "description": "Hairy shapes that wait behind the birch-trunk pillars to grab whoever passes.",
+      "instinct": "to grab and drag into the dark",
+      "voice": "a creak like a tree in frost"
+    },
+    "ghast": {
+      "name": "mill-steward",
+      "description": "A dead overseer of the mill who drives the hungry dead to work, and to feed.",
+      "instinct": "to keep the mill grinding and the workers fed",
+      "voice": "a cracked work-song"
+    },
+    "gelatinous_cube": {
+      "name": "brine-block",
+      "description": "A great cube of cloudy brine that drifts through the salt stores, full of half-dissolved things.",
+      "instinct": "to salt and keep whatever it takes",
+      "voice": "a slow slosh"
+    },
+    "ogre": {
       "name": "swamp-sunk",
       "description": "Boasters who were sung into the bog to their waists and have stood there so long they learned to walk with it.",
       "instinct": "to win back their pride by beating someone, at anything",

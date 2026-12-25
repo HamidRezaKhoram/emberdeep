@@ -47,6 +47,7 @@ var build_label: Label
 var heroes_spin: SpinBox
 var seed_edit: LineEdit
 var provider_option: OptionButton
+var world_option: OptionButton    # "random", "" (classic) or a setting id, as item metadata
 var ip_edit: LineEdit
 var lan_list: ItemList
 var menu_status: Label
@@ -145,6 +146,13 @@ func _build_menu(ui: CanvasLayer) -> void:
 	title.settings_requested.connect(_open_settings.bind(false))
 	title.quit_requested.connect(_quit)
 	provider_option.item_selected.connect(func(i: int): cfg.set_value("gm", "provider", PROVIDERS[i]))
+	# the World picker goes in "The table", under the seed it is picked from
+	world_option = _labeled(title.game_options, "World", _world_picker(str(cfg.get_value("world", "setting", "random"))))
+	world_option.fit_to_longest_item = false   # the card sets the width, not the longest name
+	world_option.clip_text = true
+	var world_label := title.game_options.get_child(world_option.get_index() - 1)
+	title.game_options.move_child(world_label, 1)
+	title.game_options.move_child(world_option, 2)
 	title.show_main()
 
 
@@ -160,6 +168,41 @@ func _build_overlays(ui: CanvasLayer) -> void:
 	ui.add_child(settings_screen)
 	settings_screen.changed.connect(_on_setting_changed)
 	settings_screen.closed.connect(_on_settings_closed)
+
+
+## The setting ("world") the host's delve uses: Random (picked from the seed), the
+## classic dungeon, or one of game/data/settings/. Remembered as [world] setting.
+func _world_picker(selected: String) -> OptionButton:
+	var option := OptionButton.new()
+	option.add_item("Random (picked from the seed)")
+	option.set_item_metadata(0, "random")
+	option.add_item("Classic dungeon")
+	option.set_item_metadata(1, "")
+	var ids: Array = GameData.settings.keys()
+	ids.sort()
+	for id in ids:
+		var w: WorldSetting = GameData.settings[id]
+		option.add_item("%s (%s)" % [w.name, ", ".join(w.tone.slice(0, 3))])
+		option.set_item_metadata(option.item_count - 1, id)
+	for i in option.item_count:
+		if str(option.get_item_metadata(i)) == selected:
+			option.select(i)
+	var show_blurb := func(i: int) -> void:
+		var w := GameData.setting(str(option.get_item_metadata(i)))
+		option.tooltip_text = w.blurb if w != null else "A random world each delve, or the plain old dungeon."
+	option.item_selected.connect(show_blurb)
+	show_blurb.call(option.selected)
+	return option
+
+
+func _select_world(want: String) -> void:
+	for i in world_option.item_count:
+		if str(world_option.get_item_metadata(i)) == ("" if want == "classic" else want):
+			world_option.select(i)
+
+
+func _world_choice() -> String:
+	return str(world_option.get_item_metadata(world_option.selected)) if world_option.selected >= 0 else "random"
 
 
 func _column(row: HBoxContainer) -> VBoxContainer:
@@ -179,10 +222,13 @@ func _update_build_label() -> void:
 	title.update_build_label()
 
 
-## `--class=X --species=Y --background=Z` on the command line pick the menu's hero.
+## `--class=X --species=Y --background=Z` on the command line pick the menu's hero;
+## `--world=ID|random|classic` picks the world.
 func _apply_choice_args(args: PackedStringArray) -> void:
 	var raw := {}
 	for a in args:
+		if a.begins_with("--world="):
+			_select_world(a.trim_prefix("--world="))
 		for key in ["class", "species", "background"]:
 			if a.begins_with("--%s=" % key):
 				raw[key] = a.trim_prefix("--%s=" % key)
@@ -285,6 +331,7 @@ func _save_menu_choices() -> void:
 	for key in ch:
 		cfg.set_value("player", key, ch[key])
 	cfg.set_value("gm", "provider", PROVIDERS[provider_option.selected])
+	cfg.set_value("world", "setting", _world_choice())
 	Settings.save_config(cfg)
 
 
@@ -292,7 +339,7 @@ func _start_local() -> void:
 	_save_menu_choices()
 	_start_gm()
 	var names := _local_hero_names()
-	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_my_choice(), names.size()))
+	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_my_choice(), names.size()), _world_choice())
 	_show_game()
 
 
@@ -327,6 +374,7 @@ func _load_quicksave() -> bool:
 		return false
 	if gm:
 		gm.history = r["extra"].get("gm_history", [])
+		gm.story = r["extra"].get("gm_story", [])
 	_show_game()
 	GameState.add_log("system", "Loaded.")
 	return true
@@ -339,7 +387,7 @@ func _host_lan() -> void:
 	host_addresses = Net.lan_addresses().slice(0, 2)
 	_start_gm()
 	var names := _local_hero_names()
-	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_my_choice(), names.size()))
+	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_my_choice(), names.size()), _world_choice())
 	_show_game()
 
 
@@ -347,7 +395,7 @@ func _host_lan() -> void:
 ## back, and each connected friend gets a fresh hero with the same name.
 func _restart_online() -> void:
 	_start_gm()
-	GameState.new_game_with_party(seed_edit.text.to_int(), GameState.party_for_restart(Net.accepted_peers()))
+	GameState.new_game_with_party(seed_edit.text.to_int(), GameState.party_for_restart(Net.accepted_peers()), _world_choice())
 
 
 func _join(address: String) -> void:
@@ -519,7 +567,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_start_local()
 	elif event.is_action_pressed("quick_save") and Net.is_authority():
-		var err := SaveGame.write(SaveGame.QUICK, {"gm_history": gm.history if gm else []})
+		var err := SaveGame.write(SaveGame.QUICK, {"gm_history": gm.history if gm else [], "gm_story": gm.story if gm else []})
 		GameState.add_log("system", "Saved." if err.is_empty() else "Could not save: " + err)
 	elif event.is_action_pressed("quick_load") and not Net.is_online():
 		_load_quicksave()
@@ -1031,6 +1079,10 @@ func _run_smoke() -> void:
 	save_choices = false   # a bot run must not mark the player's hints as done
 	seed_edit.text = "4242"
 	heroes_spin.value = 2
+	_select_world("random")   # whatever the settings say; --world=ID picks one
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--world="):
+			_select_world(a.trim_prefix("--world="))
 	_select_choice(Character.suggested(GameData.default_class))   # Fighter + a Rogue companion, whatever the settings say
 	provider_option.select(0)
 	_start_local()
@@ -1059,8 +1111,8 @@ func _run_smoke() -> void:
 	var hp: Array = []
 	for id in GameState.player_order:
 		hp.append("%s %d/%d" % [GameState.players[id]["name"], GameState.players[id]["hp"], GameState.players[id]["max_hp"]])
-	print("SMOKE rooms=%d unexplored_doors=%d monsters=%d mode=%s game_over=%s log=%d heroes=[%s] shot=%s" % [
-		GameState.dungeon.rooms.size(), GameState.dungeon.doors.size(), GameState.monsters.size(),
+	print("SMOKE world=%s rooms=%d unexplored_doors=%d monsters=%d mode=%s game_over=%s log=%d heroes=[%s] shot=%s" % [
+		GameState.setting_id if GameState.setting_id != "" else "classic", GameState.dungeon.rooms.size(), GameState.dungeon.doors.size(), GameState.monsters.size(),
 		GameState.mode, GameState.game_over, GameState.log_seq, ", ".join(hp), ProjectSettings.globalize_path(shot)])
 	get_tree().quit()
 

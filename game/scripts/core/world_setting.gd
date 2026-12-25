@@ -1,0 +1,228 @@
+class_name WorldSetting
+extends RefCounted
+## One setting ("world"): the same dungeon, rules and SRD monsters, re-skinned with
+## names, room lines, people and a tone. Never numbers (docs/LEGAL.md: settings only
+## rename). Loaded and checked by GameData from game/data/settings/<id>.json; the
+## schema and rules are in docs/settings/README.md.
+##
+## A problem is reported as "file: key: what is wrong" and replaced by a fallback
+## (the classic room line, the SRD monster name, ...), so a typo never breaks a game.
+## Only a file that can't be a setting at all (not an object, wrong schema or id) is
+## left out of the menu.
+
+const SCHEMA := 1
+const OFFLINE_KINDS: Array[String] = ["check_result", "combat_over", "idle"]
+## The engine writes "The <name> hits Ana", so creature names carry no article.
+const ARTICLES: Array[String] = ["the ", "a ", "an "]
+## Names that must never appear in content (docs/LEGAL.md).
+const FORBIDDEN: Array[String] = ["d&d", "dungeons & dragons", "dungeons and dragons"]
+const MAX_NAME := 40       # room and creature names (log lines, map labels)
+const MAX_ITEM := 48       # same limit as a GM place_item name
+const MAX_LINE := 300      # one room or offline line
+const MAX_TEXT := 1500     # blurb, dungeon, gm_tone
+
+var id: String
+var name: String
+var blurb: String
+var dungeon: String
+var tone: Array[String] = []
+var gm_tone: String
+var room_names: Dictionary = {}        # room kind -> name ("hall" -> "Feasting Hall")
+var room_lines: Dictionary = {}        # room kind -> Array[String], 2+ lines
+var monster_flavor: Dictionary = {}    # monster key -> {name, description, instinct, voice}
+var items: Array[String] = []          # flavor item names
+var potion_name: String                # display name of the Potion of Healing
+var npcs: Array = []                   # [{name, role, want, fear, voice}]
+var secrets: Array[String] = []
+var portents: Array[String] = []
+var offline: Dictionary = {}           # "check_result" | "combat_over" | "idle" -> Array[String]
+
+
+## Reads one setting file's JSON. Returns null when it can't be a setting at all;
+## otherwise a setting with every problem reported in `errors` and replaced by a fallback.
+## Needs GameData's dungeon, monsters and consumables loaded (it checks against them).
+static func from_data(data: Variant, path: String, file_id: String, errors: Array[String]) -> WorldSetting:
+	if typeof(data) != TYPE_DICTIONARY:
+		errors.append("%s: not a JSON object (syntax error?)" % path)
+		return null
+	var r := GameData._Reader.new(data, path, errors)
+	if typeof(data.get("schema")) not in [TYPE_INT, TYPE_FLOAT] or int(data["schema"]) != SCHEMA:
+		r.fail("schema", "expected %d, got %s (this game reads schema %d only)" % [SCHEMA, str(data.get("schema")), SCHEMA])
+		return null
+	var s := WorldSetting.new()
+	s.id = r.str_("id", "")
+	if s.id != file_id:
+		r.fail("id", "'%s' must match the file name '%s'" % [s.id, file_id])
+		return null
+	if not is_valid_id(s.id):
+		r.fail("id", "'%s' must be lowercase letters, digits and underscores, starting with a letter" % s.id)
+		return null
+	s.name = _text(r, "name", s.id.capitalize(), MAX_NAME)
+	s.blurb = _text(r, "blurb", "", MAX_TEXT)
+	s.dungeon = _text(r, "dungeon", "", MAX_TEXT)
+	s.gm_tone = _text(r, "gm_tone", "", MAX_TEXT)
+	s.tone = r.strings("tone", ["old"])
+	if s.tone.size() > 6:
+		r.fail("tone", "at most 6 mood words")
+		s.tone.resize(6)
+	s._read_sources(r)
+	s._read_rooms(r)
+	s._read_monsters(r)
+	s._read_items(r)
+	s._read_people(r)
+	s._read_offline(r.child("offline"))
+	s._check_forbidden(data, r)
+	return s
+
+
+static func is_valid_id(text: String) -> bool:
+	var re := RegEx.create_from_string("^[a-z][a-z0-9_]{0,39}$")
+	return re.search(text) != null
+
+
+## The room kinds a setting must cover: the generator's kinds plus the start room's.
+static func engine_room_kinds() -> Array[String]:
+	var kinds: Array[String] = [GameData.dungeon.start_kind]
+	for k in GameData.dungeon.room_kinds:
+		if not k in kinds:
+			kinds.append(k)
+	return kinds
+
+
+func room_name(kind: String) -> String:
+	return str(room_names.get(kind, kind))
+
+
+func monster_name(key: String) -> String:
+	return str(monster_flavor[key]["name"]) if monster_flavor.has(key) else ""
+
+
+func instinct(key: String) -> String:
+	return str(monster_flavor[key].get("instinct", "")) if monster_flavor.has(key) else ""
+
+
+# --- readers -----------------------------------------------------------------
+
+static func _text(r: GameData._Reader, key: String, default: String, limit: int) -> String:
+	if typeof(r.data.get(key)) != TYPE_STRING:
+		r.fail(key, "expected text")
+		return default
+	var t := str(r.data[key]).strip_edges()
+	if t.is_empty():
+		r.fail(key, "must not be empty")
+		return default
+	if t.length() > limit:
+		r.fail(key, "is %d characters, at most %d" % [t.length(), limit])
+		return t.left(limit)
+	return t
+
+
+func _read_sources(r: GameData._Reader) -> void:
+	var list := r.array("sources")
+	if list.is_empty():
+		r.fail("sources", "list what the setting took and from where (at least one source)")
+	for i in list.size():
+		var e := GameData._Reader.new(list[i], "%s: sources[%d]" % [r.path, i], r.errors)
+		for key in ["title", "author", "license", "used"]:
+			_text(e, key, "?", MAX_TEXT)
+
+
+func _read_rooms(r: GameData._Reader) -> void:
+	var kinds := engine_room_kinds()
+	var list := r.array("room_kinds")
+	for i in list.size():
+		var e := GameData._Reader.new(list[i], "%s: room_kinds[%d]" % [r.path, i], r.errors)
+		var kind := e.str_("kind", "")
+		if not kind in kinds:
+			e.fail("kind", "'%s' is not a room kind (dungeon.json room_kinds or the start room's '%s')" % [kind, GameData.dungeon.start_kind])
+			continue
+		if room_names.has(kind):
+			e.fail("kind", "'%s' is listed twice" % kind)
+			continue
+		room_names[kind] = _text(e, "name", kind.capitalize(), MAX_NAME)
+		var lines: Array[String] = []
+		for line in e.strings("lines", []):
+			if line.length() > MAX_LINE:
+				e.fail("lines", "a line is %d characters, at most %d" % [line.length(), MAX_LINE])
+				line = line.left(MAX_LINE)
+			lines.append(line.strip_edges())
+		if lines.size() < 2:
+			e.fail("lines", "needs at least 2 lines, got %d" % lines.size())
+		if not lines.is_empty():
+			room_lines[kind] = lines
+	for kind in kinds:
+		if not room_names.has(kind):
+			r.fail("room_kinds", "'%s' is missing (the classic description is used)" % kind)
+
+
+func _read_monsters(r: GameData._Reader) -> void:
+	var section := r.child("monster_flavor")
+	for key in section.keys():
+		var e := section.child(key)
+		if not GameData.monsters.has(key):
+			section.fail(key, "is not a monster key in monsters.json")
+			continue
+		var n := _text(e, "name", "", MAX_NAME)
+		if n.is_empty():
+			continue
+		for a in ARTICLES:
+			if n.to_lower().begins_with(a):
+				e.fail("name", "'%s' starts with '%s'; the engine adds 'The' itself" % [n, a.strip_edges()])
+				n = n.substr(a.length())
+		monster_flavor[key] = {
+			"name": n,
+			"description": _text(e, "description", "", MAX_LINE),
+			"instinct": _text(e, "instinct", "", MAX_LINE),
+			"voice": _text(e, "voice", "", MAX_LINE),
+		}
+
+
+func _read_items(r: GameData._Reader) -> void:
+	for item_name in r.strings("items", []):
+		if GameData._consumable_by_name.has(item_name):   # (not consumable_named(): GameData is still loading)
+			r.fail("items", "'%s' is a consumable's name and would be a real item; use potion_name for its display name" % item_name)
+		elif item_name.length() > MAX_ITEM:
+			r.fail("items", "'%s' is longer than %d characters" % [item_name, MAX_ITEM])
+		else:
+			items.append(item_name)
+	potion_name = _text(r, "potion_name", "a potion of healing", MAX_ITEM)
+
+
+func _read_people(r: GameData._Reader) -> void:
+	var list := r.array("npcs")
+	for i in list.size():
+		var e := GameData._Reader.new(list[i], "%s: npcs[%d]" % [r.path, i], r.errors)
+		var person := {}
+		for key in ["name", "role", "want", "fear", "voice"]:
+			person[key] = _text(e, key, "", MAX_LINE)
+		if not str(person["name"]).is_empty():
+			npcs.append(person)
+	secrets = r.strings("secrets", [])
+	portents = r.strings("portents", [])
+	if secrets.size() > 12:
+		r.fail("secrets", "at most 12 (the GM sees three at a time)")
+		secrets.resize(12)
+
+
+func _read_offline(r: GameData._Reader) -> void:
+	for kind in OFFLINE_KINDS:
+		var lines: Array[String] = []
+		for line in r.strings(kind, []):
+			lines.append(line.left(MAX_LINE))
+		offline[kind] = lines
+
+
+## Scans every text value (keys starting with "_" are notes and skipped).
+func _check_forbidden(v: Variant, r: GameData._Reader, where: String = "") -> void:
+	if v is Dictionary:
+		for k in v:
+			if not str(k).begins_with("_"):
+				_check_forbidden(v[k], r, (where + "." if where != "" else "") + str(k))
+	elif v is Array:
+		for i in v.size():
+			_check_forbidden(v[i], r, "%s[%d]" % [where, i])
+	elif v is String:
+		var low := (v as String).to_lower()
+		for word in FORBIDDEN:
+			if word in low:
+				r.fail(where, "contains '%s', a trademark (docs/LEGAL.md)" % word)

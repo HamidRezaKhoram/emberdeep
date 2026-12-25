@@ -47,6 +47,7 @@
 | `game/scripts/core/save_game.gd` | `SaveGame`: versioned save files, checks, migrations. See [SAVES.md](SAVES.md). |
 | `game/scripts/core/replay.gd` | `Replay`: write, read, run and verify recordings of every input. |
 | `game/scripts/core/settings.gd` | `Settings`: `user://settings.cfg`, API key from env. |
+| `game/scripts/core/world_setting.gd` | `WorldSetting`: one setting ("world") from `game/data/settings/`, checked against the engine; names rooms, creatures, items and the potion, and carries the GM's tone. `GameState.setting_id` says which one a delve uses. See [settings/README.md](settings/README.md). |
 | `game/scripts/world/dungeon_generator.gd` | `DungeonGenerator`: door-driven room accretion, fog of war, line of sight, O(1) `room_at()` through a tile → room index. |
 | `game/scripts/world/pathfinder.gd` | `Pathfinder`: A* on the tile grid with a cap on tiles expanded, so cost doesn't grow with the map. Deterministic tie-breaking. |
 | `game/scripts/world/map_view.gd` | Two layers: tiles in a `TileMapLayer` (only tiles a door opening changed are repainted, autotiled walls, art by file name) and tokens (sprites or shapes, animated, culled to the camera). Frame-rate-independent camera. See [ASSETS.md](ASSETS.md). |
@@ -54,10 +55,10 @@
 | `game/scripts/debug/net_bot.gd` | `NetBot` (debug builds only): bad intents for the `--spam` bot and the replay check that proves they changed nothing. See [TESTING.md](TESTING.md). |
 | `game/scripts/view/presenter.gd` | `Presenter`: plays `GameState.game_event`s back over time (slides, lunges, flashes, floating numbers), catches up when behind, snaps to the truth when idle. See [EVENTS.md](EVENTS.md). |
 | `game/scripts/view/asset_library.gd` | `AssetLibrary`: finds art and sound files by name, variants, region overrides, cached; reads raw files in editor builds so new files need no import. |
-| `game/scripts/view/audio_director.gd` | `AudioDirector`: sound effects on played events, music crossfade (explore/combat), ambience by room kind; files by name, missing = silent. |
+| `game/scripts/view/audio_director.gd` | `AudioDirector`: sound effects on played events, music crossfade (explore/combat), ambience by room kind (a world's own first); files by name, missing = silent. |
 | `game/scripts/net/network.gd` | Autoload `Net`: ENet host/join, address parsing, version handshake and party cap, intents, snapshots, LAN beacon, timeouts and disconnects. See [NETWORKING.md](NETWORKING.md). |
-| `game/scripts/gm/game_master.gd` | `GameMaster`: event queue, prompt + history, schema, provider fallback. |
-| `game/scripts/gm/*_provider.gd` | `GMProvider` base + Anthropic, local OpenAI-compatible, offline. |
+| `game/scripts/gm/game_master.gd` | `GameMaster`: event queue, prompt (+ the world's section) + history, the rolling story so far, schema, provider fallback. |
+| `game/scripts/gm/*_provider.gd` | `GMProvider` base + Anthropic, local OpenAI-compatible, offline (tells each world in its own lines). |
 | `game/scripts/main.gd` | The coordinator: builds the screens below, menu choices → new game / host / join, input actions → intents, game state → HUD. Keeps the old menu field names (`name_edit`, `heroes_spin`, `seed_edit`, `provider_option`, `ip_edit`, `lan_list`, `menu_status`, class/species/background options) pointing into the title screen. |
 | `game/scripts/ui/ui_theme.gd` | `UiTheme`: the one `Theme` for every screen, built in code from the UI scale (fonts, colours, panels, focus rings); screens pick looks by type variation (`Title`, `Heading`, `Note`, `Card`, `Banner`, `Primary`…). |
 | `game/scripts/ui/ui_screen.gd` | `UiScreen`: base of the screens (full rect, sizes that follow the UI scale, label/button/card builders, `focus_first`, Esc/B as back). |

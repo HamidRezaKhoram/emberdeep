@@ -37,9 +37,26 @@ An old song told by the fire. Speak in a slightly formal, rhythmic voice; repeat
 | `giant_rat` | salt rat | White, crusted rats that live in the salt heaps and lick the roots for brine. | to hoard shiny things in the salt |
 | `goblin` | mill-imp | Small copper-skinned workers who tend the mill's roots and are paid in salt. | to keep the mill grinding for the Northwife and charge for every favour |
 | `skeleton` | sung-down singer | Singers who lost a contest under the mountain and were sung into bone. | to challenge anyone who enters to a contest they cannot refuse |
-| `zombie` | the raked | Dead hauled back out of the black river and patched together badly. | to find the one who raked them out, and to drag the warm back with them |
+| `zombie` | raked one | Dead hauled back out of the black river and patched together badly. | to find the one who raked them out, and to drag the warm back with them |
 | `wolf` | Northwife's wolf | Grey wolves with frost on their muzzles, sent out to bring back what was taken. | to hunt in a pack and herd prey toward the river |
-| `orc` | swamp-sunk | Boasters who were sung into the bog to their waists and have stood there so long they learned to walk with it. | to win back their pride by beating someone, at anything |
+| `kobold_warrior` | keyling | Small copper-skinned folk who guard the locks of Copperfell, each holding a single key. | to keep their key and their lock |
+| `stirge` | frost-gnat | Gnats born of the Northwife's breath; they drink warmth before they drink blood. | to drink the warmth out of you |
+| `cultist` | Northwife's singer | Mortals who sold their songs to the Northwife and sing only her cold verses now. | to sing you to sleep in the snow |
+| `bandit` | salt-thief | Thieves who came for the mill's salt and silver and lost their way between the locks. | to fill their sacks and get out |
+| `giant_centipede` | root-worm | Pale many-legged worms that live in the mill's roots, deep in the copper. | to burrow toward warmth |
+| `giant_bat` | night-flitter | Big bats of the long night that the Northwife sends to put out hearths. | to put out the fire |
+| `grimlock` | blind miner | Men who went into Copperfell for its copper and gave their eyes to its darkness. | to hunt by the sound of a heartbeat |
+| `hobgoblin_warrior` | north-guard | The Northwife's soldiers in frost-white leather, disciplined and patient as winter. | to hold the lock until spring, which never comes |
+| `shadow` | frost-shade | A shape of cold that walks through walls and leaves frost on the heart. | to make the warm cold |
+| `gray_ooze` | copper-rot | Green-grey slime that eats copper, and iron, and whatever holds them. | to eat the metal |
+| `darkmantle` | hearth-thief | A soot-black thing that hangs in chimneys and drops on firelight. | to smother the fire |
+| `ghoul` | river-eater | Dead who climbed out of the black river hungry, and stayed hungry. | to feed before they are raked back |
+| `giant_spider` | flax-spinner | A spider that spins the Northwife's thread, grey and fine, across the passages. | to wrap the warm in grey thread |
+| `animated_armor` | angry iron | A suit of iron that remembers being ore and hates whoever forged it; tell it where iron came from and it may calm. | to strike whoever shaped it, and everyone else |
+| `bugbear_warrior` | birch-lurker | Hairy shapes that wait behind the birch-trunk pillars to grab whoever passes. | to grab and drag into the dark |
+| `ghast` | mill-steward | A dead overseer of the mill who drives the hungry dead to work, and to feed. | to keep the mill grinding and the workers fed |
+| `gelatinous_cube` | brine-block | A great cube of cloudy brine that drifts through the salt stores, full of half-dissolved things. | to salt and keep whatever it takes |
+| `ogre` | swamp-sunk | Boasters who were sung into the bog to their waists and have stood there so long they learned to walk with it. | to win back their pride by beating someone, at anything |
 
 Later, if these stat blocks are added: Dire Wolf as the Northwife's lead wolf; Brown Bear as a bear woken early from its winter sleep; Ghost as a drowned singer on the black river (check each against the SRD 5.2.1 first).
 

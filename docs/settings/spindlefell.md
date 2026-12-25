@@ -39,9 +39,26 @@ A warm, wry bedtime story with teeth. Lamps, songs, packed lunches and grumbling
 | `skeleton` | lost shift | Miners from a shift that never came up, still in their helmets, still swinging their picks. | to finish the shift and stop anyone leaving before the whistle |
 | `zombie` | drowned miner | Miners taken by a flood, water still running out of their boots. | to drag the living down to the deep drifts |
 | `wolf` | goblin hound | One of the goblins' long-legged pets, part dog, part something that should have stayed in a pond. | to hunt whatever its master points at, and play with it first |
-| `orc` | burrow-brute | A great goblin of the royal guard, half again the height of a miner and very proud of it. | to protect the goblin court and crush anything that sings |
+| `kobold_warrior` | goblin scamp | Young goblins in their first boots, sent ahead in gangs to steal pasties and lamps. | to steal something and boast about it |
+| `stirge` | lamp-gnat | Fat gnats that crowd around lamps and drink from the hand that holds one. | a drink of blood near a light |
+| `cultist` | goblin courtier | Miners who took goblin gold and now serve the goblin court in borrowed finery. | to please the goblin king and get more gold |
+| `bandit` | claim-jumper | Rough miners who dig where they shouldn't and rob whoever comes looking. | to keep their stolen seam |
+| `giant_centipede` | tunnel-crawler | One of the goblins' pets: long, red and fond of boots. | to chew boots, with the feet still in them |
+| `giant_bat` | gallery bat | Great bats that roost in the old galleries and go for lamps. | to swoop on the light |
+| `grimlock` | deep goblin | Goblins from the deepest workings, so long in the dark they have no eyes, only ears. | to listen, and pounce on the loudest |
+| `hobgoblin_warrior` | goblin guardsman | Tall goblins of the king's guard in rusty helmets, very serious about their drill. | to march, to guard, and never be laughed at |
+| `shadow` | miner's shadow | The shadow of a miner lost in a fall, still looking for its owner. | to steal a living shadow |
+| `gray_ooze` | seep | Grey ooze that seeps from the rock and eats picks, nails and lamp-brass. | to eat metal |
+| `darkmantle` | roof-cloak | Clinging things that hang from the gallery roofs like coats on pegs, and drop on lamps. | to smother the light |
+| `ghoul` | fall-eater | Dead from an old collapse who fed on each other in the dark. | to eat, and drag the living into the fall |
+| `giant_spider` | queen's spider | The goblin queen's pet spider, fat on stolen pasties and the occasional guard. | to wrap things up for the queen |
+| `animated_armor` | brass miner | A brass digging-engine made in the shape of a man, still swinging its pick at whatever is in its way. | to dig straight ahead, whatever is there |
+| `bugbear_warrior` | burrow-brute | A great goblin of the royal guard, half again the height of a miner and very proud of it. | to protect the goblin court and crush anything that sings |
+| `ghast` | hungry foreman | A dead foreman who still drives his crew of fall-eaters to the coal face, and to dinner. | to keep the crew working and fed |
+| `gelatinous_cube` | sump-jelly | A clear trembling block from the flooded sump, with lost lamps and boots inside it. | to slide on and keep what it swallows |
+| `ogre` | rock-eater | A great lump of a creature the goblins keep to dig their biggest tunnels. | to eat, dig and sleep, in that order |
 
-Later, if these stat blocks are added: Giant Centipede as a goblin pet that lives in the crystals; Swarm of Bats as the deep drifts' bats, stirred by lamplight; Goblin Boss as a goblin prince with ideas above his station (check each against the SRD 5.2.1 first).
+Later, if these stat blocks are added: Swarm of Bats as the deep drifts' bats, stirred by lamplight; Goblin Boss as a goblin prince with ideas above his station (check each against the SRD 5.2.1 first).
 
 ## Items
 

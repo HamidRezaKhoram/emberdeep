@@ -19,7 +19,6 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - A current-turn banner over the map ("Round 2 · Your turn, Ann: 4 moves, attack ready").
 - `--ui-shots=DIR` (debug builds) saves a picture of every screen.
 - IM FELL English (SIL Open Font License) for titles, headings and the game master's narration.
-
 - Light and remembered tiles: what the heroes see now is lit, with a flickering warm torch on each
   hero and a soft falloff; explored places out of sight are drawn dim and cold; the unexplored dark
   is black. Creatures that are awake and out of sight are no longer drawn.
@@ -32,11 +31,37 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - `[ui] reduce_motion` setting (off by default): no shake, nudges or flicker, dice land at once,
   narration appears whole.
 - Bench budgets for the light (`light_update_ms`, `light_quiet_frame_ms`).
+- Worlds: the host picks a setting per delve in the menu (World: Random, Classic dungeon, The
+  Hollow Hill, Hearthmere, The Saltmill Under Copperfell, Spindlefell; `--world=ID` on the
+  command line). Random picks from the seed. Rooms, creatures, flavor items and the healing
+  potion take the world's names; the map, numbers and dice stay exactly the same.
+- The offline storyteller tells each world in its own words: a room line per room kind picked
+  by the room's own RNG, the world's lines after checks, fights and player words, and creatures
+  by name, count and whether they sleep.
+- The GM's prompt adds a "This world" section (blurb, where the dungeon sits, tone, potion
+  name, people). STATE says which creatures are asleep, what each wants
+  (`data/rules/instincts.json` or the world's), the room's name in this world, and a rolling
+  `story_so_far` built from the turns that dropped out of the history.
+- Secrets: STATE offers three of the world's secrets; the new GM action `reveal_secret` marks
+  one known ("A secret of The Hollow Hill comes to light (1 of 6 known)"), saved and replayed.
+- Per-world music and ambience by file name (`music/<world>/...`, `ambience/<world>/<kind>`),
+  falling back to the current files.
+
 ### Changed
 - The HUD: party rows with HP bars, the party block scrolls instead of pushing the log off the
   screen, a fallen hero is dimmed; nothing overlaps at any window size or UI scale (tested).
 - Every screen is usable with a keyboard or controller alone, with a visible focus ring; Esc / B goes back.
 - The space around the map is dark instead of grey.
+- The GM prompt follows the design notes: folk-tale tone (cozy, old, mystic, fun, grim at
+  times), checks only when both outcomes are interesting, failure moves the story, one sight +
+  one other sense + one hook per room, heroes' names, creatures with wants, a breath after fights.
+- Save format 4 (adds the world and known secrets; older saves load as the classic dungeon).
+  Snapshots carry the world (additive; protocol stays `emberdeep/3`).
+- Settings data: the brute creatures' flavor moved from the removed `orc` key to `ogre`
+  (Spindlefell: `bugbear_warrior`); creature names lost their leading "the".
+- Every world now names all 23 creatures (a Stirge is a thimble-midge in the Hollow Hill and a
+  lamp-gnat in Spindlefell), each with a look, a want and a voice; Spindlefell's wishlist drops
+  the Giant Centipede, which is in the game now.
 
 ## [0.3.0] - 2026-12-25 - Heroes, creatures and a world to grow into
 

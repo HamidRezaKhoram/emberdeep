@@ -6,7 +6,9 @@
 Files go to `user://saves/<slot>.sav` (macOS: `~/Library/Application Support/Godot/app_userdata/Emberdeep/saves/`).
 
 What's stored (`GameState.to_save()`): seed, the doors opened (in order), heroes, monsters, items,
-mode, initiative, log, id counters, the dice's RNG state, and the AI game master's conversation.
+mode, initiative, log, id counters, the dice's RNG state, the world (`setting`, a setting id or
+`""` for the classic dungeon) with the secrets the GM revealed (`secrets_known`), and the AI game
+master's conversation and story so far (`extra.gm_history`, `extra.gm_story`).
 **The map isn't stored.** It's rebuilt from the seed and the opened doors (the generator is
 deterministic), then checked against a hash of the saved map.
 
@@ -30,6 +32,9 @@ adds `class_id`, `species`, `background`, `expertise` and `speed` to each hero; 
 become the pregenerated Fighter they were (`Character.upgrade_hero()`): same numbers, no species
 or background, so they gain no origin features and the old game plays on exactly as before.
 Replays that start from an old save get the same treatment in `GameState.load_save()`.
+Format 4 (worlds) adds `setting` and `secrets_known`; older saves become the classic dungeon
+(`""`, no secrets), which is what they were. A save whose world isn't installed loads as the
+classic dungeon and says so in the log; its creatures keep the names they were saved with.
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety
@@ -63,7 +68,9 @@ the game exactly. The AI's replies are recorded, so its randomness doesn't matte
 
 A replay stores the hash of the final state, so a mismatch means the rules' behavior changed
 (intended or a bug). A `new` start lists each hero's `choices` ({class, species, background})
-and every `join` input carries the joiner's, so replays rebuild the same heroes. Recordings from
+and every `join` input carries the joiner's, so replays rebuild the same heroes. It also records
+the world as the id that was used (`"setting"`; a Random pick is stored as the setting it picked),
+so the same names come back; recordings without it replay as the classic dungeon. Recordings from
 before character creation (no choices) still run, with default heroes, but no longer match:
 the default hero changed from the pregenerated Fighter to an SRD-built one (intended). It also records the generator version and data fingerprint, and reports when
 the data has changed since it was recorded.
