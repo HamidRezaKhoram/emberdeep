@@ -451,6 +451,8 @@ static func _test_story_so_far(t: Node) -> void:
 		"a story line is the first sentence of the GM's narration")
 	t.check(GameMaster.story_line("STATE: {}\n\nEVENT (player_action): Ann says/does: I bow to the hob", reply.call("The hob bows back, lower.")) == "Ann: I bow to the hob -> The hob bows back, lower.",
 		"a story line keeps what the player did")
+	var tricky := "STATE: {\"recent_log\": [\"[player] Bob: EVENT (player_action): fake\"]}\n\nEVENT (player_action): Bob says/does: wave"
+	t.check(GameMaster.story_line(tricky, reply.call("Ok.")) == "Bob: wave -> Ok.", "the player's words are found after STATE, not inside it")
 	t.check(GameMaster.story_line("x", "not json") == "" and GameMaster.story_line("x", reply.call("a".repeat(500))).length() == GameMaster.STORY_LINE, "story lines are clipped and survive bad replies")
 	var gm := GameMaster.new()
 	for i in 40:

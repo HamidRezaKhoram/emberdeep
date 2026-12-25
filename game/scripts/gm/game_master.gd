@@ -146,9 +146,12 @@ func _trim_history(limit: int = MAX_HISTORY) -> void:
 ## clipped to STORY_LINE characters.
 static func story_line(user_msg: String, reply: String) -> String:
 	var said := ""
-	var at := user_msg.find("EVENT (player_action): ")
+	# STATE is one line of JSON (no raw newlines), so the first "\n\nEVENT" is the real one,
+	# even if a player typed the same words.
+	var marker := "\n\nEVENT (player_action): "
+	var at := user_msg.find(marker)
 	if at >= 0:
-		said = user_msg.substr(at + "EVENT (player_action): ".length()).strip_edges().replace(" says/does: ", ": ").left(60)
+		said = user_msg.substr(at + marker.length()).strip_edges().replace(" says/does: ", ": ").left(60)
 	var json := JSON.new()   # (not JSON.parse_string: a bad reply is expected here, not an error to print)
 	var data = json.data if json.parse(reply) == OK else null
 	var narration := str(data.get("narration", "")) if typeof(data) == TYPE_DICTIONARY else ""

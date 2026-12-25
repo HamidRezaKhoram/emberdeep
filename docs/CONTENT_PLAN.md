@@ -29,7 +29,7 @@ Keep it short and usable. The AI game master reads it, so write facts and tone, 
    mysterious, small moments of warmth and humor).
 
 Four worked examples of this, built from public-domain folklore, are in
-[settings/](settings/README.md) (data in `game/data/settings/`, not wired into code yet).
+[settings/](settings/README.md) (data in `game/data/settings/`; the host picks one per delve).
 
 ### Legal limits (from [LEGAL.md](LEGAL.md))
 
