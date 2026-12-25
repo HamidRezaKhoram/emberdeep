@@ -90,6 +90,12 @@ func _ready() -> void:
 			print("  " + str(r["narration"]).replace("\n", " "))
 			if r["error"] != "":
 				print("  provider error: " + str(r["error"]))
+			if int(r.get("attempts", 0)) > 1:
+				print("  attempts: %d" % int(r["attempts"]))
+			var u: Dictionary = r.get("usage", {})
+			if not u.is_empty():   # Claude: did the prompt cache hit?
+				print("  tokens: in %d, out %d, cache read %d, cache write %d" % [int(u.get("input_tokens", 0)), int(u.get("output_tokens", 0)),
+					int(u.get("cache_read_input_tokens", 0)), int(u.get("cache_creation_input_tokens", 0))])
 			for n in r["notes"]:
 				print("  - " + str(n))
 	if opts["json"] != "":
