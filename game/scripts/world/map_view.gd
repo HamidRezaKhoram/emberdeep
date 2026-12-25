@@ -603,7 +603,7 @@ class _TokenLayer:
 			mod.a = alpha
 			_draw_sprite(tex, at, mod)
 		else:
-			var c := Color("c0392b") if awake else Color("6e2a22")
+			var c := Palette.FOE if awake else Palette.FOE.darkened(0.5)
 			if flash:
 				c = Color.WHITE
 			c.a = alpha
@@ -612,9 +612,10 @@ class _TokenLayer:
 		if alpha >= 1.0 and GameState.monsters.has(id):
 			var m: Dictionary = GameState.monsters[id]
 			if awake and Rules.is_bloodied(int(m["hp"]), int(m["max_hp"])):
-				# Bloodied (SRD 5.2.1): a cracked red ring under the crack, the turn bar's mark
+				# Bloodied (SRD 5.2.1): an open ring under the crack, the turn bar's mark; the
+				# crack and the gap are its second cue (Palette.SECOND_CUE), so it reads without colour
 				var c := at * TILE + Vector2(TILE, TILE) / 2
-				draw_arc(c, TILE * 0.5, 0.3, TAU - 0.3, 24, Color(0.85, 0.15, 0.1, 0.85), 1.5, true)
+				draw_arc(c, TILE * 0.5, 0.3, TAU - 0.3, 24, Color(Palette.BLOODIED, 0.85), 1.5, true)
 				TurnBar.draw_crack(self, c + Vector2(TILE * 0.16, -TILE * 0.1), TILE * 0.3)   # small, off the face
 		if active:
 			draw_rect(Rect2(at * TILE, Vector2(TILE, TILE)).grow(-1), Palette.ACTIVE, false, 2.5)

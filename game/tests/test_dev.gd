@@ -424,12 +424,30 @@ static func _test_gallery_covers_sounds(t: Node) -> void:
 
 static func _test_asset_status(t: Node) -> void:
 	var st := DevGallery.asset_status("res://audio/", "sfx/step")
-	t.check(st["status"] in ["generated", "stand-in", "owner"] and st["file"] != "", "dev gallery: step has a file and a status (%s)" % st["status"])
+	t.check(st["status"] in ["generated", "standin", "owner", "mixed"] and st["file"] != "", "dev gallery: step has a file and a status (%s)" % st["status"])
 	t.check(DevGallery.asset_status("res://audio/", "sfx/no_such_sound_ever")["status"] == "missing", "dev gallery: a sound with no file is 'missing'")
 	t.check(DevGallery.asset_status("res://art/", "tiles/floor")["file"] != "", "dev gallery: art has files too")
+	# sounds: the gallery says what the sound manifest says, for every name and variant
+	var m := SoundManifest.open()
+	var differ: Array = []
+	for n in DevGallery.sound_names():
+		if not str(n).begins_with("sfx/"):
+			continue
+		var g := DevGallery.asset_status("res://audio/", n)
+		var s := m.sound(str(n).trim_prefix("sfx/"))
+		if g["status"] != s["status"] or g["files"].size() != s["files"].size():
+			differ.append(n)
+	t.check(differ.is_empty(), "dev gallery: every sound's status and variants come from the sound manifest %s" % str(differ.slice(0, 6)))
+	t.check(st["files"].size() == m.sound("step")["files"].size() and st["files"].size() >= 2, "dev gallery: step lists its variants (%d)" % st["files"].size())
+	# every name AudioDirector knows is in the gallery's list
+	var names := DevGallery.sound_names()
+	var absent: Array = AudioDirector.sound_names().filter(func(n): return not "sfx/" + n in names)
+	t.check(absent.is_empty(), "dev gallery: the sound list has every name in AudioDirector.sound_names() %s" % str(absent))
+	# pictures: data/dev/generated.json (scripts/list-generated.py) lists art only; sounds are in the manifest
 	var gen := DevGallery.generated_hashes()
-	t.check(gen.size() > 50, "dev gallery: the list of generated stand-ins is read (%d files)" % gen.size())
-	t.check(DevGallery.asset_status("res://audio/", "sfx/step")["status"] == "generated" or not gen.has("audio/sfx/step.wav"), "dev gallery: an untouched generated file says 'generated'")
+	t.check(gen.size() > 30, "dev gallery: the list of generated pictures is read (%d files)" % gen.size())
+	t.check(gen.keys().all(func(k): return str(k).begins_with("art/")), "dev gallery: generated.json lists pictures only (sounds: audio/STANDINS.json)")
+	t.check(DevGallery.asset_status("res://art/", "tiles/floor")["status"] == "generated" or not gen.has("art/tiles/floor.png"), "dev gallery: an untouched generated picture says 'generated'")
 
 
 static func _test_dev_args(t: Node) -> void:

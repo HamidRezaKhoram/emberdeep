@@ -276,7 +276,9 @@ func _input(event: InputEvent) -> void:
 					next.grab_focus()
 				get_viewport().set_input_as_handled()
 				return
-	if f is LineEdit and f.has_focus() and is_ancestor_of(f) and event.is_action_pressed("ui_cancel"):
+	# Esc while typing leaves the text box; a pad's B always closes (a pad user reaches a
+	# number box with the d-pad and is not typing in it)
+	if f is LineEdit and f.has_focus() and is_ancestor_of(f) and event.is_action_pressed("ui_cancel") and not event is InputEventJoypadButton:
 		f.release_focus()
 		focus_tab()
 		get_viewport().set_input_as_handled()
@@ -618,17 +620,17 @@ func show_gallery(page: String) -> void:
 				var st := DevGallery.asset_status("res://audio/", n)
 				counts[st["status"]] = int(counts.get(st["status"], 0)) + 1
 				rows.append([n, st])
-			note(gallery_box, "%d sounds: %s. Owner: your own file; stand-in: downloaded (STANDINS.json); generated: make-placeholders.py; missing: silent." % [rows.size(), ", ".join(counts.keys().map(func(k): return "%d %s" % [counts[k], k]))])
+			note(gallery_box, "%d sounds: %s. From the sound manifest (audio/STANDINS.json): owner, your own file; standin, an open-licence file (scripts/fetch-standins.py); generated, make-placeholders.py; mixed, variants of more than one kind; missing, silent." % [rows.size(), ", ".join(counts.keys().map(func(k): return "%d %s" % [counts[k], k]))])
 			for row in rows:
 				var r := _row(gallery_box)
 				var nm: String = row[0]
 				var st: Dictionary = row[1]
 				var b := button(r, "Play", func(): sound_requested.emit(nm))
 				b.disabled = st["status"] == "missing"
-				var l := label(r, "%s  ·  %s" % [nm, st["status"]], "Note" if st["status"] == "missing" else "")
+				var l := label(r, "%s  ·  %s" % [nm, st["status"]] + ("  ·  " + str(st["note"]) if str(st["note"]) != "" else ""), "Note" if st["status"] == "missing" else "")
 				l.clip_text = true
 				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				l.tooltip_text = st["file"]
+				l.tooltip_text = "\n".join(st["files"]) if not st["files"].is_empty() else st["file"]
 			_btn(gallery_box, "Stop music and ambience", func(): sound_requested.emit(""))
 		"Art":
 			var group := ""

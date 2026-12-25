@@ -268,6 +268,16 @@ static func _test_rebind_model(t: Node) -> void:
 	r = InputBindings.assign(cfg, "end_turn", "key", 0, "key:Q")
 	t.check(r["ok"] and InputBindings.slots("end_turn", "key") == ["key:Q"], "binding a key already in another slot of the same action moves it")
 	t.check(InputBindings.assign(cfg, "end_turn", "key", 1, "key:F2")["ok"], "debug keys are not conflicts (they are not on the screen)")
+	var f2 := InputEventKey.new()
+	f2.keycode = KEY_F2
+	f2.pressed = true
+	t.check(InputBindings.player_action_for(f2) == "end_turn" and not InputBindings.debug_pressed(f2, "debug_spawn"),
+		"a debug key the player bound to a game action gives way: F2 ends the turn and spawns nothing")
+	var f10 := InputEventKey.new()
+	f10.keycode = KEY_F10
+	f10.pressed = true
+	t.check(InputBindings.debug_actions.has("debug_dev_panel") and InputBindings.debug_pressed(f10, "debug_dev_panel"),
+		"F10 is the dev panel's debug action in bindings.json, pressed while no game action takes it")
 	t.check(InputBindings.conflict("cancel", "key:Escape") == "" and InputBindings.conflict("pause", "key:Escape") == "", "cancel and pause may share Esc (never both listening)")
 	r = InputBindings.assign(cfg, "fire", "pad", 0, "joy_axis:left_trigger+")
 	t.check(not r["ok"] and r["conflict"] == "class_action", "a trigger another action uses is a conflict too")

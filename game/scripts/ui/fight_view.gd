@@ -67,7 +67,7 @@ func refresh() -> void:
 			if map_view.shows_creature(m["pos"], m.get("awake", true)):
 				_seen[id] = true
 	var list := TurnBar.entries_from_state(shown, func(id): return _seen.has(id), Net.local_peer_id(),
-		func(i: int): return map_view.HERO_COLORS[i % map_view.HERO_COLORS.size()])
+		func(i: int): return Palette.hero(i))
 	for e in list:
 		if e["hero"]:
 			e["tint"] = map_view.hero_texture(str(e["cls"]))[1]

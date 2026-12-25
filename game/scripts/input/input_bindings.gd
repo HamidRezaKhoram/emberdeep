@@ -255,6 +255,21 @@ static func conflict(action: String, binding: String) -> String:
 	return ""
 
 
+## The player's (non-debug) action that `event` presses, or "". Debug keys give way to it: a
+## player who binds End turn to F2 ends the turn with F2, and the debug spawn stays quiet
+## (debug_tools.gd, dev_mode.gd), so the rebinding screen need not list debug keys as conflicts.
+static func player_action_for(event: InputEvent) -> String:
+	for action in bindings:
+		if not debug_actions.has(action) and InputMap.has_action(action) and InputMap.event_is_action(event, action, true):
+			return action
+	return ""
+
+
+## True when `event` presses the debug action and no player action has taken that input.
+static func debug_pressed(event: InputEvent, action: String) -> bool:
+	return event.is_action_pressed(action) and player_action_for(event) == ""
+
+
 static func _shareable(a: String, b: String) -> bool:
 	for pair in SHAREABLE:
 		if pair.has(a) and pair.has(b):

@@ -30,6 +30,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if InputBindings.player_action_for(event) != "":
+		return   # the player bound this key to a game action: theirs wins
 	if event.is_action_pressed("debug_overlay"):
 		_label.visible = not _label.visible
 		_clock = REFRESH

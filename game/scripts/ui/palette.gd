@@ -37,6 +37,8 @@ const PATH_OK := ORANGE             # the walk preview inside this turn's moves:
 const PATH_FAR := Color("b04a2a")   # past this turn's moves: small hollow dots
 const TARGET := YELLOW              # the chosen target, a clear shot: solid brackets
 const TARGET_DISADV := REDDISH_PURPLE   # with Disadvantage: the target hatched, the line dotted
+const BLOODIED := HIT               # at half HP or less (SRD 5.2.1): a crack and an open ring
+const DOWN := VERMILLION            # down or dead in the turn bar: a cross over a dimmed token
 
 ## The pairs a player must tell apart, each with its second cue (besides colour). The palette
 ## test checks every pair under the three simulations; the dev gallery draws them.
@@ -59,6 +61,8 @@ const SECOND_CUE := {
 	"good": "\"save\"", "bad": "\"failed\"", "hp": "the bar's length and \"HP n/m\"",
 	"path_ok": "filled dots", "path_far": "small hollow dots",
 	"target": "solid brackets", "target_disadv": "a hatched square and a dotted line, and the banner says why",
+	"bloodied": "a crack across the token, an open (broken) ring, and \"Bloodied\" in the tooltip",
+	"down": "a cross over a dimmed token, and \"down\" or \"dead\" in the tooltip",
 }
 
 # --- heroes ----------------------------------------------------------------------------
@@ -138,6 +142,8 @@ static func state(name: String) -> Color:
 		"path_far": return PATH_FAR
 		"target": return TARGET
 		"target_disadv": return TARGET_DISADV
+		"bloodied": return BLOODIED
+		"down": return DOWN
 	return Color.MAGENTA
 
 

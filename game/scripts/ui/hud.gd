@@ -55,14 +55,14 @@ var hint_close: Button
 var side_width := SIDE_WIDTH
 var turn_bar: TurnBar
 var confirm_panel: PanelContainer
-var confirm_label: Label
+var confirm_label: RichTextLabel   # tagged text (Glyphs.rich), like the banner
+var confirm_text := ""
 var confirm_never: CheckBox
 ## No pulsing (settings: ui.reduce_motion): a hero's row below a third of HP is lit steadily.
 var reduce_motion := false
 var _clock := 0.0
 var _rows: Array = []        # reused party rows
 var _hint_id := ""
-var _hint_text := ""
 var _hint_yield := false
 
 
@@ -156,8 +156,7 @@ func _build_confirm(stack: Control) -> void:
 	center.add_child(confirm_panel)
 	var col := VBoxContainer.new()
 	confirm_panel.add_child(col)
-	confirm_label = Label.new()
-	confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	confirm_label = _rich_label()
 	confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(confirm_label)
 	var buttons := HBoxContainer.new()
@@ -177,7 +176,8 @@ func _build_confirm(stack: Control) -> void:
 ## The question before a risky move or end of turn (RiskGuard), or "" to hide it.
 func show_confirm(text: String) -> void:
 	confirm_panel.visible = text != ""
-	confirm_label.text = text
+	confirm_text = text
+	confirm_label.text = Glyphs.rich(text, _glyph_px(confirm_label.get_theme_font_size("normal_font_size")))
 	confirm_never.set_pressed_no_signal(false)
 	# the question matters more than a first-run hint: the hint waits under it (short windows
 	# at big UI scales have no room for both)
@@ -250,19 +250,15 @@ func _relayout() -> void:
 	for line in banner_text.split("\n"):
 		widest = maxf(widest, Glyphs.measure(line, bf, bs, _glyph_px(bs)))
 	banner_label.custom_minimum_size.x = minf(widest, inner)
-	confirm_label.custom_minimum_size.x = minf(_natural_width(confirm_label), minf(inner, 640 * s))
+	var cf := confirm_label.get_theme_font("normal_font")
+	var cs := confirm_label.get_theme_font_size("normal_font_size")
+	var cw := 0.0
+	for line in confirm_text.split("\n"):
+		cw = maxf(cw, Glyphs.measure(line, cf, cs, _glyph_px(cs)))
+	confirm_label.custom_minimum_size.x = minf(ceilf(cw) + 2.0, minf(inner, 640 * s))
 	turn_bar.max_width = maxf(40.0, map_w - 2 * edge)
 	turn_bar.set_ui_scale(s)
 	hint_label.custom_minimum_size.x = minf(520 * s, maxf(40.0, inner - hint_close.get_combined_minimum_size().x - 16 * s))
-
-
-func _natural_width(l: Label) -> float:
-	var f := l.get_theme_font("font")
-	var fs := l.get_theme_font_size("font_size")
-	var widest := 0.0
-	for line in l.text.split("\n"):
-		widest = maxf(widest, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-	return ceilf(widest) + 2.0
 
 
 # --- what main.gd shows ------------------------------------------------------------
@@ -465,6 +461,10 @@ func show_help(text: String) -> void:
 func refresh_glyphs() -> void:
 	show_banner(banner_text, banner.theme_type_variation == "CombatBanner")
 	show_hint(_hint_id, _hint_text)
+	if confirm_panel.visible:
+		var keep := confirm_never.button_pressed
+		show_confirm(confirm_text)
+		confirm_never.set_pressed_no_signal(keep)
 	var h := _help_text
 	_help_text = ""
 	show_help(h)

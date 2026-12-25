@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Writes game/data/dev/generated.json: the SHA-256 of every file
+"""Writes game/data/dev/generated.json: the SHA-256 of every picture
 scripts/make-placeholders.py writes, so the dev panel's gallery can tell a generated
-stand-in from the owner's own file (docs/DEBUG.md, "Dev mode"). Standard library only.
+stand-in picture from the owner's own file (docs/DEBUG.md, "Dev mode"). Sounds are not
+listed here: game/audio/STANDINS.json (the sound manifest, refreshed by
+make-placeholders.py and fetch-standins.py) says the same for every audio file. Standard
+library only.
 
     scripts/list-generated.py           write the list
     scripts/list-generated.py --check   exit 1 if the list is out of step with make-placeholders.py
@@ -19,10 +22,10 @@ spec = importlib.util.spec_from_file_location("make_placeholders", HERE / "make-
 mp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mp)
 
-files = {**mp.art(), **mp.audio()}
+files = mp.art()
 data = {
-    "_note": "Written by scripts/list-generated.py: the SHA-256 of every file scripts/make-placeholders.py writes. "
-             "The dev panel's gallery calls a file whose bytes match 'generated'. Not game rules.",
+    "_note": "Written by scripts/list-generated.py: the SHA-256 of every picture scripts/make-placeholders.py writes. "
+             "The dev panel's gallery calls a picture whose bytes match 'generated'; sounds are in game/audio/STANDINS.json. Not game rules.",
     "files": {path: hashlib.sha256(blob).hexdigest() for path, blob in sorted(files.items())},
 }
 text = json.dumps(data, indent=1, sort_keys=False) + "\n"

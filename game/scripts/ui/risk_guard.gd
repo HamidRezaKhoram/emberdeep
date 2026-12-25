@@ -89,7 +89,7 @@ static func _free_swing(hero: Dictionary, path: Array, shows: Callable) -> Strin
 			if shows.is_valid() and not shows.call(from + dir, true):
 				continue
 			if absi(from.x + dir.x - to.x) + absi(from.y + dir.y - to.y) > 1:
-				return "Leaving the %s's reach gives it a free swing (an opportunity attack). %s: Disengage first." % [m["name"], Hints.keys_for("disengage").get_slice(" ", 0)]
+				return "Leaving the %s's reach gives it a free swing (an opportunity attack). %s: Disengage first." % [m["name"], Glyphs.tag("disengage")]
 		from = to
 	return ""
 

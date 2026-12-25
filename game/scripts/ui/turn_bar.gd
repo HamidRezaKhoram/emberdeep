@@ -81,14 +81,14 @@ static func entries_from_state(acting_id: String, seen: Callable, local_peer: in
 		var e := {"id": id, "acting": i == acting_at, "next": id == next_id}
 		if GameState.players.has(id):
 			var h: Dictionary = GameState.players[id]
-			e.merge({"name": str(h["name"]), "hero": true, "color": hero_color.call(int(h.get("color", 0))), "hp": int(h["hp"]), "max_hp": int(h["max_hp"]),
+			e.merge({"name": str(h["name"]), "hero": true, "color": hero_color.call(int(h.get("color", 0))), "badge": Palette.hero_badge(int(h.get("color", 0))), "hp": int(h["hp"]), "max_hp": int(h["max_hp"]),
 				"down": int(h["hp"]) <= 0, "dead": h.get("dead", false), "cls": str(h.get("class", "")), "key": "",
 				"yours": int(h["owner"]) == local_peer, "hot_seat": locals > 1})
 		elif GameState.monsters.has(id):
 			if seen.is_valid() and not seen.call(id):
 				continue   # foes only once the party has seen them
 			var m: Dictionary = GameState.monsters[id]
-			e.merge({"name": str(m["name"]), "hero": false, "color": Color("c0392b"), "hp": int(m["hp"]), "max_hp": int(m["max_hp"]),
+			e.merge({"name": str(m["name"]), "hero": false, "color": Palette.FOE, "hp": int(m["hp"]), "max_hp": int(m["max_hp"]),
 				"down": int(m["hp"]) <= 0, "dead": false, "cls": "", "key": str(m["key"]), "yours": false, "hot_seat": false})
 		else:
 			continue
@@ -288,13 +288,24 @@ class _Token:
 		else:
 			draw_rect(r.grow(-rad * 0.08), rim, false, maxf(1.5, rad * 0.1))
 		if entry["acting"]:
-			draw_arc(center, rad, 0, TAU, 32, UiTheme.CANDLE, maxf(2.0, rad * 0.14), true)
+			draw_arc(center, rad, 0, TAU, 32, Palette.ACTIVE, maxf(2.0, rad * 0.14), true)
+		if hero and entry.has("badge"):
+			_draw_badge(entry)
 		if entry.get("bloodied", false) and not hero:
 			TurnBar.draw_crack(self, center, rad)
 		if entry["down"] or entry.get("dead", false):
 			var k := rad * 0.6
-			draw_line(center - Vector2(k, k), center + Vector2(k, k), Color(0.9, 0.2, 0.15), maxf(2.0, rad * 0.14), true)
-			draw_line(center + Vector2(-k, k), center + Vector2(k, -k), Color(0.9, 0.2, 0.15), maxf(2.0, rad * 0.14), true)
+			draw_line(center - Vector2(k, k), center + Vector2(k, k), Palette.DOWN, maxf(2.0, rad * 0.14), true)
+			draw_line(center + Vector2(-k, k), center + Vector2(k, -k), Palette.DOWN, maxf(2.0, rad * 0.14), true)
+
+	## The hero's player number (1-6) in its colour at the lower right: Palette's second cue.
+	func _draw_badge(e: Dictionary) -> void:
+		var c: Color = e.get("color", Color.WHITE)
+		var side := clampf(minf(size.x, size.y) * 0.36, 10.0, 18.0)
+		var r := Rect2(size - Vector2(side, side), Vector2(side, side))
+		draw_rect(r.grow(1), Color(0.05, 0.03, 0.04, 0.85))
+		draw_rect(r, c)
+		draw_string(ThemeDB.fallback_font, r.position + Vector2(0, side * 0.82), str(e["badge"]), HORIZONTAL_ALIGNMENT_CENTER, side, int(side * 0.85), Palette.ink_on(c))
 
 
 ## Bloodied's mark, shared with the map's tokens: a jagged crack across the upper right,
@@ -303,4 +314,4 @@ static func draw_crack(ci: CanvasItem, center: Vector2, rad: float) -> void:
 	var pts := PackedVector2Array([center + Vector2(rad * 0.15, -rad * 0.95), center + Vector2(rad * 0.3, -rad * 0.4),
 		center + Vector2(rad * 0.05, -rad * 0.15), center + Vector2(rad * 0.45, rad * 0.25), center + Vector2(rad * 0.35, rad * 0.6)])
 	ci.draw_polyline(pts, Color(0.05, 0.02, 0.02, 0.9), maxf(3.0, rad * 0.22), true)
-	ci.draw_polyline(pts, Color("ff4a3a"), maxf(1.5, rad * 0.1), true)
+	ci.draw_polyline(pts, Palette.BLOODIED, maxf(1.5, rad * 0.1), true)

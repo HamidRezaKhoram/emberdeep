@@ -463,6 +463,7 @@ static func _test_risk_guard(t: Node) -> void:
 	_fight(str(hero["id"]))
 	var away: Array = [Vector2i(hero["pos"]) + Vector2i(-1, 0)]
 	t.check("free swing" in RiskGuard.path_risk(hero, away), "stepping out of a foe's reach: asks (%s)" % RiskGuard.path_risk(hero, away))
+	t.check(Glyphs.tag("disengage") in RiskGuard.path_risk(hero, away), "the question names Disengage's button by its glyph tag (the device's own picture)")
 	GameState.move_monster(gob, Vector2i(hero["pos"]) + Vector2i(3, 0))
 	var toward: Array = [Vector2i(hero["pos"]) + Vector2i(1, 0), Vector2i(hero["pos"]) + Vector2i(2, 0)]
 	t.check(RiskGuard.path_risk(hero, toward) == "", "walking up to a foe leaves nobody's reach: no question (as the rules: no opportunity attack)")
@@ -550,6 +551,8 @@ static func _test_in_the_game(t: Node) -> void:
 	var start: Vector2i = hero["pos"]
 	await t._press(KEY_A)
 	t.check(GameState.players[hero["id"]]["pos"] == start and main.hud.confirm_panel.visible and "free swing" in main.hud.confirm_label.text, "a risky step asks first and sends nothing")
+	t.check(not "{{" in main.hud.confirm_label.text and ("[img" in main.hud.confirm_label.text or "[b]" in main.hud.confirm_label.text),
+		"the question shows Disengage's button as a picture, not a tag")
 	await t._press(KEY_A)
 	t.check(GameState.players[hero["id"]]["pos"] == start + Vector2i(-1, 0) and not main.hud.confirm_panel.visible, "the same key again goes")
 	# Esc answers "stay"
