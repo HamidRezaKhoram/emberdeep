@@ -257,15 +257,30 @@ func _ring(at: Vector2, color: Color, from: float, to: float, width: float) -> v
 	rings.append({"pos": at, "color": color, "t": RING_SECONDS, "dur": RING_SECONDS, "from": r0, "to": to, "width": width})
 
 
-## Adds a floating label; labels on the same tile stack upward instead of overlapping.
+const FLOAT_RISE := 18.0   # pixels a floating label rises per second
+const FLOAT_GAP := 14.0    # pixels between stacked labels (a big label takes two)
+const TILE_PX := 32.0      # MapView.TILE: a label from the tile below starts this much lower
+
+
+## Adds a floating label; it starts above any label still rising from the same tile or
+## the one below it in the same column, so labels never cover each other as they rise.
+## `base` is its starting height in pixels; it rises FLOAT_RISE a second from there.
 func _float(f: Dictionary) -> void:
 	f["dur"] = f["t"]
-	var stack := 0
+	var base := 0.0
+	var at := Vector2(f["pos"])
 	for other in floaters:
-		if Vector2(other["pos"]).distance_to(Vector2(f["pos"])) < 0.5:
-			stack += 1 + int(int(other.get("size", 15)) > 15)   # a big label takes two slots
-	f["stack"] = stack
+		var p := Vector2(other["pos"])
+		if absf(p.x - at.x) < 0.5 and p.y - at.y > -0.5 and p.y - at.y < 1.5:
+			var gap := FLOAT_GAP * (2.0 if int(other.get("size", 15)) > 15 else 1.0)
+			base = maxf(base, floater_rise(other) - (p.y - at.y) * TILE_PX + gap)
+	f["base"] = base
 	floaters.append(f)
+
+
+## How high (pixels) a floating label is drawn above its tile now.
+static func floater_rise(f: Dictionary) -> float:
+	return (float(f["dur"]) - float(f["t"])) * FLOAT_RISE + float(f.get("base", 0.0))
 
 
 func _tick_effects(delta: float) -> void:

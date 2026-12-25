@@ -417,7 +417,7 @@ class _EffectsLayer:
 			col.a = 1.0 - k
 			draw_arc(Vector2(r["pos"]) * TILE + half, radius, 0, TAU, 32, col, float(r["width"]), true)
 		for f in pr.floaters:
-			var rise := (float(f["dur"]) - float(f["t"])) * 18.0 + int(f.get("stack", 0)) * 14.0
+			var rise := Presenter.floater_rise(f)
 			var col: Color = f["color"]
 			col.a = clampf(float(f["t"]) / 0.3, 0.0, 1.0)
 			var size := int(f.get("size", 15))

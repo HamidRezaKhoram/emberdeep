@@ -23,6 +23,7 @@ static func run(t: Node) -> void:
 	_test_world_prompt(t)
 	_test_story_so_far(t)
 	_test_world_audio(t)
+	_test_world_log_capitals(t)
 
 
 ## Plays a seeded 2-hero game in `setting` through handle_intent, like test_main's bot.
@@ -490,3 +491,21 @@ static func _test_world_audio(t: Node) -> void:
 	t.check(AudioDirector.music_stems(WORLD, "explore") == (["music/hollow_hill/explore", "music/explore"] as Array[String]), "a world's own music is looked for first, then the plain track")
 	t.check(AudioDirector.ambience_stems(WORLD, "well room") == (["ambience/hollow_hill/well_room", "ambience/well_room"] as Array[String]), "a world's own ambience per room kind, then the plain one")
 	t.check(AudioDirector.ambience_stems("", "well room") == (["ambience/well_room"] as Array[String]), "the classic dungeon keeps the room-kind ambience")
+
+
+## A world's creature names have no article and no capital ("eyeless reveller"), so every
+## log line that starts with one must add "The": no log line starts in lower case.
+static func _test_world_log_capitals(t: Node) -> void:
+	var bad: Array = []
+	var joined := 0
+	for id in GameData.settings:
+		for seed_value in [3, 11, 29, 47]:
+			_bot_game(t, seed_value, id, 250)
+			for e in GameState.log_entries:
+				var text := str(e["text"])
+				if "joins the fight" in text:
+					joined += 1
+				if text != "" and text.left(1) != text.left(1).to_upper() and bad.size() < 5:
+					bad.append("%s/%d: %s" % [id, seed_value, text])
+	t.check(bad.is_empty(), "no log line in a world starts in lower case %s" % str(bad))
+	t.check(joined > 0, "the bot games saw a creature join a fight (%d)" % joined)

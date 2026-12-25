@@ -219,6 +219,7 @@ func show_party(entries: Array) -> void:
 		row["bar"].value = clampi(int(e["hp"]), 0, int(e["max_hp"]))
 		var cond := str(e.get("cond", "ok"))
 		row["stats"].text = stats_text(e)
+		row["gear"].text = gear_text(e)
 		# a fallen hero is shown gently: dimmed, not removed (docs/DESIGN_NOTES.md, UI)
 		row["root"].modulate = Color(1, 1, 1, 0.55) if int(e["hp"]) <= 0 else Color.WHITE
 		if acting:
@@ -232,12 +233,17 @@ func _follow(row: Control) -> void:
 		party_scroll.ensure_control_visible(row)
 
 
-## "HP 7/12  ·  AC 14  ·  Hit Dice 1  ·  2 × potion of healing  ·  dying" for a party row.
+## A party row's first line, beside the HP bar: "HP 7/12  ·  AC 14  ·  Hit Dice 1".
 static func stats_text(e: Dictionary) -> String:
 	var parts := PackedStringArray(["HP %d/%d" % [int(e["hp"]), int(e["max_hp"])], "AC %d" % int(e["ac"])])
 	if int(e.get("hit_dice", -1)) >= 0:
 		parts.append("Hit Dice %d" % int(e["hit_dice"]))
-	parts.append(potions_text(int(e.get("potions", 0)), str(e.get("potion_name", ""))))
+	return "  ·  ".join(parts)
+
+
+## A party row's second line: "2 × potion of healing  ·  dying (0 successes, 1 failures)".
+static func gear_text(e: Dictionary) -> String:
+	var parts := PackedStringArray([potions_text(int(e.get("potions", 0)), str(e.get("potion_name", "")))])
 	var cond := str(e.get("cond", "ok"))
 	if cond != "ok":
 		parts.append(cond)
@@ -274,7 +280,8 @@ func _make_row() -> Dictionary:
 	sized(bar, Vector2(84, 10))
 	line.add_child(bar)
 	var stats := note(line, "")
-	return {"root": root, "marker": marker, "name": name_label, "bar": bar, "stats": stats}
+	var gear := note(col, "")   # potions and condition, under the bar: world potion names are long
+	return {"root": root, "marker": marker, "name": name_label, "bar": bar, "stats": stats, "gear": gear}
 
 
 ## A first-run hint (Hints.text()), or "" to hide it.

@@ -2229,11 +2229,11 @@ func _test_hints() -> void:
 ## The party rows show Hit Point Dice left and the potions by this world's name.
 func _test_hud_party_text() -> void:
 	var e := {"hp": 7, "max_hp": 12, "ac": 14, "potions": 2, "potion_name": "a potion of healing", "hit_dice": 1, "cond": "ok"}
-	check(Hud.stats_text(e) == "HP 7/12  ·  AC 14  ·  Hit Dice 1  ·  2 × potion of healing", "a party row: HP, AC, Hit Point Dice left, potions (%s)" % Hud.stats_text(e))
+	check(Hud.stats_text(e) == "HP 7/12  ·  AC 14  ·  Hit Dice 1" and Hud.gear_text(e) == "2 × potion of healing", "a party row: HP, AC, Hit Point Dice left; potions under it (%s / %s)" % [Hud.stats_text(e), Hud.gear_text(e)])
 	e["hit_dice"] = 0
 	e["potions"] = 0
 	e["cond"] = "dying"
-	check(Hud.stats_text(e) == "HP 7/12  ·  AC 14  ·  Hit Dice 0  ·  no potion of healing  ·  dying", "spent dice, no potions and a condition show (%s)" % Hud.stats_text(e))
+	check(Hud.stats_text(e) == "HP 7/12  ·  AC 14  ·  Hit Dice 0" and Hud.gear_text(e) == "no potion of healing  ·  dying", "spent dice, no potions and a condition show (%s / %s)" % [Hud.stats_text(e), Hud.gear_text(e)])
 	check(Hud.potions_text(1, "an elixir") == "1 × elixir" and Hud.potions_text(3, "") == "3 potions" and Hud.potions_text(0, "") == "no potions", "potion counts read well with and without a name")
 	check(not "Hit Dice" in Hud.stats_text({"hp": 1, "max_hp": 1, "ac": 10, "potions": 1}), "no Hit Dice shown when the hero has none to report")
 	GameState.new_game(5, ["Ann", "Bo"], 1, [], "merehall")
@@ -2663,6 +2663,25 @@ func _test_presenter_feedback() -> void:
 	pr.push({"seq": 10, "type": "turn_start", "actor": "h1", "round": 1})
 	pr.advance(0.1, tf)
 	check(pr.rings.any(func(r): return r["color"] == Presenter.TURN_COLOR), "presenter: a hero's turn pulses a ring")
+	# floating labels never cover each other: a new one starts above any still rising on
+	# its tile or the tile below it (a fight's "miss", "11", "miss" on one spot)
+	var stack := Presenter.new()
+	stack._float({"pos": Vector2(3, 4), "text": "miss", "color": Color.WHITE, "t": 1.0})
+	stack._tick_effects(0.4)
+	stack._float({"pos": Vector2(3, 4), "text": "11", "color": Color.WHITE, "t": 1.0})
+	stack._float({"pos": Vector2(3, 5), "text": "miss", "color": Color.WHITE, "t": 1.0})
+	stack._float({"pos": Vector2(3, 3), "text": "!", "color": Color.WHITE, "t": 1.0})
+	var screen_y := func(f: Dictionary) -> float: return float(f["pos"].y) * Presenter.TILE_PX - Presenter.floater_rise(f)
+	var ys: Array = stack.floaters.map(func(f): return screen_y.call(f))
+	var apart := true
+	for i in ys.size():
+		for j in ys.size():
+			if i < j and absf(float(ys[i]) - float(ys[j])) < Presenter.FLOAT_GAP - 0.01:
+				apart = false
+	check(apart, "presenter: stacked floating labels stay at least a line apart (%s)" % str(ys))
+	stack._tick_effects(0.3)
+	var ys2: Array = stack.floaters.map(func(f): return screen_y.call(f))
+	check(ys2.size() == ys.size() and range(ys.size()).all(func(i): return is_equal_approx(float(ys[i]) - float(ys2[i]), 0.3 * Presenter.FLOAT_RISE)), "presenter: they rise together, so they stay apart")
 	# catching up: a long queue is flagged and plays faster
 	for i in 12:
 		pr.push({"seq": 20 + i, "type": "moved", "actor": "m1", "from": Vector2i(1, 0), "to": Vector2i(1, 0)})

@@ -992,7 +992,8 @@ func _join_initiative(id: String) -> void:
 	initiative.insert(idx, id)
 	if idx <= turn_index:
 		turn_index += 1
-	add_log("combat", "%s joins the fight (initiative %d)." % [_actor_name(id), _init_order[id][0]])
+	# a creature's name has no article ("eyeless reveller"), like the other combat lines
+	add_log("combat", "%s%s joins the fight (initiative %d)." % ["The " if monsters.has(id) else "", _actor_name(id), _init_order[id][0]])
 
 
 func _advance_turn() -> void:
