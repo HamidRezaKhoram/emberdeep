@@ -3,7 +3,7 @@ extends UiScreen
 ## The title screen: the game's name, a line of tone, and the ways in.
 ##
 ##   main page:  Continue (when there is a quick save) · Play here · Host for friends ·
-##               Join a friend · Settings · Quit
+##               Join a friend · Settings | Credits (one row) · Quit
 ##   sub page:   "Your hero" card (name, class, species, background; shared by all three)
 ##               + "The table" card (Play / Host: heroes on this screen, seed, game master)
 ##               or "Find a table" card (Join: games on your network, an address)
@@ -19,6 +19,7 @@ signal host_requested
 signal join_requested(address: String)
 signal continue_requested
 signal settings_requested
+signal credits_requested
 signal quit_requested
 
 const TAGLINE := "Pull up a stool by the fire. The deep is still being written."
@@ -53,6 +54,7 @@ var play_button: Button
 var host_button: Button
 var join_button: Button
 var settings_button: Button
+var credits_button: Button
 var quit_button: Button
 var main_page: VBoxContainer
 var sub_page: VBoxContainer
@@ -131,10 +133,17 @@ func _build_main_page(col: VBoxContainer) -> void:
 	host_button.tooltip_text = "Open a table on your network (or the internet, by address) for friends to join."
 	join_button = button(main_page, "Join a friend", func(): show_sub("join"))
 	join_button.tooltip_text = "Sit down at a friend's table."
-	settings_button = button(main_page, "Settings", func(): settings_requested.emit())
+	var row := HBoxContainer.new()   # Settings and Credits share a row: the page stays short
+	main_page.add_child(row)
+	settings_button = button(row, "Settings", func(): settings_requested.emit())
+	credits_button = button(row, "Credits", func(): credits_requested.emit())
+	credits_button.tooltip_text = "Who made the game, the rules it uses, and the licenses."
 	quit_button = button(main_page, "Quit", func(): quit_requested.emit())
-	for b in [continue_button, play_button, host_button, join_button, settings_button, quit_button]:
+	for b in [continue_button, play_button, host_button, join_button, quit_button]:
 		sized(b, Vector2(320, 36))
+	for b in [settings_button, credits_button]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sized(b, Vector2(150, 36))
 
 
 func _build_sub_page(col: VBoxContainer) -> void:

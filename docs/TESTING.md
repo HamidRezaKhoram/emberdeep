@@ -2,7 +2,7 @@
 
 | Command | What it checks | Time |
 |---|---|---|
-| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, short rests, the playtest bot, worlds, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0), light, dice and narration: ~2000 checks in one headless scene (`game/tests/test_main.gd`, which also runs `test_worlds.gd`) | ~10 s |
+| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, short rests, the playtest bot, worlds, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause/credits and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0), light, dice and narration, the Credits screen's attributions (and that docs/LEGAL.md, CREDITS.md and the README say the same), the long-session memory caps: ~2100 checks in one headless scene (`game/tests/test_main.gd`, which also runs `test_worlds.gd` and `test_ready.gd`) | ~15 s |
 | `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
 | `scripts/smoke.sh` | a bot plays through real key events in a window; screenshot | ~30 s |
 | `scripts/playtest.sh` | balance: bots play 25 seeds x every class mix for parties of 2, 3 and 4 and print rooms reached, rounds per fight, damage, potions, rests, wipes by depth, causes of death ([below](#balance-playtests)) | ~35 s |
@@ -10,8 +10,11 @@
 | `scripts/net-scenarios.sh` | party of 6, a friend crashing on their turn and coming back, joining mid-fight, a cheating client; host replays reproduce | ~95 s |
 | `--ui-shots=DIR` ([DEBUG.md](DEBUG.md)) | not a test: a picture of every screen at a window size and UI scale, to look at by eye | ~10 s |
 | `scripts/net-soak.sh` | net-test and the scenarios again with the game port's packets delayed, dropped and reordered | ~2 min |
+| `scripts/soak.sh [--minutes=N]` | the long bot soak: a host and up to 4 bot friends play for N minutes (default 60) while friends join, leave and crash and the host starts a new delve after every wipe; every checkpoint the peers agree, every delve replays, no script errors, memory levels off ([below](#the-long-soak)) | N min |
 
-All of them run in CI (`.github/workflows/ci.yml`); the soak runs in its own job.
+All of them run in CI (`.github/workflows/ci.yml`); net-soak runs in its own job, and so does the
+long soak, on manual runs only (Actions > CI > Run workflow, `soak_minutes`, default 10). The test
+job runs a one-minute soak.
 
 ## Balance playtests
 
@@ -110,6 +113,39 @@ fail with the first offending intent; letting clients send snapshots makes the h
 
 Every scenario has run at least three times in a row before being added; run
 `scripts/net-scenarios.sh --repeat=5` after touching `Net`, intents or the snapshot.
+
+### The long soak
+
+`scripts/soak.sh [--minutes=60] [--port=25400] [--seed=7] [--steps=150] [--friends=3] [--out=DIR]`
+is the "no crash in an hour" check of [ROADMAP.md](ROADMAP.md) G9. Short scenarios find wrong
+answers; a long run finds what only time shows: memory that grows, a rare desync, a state the
+rules never meant to reach after the fortieth join. It runs the real game, headless, as one host
+(1 hero) and up to four bot friends ("Ann" stays all along; F1, F2, ... come and go), and plays in
+lockstep checkpoints (`--soak`, [DEBUG.md](DEBUG.md)): every peer's bot presses 150 keys, the game
+goes quiet, then every peer prints its view hash and memory. Between checkpoints, with dice
+seeded by `--seed`:
+
+| Chaos | How often | Checked |
+|---|---|---|
+| crash | 18 % of checkpoints: a friend is `kill -9`ed 1-4 s into play (often on its turn in a fight) | the host notices within 40 s (`NETPEER left`), the party shrinks by one |
+| clean leave | 15 %: a friend says goodbye (`NAME.leave`) | it quits; the host notices |
+| join | 45 % while fewer than `--friends` friends besides Ann (always when none): a new friend with a random class, often mid-fight | in the game at once, a hero of its own, a place in the initiative if a fight is on |
+| new delve | after every wipe, and every 6 checkpoints | everyone still connected keeps a hero |
+| wrong version | every 20 checkpoints | refused with "Version mismatch" |
+
+At every checkpoint every friend must agree with the host on rooms, mode, game over, map
+version, view hash and party, and the party must have one hero per peer. At the end of every
+delve the host's recording (`host-K.replay`) must replay to its live state hash. At the end no
+log may hold a script error or crash, every process must exit 0, and the host's static memory
+must level off: after a warm-up (the first fifth of the checkpoints), the mean of the last fifth
+may be at most 25 % + 16 MB above the second fifth's (judged on runs of 10 minutes or more).
+`memory.csv` in the output folder has one row per checkpoint (host and Ann: static memory, RSS,
+object, node, orphan and resource counts); the script prints every 5 % of it.
+
+The first hour-long run found a leak this way: the narration log and a friend's copy of the log
+grew without end (+1.3 MB and ~150 objects a checkpoint), which an hour of real play would have
+felt. Both are capped now (`NarrationLog.MAX_PARAGRAPHS`, `balance.max_log` on clients too) and
+`tests/test_ready.gd` checks the caps.
 
 ### Running on a bad network yourself
 

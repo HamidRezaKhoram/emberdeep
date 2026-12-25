@@ -1,9 +1,10 @@
 extends Node
 ## Entry scene and the coordinator of the UI. The screens are built in code, one file
 ## each under scripts/ui/ (docs/ARCHITECTURE.md, "UI"):
-##   TitleScreen (title_screen.gd)    name, tagline, Play / Host / Join / Continue / Settings / Quit
+##   TitleScreen (title_screen.gd)    name, tagline, Play / Host / Join / Continue / Settings / Credits / Quit
 ##   SettingsScreen (settings_screen.gd)  GM provider and privacy, volumes, UI scale, hints, controls, port
-##   PauseMenu (pause_menu.gd)        Esc in a game: Resume, Settings, Leave game
+##   PauseMenu (pause_menu.gd)        Esc in a game: Resume, Settings, Credits, Leave game
+##   CreditsScreen (credits_screen.gd)  attributions and licenses (from the title and the pause menu)
 ##   Hud (hud.gd)                     side panel (party, log, text box, keys), turn banner, hints
 ##   Hints (hints.gd)                 which first-run hint to show, remembered in settings
 ##   UiTheme (ui_theme.gd)            the one Theme, rebuilt when the UI scale changes
@@ -32,9 +33,11 @@ var host_addresses: Array = []   # while hosting: what friends can type (read on
 # screens (scripts/ui/)
 var title: TitleScreen
 var settings_screen: SettingsScreen
+var credits_screen: CreditsScreen
 var pause_menu: PauseMenu
 var hints: Hints
 var _settings_over_game := false
+var _credits_over_game := false
 var _hint_steps := 0       # moves made this session, for the hints that wait a little
 
 # menu widgets (inside the TitleScreen)
@@ -63,6 +66,7 @@ var help_label: Label
 
 
 func _ready() -> void:
+	get_window().title = "Emberdeep %s" % ProjectSettings.get_setting("application/config/version", "?")
 	cfg = Settings.load_config()
 	InputBindings.apply(cfg)
 	_new_repeater()
@@ -147,6 +151,7 @@ func _build_menu(ui: CanvasLayer) -> void:
 	title.join_requested.connect(_join)
 	title.continue_requested.connect(_continue)
 	title.settings_requested.connect(_open_settings.bind(false))
+	title.credits_requested.connect(_open_credits.bind(false))
 	title.quit_requested.connect(_quit)
 	provider_option.item_selected.connect(func(i: int): cfg.set_value("gm", "provider", PROVIDERS[i]))
 	# the World picker goes in "The table", under the seed it is picked from
@@ -167,11 +172,15 @@ func _build_overlays(ui: CanvasLayer) -> void:
 	ui.add_child(pause_menu)
 	pause_menu.resume_requested.connect(_close_pause)
 	pause_menu.settings_requested.connect(_open_settings.bind(true))
+	pause_menu.credits_requested.connect(_open_credits.bind(true))
 	pause_menu.leave_requested.connect(_leave_game)
 	settings_screen = SettingsScreen.new(cfg)
 	ui.add_child(settings_screen)
 	settings_screen.changed.connect(_on_setting_changed)
 	settings_screen.closed.connect(_on_settings_closed)
+	credits_screen = CreditsScreen.new()
+	ui.add_child(credits_screen)
+	credits_screen.closed.connect(_on_credits_closed)
 
 
 ## The setting ("world") the host's delve uses: Random (picked from the seed), the
@@ -267,6 +276,21 @@ func _open_settings(over_game: bool) -> void:
 	pause_menu.close()
 	title.visible = false
 	settings_screen.open(over_game)
+
+
+func _open_credits(over_game: bool) -> void:
+	_credits_over_game = over_game
+	pause_menu.close()
+	title.visible = false
+	credits_screen.open(over_game)
+
+
+func _on_credits_closed() -> void:
+	if _credits_over_game and in_game:
+		_open_pause()
+		return
+	title.reopen()
+	title.focus_first([title.credits_button])
 
 
 func _on_settings_closed() -> void:
@@ -431,6 +455,7 @@ func _return_to_menu(reason: String) -> void:
 	dice_roller.visible = false
 	pause_menu.close()
 	settings_screen.visible = false
+	credits_screen.visible = false
 	log_label.clear()
 	title.clear_lan_games()   # stale entries; live hosts re-announce within a second
 	controlled_id = ""
@@ -504,7 +529,7 @@ func _build_hud(ui: CanvasLayer) -> void:
 ## the player's UI scale, live. The map is not scaled (it has its own camera).
 func _apply_ui_scale() -> void:
 	var theme := UiTheme.build(ui_scale)
-	for screen in [title, hud, pause_menu, settings_screen]:
+	for screen in [title, hud, pause_menu, settings_screen, credits_screen]:
 		screen.theme = theme
 		screen.set_ui_scale(ui_scale)
 	map_view.hud_width = roundi(hud.side_width)
@@ -528,6 +553,7 @@ func _show_game() -> void:
 	in_game = true
 	title.visible = false
 	settings_screen.visible = false
+	credits_screen.visible = false
 	pause_menu.close()
 	hud.visible = true
 	map_view.visible = true
@@ -555,7 +581,7 @@ func _ensure_controlled() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not in_game or pause_menu.visible or settings_screen.visible:
+	if not in_game or pause_menu.visible or settings_screen.visible or credits_screen.visible:
 		return   # menus over the game take their own keys (Esc / B closes them)
 	if input_line.has_focus():
 		if event.is_action_pressed("cancel"):
@@ -607,7 +633,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not in_game or input_line.has_focus() or pause_menu.visible or settings_screen.visible:
+	if not in_game or input_line.has_focus() or pause_menu.visible or settings_screen.visible or credits_screen.visible:
 		return
 	var held := repeater.held()
 	if held == Vector2i.ZERO:
@@ -812,7 +838,8 @@ func _quick_play(args: PackedStringArray) -> void:
 ##   `--hold=S` (host): stay S seconds after the last NETBOT, then leave and quit;
 ##   `--shot=file.png`: save file-<round>.png at each NETBOT (in a window only).
 ## Test scenarios (debug builds; scripts/net-scenarios.sh): `--rounds=N`, `--gate=PATH`,
-## `--record=PATH`, `--drop-on-turn[=crash]`, `--hold-combat-for=N`, `--spam`.
+## `--record=PATH`, `--drop-on-turn[=crash]`, `--hold-combat-for=N`, `--spam`;
+## `--soak=DIR [--soak-from=K]` for the long soak (SoakBot, scripts/soak.sh).
 ## A bot that lands back in the menu (host left, refused, unreachable) prints NETMENU
 ## and quits.
 func _quick_net(args: PackedStringArray) -> void:
@@ -892,6 +919,9 @@ func _quick_net(args: PackedStringArray) -> void:
 		var until := Time.get_ticks_msec() + 30000
 		while Net.accepted_peers().size() < wait_friends and Time.get_ticks_msec() < until:
 			await get_tree().create_timer(0.1).timeout
+	if SoakBot.wanted(args):   # the long soak (scripts/soak.sh) drives its own checkpoints
+		await SoakBot.new(self, args, bot, host).run()
+		return
 	var seen_map := GameState.map_version
 	for r in rounds:
 		if r > 0:

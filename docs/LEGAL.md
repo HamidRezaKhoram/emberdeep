@@ -8,14 +8,35 @@ Emberdeep's mechanics come from the System Reference Document 5.2.1, which Wizar
 Coast released under the Creative Commons Attribution 4.0 International license. The only
 condition is attribution, commercial use is allowed, and the license can't be revoked.
 
-Attribution statement (shown in the game's credits screen and in the README):
+Attribution statement (shown in the game's Credits screen, from `game/data/credits.json`, and in
+the README; `tests/test_ready.gd` checks the three say the same, word for word):
 
 > This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by
 > Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is
 > licensed under the Creative Commons Attribution 4.0 International License, available at
 > https://creativecommons.org/licenses/by/4.0/legalcode.
 
-Before release, compare this text with the legal page of the SRD 5.2.1 PDF and use theirs word for word.
+In December 2026 this was compared with the "Legal Information" page of the SRD 5.2.1 (as
+transcribed online; the PDF itself could not be opened from the machine that checked) and it
+matches word for word, except that the PDF sets the quotation marks around "SRD 5.2.1" as curly
+quotes. Recheck against the PDF before a commercial release.
+
+Next to it, the Credits screen and the README say: "Emberdeep is not affiliated with or endorsed by Wizards of the Coast."
+
+## The Godot Engine and what it bundles
+
+Godot is MIT licensed, and its license asks every game to include its copyright and license
+notice (Godot's "Complying with licenses" page: in the credits screen is fine). Godot is also
+built from third-party components (FreeType, ENet, Mbed TLS, HarfBuzz, zlib, ...), many of which
+ask for their copyright and license text in the product's documentation, and the FreeType
+License asks for the line "Portions of this software are copyright © <year> The FreeType Project
+(www.freetype.org). All rights reserved.". The Credits screen reads all of this from the running
+engine (`Engine.get_license_text()`, `get_copyright_info()`, `get_license_info()`), so it is
+always the notice of the engine actually shipped: Godot's notice word for word under "This game
+uses Godot Engine, available under the following license:", the FreeType line, every component
+with its copyright holders and license, and the full text of each license ("Full license texts").
+`scripts/export-all.sh --package` also writes the same text to `Emberdeep-<version>-licenses.txt`
+next to the builds.
 
 ## What we must not use
 
@@ -77,7 +98,9 @@ example Lord Dunsany, died 1957, or Hope Mirrlees, died 1978) as sources of text
 `game/ui/fonts/`: IM FELL English (Roman, Italic) and IM FELL English SC by Igino Marini,
 from Google Fonts, under the SIL Open Font License 1.1 (`game/ui/fonts/OFL.txt`, shipped with
 the font files). Unmodified, so the Reserved Font Name stays. Listed in `CREDITS.md`. Everything
-else uses Godot's built-in default font (MIT, part of the engine).
+else uses Godot's built-in default font, Open Sans (The Open Sans Project Authors), which is
+compiled into the engine under the SIL Open Font License 1.1 and credited with the engine's
+components on the Credits screen.
 
 ## AI-generated text
 

@@ -5,7 +5,7 @@ extends RefCounted
 ## window size (Godot's own `--resolution 1920x1080`) and UI scale without clicking
 ## through by hand. Nothing is saved to settings. docs/DEBUG.md.
 ##   title, play, host, join, settings, settings-display (sound, display and hints),
-##   settings-bottom, game (hint showing), combat,
+##   settings-bottom, credits, credits-bottom (the engine's components), game (hint showing), combat,
 ##   pause, pause-leave (the confirm), title-after-leave, hosting (4 heroes; on --port or
 ##   24860), hosting-leave
 
@@ -39,6 +39,11 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	main.settings_screen.scroll.scroll_vertical = 100000
 	await shot.call("settings-bottom")
 	main.settings_screen.close()
+	main._open_credits(false)
+	await shot.call("credits")
+	main.credits_screen.scroll.scroll_vertical = 100000
+	await shot.call("credits-bottom")
+	main.credits_screen.close()
 	# a game, with a fresh set of hints (in memory only)
 	main.hints.reset()
 	main.seed_edit.text = "4242"

@@ -5,6 +5,32 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added
+- A Credits screen (title screen > Credits, beside Settings; Esc > Credits in a game): the SRD
+  5.2.1 attribution, "not affiliated with or endorsed by Wizards of the Coast", the IM FELL and
+  Open Sans fonts (OFL), each world's public-domain sources, the open game-master guides, and the
+  Godot Engine's license notice, the FreeType credit and every third-party component, read from
+  the engine itself, with the full license texts a button away. Scrolls with arrows, d-pad, right
+  stick, Page Up/Down, Home/End. Built from `game/data/credits.json` and the world files; a test
+  checks docs/LEGAL.md, CREDITS.md and the README say the same.
+- `scripts/soak.sh [--minutes=N]`: an hour (by default) of headless bot play, a host and up to four
+  friends who join, leave and crash, new delves after every wipe; every checkpoint the peers agree,
+  every delve replays, no script errors, the host's memory levels off (`memory.csv`). CI runs one
+  minute on every push and N minutes by hand (`soak` job, `soak_minutes`).
+- Release packages also carry `Emberdeep-<version>-licenses.txt` and `SHA256SUMS`; CI refuses a
+  tag that doesn't match `config/version` and checks the checksums before attaching the files.
+- The window's title bar shows the version (`Emberdeep 0.4.0`).
+- docs/PLAYTEST_CHECKLIST.md: a step-by-step two-computer LAN session (install, host, join by list
+  and by address, wrong version, mid-fight join, drop and rejoin, restart after a wipe, each class,
+  rest, potion), how to file a bug with an F12 replay and the logs on each system, and a feedback
+  form (fun, clarity, pacing, tone).
+
+### Fixed
+- Long sessions no longer grow memory without end: the narration log keeps its last 600
+  paragraphs, and a friend's copy of the game log keeps the host's cap (`balance.max_log`). Found
+  by the hour-long soak (+1.3 MB a checkpoint before).
+- CREDITS.md and LEGAL.md called Godot's built-in font MIT; it is Open Sans, under the OFL.
+
 ## [0.4.0] - 2026-12-25 - Worlds, menus, short rests and game feel
 
 ### Added

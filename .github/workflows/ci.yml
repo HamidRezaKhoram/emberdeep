@@ -6,6 +6,10 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      soak_minutes:
+        description: "Minutes for the long bot soak (scripts/soak.sh; the soak job runs on manual runs only)"
+        default: "10"
 
 jobs:
   test:
@@ -25,6 +29,32 @@ jobs:
         run: scripts/net-scenarios.sh
       - name: Performance budgets
         run: scripts/bench.sh
+      - name: One-minute bot soak (joins, leaves, crashes, restarts; the long one is the soak job)
+        run: scripts/soak.sh --minutes=1 --port=25400
+
+  soak:
+    # The long bot soak (docs/TESTING.md): a host and up to 4 bot friends for N minutes, with
+    # joins, leaves, crashes and new delves; every checkpoint the peers must agree, every delve
+    # must replay, and the host's memory must level off. Manual runs only (Actions > CI > Run
+    # workflow; soak_minutes, default 10). The logs and memory.csv are uploaded either way.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .tools
+          key: godot-editor-4.6.3
+      - run: scripts/fetch-godot.sh
+      - name: Bot soak
+        run: scripts/soak.sh --minutes="${{ github.event.inputs.soak_minutes || '10' }}" --port=25400 --out=build/soak
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-logs
+          path: build/soak/
+          if-no-files-found: warn
 
   net-soak:
     # The online tests on a bad network: tc netem delays, drops and reorders the game port's
@@ -63,6 +93,14 @@ jobs:
             ~/.local/share/godot/export_templates
           key: godot-templates-4.6.3
       - run: scripts/fetch-godot.sh --templates
+      - name: The tag matches config/version (the title screen and window show config/version)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          want="$(sed -n 's/^config\/version="\(.*\)"$/\1/p' game/project.godot)"
+          if [[ "${GITHUB_REF_NAME#v}" != "$want" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match config/version=$want in game/project.godot (docs/RELEASING.md step 1)"
+            exit 1
+          fi
       - name: Export all platforms
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
@@ -99,6 +137,13 @@ jobs:
           name: emberdeep-macos-universal
           path: build/dist/*-macos-universal.zip
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emberdeep-licenses-and-checksums
+          path: |
+            build/dist/*-licenses.txt
+            build/dist/SHA256SUMS
+          if-no-files-found: error
 
   release:
     # On a version tag, attach the three builds to a GitHub Release for that tag.
@@ -113,6 +158,8 @@ jobs:
           path: dist
           merge-multiple: true
       - run: ls -l dist
+      - name: Checksums match the files to attach
+        run: cd dist && sha256sum -c SHA256SUMS && test "$(ls | wc -l)" -eq 5
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*

@@ -1,0 +1,45 @@
+{
+  "_note": "What the Credits screen shows (scripts/ui/credits_screen.gd), above the worlds' sources (read from data/settings/*.json) and the engine's own notices (read from the Godot binary). Keep in step with docs/LEGAL.md, CREDITS.md and the README's Legal section: tests/test_main.gd checks that the attribution lines, fonts and guides here appear there too.",
+  "srd_attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.",
+  "not_affiliated": "Emberdeep is not affiliated with or endorsed by Wizards of the Coast.",
+  "sections": [
+    {
+      "heading": "Emberdeep",
+      "text": [
+        "Made by the Emberdeep contributors. The code is MIT licensed.",
+        "The art and sound in this build are stand-ins made for the game, to be replaced by the owner's own work."
+      ]
+    },
+    {
+      "heading": "The rules",
+      "text": [
+        "@srd_attribution",
+        "@not_affiliated",
+        "Emberdeep uses the 5E SRD and is compatible with fifth edition. Creatures keep their SRD names and numbers; the game simplifies each to its main attack, which is our adaptation, not SRD text."
+      ]
+    },
+    {
+      "heading": "Fonts",
+      "items": [
+        {"title": "IM FELL English (Roman, Italic) and IM FELL English SC", "by": "Igino Marini", "note": "from Google Fonts, under the SIL Open Font License 1.1"}
+      ],
+      "text": [
+        "The rest of the interface uses Open Sans, the font built into the Godot Engine, also under the SIL Open Font License 1.1 (listed with the engine's components below)."
+      ]
+    },
+    {
+      "heading": "Game-master wisdom",
+      "text": [
+        "The game master's design draws ideas, in our own words, from these open guides:"
+      ],
+      "items": [
+        {"title": "The Lazy GM's Resource Document", "by": "Michael E. Shea of SlyFlourish.com", "note": "CC-BY-4.0"},
+        {"title": "Dungeon World", "by": "Sage LaTorra and Adam Koebel", "note": "CC-BY-3.0"},
+        {"title": "Fate Core System", "by": "Evil Hat Productions", "note": "CC-BY-3.0"},
+        {"title": "Blades in the Dark SRD", "by": "John Harper (One Seven Design)", "note": "CC-BY-3.0"},
+        {"title": "Ironsworn: Delve", "by": "Shawn Tomkin", "note": "CC-BY-4.0"},
+        {"title": "Cairn", "by": "Yochai Gal", "note": "CC-BY-SA-4.0"}
+      ]
+    }
+  ]
+}

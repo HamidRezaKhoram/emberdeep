@@ -7,6 +7,7 @@ extends RichTextLabel
 ## - A new line arriving while one is being typed finishes it first, so rolls and combat
 ##   are never held back behind narration; a long reply (or a backlog) types faster.
 ## - Reduce motion (settings): every line appears whole.
+## - Only the last MAX_PARAGRAPHS paragraphs are kept.
 ## Streaming the providers' tokens as they arrive is not done yet: a whole reply is typed.
 
 const CHARS_PER_SECOND := 60.0
@@ -15,6 +16,9 @@ const COLORS := {
 	"gm": "#f0d9a0", "player": "#8fd3ff", "roll": "#9be07a", "combat": "#ff9f8a",
 }
 const OTHER_COLOR := "#a9a3b3"
+## Paragraphs kept on screen; older ones are dropped (an hour-long session would otherwise
+## grow the label, and the memory behind it, without end: found by scripts/soak.sh).
+const MAX_PARAGRAPHS := 600
 
 var reduce_motion := false
 var _tween: Tween
@@ -29,6 +33,8 @@ func _init() -> void:
 ## Adds a log entry ({kind, text}) in its color; GM lines are typed out.
 func add_entry(entry: Dictionary) -> void:
 	finish()
+	while get_paragraph_count() > MAX_PARAGRAPHS:
+		remove_paragraph(0)
 	var text := str(entry.get("text", "")).replace("[", "[lb]")
 	var kind := str(entry.get("kind", ""))
 	var before := get_total_character_count()
