@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25 - The workbench: dev mode and a readable fight
+
 0.7.0 "The workbench" (docs/ROADMAP.md): a dev mode to see every feature in minutes, a fight you
 can read at a glance, rebindable controls with button pictures, a colour-blind-safe palette and
 menu sounds. No rule changed: `scripts/playtest.sh` prints the same table as 0.6.0.
