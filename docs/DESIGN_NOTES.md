@@ -96,6 +96,76 @@ thing, and a shadow at the edge.** A room with all four is an Emberdeep room.
 - Telegraph before you hurt: sleeping creatures are noticed before they notice you; a trap shows
   a sign; a threat's portents come in order.
 - Don't stall: skip rolls whose failure changes nothing; a failed roll moves the story.
+- A breath you can take: out of a fight, with nothing near, the party can take a short rest
+  (Z) and spend Hit Point Dice. At level 1 that is one die each, so potions carry most of the
+  recovery; the rest is the quiet beat after a hard fight, and the GM narrates it as one.
+
+### Balance playtests (G3)
+
+Roadmap G3 asks: a bot party of 2-4 survives at least 8 rooms on most seeds; fights last 2-6
+rounds; there is a way to recover; a wipe feels earned, not random. Measured with
+`scripts/playtest.sh` (docs/TESTING.md): the *sensible* bot (walks as a party, the sturdiest
+hero opens doors, focuses the weakest awake foe, drinks below 1/3 HP, helps the dying, rests,
+picks up what is in the room; never flees), 25 seeds x 4 class mixes per party size, goal 12
+rooms past the entrance, no GM.
+
+Before (0.3.0 data, with short rests):
+
+| party | survive 8 rooms | rooms (median) | wipes by room 12 | fights/game | rounds median, p90 | fights in 2-6 rounds | potions/game | rests/game |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 64% | 11 | 52 | 2.7 | 3, 7 | 71% | 1.17 | 0.46 |
+| 3 | 80% | 12 | 34 | 3.2 | 3, 6 | 67% | 1.54 | 0.57 |
+| 4 | 97% | 12 | 20 | 3.5 | 3, 8 | 64% | 2.27 | 0.81 |
+
+Wipes by depth: 1: 4, **2: 25**, 3: 13, 4: 27, 5: 23, 6: 13. In the wiping fight: Gray Ooze,
+Giant Bat, Hobgoblin Warrior and Shadow (CR 1/2 creatures reachable from depth 2). Without rests
+the 2-hero row was 60%; the old naive bot (one hero explores alone) managed 49 / 64 / 77%.
+
+After (this tuning):
+
+| party | survive 8 rooms | rooms (median) | wipes by room 12 | fights/game | rounds median, p90 | fights in 2-6 rounds | potions/game | rests/game |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 80% | 12 | 40 | 2.6 | 3, 7 | 71% | 1.59 | 0.33 |
+| 3 | 97% | 12 | 11 | 2.9 | 3, 6 | 67% | 1.94 | 0.42 |
+| 4 | 99% | 12 | 3 | 3.0 | 3, 8 | 65% | 2.52 | 0.56 |
+
+Wipes by depth: 1: 1, 2: 7, 3: 10, 4: 12, 5: 12, 6: 10, 7+: 2. On 25 other seeds (101-125)
+the same data gives 81 / 96 / 99% (before: 60 / 82 / 95%). On a longer delve (goal 20 rooms)
+the party wears down: survive 16 rooms 37 / 70 / 87%, and wipes cluster at depth 6-10, where
+CR 1/2 creatures come in threes and fours. That is the shape we want: the first rooms teach,
+the middle tests, the deep end is where a careless party falls.
+
+What changed, all in `balance.json` (each `_note` says why): two starting potions instead of
+one; monsters in 40% of rooms instead of 45%; CR budget 1/8 + 3/32 per depth instead of
+1/4 + 1/8 (CR 1/2 creatures from depth 4, not 2); a group's total CR at most 1.5 budgets
+instead of 2.
+
+Reading the checks:
+
+- **Survive 8 rooms on most seeds:** met for 2, 3 and 4 heroes.
+- **Fights of 2-6 rounds:** the median is 3 and two thirds of fights are 2-6 rounds; about a
+  fifth end in round 1 (a lone rat or kobold at the start) and about one in nine runs 7+
+  rounds, mostly Giant Bats (22 HP, 60 ft flight, SRD numbers) and Shadows.
+- **A way to recover:** potions (now two each, plus what rooms hold) and short rests. Rests
+  matter less than potions at level 1 (one Hit Point Die each; 2-hero survival 77% without
+  them, 80% with).
+- **A wipe feels earned:** early wipes (depth 1-2) fell from 29 to 8 in 300 games; most now
+  come after the party has fought several times and spent its potions.
+
+What data alone can't fix, and the next levers (not done here):
+
+1. **Party size doesn't change the encounter.** A room rolls the same group for 2 heroes as for
+   4, so tuning for pairs leaves a party of four nearly safe (3 wipes in 100 by room 12). The
+   SRD's own encounter rules (Gameplay Toolbox, Combat Encounter Difficulty) scale the XP
+   budget with the number of characters (level 1: Low 50, Moderate 75, High 100 XP each).
+   Rolling groups against an XP budget per hero is the next lever for a party of 3-4.
+2. **Cleric + Wizard pairs** survive 8 rooms about half the time (13/25): both fight with a
+   mace or dagger until spells and class features land (G7, M4). Data can't give them one.
+3. **No way out of a bad fight.** The bot never retreats, and the rules give it no reason to:
+   there is no Disengage or opportunity attack yet (G7), and a creature that loses the party
+   goes back to sleep. Fleeing a Gray Ooze (speed 10 ft) is what a human would do.
+4. **Long rests** would refill Hit Point Dice; they wait for a safe camp, or a delve would be a
+   string of full heals.
 
 ---
 

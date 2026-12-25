@@ -559,6 +559,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cycle_hero()
 	elif event.is_action_pressed("use_item"):
 		_use_potion()
+	elif event.is_action_pressed("rest"):
+		Net.send_intent({"type": "rest", "actor": _acting_id()})
 	elif event.is_action_pressed("talk"):
 		input_line.grab_focus.call_deferred()   # deferred: the same key must not also submit the box
 	elif event.is_action_pressed("restart") and GameState.game_over and Net.is_authority():

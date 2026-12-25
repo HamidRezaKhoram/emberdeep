@@ -320,6 +320,10 @@
     ],
     "idle": [
       "The mine hums with dripping water and distant picks."
+    ],
+    "short_rest": [
+      "You share a crust and a candle-end and rest a while. Far above, the miners' song goes round again.",
+      "You tie your thread off at a sturdy beam and close your eyes. The mine drips and hums, and lets you be."
     ]
   }
 }

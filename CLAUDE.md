@@ -15,6 +15,8 @@ host-authoritative multiplayer (hot-seat, LAN, later Steam). Read `docs/ARCHITEC
 - `scripts/net-scenarios.sh`: party of 6, crash and rejoin on your turn, join mid-fight, cheating client, host
   replays; must pass after touching `Net`, intents, joins/leaves or the snapshot. `scripts/net-soak.sh`: the same
   on a bad network (`tc netem`, needs sudo). See `docs/TESTING.md`
+- `scripts/playtest.sh`: balance: bots play seeded games for parties of 2-4 and print rooms reached,
+  rounds per fight, wipes; run after touching combat, rests or `balance.json` (`docs/TESTING.md`)
 - `scripts/smoke.sh`: a bot plays a seeded 2-hero game through real key events in a window,
   saves `build/smoke.png` and prints a summary; use it to check UI/gameplay changes for real
 - `.tools/godot --path game -- --play --seed=42 --overlay`: straight into a game with the debug overlay

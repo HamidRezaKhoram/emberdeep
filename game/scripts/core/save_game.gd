@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 4
+const FORMAT := 5
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -115,7 +115,8 @@ static func load_slot(slot: String) -> Dictionary:
 ## Upgrades older save layouts one format at a time. Add a case per format bump:
 ##   1: initial layout; 2 adds each hero's skill proficiencies; 3 adds character
 ##   creation (class_id, species, background, expertise, speed per hero); 4 adds the
-##   setting ("world") and the secrets the GM revealed
+##   setting ("world") and the secrets the GM revealed; 5 adds Hit Point Dice (hit_die,
+##   hit_dice per hero; old heroes get a full pool)
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -146,6 +147,14 @@ static func _migrate(data: Dictionary) -> Dictionary:
 					state["setting"] = ""
 					state["secrets_known"] = []
 				data["format"] = 4
+			4:
+				GameData.ensure_loaded()
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY and typeof(state.get("players")) == TYPE_DICTIONARY:
+					for id in state["players"]:
+						if typeof(state["players"][id]) == TYPE_DICTIONARY:
+							Character.upgrade_hero(state["players"][id])   # adds hit_die and a full hit_dice pool
+				data["format"] = 5
 			_:
 				break
 	return data

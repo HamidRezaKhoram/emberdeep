@@ -47,7 +47,7 @@ File: `game/data/settings/<id>.json`. `<id>` is lowercase with underscores and m
 | `npcs` | object[] | `{name, role, want, fear, voice}` |
 | `secrets` | string[] | about six facts the GM can reveal anywhere (see DESIGN_NOTES, "secrets and clues") |
 | `portents` | string[] | three steps of the setting's threat, in order (see DESIGN_NOTES, "fronts and clocks") |
-| `offline` | object | `{check_result: [], combat_over: [], idle: []}` lines for the offline storyteller |
+| `offline` | object | `{check_result: [], combat_over: [], short_rest: [], idle: []}` lines for the offline storyteller (each list non-empty) |
 
 Rules for the data:
 

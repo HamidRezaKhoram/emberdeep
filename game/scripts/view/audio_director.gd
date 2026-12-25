@@ -124,7 +124,7 @@ static func sound_for(ev: Dictionary, by_hero: bool) -> Array[String]:
 			if by_hero:
 				out.append("turn_start")
 		"door_open", "door_blocked", "combat_start", "combat_end", "hero_down", "hero_die", \
-		"check_success", "check_fail", "pickup", "woke", "lost_track", "stabilized", "revived", "secret_revealed":
+		"check_success", "check_fail", "pickup", "woke", "lost_track", "stabilized", "revived", "secret_revealed", "short_rest":
 			out.append(str(ev["type"]))
 	return out
 

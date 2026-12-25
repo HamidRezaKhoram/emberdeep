@@ -6,7 +6,7 @@ To tune the game, edit a file; no code changes needed.
 
 | File | What | Notes |
 |---|---|---|
-| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, CR budget by depth and group CR cap (`group_cr_factor`), items every new hero carries (`starting_items`) | safe to tune freely |
+| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, CR budget by depth and group CR cap (`group_cr_factor`), items every new hero carries (`starting_items`), when a short rest is safe (`rest.safe_tiles`) | safe to tune freely; check with `scripts/playtest.sh` ([below](#balance-and-pacing)) |
 | `data/rules/dungeon.json` | room and corridor sizes, exit odds, room kinds, start room | **changes the map a seed makes**: bump `generator_version` |
 | `data/rules/heroes.json` | character creation: classes, species, backgrounds, Origin feats, weapons, armor, the standard array ([below](#character-creation)) | SRD 5.2.1 derived |
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
@@ -40,21 +40,25 @@ every field, a page between 258 and 364 (the SRD's creature chapters), and numbe
 SRD creatures of CR 0-2 (AC 5-19, attack +0 to +7, average damage 1-20 …); raise those ranges when
 stronger creatures arrive.
 
-**Encounters** (`GameState.roll_monster_group`): 45% of new rooms (`monster_chance`) get a group
+**Encounters** (`GameState.roll_monster_group`): 40% of new rooms (`monster_chance`) get a group
 of one kind of creature, picked evenly among those with CR at most `cr_budget_base +
-cr_budget_per_depth × depth` (1/4 at the start, 1 at depth 6, 2 at depth 14). The group has
-1 to `1 + depth / 2` creatures (at most `max_group`), and its total CR stays within
-`group_cr_factor × budget` (one creature always fits). With the shipped numbers, sampled over
-3000 rooms per depth (printed by the tests):
+cr_budget_per_depth × depth` (1/8 at the start, 1/4 from depth 2, 1/2 from depth 4, 1 from depth
+10, 2 from depth 20). The group has 1 to `1 + depth / 2` creatures (at most `max_group`), and its
+total CR stays within `group_cr_factor × budget` (1.5; one creature always fits). With the shipped
+numbers, sampled over 3000 rooms per depth (printed by the tests):
 
 | Depth | CR budget | Kinds | Largest group | Mean group CR |
 |---|---|---|---|---|
-| 0 | 1/4 | 12 | 1 | 0.20 |
-| 2 | 1/2 | 16 | 2 | 0.41 |
-| 4 | 3/4 | 16 | 3 | 0.54 |
-| 6 | 1 | 20 | 4 | 0.88 |
-| 8 | 1 1/4 | 20 | 4 | 0.83 |
-| 14 | 2 | 23 | 4 | 1.31 |
+| 0 | 1/8 | 5 | 1 | 0.12 |
+| 2 | 5/16 | 12 | 2 | 0.22 |
+| 4 | 1/2 | 16 | 3 | 0.42 |
+| 6 | 11/16 | 16 | 4 | 0.57 |
+| 8 | 7/8 | 16 | 4 | 0.55 |
+| 14 | 1 7/16 | 20 | 4 | 0.87 |
+
+These numbers were tuned with `scripts/playtest.sh` (bots, parties of 2-4); every change and why
+is in the `_note`s of `balance.json`, and the before/after tables are in
+[DESIGN_NOTES.md](DESIGN_NOTES.md#balance-playtests-g3). Re-run it after changing any of them.
 
 Changing the list or the budget changes what a seed spawns (not the map): the data fingerprint
 changes with it, so old saves load with a warning and old replays report the mismatch.
@@ -99,6 +103,7 @@ stored in `heroes.json`; the file holds the SRD's pieces and the code does the S
 | Attack and damage | +2 proficiency (every class is proficient with its starting weapon) + Strength, or the better of Strength and Dexterity with a finesse weapon; that modifier is added to the weapon's dice | `weapon`, `weapons.*` |
 | Skills | the background's two, then the class's `skill_count` picks from `skill_choices`, then the species' (Keen Senses, Skillful), then feats' (Skilled), each taking the next skill in the class's `skill_preference` the hero lacks; Expertise doubles the proficiency bonus for `expertise_count` of them | `skill_*`, `expertise_count`, `species.*.skill_*`, `feats.*.extra_skills` |
 | Speed | species speed in feet / `feet_per_square` (30 ft = 6 squares) | `species.*.speed` |
+| Hit Point Dice | one of the class's hit die per level ("At level 1, your character has 1 Hit Die"); spent on short rests | `hit_dice_per_level`, `hit_die` |
 
 Ids that a choice names come from the menu, settings and friends' hellos, so `Character.choice()`
 keeps only known ones: an unknown class becomes `default_class`, an unknown species or
@@ -123,6 +128,25 @@ Initiate, darkvision, resistances, tool proficiencies, equipment beyond the weap
 left out until the engine has the rules it needs ([ROADMAP.md](ROADMAP.md)). Cleric and Wizard
 fight with their SRD weapon (mace, dagger) until spells arrive in M4. Each class's `note` is the
 menu's one-line reminder of what plays differently or is missing.
+
+## Short rests
+
+SRD 5.2.1 (Rules Glossary, *Short Rest*; Character Creation, *Hit Point Dice*): a short rest is an
+hour of light activity; a creature needs at least 1 HP to start one; it may spend Hit Point Dice,
+each rolled + its Constitution modifier (at least 1 HP per die), and rolling Initiative or taking
+damage stops it. A level-1 hero has one Hit Point Die; a long rest would give them all back.
+
+In Emberdeep (`GameState._intent_rest()`, intent `{type: "rest", actor}`, key Z): any standing
+hero's owner calls it for the whole party, and every hero with at least 1 HP spends dice. Our
+own choices, marked as such:
+
+- **No rest** during a fight, while an ally is dying (tend to them first), or with any creature,
+  asleep or not, within `rest.safe_tiles` grid steps of a standing hero (`GameState.rest_problem()`
+  says why, in the log). The rest is instant, so nothing can interrupt it halfway.
+- **Who spends:** a hero spends one die at a time while missing at least one die's average
+  (die / 2 + 0.5 + Con, at least 1), so no die goes to a scratch. The SRD leaves this to the player.
+- **No long rests yet:** spent dice come back only with a new delve. A long rest in the dungeon
+  would refill everything, so it waits for a safe camp (M4).
 
 ## Fingerprint
 

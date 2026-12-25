@@ -325,6 +325,10 @@
     ],
     "idle": [
       "The mill grinds on below, patient as winter."
+    ],
+    "short_rest": [
+      "You rest against warm stones by the millrace. The grinding below keeps time, slow and steady, like a heartbeat.",
+      "An hour of salt-crust bread and quiet. The frost creeps no closer while the mill turns."
     ]
   }
 }

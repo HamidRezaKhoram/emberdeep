@@ -14,6 +14,7 @@ Defaults live in `game/data/input/bindings.json`.
 | `end_turn` | Space | A |
 | `switch_hero` | Tab | X |
 | `use_item` (drink a potion; next to a dying ally, give it to them) | Q | RB (`right_shoulder`) |
+| `rest` (short rest: spend Hit Point Dice; out of a fight, with no creature near) | Z | LB (`left_shoulder`) |
 | `talk` (open the text box to the GM) | Enter | Y |
 | `cancel` (leave the text box) | Escape | B |
 | `pause` (the in-game menu: Resume, Settings, Leave game) | Escape | Back / View |

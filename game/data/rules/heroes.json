@@ -2,6 +2,8 @@
   "_note": "Level-1 character creation. Classes, species, backgrounds, feats, weapons and armor follow SRD 5.2.1 (CC-BY-4.0, see docs/LEGAL.md): sections Character Creation, Classes, Character Origins, Feats, Equipment. Only the mechanics the engine plays today are here; docs/DATA.md says what each key does and what is left out.",
   "default_class": "fighter",
   "standard_array": [15, 14, 13, 12, 10, 8],
+  "_hit_dice_per_level_note": "SRD 5.2.1 Character Creation: at level 1 a character has 1 Hit Point Die (its class's hit_die) and gains one per level. Spent on short rests (balance.json, rest); a long rest would restore them (not in the game yet).",
+  "hit_dice_per_level": 1,
   "_background_increases_note": "SRD: a background lists three abilities; increase one by 2 and another by 1, or all three by 1. Each pattern goes on distinct abilities of the three. The engine picks the one that raises the most modifiers, weighted by each class's ability_priority (docs/DATA.md).",
   "background_increases": [[2, 1], [1, 1, 1]],
   "max_ability_score": 20,

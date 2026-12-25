@@ -274,7 +274,7 @@ static func _test_world_saves(t: Node) -> void:
 	var h := GameState.state_hash()
 	var data := {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	t.check(SaveGame.FORMAT == 4 and data["state"]["setting"] == "spindlefell", "save format 4 holds the world")
+	t.check(SaveGame.FORMAT >= 4 and data["state"]["setting"] == "spindlefell", "save format 4 and later hold the world")
 	var checked := SaveGame.check(data.duplicate(true))
 	t.check(checked["error"] == "" and GameState.load_save(checked["data"]["state"]) == "" and GameState.state_hash() == h and GameState.setting_id == "spindlefell" and GameState.secrets_known.size() == 1,
 		"a world's save loads back identically, secrets too")
@@ -284,8 +284,19 @@ static func _test_world_saves(t: Node) -> void:
 	old["state"].erase("setting")
 	old["state"].erase("secrets_known")
 	var migrated := SaveGame.check(old)
-	t.check(migrated["error"] == "" and int(migrated["data"]["format"]) == 4 and migrated["data"]["state"]["setting"] == "" and migrated["data"]["state"]["secrets_known"] == [],
-		"a format-3 save migrates to format 4 as the classic dungeon (%s)" % migrated["error"])
+	t.check(migrated["error"] == "" and int(migrated["data"]["format"]) == SaveGame.FORMAT and migrated["data"]["state"]["setting"] == "" and migrated["data"]["state"]["secrets_known"] == [],
+		"a format-3 save migrates to the current format as the classic dungeon (%s)" % migrated["error"])
+	# Format 4: the world, but no Hit Point Dice yet (format 5 adds them); the world stays.
+	var four := data.duplicate(true)
+	four["format"] = 4
+	for hid in four["state"]["players"]:
+		four["state"]["players"][hid].erase("hit_die")
+		four["state"]["players"][hid].erase("hit_dice")
+	var m4 := SaveGame.check(four)
+	var heroes4: Dictionary = m4["data"]["state"]["players"] if m4["error"] == "" else {}
+	t.check(m4["error"] == "" and int(m4["data"]["format"]) == SaveGame.FORMAT and m4["data"]["state"]["setting"] == "spindlefell" and m4["data"]["state"]["secrets_known"].size() == 1 \
+		and not heroes4.is_empty() and heroes4.values().all(func(hh): return int(hh.get("hit_die", 0)) > 0 and int(hh.get("hit_dice", -1)) >= 1),
+		"a format-4 save keeps its world and secrets and gains a full pool of Hit Point Dice (%s)" % m4["error"])
 	t.check(GameState.load_save(migrated["data"]["state"]) == "" and GameState.setting_id == "" and GameState.world() == null, "the migrated save plays as classic")
 	var saved_names: Array = data["state"]["monsters"].values().map(func(m): return m["name"])
 	t.check(GameState.monsters.values().map(func(m): return m["name"]) == saved_names, "creatures keep the names they were saved with")

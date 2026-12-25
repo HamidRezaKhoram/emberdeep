@@ -46,6 +46,12 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   one known ("A secret of The Hollow Hill comes to light (1 of 6 known)"), saved and replayed.
 - Per-world music and ambience by file name (`music/<world>/...`, `ambience/<world>/<kind>`),
   falling back to the current files.
+- Short rests (SRD 5.2.1): Z (LB) out of a fight, with no creature near and no ally dying; every
+  hurt hero spends Hit Point Dice (die + Constitution modifier, at least 1 each). A level-1 hero
+  has one; they come back with a new delve. The GM is told (`short_rest` event).
+- `scripts/playtest.sh`: bots play seeded games for parties of 2-4 and every class mix and print
+  a balance table (rooms reached, rounds per fight, damage, potions, rests, wipes by depth, causes
+  of death). `docs/TESTING.md`.
 
 ### Changed
 - The HUD: party rows with HP bars, the party block scrolls instead of pushing the log off the
@@ -55,13 +61,21 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - The GM prompt follows the design notes: folk-tale tone (cozy, old, mystic, fun, grim at
   times), checks only when both outcomes are interesting, failure moves the story, one sight +
   one other sense + one hook per room, heroes' names, creatures with wants, a breath after fights.
-- Save format 4 (adds the world and known secrets; older saves load as the classic dungeon).
-  Snapshots carry the world (additive; protocol stays `emberdeep/3`).
 - Settings data: the brute creatures' flavor moved from the removed `orc` key to `ogre`
   (Spindlefell: `bugbear_warrior`); creature names lost their leading "the".
 - Every world now names all 23 creatures (a Stirge is a thimble-midge in the Hollow Hill and a
   lamp-gnat in Spindlefell), each with a look, a want and a voice; Spindlefell's wishlist drops
   the Giant Centipede, which is in the game now.
+- Balance, tuned with the playtest bots (`balance.json` notes say why): two starting potions,
+  monsters in 40% of rooms (was 45%), CR budget 1/8 + 3/32 per depth (was 1/4 + 1/8, so CR 1/2
+  creatures arrive at depth 4, not 2), groups at most 1.5 budgets of CR (was 2). Parties of 2 / 3
+  / 4 now survive 8 rooms in 80 / 97 / 99% of bot games (was 64 / 80 / 97%); see
+  `docs/DESIGN_NOTES.md` (Balance playtests).
+- Save format 5: format 4 adds the world and the known secrets (older saves load as the classic
+  dungeon), format 5 adds each hero's `hit_die` and `hit_dice` (older saves migrate with a full
+  pool); a format-3 save goes through both. Protocol `emberdeep/4` (the rest intent and Hit Point
+  Dice on heroes; snapshots also carry the world). Replays recorded before this run but no longer
+  verify (heroes have new fields).
 
 ## [0.3.0] - 2026-12-25 - Heroes, creatures and a world to grow into
 

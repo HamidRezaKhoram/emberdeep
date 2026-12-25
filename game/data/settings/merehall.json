@@ -332,6 +332,10 @@
     ],
     "idle": [
       "The mere is silent. The dead wait. They are good at waiting."
+    ],
+    "short_rest": [
+      "You rest by a low fire of green-black peat. The dead along the walls keep their watch, and let you keep yours.",
+      "An hour's breath in the cold. Someone hums a line of an old lay, and the others take it up, softly."
     ]
   }
 }

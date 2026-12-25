@@ -332,6 +332,10 @@
     ],
     "idle": [
       "The hill listens politely. It does not answer yet."
+    ],
+    "short_rest": [
+      "You sit a while among the roots. A lamp you did not light keeps you company, and asks for nothing.",
+      "The hill hums a little tune while you rest, the way a host does when guests are sleeping."
     ]
   }
 }

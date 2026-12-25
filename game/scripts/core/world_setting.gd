@@ -11,7 +11,7 @@ extends RefCounted
 ## left out of the menu.
 
 const SCHEMA := 1
-const OFFLINE_KINDS: Array[String] = ["check_result", "combat_over", "idle"]
+const OFFLINE_KINDS: Array[String] = ["check_result", "combat_over", "short_rest", "idle"]
 ## The engine writes "The <name> hits Ana", so creature names carry no article.
 const ARTICLES: Array[String] = ["the ", "a ", "an "]
 ## Names that must never appear in content (docs/LEGAL.md).
@@ -35,7 +35,7 @@ var potion_name: String                # display name of the Potion of Healing
 var npcs: Array = []                   # [{name, role, want, fear, voice}]
 var secrets: Array[String] = []
 var portents: Array[String] = []
-var offline: Dictionary = {}           # "check_result" | "combat_over" | "idle" -> Array[String]
+var offline: Dictionary = {}           # "check_result" | "combat_over" | "short_rest" | "idle" -> Array[String]
 
 
 ## Reads one setting file's JSON. Returns null when it can't be a setting at all;

@@ -55,6 +55,7 @@ Creature names are this world's (`monster_flavor`), so the GM says "hill-hound" 
 | `player_action` | a player typed in the box | answer as the world; ask for a check if uncertain |
 | `check_result` | the engine rolled a check the GM asked for | narrate the consequence |
 | `combat_over` | last awake monster fell | brief aftermath |
+| `short_rest` | the party took a short rest and spent Hit Point Dice | one or two quiet sentences, in the world's colors; no monsters |
 
 `chain` counts follow-ups so a check → result → check loop stops after 2 (`MAX_GM_CHAIN`).
 

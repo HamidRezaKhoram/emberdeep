@@ -31,10 +31,14 @@ format-1 saves receive the pregenerated Fighter's proficiencies. Format 3 (chara
 adds `class_id`, `species`, `background`, `expertise` and `speed` to each hero; older heroes
 become the pregenerated Fighter they were (`Character.upgrade_hero()`): same numbers, no species
 or background, so they gain no origin features and the old game plays on exactly as before.
-Replays that start from an old save get the same treatment in `GameState.load_save()`.
 Format 4 (worlds) adds `setting` and `secrets_known`; older saves become the classic dungeon
 (`""`, no secrets), which is what they were. A save whose world isn't installed loads as the
 classic dungeon and says so in the log; its creatures keep the names they were saved with.
+Format 5 (short rests) adds `hit_die` (the class's die size) and `hit_dice` (how many are left
+to spend) to each hero; older heroes get their class's die and a full pool (one per level), HP
+unchanged. A format-3 save goes through both steps.
+Replays that start from an old save get the same treatment in `GameState.load_save()` (a missing
+world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field).
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety

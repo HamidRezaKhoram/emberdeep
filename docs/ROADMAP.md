@@ -15,7 +15,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 |---|---|---|---|
 | G1 | Friends can play together | LAN host/join, restart after a wipe, builds for Linux/Windows/macOS, `net-test.sh` and `net-scenarios.sh` pass | done (0.2.0, 0.3.0) |
 | G2 | Heroes worth choosing | 4 SRD classes, species, backgrounds; each class plays differently in a bot session | done for the SRD defaults (0.3.0); hand-picked stats open |
-| G3 | A session with a shape | A bot party of 2-4 survives at least 8 rooms on most seeds; fights last 2-6 rounds; there is a way to recover (potions, short rest); a wipe feels earned, not random | open |
+| G3 | A session with a shape | A bot party of 2-4 survives at least 8 rooms on most seeds; fights last 2-6 rounds; there is a way to recover (potions, short rest); a wipe feels earned, not random | checks met by the bot playtest (`scripts/playtest.sh`: 80 / 97 / 99% of 2 / 3 / 4-hero parties survive 8 rooms, fights median 3 rounds, short rests, early wipes down from 29 to 8 in 300 games; [DESIGN_NOTES.md](DESIGN_NOTES.md#balance-playtests-g3)); open: encounters that scale with party size, a human playtest |
 | G4 | A world with a mood | Each delve picks one of the open settings (`game/data/settings/`); offline narration, room kinds and monster names follow it; the GM prompt carries the tone | done (Unreleased): World menu, Random from the seed, saves/replays/snapshots carry it, offline lines, prompt tone ([settings/README.md](settings/README.md)); playtest with a Local LLM and Claude open |
 | G5 | Clear first five minutes | A title screen, a settings screen (GM provider, model, local URL, privacy note, volume, UI scale), first-run hints for move/attack/end turn/potion/talk, readable HUD that never overlaps | done: title, settings, Esc menu, hints and HUD in `game/scripts/ui/`; `_test_hud_layout` and `_test_ui_screens` check nothing overlaps at four window sizes and UI scales 0.75 to 2.0. Rebinding is still done in `settings.cfg` (the Settings screen lists the bindings) |
 | G6 | Game feel | Dice roll animation, narration typed out as it arrives, light radius and remembered tiles, hit/heal feedback, music and ambience per setting | dice, typed narration, light and remembered tiles, feedback for hits/misses/crits/heals/doors/turns, reduce motion done; streaming tokens and per-setting music/ambience open |
@@ -76,7 +76,8 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 - [x] Initiative ties by Dexterity; creatures can join a fight in progress
 - [x] Replay test: same seed + same inputs = identical game, with state invariants checked every step
 - [ ] Ranged attacks with line of sight; opportunity attacks
-- [ ] Short and long rests; Hit Dice
+- [x] Short rests with Hit Point Dice (SRD 5.2.1: roll the die + Con, at least 1; one die per level; Z / LB), only out of a fight with nothing near and no ally dying ([DATA.md](DATA.md#short-rests))
+- [ ] Long rests (wait for a safe camp; spent Hit Point Dice come back only with a new delve)
 - [x] Save / load: versioned, map rebuilt from seed + doors and hash-checked, safe binary format, atomic writes ([SAVES.md](SAVES.md))
 - [x] Replay files: record every input, verify or watch from the command line, F12 for bug reports
 - [ ] Rolling "story so far" summary and world memory for the GM

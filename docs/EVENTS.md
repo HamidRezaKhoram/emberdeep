@@ -71,7 +71,8 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `stabilized` | `actor` | 3 death-save successes, or an ally's Medicine check |
 | `hero_die` | `actor` | 3 death-save failures |
 | `revived` | `actor` | back to 1+ HP |
-| `healed` | `actor, by, item, item_id, amount, rolled, hp` | `actor` regains `amount` HP (the roll was `rolled`, capped at max HP) from a consumable `by` used; a hero at 0 HP gets `revived` first |
+| `healed` | `actor, by, item, item_id, amount, rolled, hp, dice?, rolls?, con?, hit_dice?` | `actor` regains `amount` HP (the roll was `rolled`, capped at max HP) from a consumable `by` used, or from Hit Point Dice on a short rest (`item_id` `hit_dice`, `by` the hero who called the rest; `dice` spent, their `rolls`, the `con` modifier added to each, `hit_dice` left); a hero at 0 HP gets `revived` first. Sound: `healed_<item_id>`, else `healed` |
+| `short_rest` | `actor` | the party takes a short rest that `actor` called; a `healed` per hero who spends Hit Point Dice follows. Sound: `short_rest` |
 | `check_success` / `check_fail` | `actor, ability, skill?, target?, modifier?, proficient?, proficiency?, mode?, natural?, rolls?, dc?, total?` | an ability or skill check (GM-requested, or Medicine); roll details are included |
 | `pickup` | `actor, item, pos` | `item` is the real name (a potion stays "a potion of healing"); show it with `GameState.item_display_name()` |
 | `secret_revealed` | `actor, index, text, known, of` | the GM revealed one of the world's secrets (`reveal_secret`); `known` of `of` are known now |

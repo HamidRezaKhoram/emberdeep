@@ -58,7 +58,7 @@ no relay or NAT punching of our own.
   beyond it can still connect and be told why it can't join. `SceneMultiplayer.server_relay`
   is off: friends talk only to the host and don't learn of each other.
 - Discovery: the host broadcasts
-  `{"proto":"emberdeep/3","version","name","port","players","max"}` once a second to
+  `{"proto":"emberdeep/4","version","name","port","players","max"}` once a second to
   `255.255.255.255:24566`; the menu listens on 24566 and lists games of the same protocol.
 - Handshake: on connecting, the client sends `_rpc_hello({name, proto, version, hero})` with
   `Net.PROTOCOL`, `application/config/version` and the hero picked in its menu,
@@ -72,7 +72,8 @@ no relay or NAT punching of our own.
 - Client → host RPCs (`any_peer`, reliable):
   - `_rpc_hello(info)`: as above; an accepted hello adds a hero of the chosen class owned by the
     sender (`GameState.add_player`, a recorded input with the clamped choice) and gets a full
-    snapshot back. Protocol `emberdeep/3` added `hero` to the hello and the character-creation
+    snapshot back. Protocol `emberdeep/4` added the `rest` intent and each hero's `hit_die` and
+    `hit_dice`. Protocol `emberdeep/3` added `hero` to the hello and the character-creation
     fields to heroes in snapshots.
   - `_rpc_intent(intent)`: forwarded to `GameState.handle_intent(sender_id, intent)`, only from
     accepted peers.
@@ -83,8 +84,8 @@ no relay or NAT punching of our own.
   A delve with a world adds `setting` (its id) and `secrets_known` to the snapshot, so clients
   name rooms and potions the same way from their own copy of `game/data/settings/` (creature
   names travel with the creatures). A classic delve leaves both keys out and a snapshot without
-  them means the classic dungeon. The change is additive, so the protocol stays `emberdeep/3`
-  (a copy without worlds still plays, showing the host's names in the log and on creatures).
+  them means the classic dungeon. Both keys came with protocol `emberdeep/4` (with short rests),
+  so host and friends always agree on what a snapshot holds.
   `_rpc_rejected(reason)` as above.
 - Agreement check: `GameState.view_hash()` hashes heroes, monsters, items, mode, initiative,
   turn, round, the map and the world. Clients can compute it (they have no dice, so not `state_hash()`);
@@ -118,7 +119,7 @@ Windows and macOS: [TESTING.md](TESTING.md).
 1. Add **GodotSteam** (GDExtension build matching Godot 4.6; pin the version, since its
    networking APIs changed to Steam IDs in later releases).
 2. `SteamInit` at startup with the app id (480 "Spacewar" for development).
-3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/3` (`Net.PROTOCOL`). Clients: join from
+3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/4` (`Net.PROTOCOL`). Clients: join from
    the friend list / invite overlay.
 4. Create a Steam `MultiplayerPeer` (from GodotSteam) instead of ENet, and assign it to
    `multiplayer.multiplayer_peer`. Nothing else in `Net` or `GameState` changes, because all
