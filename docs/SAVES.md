@@ -25,7 +25,11 @@ having stopped.
 
 **When you change the save layout:** bump `SaveGame.FORMAT`, add a migration step from the old
 format, and add a test that loads an old-format save. Format 2 adds each hero's `skills` list;
-format-1 saves receive the pregenerated Fighter's proficiencies.
+format-1 saves receive the pregenerated Fighter's proficiencies. Format 3 (character creation)
+adds `class_id`, `species`, `background`, `expertise` and `speed` to each hero; older heroes
+become the pregenerated Fighter they were (`Character.upgrade_hero()`): same numbers, no species
+or background, so they gain no origin features and the old game plays on exactly as before.
+Replays that start from an old save get the same treatment in `GameState.load_save()`.
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety
@@ -58,5 +62,8 @@ the game exactly. The AI's replies are recorded, so its randomness doesn't matte
 - The smoke bot can record one: `-- --smoke --record=out.replay`.
 
 A replay stores the hash of the final state, so a mismatch means the rules' behavior changed
-(intended or a bug). It also records the generator version and data fingerprint, and reports when
+(intended or a bug). A `new` start lists each hero's `choices` ({class, species, background})
+and every `join` input carries the joiner's, so replays rebuild the same heroes. Recordings from
+before character creation (no choices) still run, with default heroes, but no longer match:
+the default hero changed from the pregenerated Fighter to an SRD-built one (intended). It also records the generator version and data fingerprint, and reports when
 the data has changed since it was recorded.

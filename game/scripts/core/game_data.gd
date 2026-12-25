@@ -17,8 +17,14 @@ const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, HEROE
 
 static var balance: Balance
 static var dungeon: DungeonRules
-static var classes: Dictionary = {}        # class id -> HeroClass
+static var classes: Dictionary = {}        # class id -> HeroClass, in file order
 static var default_class := ""
+static var species: Dictionary = {}        # species id -> SpeciesSpec, in file order
+static var backgrounds: Dictionary = {}    # background id -> BackgroundSpec, in file order
+static var feats: Dictionary = {}          # feat id -> FeatSpec
+static var weapons: Dictionary = {}        # weapon id -> WeaponSpec
+static var armor: Dictionary = {}          # armor id -> ArmorSpec
+static var heroes: HeroRules               # character-creation rules (standard array, ...)
 static var skills: Dictionary = {}         # skill id -> SkillSpec
 static var monsters: Dictionary = {}       # monster key -> MonsterSpec, in file order
 static var flavor_items: Array[String] = []
@@ -70,6 +76,31 @@ static func hero_class(id: String) -> HeroClass:
 	return classes.get(id, classes.get(default_class))
 
 
+static func species_of(id: String) -> SpeciesSpec:
+	ensure_loaded()
+	return species.get(id)
+
+
+static func background_of(id: String) -> BackgroundSpec:
+	ensure_loaded()
+	return backgrounds.get(id)
+
+
+static func feat(id: String) -> FeatSpec:
+	ensure_loaded()
+	return feats.get(id)
+
+
+static func weapon(id: String) -> WeaponSpec:
+	ensure_loaded()
+	return weapons.get(id)
+
+
+static func armor_of(id: String) -> ArmorSpec:
+	ensure_loaded()
+	return armor.get(id)
+
+
 static func skill(id: String) -> SkillSpec:
 	ensure_loaded()
 	return skills.get(id)
@@ -89,7 +120,35 @@ static func _load_skills(r: _Reader) -> void:
 		r.fail("skills", "must not be empty")
 
 
+## heroes.json: the character-creation rules, then the pieces classes refer to
+## (weapons, armor, feats), species and backgrounds, then the classes themselves.
+## A reference to something that isn't there is an error and falls back to a safe
+## choice, so a typo can't leave a hero half-built.
 static func _load_heroes(r: _Reader) -> void:
+	heroes = HeroRules.new(r)
+	weapons.clear()
+	var ws := r.child("weapons")
+	for id in ws.keys():
+		weapons[id] = WeaponSpec.new(ws.child(id))
+	if weapons.is_empty():
+		r.fail("weapons", "must not be empty")
+		weapons["fists"] = WeaponSpec.new(_Reader.new({"name": "fists", "damage": "1d4", "finesse": false}, r.path + ": weapons.fists", _scratch()))
+	armor.clear()
+	var arm := r.child("armor")
+	for id in arm.keys():
+		armor[id] = ArmorSpec.new(arm.child(id))
+	feats.clear()
+	var fs := r.child("feats")
+	for id in fs.keys():
+		feats[id] = FeatSpec.new(fs.child(id))
+	species.clear()
+	var sp := r.child("species")
+	for id in sp.keys():
+		species[id] = SpeciesSpec.new(sp.child(id))
+	backgrounds.clear()
+	var bg := r.child("backgrounds")
+	for id in bg.keys():
+		backgrounds[id] = BackgroundSpec.new(bg.child(id))
 	classes.clear()
 	var section := r.child("classes")
 	for id in section.keys():
@@ -98,7 +157,50 @@ static func _load_heroes(r: _Reader) -> void:
 	if not classes.has(default_class):
 		r.fail("default_class", "'%s' is not one of the classes" % default_class)
 		if classes.is_empty():
-			classes[default_class] = HeroClass.new(_Reader.new({}, r.path + ": classes." + default_class, errors))
+			classes[default_class] = HeroClass.new(_Reader.new({}, r.path + ": classes." + default_class, r.errors))
+		else:
+			default_class = classes.keys()[0]
+	if species.is_empty():
+		r.fail("species", "must not be empty")
+		species["human"] = SpeciesSpec.new(_Reader.new({"name": "Human", "speed": 30, "hp_per_level": 0, "skill_choices": [], "skill_count": 0, "feat": "", "lucky": false}, r.path + ": species.human", _scratch()))
+	if backgrounds.is_empty():
+		r.fail("backgrounds", "must not be empty")
+		backgrounds["none"] = BackgroundSpec.new(_Reader.new({"name": "Wanderer", "abilities": ["str", "dex", "con"], "skills": [], "feat": ""}, r.path + ": backgrounds.none", _scratch()))
+	# Cross-references, checked once everything is loaded.
+	for id in species:
+		var s: SpeciesSpec = species[id]
+		if s.feat != "" and not feats.has(s.feat):
+			sp.child(id).fail("feat", "'%s' is not one of the feats" % s.feat)
+			s.feat = ""
+		s.id = id
+	for id in backgrounds:
+		var b: BackgroundSpec = backgrounds[id]
+		if b.feat != "" and not feats.has(b.feat):
+			bg.child(id).fail("feat", "'%s' is not one of the feats" % b.feat)
+			b.feat = ""
+		b.id = id
+	for id in classes:
+		var c: HeroClass = classes[id]
+		var cr := _Reader.new(section.data.get(id, {}), section.path + "." + id, r.errors)
+		c.id = id
+		if not weapons.has(c.weapon):
+			cr.fail("weapon", "'%s' is not one of the weapons" % c.weapon)
+			c.weapon = weapons.keys()[0]
+		if c.armor != "" and not armor.has(c.armor):
+			cr.fail("armor", "'%s' is not one of the armor (use \"\" for none)" % c.armor)
+			c.armor = ""
+		if not species.has(c.suggested_species):
+			cr.fail("suggested_species", "'%s' is not one of the species" % c.suggested_species)
+			c.suggested_species = species.keys()[0]
+		if not backgrounds.has(c.suggested_background):
+			cr.fail("suggested_background", "'%s' is not one of the backgrounds" % c.suggested_background)
+			c.suggested_background = backgrounds.keys()[0]
+		var array := c.abilities.values()
+		array.sort()
+		var want := heroes.standard_array.duplicate()
+		want.sort()
+		if array != want:
+			cr.fail("abilities", "must use the standard array %s once each, got %s" % [str(heroes.standard_array), str(c.abilities.values())])
 
 
 ## The consumable an inventory entry (an item name) is, or null for a flavor item.
@@ -132,6 +234,12 @@ static func _load_monsters(r: _Reader) -> void:
 			errors.append("%s: monsters[%d]: key '%s' is empty or repeated" % [r.path, i, spec.key])
 			continue
 		monsters[spec.key] = spec
+
+
+## An error list for built-in fallbacks, whose own defaults needn't be reported.
+static func _scratch() -> Array[String]:
+	var out: Array[String] = []
+	return out
 
 
 # --- typed rules -----------------------------------------------------------------
@@ -236,36 +344,177 @@ class SkillSpec:
 			ability = "str"
 
 
+## Character-creation rules (heroes.json, top level).
+class HeroRules:
+	var standard_array: Array[int] = []
+	var background_increases: Array = []   # patterns like [2, 1] and [1, 1, 1]
+	var max_ability_score: int
+	var unarmored_ac: int
+	var feet_per_square: int
+	var shield_ac: int
+
+	func _init(r: _Reader) -> void:
+		standard_array = r.ints("standard_array", [15, 14, 13, 12, 10, 8], 1, 30)
+		if standard_array.size() != 6:
+			r.fail("standard_array", "needs six scores, one per ability")
+			standard_array = [15, 14, 13, 12, 10, 8]
+		for p in r.array("background_increases"):
+			var ok: bool = typeof(p) == TYPE_ARRAY and p.size() >= 1 and p.size() <= 3
+			var pattern: Array[int] = []
+			if ok:
+				for v in p:
+					if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or float(v) != floorf(float(v)) or int(v) < 1 or int(v) > 3:
+						ok = false
+					else:
+						pattern.append(int(v))
+			if ok:
+				background_increases.append(pattern)
+			else:
+				r.fail("background_increases", "every pattern must be a list of 1 to 3 whole numbers from 1 to 3, got %s" % str(p))
+		if background_increases.is_empty():
+			background_increases = [[2, 1], [1, 1, 1]]
+		max_ability_score = r.int_("max_ability_score", 20, 1, 30)
+		unarmored_ac = r.int_("unarmored_ac", 10, 0, 30)
+		feet_per_square = r.int_("feet_per_square", 5, 1, 100)
+		shield_ac = r.int_("shield_ac", 2, 0, 10)
+
+
+## A level-1 class (heroes.json, classes). The numbers a hero ends up with (HP, AC,
+## attack, damage) are derived in Character.build(), not stored here.
 class HeroClass:
+	var id: String
 	var name: String
-	var level: int
-	var abilities: Dictionary = {}   # "str".."cha" -> score
-	var skills: Array[String] = []
-	var hp: int
-	var ac: int
-	var attack_bonus: int
-	var damage: String
-	var weapon: String
+	var note: String                 # one line for the menu: what plays differently, what is missing
+	var hit_die: int                 # level-1 HP = hit_die + Constitution modifier
+	var abilities: Dictionary = {}   # "str".."cha" -> score: the standard array, assigned
+	var ability_priority: Array[String] = []   # all six, most important first
+	var skill_choices: Array[String] = []
+	var skill_count: int
+	var skill_preference: Array[String] = []   # order for every free skill pick
+	var expertise_count: int
+	var weapon: String               # weapon id
+	var armor: String                # armor id, or "" for none
+	var shield: bool
+	var armored_ac_bonus: int        # Defense fighting style: while wearing armor
+	var sneak_attack: String         # extra damage dice with a finesse weapon, or ""
+	var suggested_species: String
+	var suggested_background: String
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "Adventurer")
-		level = r.int_("level", 1, 1, 20)
+		note = r.str_("note", "")
+		hit_die = r.int_("hit_die", 8, 4, 12)
+		if not (hit_die in [6, 8, 10, 12]):
+			r.fail("hit_die", "%d is not a hit die (6, 8, 10 or 12)" % hit_die)
+			hit_die = 8
 		var ab := r.child("abilities")
 		for a in Rules.ABILITIES:
 			abilities[a] = ab.int_(a, 10, 1, 30)
-		for value in r.array("skills"):
-			var id := str(value)
-			if typeof(value) != TYPE_STRING or not GameData.skills.has(id):
-				r.fail("skills", "'%s' is not a known skill" % id)
-			elif id in skills:
-				r.fail("skills", "'%s' is repeated" % id)
+		for v in r.array("ability_priority"):
+			if typeof(v) == TYPE_STRING and str(v) in Rules.ABILITIES and not str(v) in ability_priority:
+				ability_priority.append(str(v))
+		if ability_priority.size() != Rules.ABILITIES.size():
+			r.fail("ability_priority", "must list each of the six abilities once")
+			ability_priority.assign(Rules.ABILITIES)
+		skill_choices = r.skill_list("skill_choices")
+		skill_count = r.int_("skill_count", 2, 0, 18)
+		if skill_count > skill_choices.size():
+			r.fail("skill_count", "%d is more than the %d skill_choices" % [skill_count, skill_choices.size()])
+			skill_count = skill_choices.size()
+		skill_preference = r.skill_list("skill_preference")
+		expertise_count = r.int_("expertise_count", 0, 0, 18)
+		weapon = r.str_("weapon", "")
+		armor = r.str_("armor", "")
+		shield = r.bool_("shield", false)
+		armored_ac_bonus = r.int_("armored_ac_bonus", 0, 0, 10)
+		sneak_attack = r.str_("sneak_attack", "")
+		if sneak_attack != "" and Dice.parse(sneak_attack).is_empty():
+			r.fail("sneak_attack", "'%s' is not a dice expression like 1d6 (or \"\" for none)" % sneak_attack)
+			sneak_attack = ""
+		suggested_species = r.str_("suggested_species", "")
+		suggested_background = r.str_("suggested_background", "")
+
+
+class SpeciesSpec:
+	var id: String
+	var name: String
+	var speed: int                   # feet
+	var hp_per_level: int            # Dwarven Toughness
+	var skill_choices: Array[String] = []
+	var skill_count: int
+	var feat: String                 # feat id, or ""
+	var lucky: bool                  # Halfling Luck
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "Folk")
+		speed = r.int_("speed", 30, 5, 120)
+		if speed % 5 != 0:
+			r.fail("speed", "%d is not a multiple of 5 feet" % speed)
+			speed = 30
+		hp_per_level = r.int_("hp_per_level", 0, 0, 5)
+		skill_choices = r.skill_list("skill_choices")
+		skill_count = r.int_("skill_count", 0, 0, 18)
+		if skill_count > skill_choices.size():
+			r.fail("skill_count", "%d is more than the %d skill_choices" % [skill_count, skill_choices.size()])
+			skill_count = skill_choices.size()
+		feat = r.str_("feat", "")
+		lucky = r.bool_("lucky", false)
+
+
+class BackgroundSpec:
+	var id: String
+	var name: String
+	var abilities: Array[String] = []   # the three the background may raise
+	var skills: Array[String] = []
+	var feat: String
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "Wanderer")
+		for v in r.array("abilities"):
+			if typeof(v) != TYPE_STRING or not (str(v) in Rules.ABILITIES) or str(v) in abilities:
+				r.fail("abilities", "'%s' is not an ability (or is repeated)" % str(v))
 			else:
-				skills.append(id)
-		hp = r.int_("hp", 10, 1, 1000)
-		ac = r.int_("ac", 10, 0, 40)
-		attack_bonus = r.int_("attack_bonus", 0, -10, 30)
+				abilities.append(str(v))
+		if abilities.size() != 3:
+			r.fail("abilities", "a background lists exactly three abilities, got %d" % abilities.size())
+			abilities = ["str", "dex", "con"]
+		skills = r.skill_list("skills")
+		feat = r.str_("feat", "")
+
+
+class FeatSpec:
+	var name: String
+	var initiative_proficiency: bool   # Alert
+	var extra_skills: int              # Skilled
+	var reroll_weapon_damage: bool     # Savage Attacker
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "Feat")
+		initiative_proficiency = r.bool_("initiative_proficiency", false)
+		extra_skills = r.int_("extra_skills", 0, 0, 18)
+		reroll_weapon_damage = r.bool_("reroll_weapon_damage", false)
+
+
+class WeaponSpec:
+	var name: String
+	var damage: String
+	var finesse: bool
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "weapon")
 		damage = r.dice("damage", "1d4")
-		weapon = r.str_("weapon", "fists")
+		finesse = r.bool_("finesse", false)
+
+
+class ArmorSpec:
+	var name: String
+	var base: int
+	var dex_max: int   # -1: no limit; 0: Dexterity doesn't count
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "Armor")
+		base = r.int_("base", 10, 0, 30)
+		dex_max = r.int_("dex_max", -1, -1, 10)
 
 
 ## A usable item (data/rules/items.json, consumables). Only effect "heal" exists so far.
@@ -379,6 +628,37 @@ class _Reader:
 			fail(key, "'%s' is not a dice expression like 1d8+2" % s)
 			return default
 		return s
+
+	func bool_(key: String, default: bool) -> bool:
+		if not data.has(key) or typeof(data[key]) != TYPE_BOOL:
+			fail(key, "expected true or false")
+			return default
+		return data[key]
+
+	## A list of whole numbers in lo..hi.
+	func ints(key: String, default: Array[int], lo: int, hi: int) -> Array[int]:
+		var out: Array[int] = []
+		for v in array(key):
+			if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or float(v) != floorf(float(v)) or int(v) < lo or int(v) > hi:
+				fail(key, "every entry must be a whole number in %d..%d, got %s" % [lo, hi, str(v)])
+			else:
+				out.append(int(v))
+		if out.is_empty():
+			return default
+		return out
+
+	## A list of known skill ids (data/srd/skills.json), without repeats. May be empty.
+	func skill_list(key: String) -> Array[String]:
+		var out: Array[String] = []
+		for value in array(key):
+			var id := str(value)
+			if typeof(value) != TYPE_STRING or not GameData.skills.has(id):
+				fail(key, "'%s' is not a known skill" % id)
+			elif id in out:
+				fail(key, "'%s' is repeated" % id)
+			else:
+				out.append(id)
+		return out
 
 	func array(key: String) -> Array:
 		if not data.has(key) or typeof(data[key]) != TYPE_ARRAY:

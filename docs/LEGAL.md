@@ -27,7 +27,10 @@ Before release, compare this text with the legal page of the SRD 5.2.1 PDF and u
 
 ## Data files
 
-`game/data/srd/`, `game/data/rules/heroes.json` and the `consumables` in `game/data/rules/items.json` hold rules data derived from the SRD. Each file says where it came from. `game/data/settings/` holds original setting text (see below), not SRD text.
+`game/data/srd/`, `game/data/rules/heroes.json` (classes, species, backgrounds, Origin feats,
+weapons, armor, the standard array and its per-class assignment, from the SRD 5.2.1 sections
+Character Creation, Classes, Character Origins, Feats and Equipment) and the `consumables` in
+`game/data/rules/items.json` hold rules data derived from the SRD. Each file says where it came from. `game/data/settings/` holds original setting text (see below), not SRD text.
 
 `game/data/srd/monsters.json` holds only creatures in the SRD 5.2.1's index of stat blocks, under
 their SRD names; each entry records its SRD 5.2.1 page in `_srd`. The numbers were checked in

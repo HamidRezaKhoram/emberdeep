@@ -19,7 +19,7 @@ const DISCOVERY_PORT := 24566
 ## ENet connection slots. More than the largest party (GameData.balance.max_party, at
 ## most 8) so a peer beyond it can still connect and be told why it can't join.
 const MAX_CONNECTIONS := 10
-const PROTOCOL := "emberdeep/2"
+const PROTOCOL := "emberdeep/3"   # 3: hello carries the hero choice; heroes have class, species, background
 const CONNECT_TIMEOUT_MS := 12000    # from join() to the first snapshot
 const REJECT_GRACE_S := 0.5          # lets the refusal message arrive before we hang up
 
@@ -35,6 +35,7 @@ var _listener: PacketPeerUDP
 var _beacon_clock := 0.0
 var _host_name := ""
 var _join_name := ""
+var _join_choice: Dictionary = {}    # {class, species, background} sent in our hello
 var _join_address := ""
 var _has_joined := false
 var _client_active := false          # a join() is in progress or joined, and not ended yet
@@ -108,7 +109,8 @@ func host(host_name: String, host_port: int = GAME_PORT) -> Error:
 
 ## `address` is what the player typed: "192.168.1.20", "host:port", "[ipv6]:port" or a
 ## host name. Fails (and says why, through `status`) if it can't be read.
-func join(address: String, player_name: String, default_port: int = GAME_PORT) -> Error:
+## `choice` is the hero we want: {class, species, background} (Character.choice()).
+func join(address: String, player_name: String, default_port: int = GAME_PORT, choice: Dictionary = {}) -> Error:
 	var a := parse_address(address, default_port)
 	if a["error"] != "":
 		status.emit(a["error"])
@@ -123,6 +125,7 @@ func join(address: String, player_name: String, default_port: int = GAME_PORT) -
 		return err
 	multiplayer.multiplayer_peer = peer
 	_join_name = player_name
+	_join_choice = Character.choice(choice)
 	_has_joined = false
 	_client_active = true
 	_reject_reason = ""
@@ -238,7 +241,7 @@ static func lan_addresses() -> Array:
 # --- handshake -------------------------------------------------------------------------
 
 ## Why the host turns a hello away, or "" to let it in. `info` is whatever the peer
-## sent: {name, proto, version} from this protocol on; anything else is an old copy.
+## sent: {name, proto, version, hero} from this protocol on; anything else is an old copy.
 static func hello_problem(info: Variant, proto: String, version: String, party_size: int, max_party: int) -> String:
 	if typeof(info) != TYPE_DICTIONARY:
 		return "Your copy of Emberdeep is older than the host's (network %s). Update the game to join." % proto
@@ -251,6 +254,12 @@ static func hello_problem(info: Variant, proto: String, version: String, party_s
 	if party_size >= max_party:
 		return "The party is full (%d of %d heroes)." % [party_size, max_party]
 	return ""
+
+
+## The hero a hello asks for. Untrusted: unknown or malformed ids fall back to the
+## default class and its suggestions (Character.choice()).
+static func hello_choice(info: Variant) -> Dictionary:
+	return Character.choice(info.get("hero", {}) if typeof(info) == TYPE_DICTIONARY else {})
 
 
 func _reject(peer_id: int, reason: String) -> void:
@@ -327,7 +336,7 @@ func _on_connected_to_server() -> void:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if enet and enet.get_peer(1):
 		enet.get_peer(1).set_timeout(32, 5000, 12000)
-	_rpc_hello.rpc_id(1, {"name": _join_name, "proto": PROTOCOL, "version": my_version()})
+	_rpc_hello.rpc_id(1, {"name": _join_name, "proto": PROTOCOL, "version": my_version(), "hero": _join_choice})
 
 
 func _on_server_disconnected() -> void:
@@ -353,7 +362,7 @@ func _rpc_hello(info: Variant) -> void:
 		return
 	var player_name := str(info.get("name", "")).strip_edges().left(24)
 	_accepted[sender] = player_name
-	GameState.add_player(player_name, sender)
+	GameState.add_player(player_name, sender, hello_choice(info))
 	_rpc_snapshot.rpc_id(sender, GameState.to_snapshot(true))
 
 

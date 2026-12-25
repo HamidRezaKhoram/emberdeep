@@ -49,6 +49,12 @@ func _ready() -> void:
 	_test_net_handshake()
 	_test_party_restart()
 	_test_snapshot_keeps_owners()
+	_test_character_data()
+	_test_character_builds()
+	_test_character_choice_is_clamped()
+	_test_character_features()
+	_test_character_party_and_replay()
+	_test_character_saves()
 	print("\n%d passed, %d failed" % [passes, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -265,7 +271,11 @@ func _test_skill_checks() -> void:
 	GameState.new_game(656, ["Scout"], 1)
 	var id: String = GameState.player_order[0]
 	var hero: Dictionary = GameState.players[id]
-	check(hero["skills"] == ["athletics", "perception"], "new heroes receive their class skill proficiencies")
+	check(hero["skills"] == Character.build({})["skills"] and "athletics" in hero["skills"], "new heroes receive their class, background and species skill proficiencies")
+	# The numbers below are the pregenerated Fighter's (Str 15, Dex 14, Wis 12).
+	hero["abilities"] = {"str": 15, "dex": 14, "con": 13, "int": 10, "wis": 12, "cha": 8}
+	hero["skills"] = ["athletics", "perception"]
+	hero["expertise"] = []
 	check(GameState.summary_for_gm(id)["party"][0]["skills"] == hero["skills"], "the GM can see the acting hero's skill proficiencies")
 	var ev := {"kind": "player_action", "text": "", "actor": id, "chain": 0}
 	var cases := [
@@ -592,6 +602,7 @@ func _test_stabilize() -> void:
 	check(int(b["hp"]) == 1 and not b["stable"], "stabilized out of combat, the ally comes to with 1 HP")
 	b["hp"] = 0
 	b["stable"] = false
+	a["abilities"]["wis"] = 12
 	a["skills"].append("medicine")
 	GameState._try_stabilize(a, b)
 	var medicine_event := {}
@@ -931,8 +942,7 @@ func _test_game_data() -> void:
 	check(errs.is_empty(), "shipped data files load without errors %s" % str(errs))
 	check(GameData.monsters.size() >= 6 and GameData.monsters.has("goblin"), "monsters loaded")
 	check(GameData.skills.size() == 18 and GameData.skill("perception").ability == "wis" and GameData.skill("athletics").ability == "str", "all 18 SRD skills loaded with their abilities")
-	check(GameData.hero_class("fighter").hp == 11, "fighter class loaded")
-	check(GameData.hero_class("fighter").skills == ["athletics", "perception"], "fighter starts proficient in Athletics and Perception")
+	check(GameData.hero_class("fighter").hit_die == 10 and GameData.hero_class("fighter").weapon == "greatsword", "fighter class loaded")
 	check(GameData.fingerprint.length() == 64, "data fingerprint is a SHA-256")
 	# the validator reports precise problems and falls back to safe values
 	var bad: Array[String] = []
@@ -1555,7 +1565,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0"}
-	check(Net.PROTOCOL == "emberdeep/2", "protocol is emberdeep/2")
+	check(Net.PROTOCOL == "emberdeep/3", "protocol is emberdeep/3 (the hello carries the hero choice)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -1600,7 +1610,8 @@ func _test_party_restart() -> void:
 	var start: Dictionary = GameState.recording["start"]
 	check(start["kind"] == "new" and start["heroes"] == ["Hal", "Companion 2"], "the host's heroes start the recording")
 	var joins: Array = GameState.recording["inputs"].filter(func(op): return op[0] == "join")
-	check(joins.size() == 2 and joins[0] == ["join", "Ann", 101] and joins[1] == ["join", "Bob", 202], "friends rejoin as recorded inputs")
+	check(joins.size() == 2 and joins[0].slice(0, 3) == ["join", "Ann", 101] and joins[1].slice(0, 3) == ["join", "Bob", 202], "friends rejoin as recorded inputs")
+	check(joins[0][3] == Character.choice({}), "a rejoin records the friend's class, species and background")
 	var rec := GameState.recording.duplicate(true)
 	rec["final_hash"] = GameState.state_hash()
 	check(Replay.run(rec)["matches"], "a restarted online game replays exactly")
@@ -1635,3 +1646,264 @@ func _test_snapshot_keeps_owners() -> void:
 	GameState.event_seq = maxi(GameState.event_seq, seqs[1])
 	GameState.new_game(78, ["After"], 1)
 	check(GameState.dice != null, "a new game after a client snapshot works")
+
+
+# --- character creation ------------------------------------------------------------
+
+func _test_character_data() -> void:
+	check(GameData.classes.keys() == ["fighter", "rogue", "cleric", "wizard"], "the four SRD classes, in menu order")
+	check(GameData.backgrounds.keys() == ["acolyte", "criminal", "sage", "soldier"], "the four SRD 5.2.1 backgrounds")
+	check(GameData.species.has("dwarf") and GameData.species.has("elf") and GameData.species.has("halfling") and GameData.species.has("human"), "four SRD species")
+	check(GameData.heroes.standard_array == [15, 14, 13, 12, 10, 8], "SRD standard array")
+	for id in GameData.classes:
+		var c: GameData.HeroClass = GameData.classes[id]
+		var scores: Array = c.abilities.values()
+		scores.sort()
+		check(scores == [8, 10, 12, 13, 14, 15], "%s uses the standard array once each" % id)
+		check(GameData.species.has(c.suggested_species) and GameData.backgrounds.has(c.suggested_background) and GameData.weapons.has(c.weapon), "%s refers only to known data" % id)
+	# The validator: bad classes, species and backgrounds are reported and fall back.
+	var errs: Array[String] = []
+	var bad := GameData.HeroClass.new(GameData._Reader.new({"name": "Bad", "note": "", "hit_die": 7, "abilities": {"str": 99},
+		"ability_priority": ["str", "str"], "skill_choices": ["flying"], "skill_count": 3, "skill_preference": [], "expertise_count": 0,
+		"weapon": "x", "armor": "", "shield": "yes", "armored_ac_bonus": 0, "sneak_attack": "lots", "suggested_species": "", "suggested_background": ""}, "h.json: classes.bad", errs))
+	var joined := "\n".join(errs)
+	check(bad.hit_die == 8 and "hit_die: 7 is not a hit die" in joined, "a hit die that isn't d6/d8/d10/d12 is refused")
+	check(bad.abilities["str"] == 30 and "str: 99 is outside" in joined, "an out-of-range score is clamped and reported")
+	check(bad.ability_priority.size() == 6 and "ability_priority: must list each" in joined, "a broken ability priority falls back")
+	check(bad.skill_choices.is_empty() and "'flying' is not a known skill" in joined and bad.skill_count == 0, "unknown skills are dropped and the count clamped")
+	check(not bad.shield and "shield: expected true or false" in joined, "a non-boolean shield is reported")
+	check(bad.sneak_attack == "" and "sneak_attack: 'lots'" in joined, "bad Sneak Attack dice are refused")
+	errs = []
+	var bg := GameData.BackgroundSpec.new(GameData._Reader.new({"name": "B", "abilities": ["str", "luck"], "skills": ["stealth"], "feat": ""}, "h.json: backgrounds.b", errs))
+	check(bg.abilities.size() == 3 and "exactly three abilities" in "\n".join(errs) and "'luck' is not an ability" in "\n".join(errs), "a background must list three real abilities")
+	errs = []
+	var sp := GameData.SpeciesSpec.new(GameData._Reader.new({"name": "S", "speed": 33, "hp_per_level": 0, "skill_choices": [], "skill_count": 1, "feat": "", "lucky": false}, "h.json: species.s", errs))
+	check(sp.speed == 30 and sp.skill_count == 0 and "not a multiple of 5" in "\n".join(errs), "species speed must be in 5-foot steps; skill count clamped")
+	# A heroes file with broken references and empty sections still builds a playable hero.
+	errs = []
+	GameData._load_heroes(GameData._Reader.new({"default_class": "nope", "standard_array": [15, 14], "background_increases": [[5]],
+		"max_ability_score": 20, "unarmored_ac": 10, "feet_per_square": 5, "shield_ac": 2, "weapons": {}, "armor": {}, "feats": {},
+		"species": {}, "backgrounds": {}, "classes": {"x": {"name": "X", "note": "", "hit_die": 8,
+		"abilities": {"str": 15, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 8}, "ability_priority": ["str", "dex", "con", "int", "wis", "cha"],
+		"skill_choices": [], "skill_count": 0, "skill_preference": [], "expertise_count": 0, "weapon": "zz", "armor": "plate", "shield": false,
+		"armored_ac_bonus": 0, "sneak_attack": "", "suggested_species": "q", "suggested_background": "q"}}}, "h.json", errs))
+	joined = "\n".join(errs)
+	var fallback := Character.build({"class": "anything"})
+	check("weapon: 'zz' is not one of the weapons" in joined and "armor: 'plate'" in joined and "default_class: 'nope'" in joined and "suggested_species: 'q'" in joined, "broken references are reported (%d errors)" % errs.size())
+	check(fallback["class_id"] == "x" and fallback["hp"] >= 1 and Dice.parse(fallback["damage"]).size() == 3 and GameData.species.has(fallback["species"]), "and a hero still builds from the fallbacks")
+	check(GameData.load_all().is_empty(), "the shipped data reloads cleanly")
+	# Cross-references are checked by the loader on the shipped file (no errors above),
+	# and Character.choice() never hands out an id that isn't loaded.
+	for id in GameData.classes:
+		var ch := Character.suggested(id)
+		check(GameData.species.has(ch["species"]) and GameData.backgrounds.has(ch["background"]), "%s's suggestion is loadable" % id)
+
+
+## SRD 5.2.1 level-1 numbers for each class with its suggested origin (see the
+## derivations in docs/DATA.md): HP = hit die + Con modifier (+1 Dwarven Toughness),
+## AC from the starting armor, attack = +2 proficiency + Str (Dex with finesse).
+func _test_character_builds() -> void:
+	var want := {
+		"fighter": {"title": "Human Fighter", "abilities": {"str": 17, "dex": 14, "con": 14, "int": 8, "wis": 10, "cha": 12},
+			"hp": 12, "ac": 17, "attack_bonus": 5, "damage": "2d6+3", "weapon": "greatsword",
+			"skills": ["athletics", "intimidation", "perception", "survival", "acrobatics", "insight", "history", "animal_handling"], "expertise": []},
+		"rogue": {"title": "Halfling Rogue", "abilities": {"str": 12, "dex": 17, "con": 14, "int": 14, "wis": 10, "cha": 8},
+			"hp": 10, "ac": 14, "attack_bonus": 5, "damage": "1d6+3", "weapon": "shortsword",
+			"skills": ["sleight_of_hand", "stealth", "perception", "acrobatics", "investigation", "insight"], "expertise": ["stealth", "perception"]},
+		"cleric": {"title": "Dwarf Cleric", "abilities": {"str": 14, "dex": 8, "con": 13, "int": 10, "wis": 16, "cha": 14},
+			"hp": 10, "ac": 14, "attack_bonus": 4, "damage": "1d6+2", "weapon": "mace",
+			"skills": ["insight", "religion", "medicine", "persuasion"], "expertise": []},
+		"wizard": {"title": "Elf Wizard", "abilities": {"str": 8, "dex": 12, "con": 14, "int": 17, "wis": 14, "cha": 10},
+			"hp": 8, "ac": 11, "attack_bonus": 3, "damage": "1d4+1", "weapon": "dagger",
+			"skills": ["arcana", "history", "investigation", "insight", "perception"], "expertise": []},
+	}
+	for id in want:
+		var b := Character.build({"class": id})
+		var w: Dictionary = want[id]
+		check(Character.title(b) == w["title"], "%s: suggested origin (%s)" % [id, Character.title(b)])
+		check(b["abilities"] == w["abilities"], "%s: standard array plus background increase (%s)" % [id, str(b["abilities"])])
+		check(b["hp"] == w["hp"] and b["max_hp"] == w["hp"], "%s: level-1 HP %d (got %d)" % [id, w["hp"], b["hp"]])
+		check(b["ac"] == w["ac"], "%s: AC %d (got %d)" % [id, w["ac"], b["ac"]])
+		check(b["attack_bonus"] == w["attack_bonus"] and b["damage"] == w["damage"] and b["weapon"] == w["weapon"], "%s: %s %+d, %s (got %s %+d, %s)" % [id, w["weapon"], w["attack_bonus"], w["damage"], b["weapon"], b["attack_bonus"], b["damage"]])
+		check(b["skills"] == w["skills"] and b["expertise"] == w["expertise"], "%s: skills %s, expertise %s (got %s, %s)" % [id, w["skills"], w["expertise"], b["skills"], b["expertise"]])
+		check(b["level"] == 1 and b["speed"] == 6 and b["class_id"] == id, "%s: level 1, 30 ft = 6 squares" % id)
+		for s in b["skills"]:
+			check(GameData.skills.has(s), "%s: %s is a real skill" % [id, s])
+	# Origins change the numbers as the SRD says.
+	var dwarf_wizard := Character.build({"class": "wizard", "species": "dwarf", "background": "sage"})
+	check(dwarf_wizard["hp"] == 9, "Dwarven Toughness: +1 HP at level 1 (wizard 6 + Con 2 + 1)")
+	var soldier_rogue := Character.build({"class": "rogue", "background": "soldier", "species": "human"})
+	check(soldier_rogue["abilities"]["dex"] == 17 and soldier_rogue["abilities"]["con"] == 14, "Soldier raises a rogue's Dexterity by 2 and Constitution by 1")
+	var str_wizard := Character.build({"class": "wizard", "background": "soldier"})
+	check(str_wizard["abilities"]["int"] == 15, "a background that doesn't list Intelligence can't raise it")
+	for id in GameData.classes:
+		for bgid in GameData.backgrounds:
+			var b := Character.build({"class": id, "background": bgid})
+			var raised := 0
+			for a in Rules.ABILITIES:
+				var d: int = int(b["abilities"][a]) - int(GameData.classes[id].abilities[a])
+				raised += d
+				check(d >= 0 and (d == 0 or a in GameData.backgrounds[bgid].abilities) and int(b["abilities"][a]) <= 20, "%s/%s: %s only rises if the background lists it" % [id, bgid, a])
+			check(raised == 3, "%s/%s: a background adds 3 points in all" % [id, bgid])
+	# Expertise doubles proficiency in checks.
+	var rogue := Character.build({"class": "rogue"})
+	check(Rules.check_modifier(rogue, "dex", "stealth") == 3 + 4, "Expertise: Stealth = Dex 3 + twice the proficiency bonus")
+	check(Rules.check_modifier(rogue, "dex", "acrobatics") == 3 + 2, "plain proficiency: Acrobatics = Dex 3 + 2")
+	check(Rules.skill_proficiency(rogue, "arcana") == 0, "untrained skills add nothing")
+
+
+func _test_character_choice_is_clamped() -> void:
+	var def := Character.choice({})
+	check(def == {"class": "fighter", "species": "human", "background": "soldier"}, "no choice: the default class and its suggestions")
+	check(Character.choice("wizard") == def and Character.choice(null) == def and Character.choice([1, 2]) == def, "a choice that isn't a dictionary falls back")
+	check(Character.choice({"class": "lich", "species": 5, "background": "x".repeat(5000)}) == def, "unknown or mistyped ids fall back")
+	check(Character.choice({"class": "wizard"}) == {"class": "wizard", "species": "elf", "background": "sage"}, "a class alone gets its suggested origin")
+	check(Character.choice({"class": " cleric ", "species": "halfling", "background": "criminal"}) == {"class": "cleric", "species": "halfling", "background": "criminal"}, "a full valid choice is kept")
+	# A friend's hello: what they send is untrusted.
+	check(Net.hello_choice({"name": "Ann", "proto": Net.PROTOCOL, "version": "1", "hero": {"class": "rogue", "species": "dwarf", "background": "sage"}}) == {"class": "rogue", "species": "dwarf", "background": "sage"}, "the hello carries the friend's hero choice")
+	check(Net.hello_choice({"name": "Ann", "hero": {"class": "dragon", "background": 3}}) == def, "an unknown class in a hello is clamped to the default")
+	check(Net.hello_choice({"name": "Ann", "hero": "fighter"}) == def and Net.hello_choice({"name": "Ann"}) == def and Net.hello_choice("Ann") == def, "a hello without a usable choice gets the default hero")
+	GameState.new_game(77, ["Host"], 1)
+	GameState.add_player("Friend", 5, {"class": "cleric", "species": "<script>", "background": "acolyte"})
+	var friend: Dictionary = GameState.players[GameState.player_order[1]]
+	check(friend["class"] == "Cleric" and friend["species"] == "dwarf" and friend["owner"] == 5, "a friend's bad species falls back to the class's suggestion")
+	check(GameState.recording["inputs"].back() == ["join", "Friend", 5, {"class": "cleric", "species": "dwarf", "background": "acolyte"}], "the join records the clamped choice, so replays rebuild the same hero")
+
+
+func _test_character_features() -> void:
+	# Halfling Luck: a natural 1 is rerolled once, and only then.
+	var lucky_rerolls := 0
+	for s in range(1, 400):
+		var plain := Dice.new(s)
+		var lucky := Dice.new(s)
+		var a := plain.d20()
+		var l := lucky.d20(0, true)
+		if a["natural"] == 1:
+			lucky_rerolls += 1
+			check(l["rerolled"] and l["natural"] == plain.roll_die(20), "seed %d: Luck rerolls a natural 1 and uses the new roll" % s)
+		else:
+			check(not l["rerolled"] and l["natural"] == a["natural"] and lucky.rng.state == plain.rng.state, "seed %d: Luck leaves other rolls alone" % s)
+		var adv := Dice.new(s).d20(1)
+		var ladv := Dice.new(s).d20(1, true)
+		check(ladv["natural"] == adv["natural"] or (adv["natural"] == 1 and ladv["rerolled"]), "seed %d: with advantage, Luck only acts when both dice show 1" % s)
+	check(lucky_rerolls > 5, "the Luck test saw natural 1s (%d)" % lucky_rerolls)
+	GameState.new_game(31, ["Fen", "Ash", "Bo"], 1, [{"class": "rogue"}, {"class": "fighter"}, {"class": "cleric"}])
+	var rogue: Dictionary = GameState.players[GameState.player_order[0]]
+	var fighter: Dictionary = GameState.players[GameState.player_order[1]]
+	var cleric: Dictionary = GameState.players[GameState.player_order[2]]
+	check(Character.is_lucky(rogue) and not Character.is_lucky(fighter), "only Halflings are lucky")
+	check(Character.initiative_bonus(rogue) == 3 + 2 and Character.initiative_bonus(fighter) == 2, "Alert (Criminal) adds the proficiency bonus to Initiative")
+	check(Character.rerolls_damage(fighter) and not Character.rerolls_damage(rogue), "Savage Attacker comes with the Soldier background")
+	check(Character.sneak_attack_dice(rogue) == "1d6" and Character.sneak_attack_dice(fighter) == "", "only the Rogue has Sneak Attack")
+	check(int(rogue["moves_left"]) == 6 and int(rogue["speed"]) == 6, "a hero moves its species' speed")
+	# Sneak Attack needs an ally next to the target.
+	var target := {"id": "m_test", "key": "dummy", "name": "dummy", "pos": rogue["pos"] + Vector2i(1, 0), "hp": 10000, "max_hp": 10000, "ac": 1}
+	fighter["pos"] = target["pos"] + Vector2i(5, 5)
+	cleric["pos"] = target["pos"] + Vector2i(6, 6)
+	var alone_sneak := 0
+	for i in 20:
+		GameState._hero_attacks(rogue, target)
+		alone_sneak += int(GameState.recent_events.back().get("sneak_attack", 0))
+	check(alone_sneak == 0, "no Sneak Attack without an ally next to the target")
+	fighter["pos"] = target["pos"] + Vector2i(1, 1)   # diagonal: within 5 feet
+	var hits := 0
+	var sneaky := 0
+	for i in 20:
+		GameState._hero_attacks(rogue, target)
+		var ev: Dictionary = GameState.recent_events.back()
+		if ev["hit"]:
+			hits += 1
+			if int(ev["sneak_attack"]) >= 1 and int(ev["sneak_attack"]) <= (12 if ev["crit"] else 6):
+				sneaky += 1
+	check(hits > 10 and sneaky == hits, "Sneak Attack adds 1d6 to every hit with an ally beside the target (%d of %d)" % [sneaky, hits])
+	fighter["hp"] = 0
+	GameState._hero_attacks(rogue, target)
+	check(int(GameState.recent_events.back().get("sneak_attack", 0)) == 0, "an unconscious ally doesn't enable Sneak Attack")
+	fighter["hp"] = fighter["max_hp"]
+	# Savage Attacker: the higher of two damage rolls, deterministically.
+	for s in [3, 4, 5, 6, 7]:
+		GameState.dice = Dice.new(s)
+		var twin := Dice.new(s)
+		var r := Rules.attack_roll(twin, int(fighter["attack_bonus"]), 1)
+		var expected := 0
+		if r["hit"]:
+			expected = maxi(Rules.damage(twin, str(fighter["damage"]), r["crit"]), Rules.damage(twin, str(fighter["damage"]), r["crit"]))
+		GameState._hero_attacks(fighter, target)
+		check(int(GameState.recent_events.back()["damage"]) == expected and GameState.dice.rng.state == twin.rng.state, "seed %d: Savage Attacker keeps the higher of two damage rolls" % s)
+
+
+func _test_character_party_and_replay() -> void:
+	var party := Character.party_choices({"class": "cleric", "species": "human", "background": "sage"}, 4)
+	var classes: Array = party.map(func(c): return c["class"])
+	check(classes == ["cleric", "wizard", "fighter", "rogue"], "hot-seat companions take the next classes in turn (%s)" % str(classes))
+	check(party[0] == {"class": "cleric", "species": "human", "background": "sage"} and party[1] == Character.suggested("wizard"), "the player keeps their own origin; companions get their class's suggestion")
+	check(Character.party_choices({}, 1).size() == 1, "one hero, one choice")
+	GameState.new_game(4242, ["A", "B", "C"], 1, Character.party_choices({"class": "wizard"}, 3))
+	var got: Array = GameState.player_order.map(func(id): return GameState.players[id]["class"])
+	check(got == ["Wizard", "Fighter", "Rogue"], "new_game builds each hero from its choice (%s)" % str(got))
+	check(GameState.recording["start"]["choices"].size() == 3 and GameState.recording["start"]["choices"][0]["class"] == "wizard", "the recording's start holds every hero's choice")
+	var summary: Dictionary = GameState.summary_for_gm(GameState.player_order[0])
+	check(summary["party"][0]["class"] == "Wizard" and summary["party"][0]["species"] == "Elf" and summary["party"][0]["background"] == "Sage", "the GM sees each hero's class, species and background")
+	GameState.add_player("Late", 9, {"class": "cleric"})
+	_bot_continue(120)
+	var rec := GameState.recording.duplicate(true)
+	rec["final_hash"] = GameState.state_hash()
+	var r := Replay.run(rec)
+	check(r["error"] == "" and r["matches"], "a mixed-class game with a late joiner replays exactly (%s)" % r["error"])
+	check(GameState.players[GameState.player_order[3]]["class"] == "Cleric", "the replayed joiner is the class they chose")
+	# Restart keeps everyone's choice.
+	for id in GameState.player_order:
+		GameState.players[id]["dead"] = true
+	var restart := GameState.party_for_restart([9])
+	check(restart[3]["choice"] == {"class": "cleric", "species": "dwarf", "background": "acolyte"} and restart[0]["choice"]["class"] == "wizard", "a new delve keeps each hero's class and origin")
+	GameState.new_game_with_party(5, restart)
+	got = GameState.player_order.map(func(id): return GameState.players[id]["class"])
+	check(got == ["Wizard", "Fighter", "Rogue", "Cleric"], "restarted party has the same classes (%s)" % str(got))
+	# A replay recorded before character creation (join without a choice) still runs.
+	GameState.new_game(8, ["Old"], 1)
+	GameState.add_player("Older", 7)
+	var legacy := GameState.recording.duplicate(true)
+	legacy["inputs"] = [["join", "Older", 7]]
+	legacy["start"].erase("choices")
+	var lr := Replay.run(legacy)
+	check(lr["error"] == "" and GameState.players.size() == 2 and GameState.players[GameState.player_order[1]]["class"] == "Fighter", "an old-shape recording replays with default heroes")
+
+
+func _test_character_saves() -> void:
+	GameState.new_game(64, ["Sav", "Ed"], 1, [{"class": "rogue"}, {"class": "wizard"}])
+	_bot_continue(40)
+	var h := GameState.state_hash()
+	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
+		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
+	check(SaveGame.FORMAT == 3, "save format 3 holds character creation")
+	var loaded := SaveGame.check(good.duplicate(true))
+	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
+	var rid: String = GameState.player_order[0]
+	check(GameState.players[rid]["species"] == "halfling" and GameState.players[rid]["expertise"] == ["stealth", "perception"], "class, species and expertise survive a save")
+	# A format-2 save: the pregenerated Fighter, without character-creation fields.
+	var old := good.duplicate(true)
+	old["format"] = 2
+	for hid in old["state"]["players"]:
+		var hero: Dictionary = old["state"]["players"][hid]
+		for k in ["class_id", "species", "background", "expertise", "speed"]:
+			hero.erase(k)
+		hero["class"] = "Fighter"
+	var before: Dictionary = old["state"]["players"][rid].duplicate(true)
+	var migrated := SaveGame.check(old)
+	var mh: Dictionary = migrated["data"]["state"]["players"][rid]
+	check(migrated["error"] == "" and int(migrated["data"]["format"]) == 3, "a format-2 save migrates to format 3 (%s)" % migrated["error"])
+	check(mh["class_id"] == "fighter" and mh["species"] == "" and mh["background"] == "" and mh["expertise"] == [] and mh["speed"] == GameData.balance.speed_tiles, "migrated heroes are the pregenerated Fighter, with no species or background")
+	check(mh["hp"] == before["hp"] and mh["ac"] == before["ac"] and mh["damage"] == before["damage"] and mh["skills"] == before["skills"], "migration keeps every number the hero had")
+	check(GameState.load_save(migrated["data"]["state"]) == "" and Character.title(GameState.players[rid]) == "Fighter", "a migrated save loads and shows a Fighter")
+	check(not Character.is_lucky(GameState.players[rid]) and Character.initiative_bonus(GameState.players[rid]) == Rules.ability_modifier(int(mh["abilities"]["dex"])), "an old hero gains no origin features, so the old game plays on as before")
+	# A format-1 save goes through both steps.
+	var oldest := old.duplicate(true)
+	oldest["format"] = 1
+	for hid in oldest["state"]["players"]:
+		oldest["state"]["players"][hid].erase("skills")
+	var m1 := SaveGame.check(oldest)
+	check(m1["error"] == "" and m1["data"]["state"]["players"][rid]["skills"] == ["athletics", "perception"] and m1["data"]["state"]["players"][rid]["class_id"] == "fighter", "format 1 migrates through 2 to 3")
+	# A replay that starts from an old save (no migration) still fills the fields.
+	var rec := {"format": Replay.FORMAT, "start": {"kind": "save", "save": old["state"].duplicate(true), "generator_version": GameData.dungeon.generator_version, "debug": false, "data_fingerprint": GameData.fingerprint}, "inputs": []}
+	var rr := Replay.run(rec)
+	check(rr["error"] == "" and GameState.players[rid]["class_id"] == "fighter" and GameState.players[rid].has("speed"), "a replay from a format-2 save fills in the new fields (%s)" % rr["error"])

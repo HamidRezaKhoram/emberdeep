@@ -46,6 +46,14 @@ Any build accepts `-- --smoke [--shot=out.png] [--steps=N]` for the bot run.
 
 Or open `game/` in the Godot 4.6 editor.
 
+## Your hero
+
+Pick a class (Fighter, Rogue, Cleric, Wizard), species (Dwarf, Elf, Halfling, Human) and
+background (Acolyte, Criminal, Sage, Soldier) on the menu; the line under them shows the
+level-1 hero you get (SRD 5.2.1 rules, standard array). Your choice is remembered. Hot-seat
+companions take the other classes; friends who join bring their own. Spells come later, so for
+now the Cleric and the Wizard fight with a mace and a dagger.
+
 ## Choosing a game master
 
 | Menu option | Needs | Data leaves your machine? |

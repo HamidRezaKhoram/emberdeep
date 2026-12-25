@@ -57,10 +57,13 @@ and skill checks with DCs and advantage/disadvantage, attack rolls (natural 20 c
 misses), damage dice with crits doubling the dice, AC, HP, initiative (Dexterity breaks ties),
 speed in 5-ft squares, death saving throws, stabilizing (Wisdom (Medicine) DC 10), Potions of
 Healing (2d4 + 2; the SRD's Bonus Action costs the action until bonus actions exist; free outside
-combat). One pregenerated level-1 Fighter proficient in Athletics and Perception, carrying one potion.
+combat). Character creation at level 1: Fighter, Rogue, Cleric or Wizard; Dwarf, Elf, Halfling
+or Human; Acolyte, Criminal, Sage or Soldier; the SRD's standard array per class, raised by the
+background ([DATA.md](DATA.md#character-creation)). Every hero carries one potion. Played features:
+Defense, Expertise, Sneak Attack, Dwarven Toughness, Keen Senses, Skillful, Halfling Luck, Alert,
+Savage Attacker, Skilled. Cleric and Wizard fight with mace and dagger until spells (M4).
 
-Next, in order (see [ROADMAP.md](ROADMAP.md)): character creation (species, background,
-classes: Fighter, Rogue, Cleric, Wizard first), short/long rests,
+Next, in order (see [ROADMAP.md](ROADMAP.md)): short/long rests,
 opportunity attacks, ranged attacks
 and cover, spells (a curated SRD subset), conditions, XP and levels 1-5, equipment and
 potions, stealth and surprise.

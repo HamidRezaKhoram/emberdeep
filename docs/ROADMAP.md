@@ -36,7 +36,17 @@ Each milestone ends with something playable. Tick items as they land.
 
 ## M1: A real session (vertical slice)
 
-- [ ] Character creation: 4 SRD classes (Fighter, Rogue, Cleric, Wizard), species, background, standard array
+- [x] Character creation: 4 SRD classes (Fighter, Rogue, Cleric, Wizard), 4 species (Dwarf, Elf,
+  Halfling, Human), the 4 SRD backgrounds, standard array (SRD's per-class assignment, background
+  increase picked automatically), picked in the menu and remembered; friends send theirs in the
+  hello; hot-seat companions take the other classes. Origin features the engine can play: Dwarven
+  Toughness, Keen Senses, Skillful, Halfling Luck, Alert, Savage Attacker, Skilled; class features:
+  Defense, Expertise, Sneak Attack ([DATA.md](DATA.md#character-creation))
+- [ ] Character creation by hand: assign the standard array or point-buy, pick skills and the
+  background increase yourself, starting-equipment choices (today the SRD defaults are taken)
+- [ ] Level-1 class features that need missing rules: saving-throw proficiencies (no saving
+  throws but death saves yet), Second Wind (bonus actions, rests), Weapon Mastery, Divine Order,
+  Fighting Styles besides Defense; Cleric and Wizard spells are in M4
 - [x] Skills + proficiency in checks; GM can ask for a *skill* (Perception, Stealth, Athletics...)
 - [x] Advantage / disadvantage on GM-requested ability checks; the GM may grant it with a reason
 - [x] Death saving throws, Stabilize (Wisdom (Medicine) DC 10)

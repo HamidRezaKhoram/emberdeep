@@ -44,7 +44,8 @@ no relay or NAT punching of our own.
   `GameState.new_game_with_party()` starts a new delve with the host's heroes plus one fresh hero
   for each friend still connected (`party_for_restart()`), same names and owners. That is a
   `new` start plus recorded `join` inputs, so replays reproduce it. Friends get the new map
-  (`map_version` changes) and their new hero; their HUD says the host can start a new delve.
+  (`map_version` changes) and their new hero, of the same class, species and background; their
+  HUD says the host can start a new delve.
 - Hero ids change on a restart or when someone leaves; `main.gd` re-picks the hero it controls
   whenever the one it had is gone or isn't owned by this peer.
 
@@ -55,17 +56,22 @@ no relay or NAT punching of our own.
   beyond it can still connect and be told why it can't join. `SceneMultiplayer.server_relay`
   is off: friends talk only to the host and don't learn of each other.
 - Discovery: the host broadcasts
-  `{"proto":"emberdeep/2","version","name","port","players","max"}` once a second to
+  `{"proto":"emberdeep/3","version","name","port","players","max"}` once a second to
   `255.255.255.255:24566`; the menu listens on 24566 and lists games of the same protocol.
-- Handshake: on connecting, the client sends `_rpc_hello({name, proto, version})` with
-  `Net.PROTOCOL` and `application/config/version`. The host checks protocol, version and party
+- Handshake: on connecting, the client sends `_rpc_hello({name, proto, version, hero})` with
+  `Net.PROTOCOL`, `application/config/version` and the hero picked in its menu,
+  `hero: {class, species, background}` (ids from `data/rules/heroes.json`). The host reads the
+  hero with `Net.hello_choice()`, which clamps anything unknown or malformed to the default class
+  and its suggestions (`Character.choice()`), so a hostile hello can't build an odd hero. The host checks protocol, version and party
   size (`Net.hello_problem()`). On a mismatch it sends `_rpc_rejected(reason)` and hangs up
   0.5 s later so the message arrives; the client shows the reason. An older copy that sends a
   bare name gets "Your copy of Emberdeep is older than the host's". **Bump `PROTOCOL`** whenever
   RPCs, the snapshot or the intent shapes change.
 - Client → host RPCs (`any_peer`, reliable):
-  - `_rpc_hello(info)`: as above; an accepted hello adds a hero owned by the sender
-    (`GameState.add_player`, a recorded input) and gets a full snapshot back.
+  - `_rpc_hello(info)`: as above; an accepted hello adds a hero of the chosen class owned by the
+    sender (`GameState.add_player`, a recorded input with the clamped choice) and gets a full
+    snapshot back. Protocol `emberdeep/3` added `hero` to the hello and the character-creation
+    fields to heroes in snapshots.
   - `_rpc_intent(intent)`: forwarded to `GameState.handle_intent(sender_id, intent)`, only from
     accepted peers.
 - Host → clients (`authority`, reliable): `_rpc_snapshot(snapshot)` to accepted peers only, at
@@ -87,7 +93,8 @@ the host.
 
 `scripts/net-test.sh` (also in CI): a headless host with two hot-seat heroes and two headless
 friends on 127.0.0.1 (one by IP, one by `localhost:port`), all played by the smoke bot. It checks
-that every peer ends both rounds with the same party (names, owners), room count and view hash,
+that every peer ends both rounds with the same party (names, owners), heroes (species and class),
+room count and view hash, that each friend got the class and species it asked for,
 that the host's new delve reaches both friends, that a friend with `--fake-version` is refused
 with a readable reason and never gets a hero, and that both friends return to the menu when the
 host quits. The flags it uses are in [DEBUG.md](DEBUG.md).
@@ -97,7 +104,7 @@ host quits. The flags it uses are in [DEBUG.md](DEBUG.md).
 1. Add **GodotSteam** (GDExtension build matching Godot 4.6; pin the version, since its
    networking APIs changed to Steam IDs in later releases).
 2. `SteamInit` at startup with the app id (480 "Spacewar" for development).
-3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/2`. Clients: join from
+3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/3` (`Net.PROTOCOL`). Clients: join from
    the friend list / invite overlay.
 4. Create a Steam `MultiplayerPeer` (from GodotSteam) instead of ENet, and assign it to
    `multiplayer.multiplayer_peer`. Nothing else in `Net` or `GameState` changes, because all
