@@ -2,7 +2,7 @@
 
 | Command | What it checks | Time |
 |---|---|---|
-| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, short rests, the playtest bot, worlds, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause/credits and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0), light, dice and narration, the Credits screen's attributions (and that docs/LEGAL.md, CREDITS.md and the README say the same), the long-session memory caps: ~2300 checks in one headless scene (`game/tests/test_main.gd`, which also runs `test_worlds.gd`, `test_ready.gd` and `test_gm.gd`: the GM's world memory, threat clock, retries and fallback against a fake HTTP server on 127.0.0.1:25231, and the GM eval on the offline storyteller) | ~15 s |
+| `scripts/run-tests.sh` | the rules, generator, saves, replays, data, input, net helpers, short rests, the playtest bot, worlds, and the UI (first-run hints shown once, settings round trip, no stored key on screen, title/settings/pause/credits and HUD rectangles never overlap or leave the screen at four window sizes × UI scales 0.75–2.0), light, dice and narration, combat choices (range, Disadvantage, line of sight, Sacred Flame's save, opportunity attacks and Reactions, Disengage, Second Wind, potions as a bonus action, creatures shooting, replays and save migration), the Credits screen's attributions (and that docs/LEGAL.md, CREDITS.md and the README say the same), the long-session memory caps: ~2400 checks in one headless scene (`game/tests/test_main.gd`, which also runs `test_worlds.gd`, `test_ready.gd`, `test_combat.gd` (an open "arena" hall far from the map to set up each rule) and `test_gm.gd`: the GM's world memory, threat clock, retries and fallback against a fake HTTP server on 127.0.0.1:25231, and the GM eval on the offline storyteller) | ~15 s |
 | `scripts/gm-eval.sh` | the AI game master: 17 recorded fixtures through a provider (offline by default; `--provider=local` or `claude` with your server or key, skipped without), score table of hard and soft checks ([below](#game-master-eval)) | ~1 s offline |
 | `scripts/bench.sh` | performance budgets on a 300-room dungeon ([PERFORMANCE.md](PERFORMANCE.md)) | ~10 s |
 | `scripts/smoke.sh` | a bot plays through real key events in a window; screenshot | ~30 s |
@@ -71,11 +71,18 @@ game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, 
 - Each party size plays every class mix: each class leads once and the others follow in file
   order, as hot-seat companions do (Fighter+Rogue, Rogue+Cleric, Cleric+Wizard, Wizard+Fighter for 2).
 - **sensible** plays like a careful human: the party walks together and gathers before a door,
-  which the sturdiest hero (Armor Class, then HP) opens; it fights only what is awake (the
-  weakest first), drinks below 1/3 HP in a fight (40 % outside), gives a potion to or stabilizes
-  a dying ally, takes a short rest when someone below 75 % has Hit Point Dice, and picks up what
-  lies in the room it stands in. It never retreats or flees. **naive** is the old test bot: only the first
-  hero explores, potion below half HP, no rests.
+  which the sturdiest hero (Armor Class, then HP) opens; it fights only what is awake. On a hero's
+  turn it takes the bonus action it needs (a potion to a dying ally next to it, a drink below
+  1/3 HP, a Fighter's Second Wind below 1/2), then the attack with the best expected damage from
+  where it stands (a blow, a shot or a cantrip, counting Disadvantage, Sneak Attack and a save's
+  odds); a hero with a ranged option and no shot walks to a square with a clear one and no foe
+  within 5 feet, and a hero next to a foe never steps away (it would provoke an opportunity
+  attack). It walks over to a dying ally with a potion, drinks below 40 % outside a fight, takes
+  a short rest when someone below 75 % has Hit Point Dice (or a Second Wind to get back), and
+  picks up what lies in the room it stands in. It never retreats or flees. **naive** is the old
+  test bot: only the first hero explores, potion below half HP, no rests.
+- Under the table, "Combat choices per game" counts the heroes' shots and cantrips, Second Winds,
+  Disengages, opportunity attacks each way and the creatures' shots.
 - "Survive 8 rooms": still standing when the goal is reached, or wiped only after opening the
   9th room past the entrance. No GM is attached, so the GM never spawns anything.
 - "Foes/fight": the creatures that were awake in a fight (at its start or woken during it), and
@@ -84,7 +91,7 @@ game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, 
 - The tests print the encounter sampling table (budget, mean group XP and size by depth and party
   size) that DATA.md shows; re-copy it after changing the encounter data.
 - `_test_playtest_tool` checks that the bot is deterministic; `_test_short_rest_saves_and_replays`
-  replays one of its games with rests.
+  replays one of its games with rests, and `CombatTests._test_combat_replays` two with shots and cantrips.
 
 ## Multiplayer testing
 

@@ -16,7 +16,8 @@ const JOY_BUTTONS := {
 	"dpad_up": JOY_BUTTON_DPAD_UP, "dpad_down": JOY_BUTTON_DPAD_DOWN,
 	"dpad_left": JOY_BUTTON_DPAD_LEFT, "dpad_right": JOY_BUTTON_DPAD_RIGHT,
 }
-const JOY_AXES := {"left_x": JOY_AXIS_LEFT_X, "left_y": JOY_AXIS_LEFT_Y, "right_x": JOY_AXIS_RIGHT_X, "right_y": JOY_AXIS_RIGHT_Y}
+const JOY_AXES := {"left_x": JOY_AXIS_LEFT_X, "left_y": JOY_AXIS_LEFT_Y, "right_x": JOY_AXIS_RIGHT_X, "right_y": JOY_AXIS_RIGHT_Y,
+	"left_trigger": JOY_AXIS_TRIGGER_LEFT, "right_trigger": JOY_AXIS_TRIGGER_RIGHT}
 
 ## action -> human label, in file order
 static var labels: Dictionary = {}
@@ -114,7 +115,7 @@ static func describe(action: String) -> String:
 		match parts[0]:
 			"key": out.append(parts[1])
 			"joy_button": out.append("pad " + parts[1].replace("_", " "))
-			"joy_axis": out.append("stick " + parts[1].replace("_", " "))
+			"joy_axis": out.append(("pad " if "trigger" in parts[1] else "stick ") + parts[1].replace("_", " ").trim_suffix("+"))
 	return " / ".join(out)
 
 
@@ -125,6 +126,7 @@ static func help_text() -> String:
 			if str(b).begins_with("key:"):
 				return str(b).trim_prefix("key:")
 		return "?"
-	return "Move: %s/%s/%s/%s  Attack or help: walk into them\n%s: end turn  %s: switch hero  %s: potion  %s: short rest  %s: talk  %s: menu or leave the text box" % [
+	return "Move: %s/%s/%s/%s (into a foe: attack)  %s: shoot/cast  %s: class  %s: disengage\n%s: end turn  %s: hero  %s: potion  %s: short rest  %s: talk  %s: menu" % [
 		first.call("move_up"), first.call("move_left"), first.call("move_down"), first.call("move_right"),
+		first.call("fire"), first.call("class_action"), first.call("disengage"),
 		first.call("end_turn"), first.call("switch_hero"), first.call("use_item"), first.call("rest"), first.call("talk"), first.call("cancel")]

@@ -27,7 +27,12 @@ input → GameState (rules, instant) ──game_event──► Presenter (timing
   | `door_open` | warm ring at the door, the room's name floats up over it | `door_open` |
   | `door_blocked` | grey ring, "blocked" | `door_blocked` |
   | `turn_start` | a pulse closing in on the hero whose turn it is | `turn_start` |
-  | any roll (`attack`, `death_save`, `check_*` with `natural`, `healed`) | the dice roller (below) | `dice_roll` as a hero's die starts (creatures roll quietly) |
+  | `ranged_attack` | the shot flies from `from` to `to` (an arrow, or a fire bolt for a spell), then lands as an `attack` | `launch_<with>` → `launch_shot` / `launch_spell` as it leaves; then `<with>_hit` / `<with>_miss`, then as an `attack` |
+  | `save` (a hero's spell) | a column of light falls on the creature; radiant flash, ring and damage, or "saved" | `launch_<with>` → `launch_spell`; then `<with>_fail` / `<with>_success` → `attack_hit` / `attack_miss` |
+  | `opportunity_attack` | the attacker jabs, an orange ring and "opportunity!" over it; its `attack` follows | `opportunity_attack` |
+  | `disengage` | a ring closing in, "disengage" | `disengage` |
+  | `second_wind` | "Second Wind" over the Fighter; the `healed` after it shows the heal | `second_wind`, then `healed_second_wind` → `healed` |
+  | any roll (`attack`, `ranged_attack`, `save`, `death_save`, `check_*` with `natural`, `healed`) | the dice roller (below) | `dice_roll` as a hero's die starts (creatures roll quietly) |
 
 - **DiceRoller** (`scripts/view/dice_roller.gd`): a d20 in the map's bottom-left corner tumbles
   when a roll starts playing and lands on the event's `natural` (a heal shows its `rolled` total);
@@ -65,7 +70,13 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `lost_track` | `actor` | a monster gives up and goes back to sleep |
 | `combat_start` / `combat_end` | | |
 | `turn_start` | `actor, round` | a hero's turn begins |
-| `attack` | `attacker, attacker_key?, target, hit, crit, damage, natural, sneak_attack?, lucky?` | any attack roll; a hero's carries `sneak_attack` (extra damage, 0 if none, included in `damage`) and `lucky` (Halfling Luck rerolled a 1) |
+| `attack` | `attacker, attacker_key?, target, hit, crit, damage, natural, sneak_attack?, lucky?, opportunity?` | a melee attack roll; a hero's carries `sneak_attack` (extra damage, 0 if none, included in `damage`) and `lucky` (Halfling Luck rerolled a 1); `opportunity: true` when it is an opportunity attack (an `opportunity_attack` comes first) |
+| `ranged_attack` | `attacker, attacker_key?, target, from, to, hit, crit, damage, natural, rolls, mode, reasons, with, spell, sneak_attack?, lucky?` | a shot or a spell attack (Fire Bolt) by a hero, or a creature's ranged attack; `from`/`to` are the tiles (for the projectile), `mode` -1 with Disadvantage (`rolls` holds both d20s, `reasons` why: "beyond 80 ft", "a foe within 5 ft"), `with` the weapon or spell id ("shortbow", "fire_bolt", a creature's "light crossbow"), `spell` true for a cantrip |
+| `save` | `actor, actor_key, by, from, to, ability, dc, natural, modifier, total, success, damage, with` | a creature (`actor`) makes a saving throw against a hero's (`by`) spell (`with`: "sacred_flame"); `damage` taken on a failure (0 on a success) |
+| `opportunity_attack` | `attacker, attacker_key?, target, from, to` | `target` leaves `attacker`'s reach and `attacker` takes its Reaction; the `attack` event (with `opportunity: true`) follows |
+| `disengage` | `actor` | the hero took the Disengage action: no opportunity attacks this turn |
+| `second_wind` | `actor, uses, of` | a Fighter's Second Wind (`uses` left of `of`); a `healed` (`item_id` `second_wind`) follows |
+| `second_wind_back` | `actor, uses` | a short rest gave a Second Wind use back |
 | `monster_die` | `actor, key, name, pos` | |
 | `hero_down` | `actor` | a hero drops to 0 HP |
 | `death_save` | `actor, natural, success` | |

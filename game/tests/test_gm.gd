@@ -138,7 +138,7 @@ static func _test_memory_saves(t: Node) -> void:
 	old["state"].erase("memory")
 	var m := SaveGame.check(old)
 	t.check(m["error"] == "" and int(m["data"]["format"]) == SaveGame.FORMAT and m["data"]["state"].get("memory") == [],
-		"a format-5 save migrates to format 6 with an empty world memory (%s)" % m["error"])
+		"a format-5 save migrates (through 6) with an empty world memory (%s)" % m["error"])
 	t.check(GameState.load_save(m["data"]["state"]) == "" and GameState.memory.is_empty(), "the migrated save loads")
 
 

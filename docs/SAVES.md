@@ -44,8 +44,15 @@ entries, see [AI_GAME_MASTER.md](AI_GAME_MASTER.md#world-memory)) and the threat
 had. The migration is its own step (`5:` in `_migrate()`), so another format bump chains after it.
 A save's memory is rebuilt entry by entry on load (`WorldMemory.sanitize()`): junk, unknown kinds
 and instruction-like text are dropped.
+Format 7 (combat choices) adds each hero's turn flags (`has_bonus_action`, `has_reaction`,
+`disengaged`, `sneak_used`, all ready) and `second_wind` (a full set of uses: 2 for a Fighter,
+0 otherwise), and each creature's `has_reaction` and its stat block's `ranged` attack
+(`GameState.upgrade_monster()`), so an old game's archers shoot. Numbers are otherwise unchanged;
+the turn rules are not (potions are a bonus action now), so an old save plays on under the new
+rules, and an old replay reports `data_changed` (see below).
 Replays that start from an old save get the same treatment in `GameState.load_save()` (a missing
-world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field).
+world is the classic dungeon; `Character.upgrade_hero()` fills in every hero field and
+`GameState.upgrade_monster()` every creature field).
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ### Safety

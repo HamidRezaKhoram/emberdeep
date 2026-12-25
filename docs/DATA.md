@@ -6,11 +6,12 @@ To tune the game, edit a file; no code changes needed.
 
 | File | What | Notes |
 |---|---|---|
-| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, how rooms build encounters (SRD 5.2.1 XP budget per character, XP by CR, difficulty and share by depth, breathers, CR cap by depth, group caps), items every new hero carries (`starting_items`), when a short rest is safe (`rest.safe_tiles`) | safe to tune freely; check with `scripts/playtest.sh` ([below](#balance-and-pacing)) |
+| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, how rooms build encounters (SRD 5.2.1 XP budget per character, XP by CR, difficulty and share by depth, breathers, CR cap by depth, group caps), items every new hero carries (`starting_items`), when a short rest is safe (`rest.safe_tiles`), whether creatures use their ranged attacks (`combat.monsters_shoot`) | safe to tune freely; check with `scripts/playtest.sh` ([below](#balance-and-pacing)) |
 | `data/rules/dungeon.json` | room and corridor sizes, exit odds, room kinds, start room | **changes the map a seed makes**: bump `generator_version` |
 | `data/rules/heroes.json` | character creation: classes, species, backgrounds, Origin feats, weapons, armor, the standard array ([below](#character-creation)) | SRD 5.2.1 derived |
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
 | `data/srd/skills.json` | skill ids, names and associated abilities | SRD 5.2.1 derived |
+| `data/srd/spells.json` | the cantrips the classes cast: range, spell attack or saving throw, damage ([below](#combat-choices)) | SRD 5.2.1 derived (Fire Bolt, Sacred Flame) |
 | `data/srd/monsters.json` | monster stat blocks (below) | SRD 5.2.1 derived, checked against the SRD; page per entry in `_srd` |
 | `data/rules/instincts.json` | what each creature wants (`instincts`: monster key -> text), shown to the GM in STATE `creature_wants` | original text; a setting's `instinct` wins; words only |
 | `data/settings/<id>.json` | settings ("worlds"): room names and lines, creature and item names, potion name, GM tone, people, secrets, offline lines ([settings/README.md](settings/README.md)) | original text; re-skins only, never numbers; every `.json` here is offered in the menu |
@@ -32,6 +33,7 @@ Keys starting with `_` (like `_note`) are comments and are ignored.
 | `hp` | the stat block's Hit Point dice (`2d8+4`), rolled per creature |
 | `speed` | in 5-ft squares (30 ft = 6); the fastest of its speeds, as the map has no flying or climbing yet |
 | `attack_bonus`, `damage` | the main melee attack, one per turn. Extra damage of the same die is folded in (Ghoul Bite 1d6+2 piercing plus 1d6 necrotic = `2d6+2`); other riders are left out |
+| `ranged` (optional) | the stat block's ranged or thrown attack: `{name, attack_bonus, damage, range: [normal, long]}` in feet ([Combat choices](#combat-choices)) |
 | `_srd` | `"p. NNN; ..."`: the SRD 5.2.1 page and what the engine leaves out (Multiattack, conditions, traits, other dice) |
 
 Only creatures that are in the SRD 5.2.1 may be added, with their SRD numbers; a creature
@@ -144,6 +146,8 @@ stored in `heroes.json`; the file holds the SRD's pieces and the code does the S
 | Skills | the background's two, then the class's `skill_count` picks from `skill_choices`, then the species' (Keen Senses, Skillful), then feats' (Skilled), each taking the next skill in the class's `skill_preference` the hero lacks; Expertise doubles the proficiency bonus for `expertise_count` of them | `skill_*`, `expertise_count`, `species.*.skill_*`, `feats.*.extra_skills` |
 | Speed | species speed in feet / `feet_per_square` (30 ft = 6 squares) | `species.*.speed` |
 | Hit Point Dice | one of the class's hit die per level ("At level 1, your character has 1 Hit Die"); spent on short rests | `hit_dice_per_level`, `hit_die` |
+| Ranged option | a ranged weapon: Dexterity + proficiency to hit and Dexterity to damage; a cantrip: the class's spellcasting ability + proficiency to hit (spell attack), or a save DC of 8 + that modifier + proficiency (`Character.ranged_option()`) | `ranged`, `spellcasting`, `weapons.*.range`, `spells.json` |
+| Second Wind | uses at level 1 (Fighter: 2), healing dice + Fighter level | `second_wind.uses`, `second_wind.heal` |
 
 Ids that a choice names come from the menu, settings and friends' hellos, so `Character.choice()`
 keeps only known ones: an unknown class becomes `default_class`, an unknown species or
@@ -154,20 +158,47 @@ At level 1 with the suggested origin, the shipped data gives:
 
 | Hero | Str Dex Con Int Wis Cha | HP | AC | Attack | Skills (expertise) |
 |---|---|---|---|---|---|
-| Human Fighter (Soldier) | 17 14 14 8 10 12 | 12 | 17 (Chain Mail, Defense) | greatsword +5, 2d6+3 | 8: Athletics, Intimidation, Perception, Survival, Acrobatics, Insight, History, Animal Handling |
-| Halfling Rogue (Criminal) | 12 17 14 14 10 8 | 10 | 14 (Leather) | shortsword +5, 1d6+3, Sneak Attack 1d6 | Sleight of Hand, Stealth, Perception, Acrobatics, Investigation, Insight (Stealth, Perception) |
-| Dwarf Cleric (Acolyte) | 14 8 13 10 16 14 | 10 | 14 (Chain Shirt, Shield) | mace +4, 1d6+2 | Insight, Religion, Medicine, Persuasion |
-| Elf Wizard (Sage) | 8 12 14 17 14 10 | 8 | 11 (none) | dagger +3, 1d4+1 | Arcana, History, Investigation, Insight, Perception |
+| Human Fighter (Soldier) | 17 14 14 8 10 12 | 12 | 17 (Chain Mail, Defense) | greatsword +5, 2d6+3; Second Wind ×2 (1d10 + 1) | 8: Athletics, Intimidation, Perception, Survival, Acrobatics, Insight, History, Animal Handling |
+| Halfling Rogue (Criminal) | 12 17 14 14 10 8 | 10 | 14 (Leather) | shortsword +5, 1d6+3; shortbow +5, 1d6+3, 80/320 ft; Sneak Attack 1d6 | Sleight of Hand, Stealth, Perception, Acrobatics, Investigation, Insight (Stealth, Perception) |
+| Dwarf Cleric (Acolyte) | 14 8 13 10 16 14 | 10 | 14 (Chain Shirt, Shield) | mace +4, 1d6+2; Sacred Flame, DC 13 Dex save, 1d8 radiant, 60 ft | Insight, Religion, Medicine, Persuasion |
+| Elf Wizard (Sage) | 8 12 14 17 14 10 | 8 | 11 (none) | dagger +3, 1d4+1; Fire Bolt +5, 1d10 fire, 120 ft | Arcana, History, Investigation, Insight, Perception |
 
-Features played today, and where: Sneak Attack (`classes.*.sneak_attack`; when another
-conscious hero is within 5 feet of the target, `GameState._hero_attacks()`), Savage Attacker
-and Alert (`feats.*`; damage and initiative), Halfling Luck (`species.*.lucky`; attack rolls,
-checks and death saves, `Dice.d20(mode, lucky)`). Everything else in the SRD's class and origin
-descriptions (saving-throw proficiencies, Second Wind, Weapon Mastery, spells and Magic
-Initiate, darkvision, resistances, tool proficiencies, equipment beyond the weapon and armor) is
-left out until the engine has the rules it needs ([ROADMAP.md](ROADMAP.md)). Cleric and Wizard
-fight with their SRD weapon (mace, dagger) until spells arrive in M4. Each class's `note` is the
-menu's one-line reminder of what plays differently or is missing.
+Features played today, and where: Sneak Attack (`classes.*.sneak_attack`; once per turn, with the
+melee weapon or the shortbow, when another conscious hero is within 5 feet of the target and the
+roll has no Disadvantage, `GameState._sneak_attack()`), Second Wind (`second_wind`), the class's
+ranged option (`ranged`: [Combat choices](#combat-choices)), Savage Attacker and Alert
+(`feats.*`; damage and initiative), Halfling Luck (`species.*.lucky`; attack rolls, checks and
+death saves, `Dice.d20(mode, lucky)`). Everything else in the SRD's class and origin descriptions
+(saving-throw proficiencies, Weapon Mastery, spell slots and levelled spells, Magic Initiate,
+Cunning Action (a level-2 feature), darkvision, resistances, tool proficiencies, equipment beyond
+the weapons and armor) is left out until the engine has the rules it needs
+([ROADMAP.md](ROADMAP.md)). Each class's `note` is the menu's one-line reminder of what plays
+differently or is missing.
+
+## Combat choices
+
+Roadmap G7. Each rule is SRD 5.2.1; the section is named in the data's `_srd` / `_note` and in
+the code comments. What Emberdeep decides itself is marked **(ours)**.
+
+| Rule | SRD 5.2.1 | In Emberdeep |
+|---|---|---|
+| Ranged attacks | *Playing the Game, Ranged Attacks*: a range of normal/long; beyond normal range the attack roll has Disadvantage, beyond long range it can't be made; a ranged attack roll has Disadvantage while an enemy who can see you is within 5 feet | `GameState.ranged_check()`. Range counts squares, a diagonal as one, 5 feet each (`Rules.squares_between()`) **(ours: movement stays four-way)**. "Within 5 feet" is any of the 8 squares around you, and only an awake creature counts as one who can see you |
+| Seeing the target | *Spells, Targets*: a clear path, no Total Cover; Sacred Flame: a creature you can see | `GameState.can_see()`: a clear line of sight (`DungeonGenerator.has_line_of_sight()`), and the same room or within `sight_tiles` grid steps, as the rules' awareness and the light on screen use **(ours)**. So the dark caps a long range: a shortbow's 320 feet reaches only what the party sees |
+| Cover | *Playing the Game, Cover* | not played: walls block the line of sight or they don't, and creatures don't give cover (Sacred Flame ignores Half and Three-Quarters Cover anyway) |
+| Ranged weapons | *Equipment*: Shortbow 1d6, Ammunition (80/320), Two-Handed; *Attack Rolls*: a ranged weapon uses Dexterity | `heroes.json` `weapons.shortbow.range`; the Rogue's `ranged` (its starting equipment A has a Shortbow and 20 Arrows). Arrows are not counted **(ours)** |
+| Cantrips | *Spells*: a cantrip uses no spell slot; spell attack = spellcasting modifier + Proficiency Bonus; spell save DC = 8 + spellcasting modifier + Proficiency Bonus | `spells.json`: Fire Bolt (Wizard, Intelligence: 120 ft, a ranged spell attack, 1d10 fire) and Sacred Flame (Cleric, Wisdom: 60 ft, a Dexterity save or 1d8 radiant, none on a success). A level-1 Wizard and Cleric know three cantrips; these are the ones played. A creature's save is d20 + its Dexterity modifier (stat-block save proficiencies are not modelled **(ours)**) |
+| Opportunity attacks | *Rules Glossary, Opportunity Attacks*: a creature you can see leaving your reach provokes one; you take your Reaction to make one melee attack right before it leaves | both ways: an awake creature strikes a hero who steps out of its reach (`_opportunity_attacks_on_hero()`), a hero strikes a creature that walks out of theirs (`_opportunity_attacks_on_monster()`). Reach is the four squares next to you, where a melee attack lands here **(ours)**. Heroes always take the opportunity (there is no prompt in the middle of a creature's turn) **(ours)** |
+| Reactions | *Playing the Game, Reactions*: one, back at the start of your turn | `has_reaction` on heroes and creatures, reset at the start of each one's turn and when a fight starts |
+| Disengage | *Actions, Disengage*: your movement doesn't provoke Opportunity Attacks for the rest of the turn | intent `disengage` (X): takes the action, sets `disengaged` until the turn ends; only in a fight. Any class can; a Rogue's Cunning Action (Disengage as a Bonus Action) is level 2 |
+| Bonus actions | *Playing the Game, Bonus Actions*: one per turn, only when a feature says so | `has_bonus_action`, reset each turn: Second Wind and potions use it. Outside a fight both are free, as potions were |
+| Potion of Healing | *Equipment*: "As a Bonus Action, you can drink it or administer it to another creature within 5 feet" | it was the action until 0.4.0; now drink and attack in one turn |
+| Second Wind | *Fighter, level 1*: a Bonus Action to regain 1d10 + Fighter level HP; 2 uses at level 1; one comes back on a Short Rest, all on a Long Rest | intent `second_wind` (C): `second_wind` uses on the hero; a short rest gives one back (and a spent use is reason enough to rest); with no long rests yet, a new delve gives them all back |
+| Sneak Attack | *Rogue*: once per turn, Finesse or Ranged weapon, Advantage or an ally within 5 feet of the target and no Disadvantage | `sneak_used`, reset at the start of every turn (anyone's: an opportunity attack on a creature's turn can sneak too) |
+| Creatures' ranged attacks | the stat blocks: Goblin Warrior and Skeleton Shortbow, Bandit Light Crossbow, Kobold Warrior's thrown Dagger, Ogre's Javelin | `monsters.json` `ranged`; a creature shoots the nearest hero it can see within its *normal* range when no hero is within 5 feet of it, so it never shoots at Disadvantage **(ours)**; otherwise it closes in, and shoots after moving if it couldn't reach. The Hobgoblin's Longbow (1d8+1 plus 3d4 poison) isn't played: one damage expression can't hold two kinds of dice. `balance.json` `combat.monsters_shoot: false` keeps every creature to its melee attack |
+
+A hero's turn now also ends by itself only when no bonus action is worth taking
+(`GameState.bonus_action_useful()`: hurt with a potion or Second Wind left, or a potion and a
+dying ally next to them), so a hurt hero can still drink after striking.
 
 ## Short rests
 

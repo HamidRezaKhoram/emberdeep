@@ -97,12 +97,26 @@ static func roll_of(ev: Dictionary) -> Dictionary:
 	var t := str(ev.get("type", ""))
 	var r := {}
 	match t:
-		"attack":
+		"attack", "ranged_attack":
 			var n := int(ev.get("natural", 0))
+			var label := "attack"
+			if t == "ranged_attack":
+				label = str(ev.get("with", "shot")).replace("_", " ")
+			elif ev.get("opportunity", false):
+				label = "opportunity attack"
 			r = {"kind": "attack", "sides": 20, "value": n, "success": bool(ev.get("hit", false)),
-				"actor": str(ev.get("attacker", "")), "label": "attack",
+				"actor": str(ev.get("attacker", "")), "label": label,
 				"by_hero": not ev.has("attacker_key"),
 				"flair": "crit" if ev.get("crit", false) else ("fumble" if n == 1 else "")}
+			var attack_rolls: Array = ev.get("rolls", [])
+			if attack_rolls.size() == 2:   # Disadvantage: the higher die is shown small
+				r["other"] = int(attack_rolls[1]) if int(attack_rolls[0]) == n else int(attack_rolls[0])
+		"save":
+			# a creature's saving throw against a hero's spell (Sacred Flame): its own die
+			var n := int(ev.get("natural", 0))
+			r = {"kind": "save", "sides": 20, "value": n, "success": bool(ev.get("success", false)),
+				"actor": str(ev.get("actor", "")), "label": "%s save" % str(ev.get("ability", "dex")), "by_hero": false,
+				"flair": ""}
 		"death_save":
 			var n := int(ev.get("natural", 0))
 			r = {"kind": "save", "sides": 20, "value": n, "success": bool(ev.get("success", false)),

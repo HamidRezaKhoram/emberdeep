@@ -59,6 +59,17 @@ var reduce_motion := false:
 		presenter.reduce_motion = v
 		light.reduce_motion = v
 
+## The targeting mode (F), set by main.gd while a hero aims, else {}: {origin: Vector2i,
+## normal, long: range in squares, targets: Array of Vector2i (who can be hit), selected:
+## Vector2i, mode: -1 with Disadvantage, kind: "weapon" | "attack" | "save"}. Drawn
+## above the shading: the squares in reach that the hero can see (dimmer beyond the
+## normal range), a line of sight to the chosen target and brackets around it.
+var targeting: Dictionary = {}:
+	set(v):
+		targeting = v
+		if _effects:
+			_effects.queue_redraw()
+
 var tile_layer := TileMapLayer.new()
 var light := LightOverlay.new()
 var _tokens := _TokenLayer.new()
@@ -413,6 +424,10 @@ class _EffectsLayer:
 		var pr: Presenter = view.presenter
 		var font := ThemeDB.fallback_font
 		var half := Vector2(TILE, TILE) / 2
+		if not view.targeting.is_empty():
+			_draw_targeting(view.targeting, half)
+		for p in pr.projectiles:
+			_draw_projectile(p, half)
 		for r in pr.rings:
 			var k := 1.0 - float(r["t"]) / float(r["dur"])
 			var radius := lerpf(float(r["from"]), float(r["to"]), 1.0 - (1.0 - k) * (1.0 - k)) * TILE
@@ -428,3 +443,61 @@ class _EffectsLayer:
 			# a dark outline so numbers read on lit and dark tiles alike
 			draw_string_outline(font, pos, str(f["text"]), HORIZONTAL_ALIGNMENT_CENTER, TILE * 5, size, 4, Color(0.05, 0.03, 0.04, col.a * 0.85))
 			draw_string(font, pos, str(f["text"]), HORIZONTAL_ALIGNMENT_CENTER, TILE * 5, size, col)
+
+	## The squares in reach and sight, the line to the target, brackets on it.
+	func _draw_targeting(t: Dictionary, half: Vector2) -> void:
+		var origin: Vector2i = t["origin"]
+		var normal := int(t["normal"])
+		var long := int(t["long"])
+		for p in view.light.seen:
+			var d := Rules.squares_between(origin, p)
+			if d == 0 or d > long or GameState.dungeon.get_tile(p) != DungeonGenerator.Tile.FLOOR:
+				continue
+			if not GameState.dungeon.has_line_of_sight(origin, p):
+				continue
+			var cell := Rect2(Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-2)
+			if d <= normal:
+				draw_rect(cell, Color(1.0, 0.85, 0.45, 0.12))
+				draw_rect(cell, Color(1.0, 0.85, 0.45, 0.35), false, 1.0)
+			else:
+				draw_rect(cell, Color(0.85, 0.6, 0.35, 0.18), false, 1.0)
+		for p in t.get("targets", []):
+			draw_arc(Vector2(p) * TILE + half, TILE * 0.5, 0, TAU, 20, Color(1.0, 0.8, 0.4, 0.55), 1.5, true)
+		if t.has("selected"):
+			var sel: Vector2i = t["selected"]
+			# from where the hero is drawn (its walk may still be playing), not only where it stands
+			var drawn = view.presenter.position_of(str(t.get("actor", "")), origin)
+			var a: Vector2 = (Vector2(drawn) if drawn != null else Vector2(origin)) * TILE + half
+			var b := Vector2(sel) * TILE + half
+			var col := Color("ffd166") if int(t.get("mode", 0)) == 0 else Color("ff9f5a")
+			draw_dashed_line(a, b, Color(col, 0.8), 2.0, 6.0, true)
+			var rc := Rect2(Vector2(sel) * TILE, Vector2(TILE, TILE)).grow(3)
+			var arm := 9.0
+			for corner in [rc.position, Vector2(rc.end.x, rc.position.y), rc.end, Vector2(rc.position.x, rc.end.y)]:
+				var sx := 1.0 if corner.x == rc.position.x else -1.0
+				var sy := 1.0 if corner.y == rc.position.y else -1.0
+				draw_line(corner, corner + Vector2(arm * sx, 0), col, 3.0)
+				draw_line(corner, corner + Vector2(0, arm * sy), col, 3.0)
+
+	## An arrow (a short line with a head), a fire bolt (a glowing ball with a trail) or a
+	## falling flame (a column of light), at its point along the way.
+	func _draw_projectile(p: Dictionary, half: Vector2) -> void:
+		var a: Vector2 = Vector2(p["from"]) * TILE + half
+		var b: Vector2 = Vector2(p["to"]) * TILE + half
+		var k := float(p["k"])
+		var at := a.lerp(b, k)
+		var col: Color = p["color"]
+		var dir := (b - a).normalized() if b != a else Vector2.RIGHT
+		match str(p["kind"]):
+			"arrow":
+				draw_line(at - dir * 12.0, at, col, 2.0, true)
+				draw_line(at, at - dir * 6.0 + dir.orthogonal() * 3.5, col, 2.0, true)
+				draw_line(at, at - dir * 6.0 - dir.orthogonal() * 3.5, col, 2.0, true)
+			"bolt":
+				for i in 4:
+					var back := at - dir * (5.0 * i)
+					draw_circle(back, 6.0 - i * 1.2, Color(col, 0.85 - i * 0.2))
+				draw_circle(at, 3.0, Color("fff2c0"))
+			_:
+				draw_rect(Rect2(Vector2(b.x - 5, a.y), Vector2(10, maxf(2.0, at.y - a.y))), Color(col, 0.55))
+				draw_circle(at, 7.0, Color(col, 0.9))

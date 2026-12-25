@@ -84,7 +84,11 @@ Settings; they are stored in
 ## Controls
 
 Arrows / WASD or D-pad / stick move · walk into a monster to attack, or into a dying ally to help ·
-Space (A) ends your combat turn · Q (RB) drinks a potion, or gives it to a dying ally next to you ·
+Space (A) ends your combat turn · F (right trigger) aims a shot or a cantrip: the move keys or Tab
+pick the foe, F again lets fly, Esc puts it away (the Rogue's shortbow, the Wizard's Fire Bolt,
+the Cleric's Sacred Flame) · C (left trigger) is the class feature: a Fighter's Second Wind ·
+X (right stick) Disengages, so stepping away from a foe provokes no opportunity attack ·
+Q (RB) drinks a potion (a bonus action), or gives it to a dying ally next to you ·
 Z (LB) takes a short rest: everyone hurt spends Hit Point Dice (out of a fight, nothing near) ·
 Tab (X) switches hero (hot-seat) · Enter (Y) talks to the GM ·
 Esc opens the menu (Back on a controller), or leaves the text box (B) · F5 / F9 quick save / load · F12 saves a replay for bug reports.

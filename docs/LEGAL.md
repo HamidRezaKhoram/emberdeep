@@ -48,9 +48,11 @@ next to the builds.
 
 ## Data files
 
-`game/data/srd/`, `game/data/rules/heroes.json` (classes, species, backgrounds, Origin feats,
-weapons, armor, the standard array and its per-class assignment, from the SRD 5.2.1 sections
-Character Creation, Classes, Character Origins, Feats and Equipment) and the `consumables` in
+`game/data/srd/` (monsters, skills, and in `spells.json` the cantrips Fire Bolt and Sacred Flame
+from the SRD 5.2.1 section Spells), `game/data/rules/heroes.json` (classes, species,
+backgrounds, Origin feats, weapons (the Shortbow's range too), armor, the standard array and its
+per-class assignment, Second Wind, from the SRD 5.2.1 sections Character Creation, Classes,
+Character Origins, Feats and Equipment) and the `consumables` in
 `game/data/rules/items.json` hold rules data derived from the SRD. Each file says where it came from. `game/data/settings/` holds original setting text (see below), not SRD text.
 
 `game/data/srd/monsters.json` holds only creatures in the SRD 5.2.1's index of stat blocks, under
@@ -59,7 +61,12 @@ December 2026 against the stat blocks Wizards of the Coast publishes on D&D Beyo
 creatures, which the SRD 5.2.1 reproduces (the SRD PDF's own creature pages could not be read from
 the machine that did the check); recheck against the PDF before release. The SRD 5.2.1 has no
 Orc stat block, so the earlier placeholder `orc` was removed. The engine simplifies each creature
-to its main melee attack; that is our adaptation, not SRD text.
+to its main melee attack and, where its stat block has one, its ranged or thrown attack (the
+`ranged` entries were checked against the SRD 5.2.1 stat blocks hosted at rules.omnisgm.com in
+December 2026); that is our adaptation, not SRD text. The combat rules played in G7 (ranged
+attacks, Opportunity Attacks, Disengage, Bonus Actions, Reactions, spell attack and save DC) were
+read in the same conversion of the SRD 5.2.1 (Playing the Game, Rules Glossary, Spells, Classes,
+Equipment); recheck against the SRD 5.2.1 PDF before release, like the monsters.
 
 `game/data/rules/balance.json` (`encounters`) holds two SRD 5.2.1 tables as numbers: *XP Budget
 per Character* (Gameplay Toolbox, Combat Encounter Difficulty, Step 2: levels 1-20, Low /

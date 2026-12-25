@@ -57,5 +57,9 @@
   "rest": {
     "_note": "Short rests (SRD 5.2.1 Rules Glossary, Short Rest: spend Hit Point Dice, each rolled + Constitution modifier, at least 1 HP; you need at least 1 HP to start). How many dice a hero has is in heroes.json (hit_dice_per_level). Emberdeep's own limits: no rest during a fight, while an ally is dying, or with a creature (asleep or awake) within safe_tiles grid steps of a standing hero.",
     "safe_tiles": 8
+  },
+  "combat": {
+    "_note": "Combat choices (docs/DATA.md, Combat choices; the rules themselves are SRD 5.2.1 and live in code and heroes.json). monsters_shoot: creatures with a 'ranged' attack in monsters.json use it when a hero is in sight and in normal range and no hero stands within 5 feet; false keeps every creature to its melee attack (a balance switch, tried with scripts/playtest.sh --set=combat.monsters_shoot=false).",
+    "monsters_shoot": true
   }
 }

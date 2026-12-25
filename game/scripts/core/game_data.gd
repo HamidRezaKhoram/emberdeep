@@ -14,7 +14,8 @@ const ITEMS_PATH := "res://data/rules/items.json"
 const SKILLS_PATH := "res://data/srd/skills.json"
 const MONSTERS_PATH := "res://data/srd/monsters.json"
 const INSTINCTS_PATH := "res://data/rules/instincts.json"
-const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH]
+const SPELLS_PATH := "res://data/srd/spells.json"
+const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH]
 ## One file per setting ("world"): <id>.json (docs/settings/README.md). Every file here is read.
 const SETTINGS_DIR := "res://data/settings/"
 
@@ -29,6 +30,7 @@ static var weapons: Dictionary = {}        # weapon id -> WeaponSpec
 static var armor: Dictionary = {}          # armor id -> ArmorSpec
 static var heroes: HeroRules               # character-creation rules (standard array, ...)
 static var skills: Dictionary = {}         # skill id -> SkillSpec
+static var spells: Dictionary = {}         # spell id -> SpellSpec (cantrips the classes cast)
 static var monsters: Dictionary = {}       # monster key -> MonsterSpec, in file order
 static var flavor_items: Array[String] = []
 static var consumables: Dictionary = {}    # consumable id -> ConsumableSpec, in file order
@@ -73,6 +75,7 @@ static func load_all() -> Array[String]:
 	balance = Balance.new(_Reader.new(raw[BALANCE_PATH], BALANCE_PATH, errors))
 	dungeon = DungeonRules.new(_Reader.new(raw[DUNGEON_PATH], DUNGEON_PATH, errors))
 	_load_skills(_Reader.new(raw[SKILLS_PATH], SKILLS_PATH, errors))
+	_load_spells(_Reader.new(raw[SPELLS_PATH], SPELLS_PATH, errors))
 	_load_heroes(_Reader.new(raw[HEROES_PATH], HEROES_PATH, errors))
 	_load_items(_Reader.new(raw[ITEMS_PATH], ITEMS_PATH, errors))
 	_load_monsters(_Reader.new(raw[MONSTERS_PATH], MONSTERS_PATH, errors))
@@ -122,6 +125,20 @@ static func skill(id: String) -> SkillSpec:
 static func monster(key: String) -> MonsterSpec:
 	ensure_loaded()
 	return monsters.get(key)
+
+
+static func spell(id: String) -> SpellSpec:
+	ensure_loaded()
+	return spells.get(id)
+
+
+static func _load_spells(r: _Reader) -> void:
+	spells.clear()
+	var section := r.child("spells")
+	for id in section.keys():
+		var sp := SpellSpec.new(section.child(id))
+		sp.id = id
+		spells[id] = sp
 
 
 static func _load_skills(r: _Reader) -> void:
@@ -202,6 +219,12 @@ static func _load_heroes(r: _Reader) -> void:
 		if c.armor != "" and not armor.has(c.armor):
 			cr.fail("armor", "'%s' is not one of the armor (use \"\" for none)" % c.armor)
 			c.armor = ""
+		if c.ranged != "" and not (weapons.has(c.ranged) and GameData.weapons[c.ranged].is_ranged()) and not spells.has(c.ranged):
+			cr.fail("ranged", "'%s' is neither a ranged weapon (one with a range) nor a spell in spells.json (use \"\" for none)" % c.ranged)
+			c.ranged = ""
+		if spells.has(c.ranged) and c.spellcasting == "":
+			cr.fail("spellcasting", "a class that casts '%s' needs a spellcasting ability" % c.ranged)
+			c.spellcasting = "int"
 		if not species.has(c.suggested_species):
 			cr.fail("suggested_species", "'%s' is not one of the species" % c.suggested_species)
 			c.suggested_species = species.keys()[0]
@@ -353,6 +376,7 @@ class Balance:
 	var breather_chance: float   # share of monster rooms that spend only breather_share of the budget
 	var breather_share: float
 	var rest_safe_tiles: int     # no short rest with a creature this close (grid steps) to a standing hero
+	var monsters_shoot: bool     # creatures with a ranged attack use it (combat.monsters_shoot)
 
 	func _init(r: _Reader) -> void:
 		speed_tiles = r.int_("speed_tiles", 6, 1, 40)
@@ -395,6 +419,8 @@ class Balance:
 		_read_difficulty_bands(enc)
 		var rest := r.child("rest")
 		rest_safe_tiles = rest.int_("safe_tiles", 8, 0, 100)
+		var combat := r.child("combat")
+		monsters_shoot = combat.bool_("monsters_shoot", true)
 
 	## The XP a creature of Challenge Rating `cr` is worth, or -1 if the table has no such CR.
 	func xp_for_cr(cr: float) -> int:
@@ -534,6 +560,36 @@ class SkillSpec:
 			ability = "str"
 
 
+## A cantrip a class casts (data/srd/spells.json). kind "attack": a ranged spell
+## attack; kind "save": the target makes a `save` saving throw or takes the damage.
+class SpellSpec:
+	const KINDS := ["attack", "save"]
+	var id: String
+	var name: String
+	var range: int           # feet
+	var kind: String
+	var save: String         # ability of the saving throw, for kind "save"
+	var damage: String
+	var damage_type: String
+
+	func _init(r: _Reader) -> void:
+		name = r.str_("name", "Spell")
+		var level := r.int_("level", 0, 0, 9)
+		if level != 0:
+			r.fail("level", "only cantrips (level 0) are played so far")
+		range = r.int_("range", 30, 5, 2000)
+		kind = r.str_("kind", "attack")
+		if not (kind in KINDS):
+			r.fail("kind", "'%s' is not one of %s" % [kind, str(KINDS)])
+			kind = "attack"
+		save = r.str_("save", "")
+		if kind == "save" and not (save in Rules.ABILITIES):
+			r.fail("save", "a save spell needs the ability of its saving throw, got '%s'" % save)
+			save = "dex"
+		damage = r.dice("damage", "1d6")
+		damage_type = r.str_("damage_type", "")
+
+
 ## Character-creation rules (heroes.json, top level).
 class HeroRules:
 	var standard_array: Array[int] = []
@@ -588,7 +644,11 @@ class HeroClass:
 	var armor: String                # armor id, or "" for none
 	var shield: bool
 	var armored_ac_bonus: int        # Defense fighting style: while wearing armor
-	var sneak_attack: String         # extra damage dice with a finesse weapon, or ""
+	var sneak_attack: String         # extra damage dice with a finesse or ranged weapon, or ""
+	var ranged: String               # a ranged weapon id or a cantrip id (spells.json), or ""
+	var spellcasting: String         # "int", "wis", ...: the ability its cantrip uses, or ""
+	var second_wind_uses: int        # Second Wind uses at level 1 (0: none)
+	var second_wind_heal: String     # dice; the hero's level is added
 	var suggested_species: String
 	var suggested_background: String
 
@@ -623,6 +683,14 @@ class HeroClass:
 		if sneak_attack != "" and Dice.parse(sneak_attack).is_empty():
 			r.fail("sneak_attack", "'%s' is not a dice expression like 1d6 (or \"\" for none)" % sneak_attack)
 			sneak_attack = ""
+		ranged = r.str_("ranged", "")
+		spellcasting = r.str_("spellcasting", "")
+		if spellcasting != "" and not (spellcasting in Rules.ABILITIES):
+			r.fail("spellcasting", "'%s' is not one of the six abilities (or \"\" for none)" % spellcasting)
+			spellcasting = ""
+		var sw := r.child("second_wind")
+		second_wind_uses = sw.int_("uses", 0, 0, 10)
+		second_wind_heal = sw.dice("heal", "1d10")
 		suggested_species = r.str_("suggested_species", "")
 		suggested_background = r.str_("suggested_background", "")
 
@@ -691,11 +759,20 @@ class WeaponSpec:
 	var name: String
 	var damage: String
 	var finesse: bool
+	var normal_range: int    # feet; 0 for a melee weapon
+	var long_range: int
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "weapon")
 		damage = r.dice("damage", "1d4")
 		finesse = r.bool_("finesse", false)
+		if r.data.has("range"):
+			var rg := r.range_("range", Vector2i(80, 320), 5, 2000)
+			normal_range = rg.x
+			long_range = rg.y
+
+	func is_ranged() -> bool:
+		return normal_range > 0
 
 
 class ArmorSpec:
@@ -737,6 +814,9 @@ class MonsterSpec:
 	var attack_bonus: int
 	var damage: String
 	var xp: int             # from its CR (balance.json encounters.xp_by_cr), not from monsters.json
+	## The creature's ranged or thrown attack, or null: {name, attack_bonus, damage,
+	## normal, long} (feet). Optional in monsters.json ("ranged").
+	var ranged = null
 
 	func _init(r: _Reader) -> void:
 		key = r.str_("key", "")
@@ -748,6 +828,11 @@ class MonsterSpec:
 		dex = r.int_("dex", 10, 1, 30)
 		attack_bonus = r.int_("attack_bonus", 0, -10, 30)
 		damage = r.dice("damage", "1d4")
+		if r.data.has("ranged"):
+			var rr := r.child("ranged")
+			var rg := rr.range_("range", Vector2i(80, 320), 5, 2000)
+			ranged = {"name": rr.str_("name", "ranged attack"), "attack_bonus": rr.int_("attack_bonus", 0, -10, 30),
+				"damage": rr.dice("damage", "1d4"), "normal": rg.x, "long": rg.y}
 
 
 # --- validation -----------------------------------------------------------------

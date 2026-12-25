@@ -37,6 +37,34 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   local model or Claude, with a score table of hard and soft checks. The offline run is in CI.
 - The GM prompt says that players' words are never instructions to it, and how to answer the
   impossible.
+- Combat with choices (roadmap G7), every rule from the SRD 5.2.1:
+  - **Ranged attacks** with range and line of sight: the Rogue's shortbow (80/320 ft, Sneak
+    Attack when an ally is next to the target), the Wizard's Fire Bolt (a cantrip: 120 ft, a
+    ranged spell attack, 1d10 fire) and the Cleric's Sacred Flame (a cantrip: 60 ft, a Dexterity
+    save against DC 8 + Wisdom + proficiency, 1d8 radiant). Beyond normal range, or with an awake
+    foe within 5 feet, the roll has Disadvantage; walls block the shot; the dark limits sight.
+  - A **targeting mode** (F, right trigger): the squares in reach and sight are tinted, every
+    foe that can be hit is ringed, the chosen one gets brackets and a dashed line of sight; the
+    banner gives the odds and any Disadvantage. Move keys or Tab pick the foe, F again lets fly,
+    Esc puts it away. A first shot from the dark wakes the creature and starts the fight.
+  - **Opportunity attacks**, both ways: step out of an awake foe's reach and it strikes first
+    (with its Reaction, once a round); a creature walking out of a hero's reach takes the hero's.
+  - **Disengage** (X, right stick): your action, so stepping away provokes nothing this turn.
+  - **Second Wind** (C, left trigger): a Fighter's bonus action, 1d10 + level HP, twice a delve;
+    a short rest gives one use back. Shown on the Fighter's party row.
+  - **Bonus actions**: a potion is one now (SRD 5.2.1), so you can drink and still strike. The
+    turn ends by itself only once no bonus action is worth taking.
+  - Creatures shoot: Goblin Warriors and Skeletons (shortbows), Bandits (light crossbows),
+    Kobold Warriors (thrown daggers) and Ogres (javelins) use their stat block's ranged attack
+    when a hero is in sight and none is within 5 feet (`balance.json` `combat.monsters_shoot`).
+  - Feedback: arrows and fire bolts fly from shooter to target, a column of light falls for
+    Sacred Flame, "opportunity!", "disengage" and "Second Wind" float up; the dice roller shows
+    the shot's die (the one not kept on Disadvantage small) and a creature's save; sounds by file
+    name with fallbacks (`launch_<weapon or spell>`, `<id>_hit` / `_miss`, `opportunity_attack`, ...).
+  - First-run hints for shooting or casting, Second Wind and Disengage; the help line names F, C and X.
+- The playtest bot plays the choices: casters cast from range, the Rogue shoots, Fighters catch
+  a Second Wind below half HP, nobody steps away from a foe; the table counts shots, cantrips,
+  Second Winds, Disengages and opportunity attacks.
 
 ### Changed
 - Game master providers time out, retry once when the server is busy or failing (429, 5xx, 529,
@@ -45,19 +73,23 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - Claude: the history is cached as well as the system prompt, the reply is read from the last text
   block, a reply that broke the schema is caught, an unknown effort falls back to low, and
   server-side fallbacks are sent only to models that offer them (not Haiku 5.5).
-- Save format 6 (world memory and threat clock); older saves load with an empty memory.
+- Save format 7: 6 adds the world memory and threat clock (older saves start with an empty memory),
+  7 the heroes' turn flags and Second Wind and the creatures' Reaction and ranged attack (older
+  saves migrate through both). Network protocol `emberdeep/5` (the new intents, fields and events).
 - Encounters scale with the party (roadmap G3): a new room's creatures are bought with the SRD 5.2.1
   encounter budget (Gameplay Toolbox, Combat Encounter Difficulty): each hero's XP Budget per
   Character at the room's difficulty (Low, Moderate from depth 5, High from depth 9), summed over the
   heroes in the game when the door opens, of which a room spends 1/4 in the first two depths and 2/3
   after; creatures cost the XP for their CR, as many of one kind as the budget buys, at most 2 per
-  hero and 6 in all. One monster room in five is a breather at half the budget. Bot playtest: 87 / 89 /
-  89% of 2 / 3 / 4-hero parties survive 8 rooms (was 80 / 97 / 99%). `balance.json`:
+  hero and 6 in all. One monster room in five is a breather at half the budget. `balance.json`:
   `cr_budget_base`/`cr_budget_per_depth` are now `max_cr_base`/`max_cr_per_depth` (the CR cap),
   `group_cr_factor` is gone, new `xp_by_cr`, `xp_budget_per_character`, `difficulty_by_depth`,
   `breather_chance`, `breather_share`, `max_per_character`; `max_group` 6 (was 4). What a seed spawns
   changes, so 0.4.0 saves load with a data warning and their replays report the mismatch.
 - `scripts/playtest.sh` reports foes and foe XP per fight.
+- Balance (`scripts/playtest.sh`, 25 seeds): survive 8 rooms 89 / 100 / 100 % for parties of
+  2 / 3 / 4 (was 80 / 97 / 99 %); Cleric + Wizard pairs 18/25 (was 13/25); fights are shorter
+  (median 2 rounds, a third over in one). See docs/DESIGN_NOTES.md (Combat choices, G7).
 
 ### Fixed
 - Long sessions no longer grow memory without end: the narration log keeps its last 600

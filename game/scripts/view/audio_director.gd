@@ -63,9 +63,21 @@ func on_played(ev: Dictionary) -> void:
 				_update_ambience()
 
 
-## Connect to Presenter.began: the dice clatter as a hero's roll starts tumbling.
+## Connect to Presenter.began: the dice clatter as a hero's roll starts tumbling, and a
+## shot or a spell leaves the bow or the hand.
 func on_began(ev: Dictionary) -> void:
 	play_sfx(roll_sound_for(ev))
+	play_sfx(launch_sound_for(ev))
+
+
+## The sound of a shot or a cantrip leaving: launch_<weapon or spell id> ("launch_fire_bolt",
+## "launch_light_crossbow"), then launch_spell or launch_shot. Pure, tested.
+static func launch_sound_for(ev: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if str(ev.get("type", "")) in ["ranged_attack", "save"]:
+		out.append("launch_" + str(ev.get("with", "")).replace(" ", "_"))
+		out.append("launch_spell" if ev.get("spell", ev.get("type") == "save") else "launch_shot")
+	return out
 
 
 ## The sound of the dice for an event that rolls one (DiceRoller.roll_of): the heroes'
@@ -97,6 +109,18 @@ static func sound_for(ev: Dictionary, by_hero: bool) -> Array[String]:
 		"moved":
 			if by_hero:
 				out.append("step")
+		"ranged_attack":
+			# the impact: <weapon or spell>_hit|_miss ("fire_bolt_hit"), then as a blow lands
+			var with := str(ev.get("with", "")).replace(" ", "_")
+			if with != "":
+				out.append("%s_%s" % [with, "hit" if ev["hit"] else "miss"])
+			out.append_array(sound_for(ev.merged({"type": "attack"}, true), by_hero))
+		"save":
+			# a creature's saving throw against a hero's spell ("sacred_flame_fail")
+			out.append("%s_%s" % [str(ev.get("with", "spell")), "success" if ev["success"] else "fail"])
+			out.append("attack_miss" if ev["success"] else "attack_hit")
+		"opportunity_attack", "second_wind", "second_wind_back", "disengage":
+			out.append(str(ev["type"]))
 		"attack":
 			if by_hero:
 				if not ev["hit"] and int(ev.get("natural", 0)) == 1:

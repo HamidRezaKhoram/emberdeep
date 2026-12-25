@@ -104,8 +104,10 @@ The dungeon has no size limit, so per-action costs must not grow with it:
 
 Room: `{id, rect: Rect2i, depth, kind, center, entry}`
 
-Intent: `{type: "move"|"end_turn"|"say"|"use_item", actor: hero id, dir?: Vector2i, text?: String,
-item?: inventory index | consumable id | item name (default: first consumable), target?: hero id (an adjacent ally)}`
+Intent: `{type: "move"|"end_turn"|"say"|"use_item"|"rest"|"ranged"|"second_wind"|"disengage", actor: hero id,
+dir?: Vector2i, text?: String, item?: inventory index | consumable id | item name (default: first consumable),
+target?: hero id (use_item: an adjacent ally) | creature id (ranged: who to shoot or cast at)}`. Every one
+checks that the sender owns the hero, and in a fight that it is that hero's turn.
 
 GM event: `{kind: "room_revealed"|"player_action"|"check_result"|"combat_over", text, actor, chain}`
 

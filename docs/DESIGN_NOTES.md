@@ -210,6 +210,52 @@ What data alone can't fix, and the next levers (not done here):
 4. **Long rests** would refill Hit Point Dice; they wait for a safe camp, or a delve would be a
    string of full heals.
 
+### Combat choices (G7)
+
+Roadmap G7 asks for ranged attacks with line of sight, opportunity attacks and a class feature
+per class used in play. What landed (SRD 5.2.1 throughout; [DATA.md](DATA.md#combat-choices)
+says which section each rule comes from): the Rogue's shortbow with Sneak Attack, the Wizard's
+Fire Bolt, the Cleric's Sacred Flame, the Fighter's Second Wind, potions as a bonus action,
+Disengage, opportunity attacks both ways, and creatures' bows, crossbows and thrown weapons.
+The sensible bot uses them (it picks the attack with the best expected damage, casts from range,
+steps to a clear shot, catches a Second Wind below half HP and never steps away from a foe).
+
+Same 25 seeds and goal as the G3 tables above (12 rooms, survive 8):
+
+| | party | survive 8 rooms | wipes by room 12 | rounds median, p90 | fights in 2-6 rounds (1 round) | potions/game | downs/game |
+|---|---|---|---|---|---|---|---|
+| before (0.4.0) | 2 | 80% | 40 | 3, 7 | 71% (17%) | 1.59 | 1.65 |
+| | 3 | 97% | 11 | 3, 6 | 67% (23%) | 1.94 | 1.67 |
+| | 4 | 99% | 3 | 3, 8 | 65% (21%) | 2.52 | 1.99 |
+| after (G7) | 2 | 89% | 23 | 2, 5 | 66% (30%) | 1.24 | 1.11 |
+| | 3 | 100% | 4 | 2, 4 | 65% (33%) | 1.21 | 0.73 |
+| | 4 | 100% | 2 | 2, 4 | 57% (41%) | 1.11 | 0.78 |
+
+Per game: 2.2 shots, 4.5 cantrips, 0.19 Second Winds, 1.2 shots by creatures. Cleric + Wizard
+pairs survive 8 rooms 18/25 (was 13/25); on 50 other seeds (101-150) 37/50 (was 34/50), and the
+2 / 3 / 4-hero rows read 88 / 98 / 100 % (were 83 / 97 / 100 %). On the long delve (20 rooms,
+survive 16) 53 / 83 / 95 % (were 37 / 70 / 87 %): the deep end still bites. With creatures'
+shooting switched off (`--set=combat.monsters_shoot=false`) the 8-room row is 92 / 100 / 100 %,
+so archers cost a pair about three games in a hundred.
+
+Reading it:
+
+- **Every class now has a choice that matters**, and the numbers show it: the casters' cantrips
+  are the most common attack in a 2-hero game, a Fighter's Second Wind keeps a front line up,
+  and potions at a bonus action halve how many a party drinks (a hero drinks and strikes).
+- **Fights got shorter.** A third end in round 1: a shot or a cantrip fells a lone CR 1/8
+  creature before it reaches anyone, where before the heroes had to walk up to it. The 7+ round
+  slogs (Giant Bats, Shadows) fell from about one in nine to one in thirty. G3's "fights last
+  2-6 rounds" still holds for two thirds of fights; scaling encounters with the party's size
+  (the next lever above) is where the short fights should be fixed, not by weakening the heroes.
+- **Opportunity attacks almost never fire in a bot game**, by design: a creature goes for the
+  nearest hero and never steps away from one, and the bot never steps away from a creature.
+  They are the rule that keeps a human player from walking past a foe; Disengage is the way out
+  for a caster caught in melee (the bot doesn't need it, so it never uses it).
+- **Monsters' ranged attacks** are kept to normal range and never at Disadvantage (a creature
+  with a hero next to it fights hand to hand), so an archer is a threat to the back line, not a
+  sniper from the dark (sight still limits what it can see).
+
 ---
 
 ## 2. GM principles, and how each maps to Emberdeep
