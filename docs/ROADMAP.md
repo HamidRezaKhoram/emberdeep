@@ -2,7 +2,28 @@
 
 Each milestone ends with something playable. Tick items as they land.
 
-## M0: Skeleton (this commit)
+## The goal: a good indie game
+
+Emberdeep is "good" when a group of 2-4 friends would choose to play a second evening. Each step
+below has checks; a step is done when its checks pass and a bot or human playtest says so. Work
+goes in loops: build, test, playtest with bots, review against the checks, refine. Each finished
+step is a version tag with a [CHANGELOG](../CHANGELOG.md) entry.
+
+Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTES.md](DESIGN_NOTES.md)).
+
+| # | Step | Checks | Status |
+|---|---|---|---|
+| G1 | Friends can play together | LAN host/join, restart after a wipe, builds for Linux/Windows/macOS, `net-test.sh` and `net-scenarios.sh` pass | done (0.2.0, 0.3.0) |
+| G2 | Heroes worth choosing | 4 SRD classes, species, backgrounds; each class plays differently in a bot session | done for the SRD defaults (0.3.0); hand-picked stats open |
+| G3 | A session with a shape | A bot party of 2-4 survives at least 8 rooms on most seeds; fights last 2-6 rounds; there is a way to recover (potions, short rest); a wipe feels earned, not random | open |
+| G4 | A world with a mood | Each delve picks one of the open settings (`game/data/settings/`); offline narration, room kinds and monster names follow it; the GM prompt carries the tone | open |
+| G5 | Clear first five minutes | A title screen, a settings screen (GM provider, model, local URL, privacy note, volume, UI scale), first-run hints for move/attack/end turn/potion/talk, readable HUD that never overlaps | open |
+| G6 | Game feel | Dice roll animation, narration typed out as it arrives, light radius and remembered tiles, hit/heal feedback, music and ambience per setting | open |
+| G7 | Combat with choices | Ranged attacks with line of sight, opportunity attacks, a class feature per class used in play (Second Wind, Sneak Attack, a cantrip-like attack) | open |
+| G8 | A GM that remembers | Rolling "story so far", sleeping creatures and secrets in the GM's view, GM eval fixtures | open |
+| G9 | Ready to hand out | Tested on two real machines, version tag builds a Release, credits screen with attributions, no crash in a 1-hour bot soak | open |
+
+## M0: Skeleton
 
 - [x] Godot 4.6 project, Linux export preset, build/test scripts, CI
 - [x] Seeded dice, SRD core math (modifiers, checks, attacks, damage)
@@ -84,8 +105,9 @@ Each milestone ends with something playable. Tick items as they land.
   friends back to the menu with the reason when the host leaves, host restarts after a wipe
   keeping everyone; `scripts/net-test.sh` in CI ([NETWORKING.md](NETWORKING.md))
 - [x] Multiplayer test suite as studios do it: bot scenarios (party of 6, crash and rejoin on your
-  turn, join mid-fight, cheating client), host replays reproduce the live state, the same under
-  `tc netem` lag/loss/reordering ([TESTING.md](TESTING.md))
+  turn, join mid-fight, cheating client), host replays reproduce the live state; `net-soak.sh`
+  repeats them under `tc netem` lag/loss/reordering (so far only 2 % loss via iptables has been
+  run; the netem path first runs in CI) ([TESTING.md](TESTING.md))
 - [ ] Move `run-tests.sh` to gdUnit4 when it needs JUnit reports or test selection ([TESTING.md](TESTING.md))
 - [ ] Tested between two real machines on a home network (so far only on one machine, 127.0.0.1)
 - [ ] Internet play without port forwarding (relay or NAT punching; for now a VPN like Tailscale)

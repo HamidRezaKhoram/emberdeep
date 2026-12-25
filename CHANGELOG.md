@@ -5,7 +5,19 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25 - Heroes, creatures and a world to grow into
+
 ### Added
+- Character creation: the four SRD 5.2.1 classes (Fighter, Rogue, Cleric, Wizard), four species
+  and four backgrounds, built from the standard array; chosen in the menu, sent by friends when
+  they join, kept across a restart. Sneak Attack, Expertise, Halfling Luck, Alert, Savage Attacker.
+- Multiplayer scenarios (`scripts/net-scenarios.sh`): a party of 6, a friend crashing on their turn
+  and rejoining, joining mid-fight, a cheating client; every host recording must replay exactly.
+  `scripts/net-soak.sh` runs them under lag and packet loss. `docs/TESTING.md`.
+- Design notes (`docs/DESIGN_NOTES.md`): tone, game-master principles from open guides, ranked
+  recommendations, and four original settings drawn from public-domain folklore
+  (`game/data/settings/`, not yet used in play).
+- A roadmap toward "a good indie game" with checkable steps (`docs/ROADMAP.md`).
 - 18 more SRD 5.2.1 creatures (23 in all, CR 1/8 to 2): Kobold Warrior, Stirge, Cultist, Bandit,
   Giant Centipede, Giant Bat, Grimlock, Hobgoblin Warrior, Shadow, Gray Ooze, Darkmantle, Ghoul,
   Giant Spider, Animated Armor, Bugbear Warrior, Ghast, Gelatinous Cube, Ogre, each with its SRD
@@ -14,6 +26,9 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ### Changed
 - Every monster checked against the SRD 5.2.1; the Giant Rat now has its SRD numbers (Dex 16, Bite +5, 1d4+3).
+- Protocol `emberdeep/3` and save format 3 (old saves migrate). Replays recorded before 0.3.0
+  run but no longer verify, because the default hero is now built from the SRD rules.
+- The host drops a friend who stops answering after 12 s instead of ENet's 30 s.
 
 ### Removed
 - The placeholder Orc: the SRD 5.2.1 has no Orc stat block.
