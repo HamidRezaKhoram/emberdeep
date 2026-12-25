@@ -86,6 +86,7 @@ func _ready() -> void:
 	cfg = Settings.load_config()
 	InputBindings.apply(cfg)
 	Palette.apply(cfg)
+	UiTheme.apply(cfg)   # the UI font, before any screen is built
 	Glyphs.apply(cfg)
 	Glyphs.notifier.changed.connect(_refresh_glyphs)
 	_new_repeater()
@@ -623,7 +624,9 @@ func _build_hud(ui: CanvasLayer) -> void:
 ## One theme for every screen (UiTheme): text size, spacing and the HUD's width follow
 ## the player's UI scale, live. The map is not scaled (it has its own camera).
 func _apply_ui_scale() -> void:
-	var theme := UiTheme.build(ui_scale)
+	UiTheme.apply(cfg)   # the UI font (settings [ui] font), also the fallback font draw code uses
+	UiTheme.scale = ui_scale
+	var theme := UiTheme.theme(ui_scale)
 	for screen in [title, hud, sheet, pause_menu, settings_screen, credits_screen]:
 		screen.theme = theme
 		screen.set_ui_scale(ui_scale)
@@ -633,6 +636,7 @@ func _apply_ui_scale() -> void:
 		dice_roller.set_ui_scale(ui_scale)
 	if perf:
 		perf.set_ui_scale(ui_scale)
+	map_view.queue_redraw()
 
 
 ## Reduce motion (settings: ui.reduce_motion), live: the map (shake, nudges, torch

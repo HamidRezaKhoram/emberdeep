@@ -7,6 +7,7 @@ var failures := 0
 
 
 func _ready() -> void:
+	UiTheme.set_ui_font("atkinson")   # the game's UI font, as main.gd sets it from [ui] font
 	_test_game_data()
 	_test_monster_stat_blocks()
 	_test_encounter_budget()
@@ -84,6 +85,7 @@ func _ready() -> void:
 	await _test_keyboard_only()
 	await MouseTests.run(self)   # mouse play and the character sheet: tests/test_mouse.gd
 	await ControlsTests.run(self)   # palette, button pictures, rebinding: tests/test_controls.gd
+	ThemeTests.run(self)   # type scale, fonts, contrast, state colours, damage numbers, hit stop (0.9.0 T1): tests/test_theme.gd
 	_test_lighting_classification()
 	_test_light_overlay()
 	_test_presenter_feedback()

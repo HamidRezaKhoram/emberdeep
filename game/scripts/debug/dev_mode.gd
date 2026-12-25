@@ -109,9 +109,9 @@ func _ready() -> void:
 
 func apply_ui_scale() -> void:
 	var s: float = main.ui_scale if main else 1.0
-	panel.theme = UiTheme.build(s)
+	panel.theme = UiTheme.theme(s)
 	panel.set_ui_scale(s)
-	badge.add_theme_font_size_override("font_size", UiTheme.px(14, s))
+	badge.add_theme_font_size_override("font_size", UiTheme.size("secondary", s))
 
 
 func _input(event: InputEvent) -> void:
@@ -410,7 +410,7 @@ class _RoomLabels:
 		if dev.main == null or GameState.dungeon == null:
 			return
 		var font := ThemeDB.fallback_font
-		var size := UiTheme.px(13, dev.main.ui_scale)
+		var size := UiTheme.size("secondary", dev.main.ui_scale)
 		for r in GameState.dungeon.rooms:
 			var rect: Rect2i = r["rect"]
 			var at: Vector2 = dev.main.map_view.tile_to_screen(Vector2i(r["center"].x, rect.position.y))   # the room's top row

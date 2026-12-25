@@ -7,6 +7,7 @@ extends RefCounted
 ##   chance, damage, its chance to hit back), odds-ranged (the Rogue aiming: the same
 ##   numbers in the banner and the tooltip, Disadvantage named), dice-sum (a real blow: the
 ##   dice roller's sum against AC and the "why" lines), bloodied (a Bloodied foe hovered),
+##   damage-numbers (0.9.0 T1: a hit, a critical hit, a heal and a miss in the damage style),
 ##   confirm (a step that gives a free swing asks first).
 ## A picture tool only: the arena is set up directly, as tests do, and thrown away after.
 
@@ -53,6 +54,19 @@ static func run(main: Node, shot: Callable) -> void:
 	if bloodied != "":
 		UiShots.hover(main, GameState.monsters[bloodied]["pos"])
 		await shot.call("bloodied")
+	# damage numbers (0.9.0 T1): a hit, a critical hit, a heal and a miss over the party, held still
+	var pr: Presenter = main.map_view.presenter
+	var hero_at := Vector2(GameState.players[fighter]["pos"])
+	var away := InputEventMouseMotion.new()   # no tooltip over the numbers
+	away.position = Vector2(4, 4)
+	main.get_viewport().push_input(away, true)
+	for f in [{"text": "7", "color": Presenter.damage_color({}), "size": Presenter.DAMAGE_PX, "at": Vector2(2, -1)},
+			{"text": "CRIT 14", "color": Presenter.HIT_COLOR, "size": Presenter.CRIT_PX, "at": Vector2(3, -3)},
+			{"text": "+5", "color": Presenter.HEAL_COLOR, "size": Presenter.DAMAGE_PX, "at": Vector2(-1, -2)},
+			{"text": "miss", "color": Presenter.MISS_COLOR, "size": 15, "at": Vector2(-3, -1)}]:
+		pr._float({"pos": hero_at + f["at"], "text": f["text"], "color": f["color"], "t": 3.0, "size": f["size"]})
+	await shot.call("damage-numbers")
+	pr.floaters.clear()
 	# a step away from the goblin beside the Fighter: the question first
 	fighter = stage(main)
 	await tree.create_timer(0.3).timeout

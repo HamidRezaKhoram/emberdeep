@@ -29,6 +29,10 @@ extends RefCounted
 static func run(main: Node, dir: String, scale: float) -> void:
 	main.save_choices = false
 	DirAccess.make_dir_recursive_absolute(dir)
+	for arg in OS.get_cmdline_user_args():   # --ui-font=atkinson|opensans: the shots in that UI font (0.9.0 T1)
+		if arg.begins_with("--ui-font="):
+			main.cfg.set_value("ui", "font", arg.trim_prefix("--ui-font="))   # in memory only: nothing is saved
+			main._apply_ui_scale()
 	if scale > 0:
 		main.ui_scale = scale
 		main._apply_ui_scale()

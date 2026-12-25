@@ -5,6 +5,19 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added (0.9.0 T1, type and colour)
+- **A hyperlegible UI font:** Atkinson Hyperlegible (Braille Institute, SIL OFL 1.1) for all
+  interface text, Open Sans (SIL OFL 1.1) as the other choice in Settings > Display > UI font
+  (`[ui] font`). IM FELL stays for titles, headings of 28 px or more and the GM's voice.
+- **A type scale** (12 / 14 / 16 / 20 / 28 / 48 / 72 px at 1280x720, times the UI scale) as named
+  styles, and the theme API the HUD and menus build on (`UiTheme.theme`, `apply_label`, `size`,
+  `font`, `color`, `draw_text`; docs/ARCHITECTURE.md "UI theme").
+- **Colours by meaning** for the HUD (HP, Bloodied, temporary HP, arcane and divine slots,
+  warning), each with a second cue; `tests/test_theme.gd` checks text contrast (4.5:1) and that
+  the state colours stay apart under three kinds of colour blindness.
+- **Damage numbers** 20 px bold with an outline (crits 26); a critical hit holds the picture for
+  60 ms and shakes the camera a little, both off with reduce motion.
+
 ## [0.8.1] - 2026-12-25 - The gauges
 
 A dev performance overlay (docs/ROADMAP.md 0.8.1). No rule changes: replays, saves and the

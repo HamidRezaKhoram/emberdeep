@@ -21,10 +21,12 @@
     {
       "heading": "Fonts",
       "items": [
-        {"title": "IM FELL English (Roman, Italic) and IM FELL English SC", "by": "Igino Marini", "note": "from Google Fonts, under the SIL Open Font License 1.1"}
+        {"title": "Atkinson Hyperlegible", "by": "the Braille Institute of America", "note": "the interface's text; from Google Fonts, under the SIL Open Font License 1.1"},
+        {"title": "Open Sans", "by": "The Open Sans Project Authors", "note": "the interface's other font choice; from Google Fonts, under the SIL Open Font License 1.1 (also built into the Godot Engine, listed with its components below)"},
+        {"title": "IM FELL English (Roman, Italic) and IM FELL English SC", "by": "Igino Marini", "note": "titles, headings and the game master's voice; from Google Fonts, under the SIL Open Font License 1.1"}
       ],
       "text": [
-        "The rest of the interface uses Open Sans, the font built into the Godot Engine, also under the SIL Open Font License 1.1 (listed with the engine's components below)."
+        "Settings > Display > UI font switches the interface between Atkinson Hyperlegible and Open Sans."
       ]
     },
     {

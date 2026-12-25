@@ -216,12 +216,25 @@ CIEDE2000 (Sharma, Wu and Dalal, 2005), both implemented from their papers' form
 
 ## Fonts
 
-`game/ui/fonts/`: IM FELL English (Roman, Italic) and IM FELL English SC by Igino Marini,
-from Google Fonts, under the SIL Open Font License 1.1 (`game/ui/fonts/OFL.txt`, shipped with
-the font files). Unmodified, so the Reserved Font Name stays. Listed in `CREDITS.md`. Everything
-else uses Godot's built-in default font, Open Sans (The Open Sans Project Authors), which is
-compiled into the engine under the SIL Open Font License 1.1 and credited with the engine's
-components on the Credits screen.
+`game/ui/fonts/`, all under the SIL Open Font License 1.1, each with its licence text beside it
+(shipped in exports too: `export_presets.cfg` includes `ui/fonts/*.txt`), all unmodified, so
+their Reserved Font Names stay, and listed in `CREDITS.md` and on the Credits screen:
+
+- **Atkinson Hyperlegible** (Regular, Bold, Italic, Bold Italic, version 1.006) by the Braille
+  Institute of America (designed with Applied Design Works), from Google Fonts' repository
+  (`google/fonts`, `ofl/atkinsonhyperlegible`; `OFL-AtkinsonHyperlegible.txt`): all interface
+  text by default.
+- **Open Sans** (the variable font, weight and width axes) by The Open Sans Project Authors, from
+  `google/fonts`, `ofl/opensans` (`OFL-OpenSans.txt`; renamed `OpenSans-Variable.ttf`, a file
+  name, not a font name): the other choice in Settings > Display > UI font, and the fallback for
+  symbols Atkinson Hyperlegible lacks.
+- **IM FELL English** (Roman, Italic) and **IM FELL English SC** by Igino Marini, from Google
+  Fonts (`OFL.txt`): titles, headings of 28 px or more and the game master's voice.
+
+Godot's built-in default font, also Open Sans, is compiled into the engine under the same licence
+and credited with the engine's components on the Credits screen. The files come from
+`raw.githubusercontent.com/google/fonts/main/ofl/...`; `scripts/fetch-fonts.py` fetches them
+again and checks each against the SHA-256 of the files shipped.
 
 ## AI-generated text
 

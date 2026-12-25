@@ -54,7 +54,6 @@ var stacked := false
 ## scale when that is smaller) where no free spot fits it, as the dice roller shrinks.
 var compact_scale := 1.0
 var _retry := true             # search for a spot (after a refresh: the full size and one line again)
-var _themes := {}              # scale -> Theme (UiTheme.build is not free)
 
 
 ## Whether the full step may be shown: as the dev mode, only in a debug build.
@@ -130,9 +129,7 @@ func set_ui_scale(s: float) -> void:
 
 
 func _theme(sc: float) -> Theme:
-	if not _themes.has(sc):
-		_themes[sc] = UiTheme.build(sc)
-	return _themes[sc]
+	return UiTheme.theme(sc)   # shared, cached per scale and UI font
 
 
 func _apply_theme() -> void:
@@ -530,7 +527,7 @@ class PerfGraph extends Control:
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45))
 		var font := get_theme_font("font", "Label")
-		var fs := UiTheme.px(12, ui_scale)
+		var fs := UiTheme.size("caption", ui_scale)
 		var bar := roundf(14.0 * ui_scale)
 		var w := maxf(1.0, size.x - bar - roundf(4.0 * ui_scale))
 		var lx := 4.0 * ui_scale

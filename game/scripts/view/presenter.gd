@@ -71,6 +71,15 @@ const DURATIONS := {
 	"surprised": 0.1,
 }
 const CATCH_UP_AFTER := 6
+## Damage numbers (0.9.0 T1): 20 px bold with a dark outline (UiTheme's "damage" style, drawn
+## by MapView); a critical hit's bigger, with "CRIT" before it.
+const DAMAGE_PX := 20
+const CRIT_PX := 26
+## A critical hit's weight: the picture holds still for 60 ms (a hit stop) and the camera
+## gives a small shake. Both off with reduce motion. View only: the rules resolved long ago,
+## and nothing recorded or replayed reads the presenter's clock.
+const HIT_STOP_SECONDS := 0.06
+const CRIT_SHAKE := 0.18
 const FLOATER_SECONDS := 0.9
 const TITLE_SECONDS := 1.8    # a room's name over its door
 const RING_SECONDS := 0.45
@@ -122,6 +131,8 @@ var flash_colors: Dictionary = {}
 var projectiles: Array = []
 ## camera shake left, seconds
 var shake := 0.0
+## hit stop left, seconds: playback and effects hold still until it runs out
+var hit_stop := 0.0
 ## No screen shake or token nudges and no expanding rings (settings: ui.reduce_motion).
 var reduce_motion := false
 ## 1 = normal; debug slow motion sets 0.25 to inspect animations
@@ -242,6 +253,7 @@ func clear() -> void:
 	projectiles.clear()
 	_current = {}
 	shake = 0.0
+	hit_stop = 0.0
 
 
 func busy() -> bool:
@@ -250,7 +262,7 @@ func busy() -> bool:
 
 ## Something is still moving on screen (redraw every frame while true).
 func animating() -> bool:
-	return busy() or not floaters.is_empty() or not flashes.is_empty() or not rings.is_empty() or shake > 0.0 or not projectiles.is_empty()
+	return busy() or not floaters.is_empty() or not flashes.is_empty() or not rings.is_empty() or shake > 0.0 or hit_stop > 0.0 or not projectiles.is_empty()
 
 
 ## How much faster than normal playback runs right now (1 = normal; more while a backlog
@@ -268,6 +280,12 @@ func catching_up() -> bool:
 ## is now; it is only called when idle and something changed, not every frame.
 func advance(delta: float, truth: Callable) -> void:
 	delta *= time_scale
+	if hit_stop > 0.0:   # a critical hit's freeze frame: this much of the frame's time stands still
+		var held := minf(hit_stop, delta)
+		hit_stop -= held
+		delta -= held
+		if delta <= 0.0:
+			return
 	_tick_effects(delta)
 	var budget := delta * speed()
 	while true:
@@ -405,7 +423,7 @@ func _finish(ev: Dictionary) -> void:
 					flashes[ev["actor"]] = 0.3
 					flash_colors[ev["actor"]] = RADIANT_COLOR
 					_ring(at, RADIANT_COLOR, 0.2, 1.0, 2.5)
-					_float({"pos": at, "text": "%d" % int(ev["damage"]), "color": damage_color(ev), "t": FLOATER_SECONDS, "size": 15})
+					_float({"pos": at, "text": "%d" % int(ev["damage"]), "color": damage_color(ev), "t": FLOATER_SECONDS, "size": DAMAGE_PX})
 			if visual.has(ev["actor"]) and ADJUST_WORDS.has(str(ev.get("adjust", ""))):
 				_float({"pos": visual[ev["actor"]], "text": ADJUST_WORDS[str(ev["adjust"])], "color": MISS_COLOR, "t": FLOATER_SECONDS})
 		"opportunity_attack":
@@ -536,7 +554,7 @@ func _finish(ev: Dictionary) -> void:
 			_ring(Vector2(ev["pos"]), TRAP_COLOR, 0.3, 1.4, 3.0)
 			_float({"pos": Vector2(ev["pos"]), "text": str(ev.get("name", "trap")) + "!", "color": TRAP_COLOR, "t": TITLE_SECONDS, "size": 17})
 			if int(ev.get("damage", 0)) > 0:
-				_float({"pos": at, "text": "%d" % int(ev["damage"]), "color": Color("ffd0c8"), "t": FLOATER_SECONDS, "size": 15})
+				_float({"pos": at, "text": "%d" % int(ev["damage"]), "color": Color("ffd0c8"), "t": FLOATER_SECONDS, "size": DAMAGE_PX})
 			if not reduce_motion:
 				shake = 0.1
 		"trap_found":
@@ -588,13 +606,14 @@ func _impact(ev: Dictionary) -> void:
 		flashes[ev["target"]] = 0.25
 		flash_colors.erase(ev["target"])
 		var text := ("CRIT %d" if ev["crit"] else "%d") % int(ev["damage"])
-		_float({"pos": at, "text": text, "color": HIT_COLOR if ev["crit"] else damage_color(ev), "t": FLOATER_SECONDS, "size": 20 if ev["crit"] else 15})
+		_float({"pos": at, "text": text, "color": HIT_COLOR if ev["crit"] else damage_color(ev), "t": FLOATER_SECONDS, "size": CRIT_PX if ev["crit"] else DAMAGE_PX})
 		if ADJUST_WORDS.has(str(ev.get("adjust", ""))):   # a resisted, doubled or ignored blow says so
 			_float({"pos": at, "text": ADJUST_WORDS[str(ev["adjust"])], "color": MISS_COLOR if str(ev["adjust"]) != "vulnerable" else CRIT_COLOR, "t": FLOATER_SECONDS})
 		if ev["crit"]:
 			_ring(at, CRIT_COLOR, 0.3, 1.4, 3.0)
 			if not reduce_motion:
-				shake = 0.18
+				shake = CRIT_SHAKE
+				hit_stop = HIT_STOP_SECONDS
 		else:
 			_ring(at, HIT_COLOR, 0.2, 0.75, 2.0)
 	else:

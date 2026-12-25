@@ -48,6 +48,7 @@ var volume_sliders := {}   # key -> HSlider
 var scale_slider: HSlider
 var hints_check: CheckBox
 var reduce_motion_check: CheckBox
+var font_option: OptionButton   # Settings > Display > UI font ([ui] font; UiTheme.UI_FONTS)
 var show_fps_check: CheckBox
 var hints_reset_button: Button
 var repeat_delay_slider: HSlider
@@ -275,6 +276,11 @@ func _build_display(content: Control) -> void:
 	show_fps_check.toggled.connect(func(on: bool): _put("ui", "show_fps", on))
 	box.add_child(show_fps_check)
 	note(box, "Frames a second, the time a frame takes and the memory the game uses, small in a corner of the map.")
+	font_option = _row(box, "UI font", OptionButton.new())
+	for f in UiTheme.UI_FONTS:
+		font_option.add_item(f[1])
+	font_option.item_selected.connect(func(i: int): _put("ui", "font", UiTheme.UI_FONTS[i][0]))
+	note(box, "Atkinson Hyperlegible is made to be told apart letter by letter (l, I and 1 differ); Open Sans is the plainer choice. Titles and the story keep their book type.")
 	colours_option = _row(box, "Colours", OptionButton.new())
 	for m in Palette.MODES:
 		colours_option.add_item(m[1])
@@ -436,6 +442,7 @@ func _load_values() -> void:
 	repeat_interval_slider.value = float(cfg.get_value("controls", "move_repeat_interval"))
 	click_to_move_check.button_pressed = bool(cfg.get_value("controls", "click_to_move", true))
 	colours_option.select(Palette.mode_index(str(cfg.get_value("ui", "colours", "default"))))
+	font_option.select(maxi(0, UiTheme.font_index(str(cfg.get_value("ui", "font", "atkinson")))))
 	glyphs_option.select(Glyphs.overrides_index(str(cfg.get_value("controls", "glyphs", "auto"))))
 	fight.load_values(cfg)
 	port_spin.value = Settings.net_port(cfg)

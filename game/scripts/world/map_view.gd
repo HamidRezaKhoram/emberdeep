@@ -657,7 +657,6 @@ class _EffectsLayer:
 
 	func _draw() -> void:
 		var pr: Presenter = view.presenter
-		var font := ThemeDB.fallback_font
 		var half := Vector2(TILE, TILE) / 2
 		if not view.path_preview.is_empty() and view.targeting.is_empty() and view.casting.is_empty():
 			MouseController.draw_preview(self, view.path_preview, TILE)
@@ -680,9 +679,8 @@ class _EffectsLayer:
 			col.a = clampf(float(f["t"]) / 0.3, 0.0, 1.0)
 			var size := int(f.get("size", 15))
 			var pos := Vector2(f["pos"]) * TILE + Vector2(-TILE * 2, -4 - rise)
-			# a dark outline so numbers read on lit and dark tiles alike
-			draw_string_outline(font, pos, str(f["text"]), HORIZONTAL_ALIGNMENT_CENTER, TILE * 5, size, 4, Color(0.05, 0.03, 0.04, col.a * 0.85))
-			draw_string(font, pos, str(f["text"]), HORIZONTAL_ALIGNMENT_CENTER, TILE * 5, size, col)
+			# UiTheme's damage style: bold, with a dark outline so numbers read on lit and dark tiles alike
+			UiTheme.draw_text(self, pos, str(f["text"]), "damage", TILE * 5, col, HORIZONTAL_ALIGNMENT_CENTER, maxi(4, size / 4), size)
 
 	## The squares in reach and sight, the line to the target, brackets on it.
 	func _draw_targeting(t: Dictionary, half: Vector2) -> void:

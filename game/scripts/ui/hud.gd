@@ -343,7 +343,7 @@ func show_party(entries: Array) -> void:
 		row["badge"].text = Palette.hero_badge(int(e.get("color", i)))
 		row["badge"].add_theme_stylebox_override("normal", UiTheme.box(hue, Color(0, 0, 0, 0.6), 1, roundi(3 * ui_scale), 0))
 		row["badge"].add_theme_color_override("font_color", Palette.ink_on(hue))
-		row["badge"].add_theme_font_size_override("font_size", roundi(13 * ui_scale))
+		row["badge"].add_theme_font_size_override("font_size", UiTheme.size("caption", ui_scale))
 		row["name"].add_theme_color_override("font_color", UiTheme.CANDLE if acting else UiTheme.INK)
 		row["bar"].max_value = maxi(1, int(e["max_hp"]))
 		row["bar"].value = clampi(int(e["hp"]), 0, int(e["max_hp"]))

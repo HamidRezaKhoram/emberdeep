@@ -312,6 +312,71 @@ corner. The cast mode (`CastMode`) aims within range and sight; `SpellUi.preview
 the foes and allies inside (only creatures the party sees), each one's odds through Resolve's
 pipeline (conditions, cover from the area's origin) and the expected damage.
 
+## UI theme
+
+Every screen reads type and colour from two places (0.9.0 T1, DESIGN_NOTES 9.3): `UiTheme`
+(`game/scripts/ui/ui_theme.gd`: fonts, the type scale, panels, the shared Godot `Theme`) and
+`Palette` (`game/scripts/ui/palette.gd`: one colour per meaning, each with a second cue). Screens
+ask for a **style**, never set a font, size or colour of their own; a rebuild (UI scale, UI font)
+then reaches them with one theme assignment.
+
+**Type scale** at 1280x720, UI scale 1.0 (every size times the scale, 0.75-2.0):
+
+| Style | px | Family | Colour | For |
+|---|---|---|---|---|
+| `caption` | 12 | sans | `MUTED` | captions, key-glyph labels, bar numbers (the minimum) |
+| `secondary` | 14 | sans | `MUTED` | notes, explanations, a tooltip's second line (variation `Note`) |
+| `body` | 16 | sans | `INK` | everything else; the theme's default size |
+| `story` | 18 | IM FELL italic | `INK` | the GM's voice (also `[i]` in any RichTextLabel) |
+| `label` | 20 | sans bold | `INK` | numbers that matter, banners, big buttons (variation `BannerLabel`) |
+| `heading` | 28 | IM FELL small caps | `CANDLE` | headings |
+| `title` | 48 | IM FELL small caps | `CANDLE` | screen titles (variation `TitleSmall`) |
+| `display` | 72 | IM FELL small caps | `CANDLE` | the game's name (variation `Title`) |
+| `damage` | 20 | sans bold, outlined | the event's | damage and heal numbers over the map (crits 26) |
+| `subheading`, `status`, `tagline` | 20, 14, 22 | sans bold, sans, IM FELL roman | `CANDLE`, ember, `MUTED` | 0.7.0's looks, kept |
+
+The sans is the player's pick, Settings > Display > UI font (`[ui] font`): `atkinson` (Atkinson
+Hyperlegible, the default) or `opensans` (Open Sans at SemiBold, as the engine's built-in font
+before 0.9.0). Atkinson falls back to Open Sans, then the engine's font, for symbols it lacks.
+`UiTheme.set_ui_font()` also makes it `ThemeDB.fallback_font`, so `_draw()` code that uses the
+fallback font follows the choice. IM FELL only for titles, headings of 28 px or more and the GM's
+voice (plus the title screen's tagline, part of the title).
+
+**The API** (static, on `UiTheme`):
+
+```gdscript
+UiTheme.theme(scale: float) -> Theme            # the shared Theme, built once per scale and font (cached)
+UiTheme.build(scale: float) -> Theme            # a fresh one (tests; theme() uses it)
+UiTheme.scale: float                            # the player's UI scale now (main.gd sets it)
+UiTheme.apply_label(c: Control, style: String)  # Label / RichTextLabel: the style's type variation
+                                                # (follows rebuilds); Button, LineEdit...: font + size overrides
+UiTheme.variation(style: String, rich := false) -> String   # "Caption", "CaptionRich", "Note", "Body"...
+UiTheme.size(style: String, s := UiTheme.scale) -> int      # px at that scale
+UiTheme.font(style_or_path: String) -> Font     # a style's font, a family ("sans_bold"...) or a res:// file
+UiTheme.sans(weight := "regular", id := "") -> Font         # regular, bold, italic, bold_italic
+UiTheme.color(style: String) -> Color
+UiTheme.draw_text(ci: CanvasItem, pos: Vector2, text: String, style: String, width := -1.0,
+    col := Color(0, 0, 0, 0), align := HORIZONTAL_ALIGNMENT_LEFT, outline := 0, font_px := -1)
+UiTheme.set_ui_font(id: String) / UiTheme.apply(cfg: ConfigFile)   # "atkinson" | "opensans"
+UiTheme.contrast(a: Color, b: Color) -> float   # WCAG 2 contrast ratio; luminance(c) too
+UiTheme.STYLES, UiTheme.PANELS, UiTheme.UI_FONTS   # the tables the theme test walks
+Palette.meaning(name: String) -> Color          # "hp", "hp_bloodied", "temp_hp", "slot_arcane",
+Palette.cue(name: String) -> String             # "slot_divine", "warning", "friend", "foe", "hit", "heal"...
+Palette.DISABLED_ALPHA                          # 0.4: a control that can't be used now; the tooltip says why
+```
+
+Panels and their text: panels are the theme's type variations `Card`, `Banner`, `CombatBanner`,
+`HintPanel`, `Bare` (and `PanelContainer` itself); buttons `Primary` and `Small`. A new panel or
+text style goes into `PANELS` or `STYLES` with the panels it sits on, and `tests/test_theme.gd`
+then holds it to 4.5:1 (WCAG 2 AA) against each, reading the colours from the built theme. A new
+meaning colour goes into `Palette` with its `SECOND_CUE`; if it sits beside the others in the HUD,
+into `HUD_STATES`, where every pair must stay 10 or more apart (CIEDE2000) as seen and under the
+Machado 2009 protanopia, deuteranopia and tritanopia simulations. State colours are the same in
+every colour set (`[ui] colours` changes only the heroes'). Damage numbers (`Presenter.DAMAGE_PX`,
+20; crits `CRIT_PX`, 26) are drawn with `UiTheme.draw_text(..., "damage", ..., outline)`; a crit
+also holds the picture for `Presenter.HIT_STOP_SECONDS` (60 ms) and shakes the camera a little,
+both off with reduce motion and both view only (the presenter only reads events).
+
 ## Files
 
 | Path | Role |
@@ -353,7 +418,7 @@ pipeline (conditions, cover from the area's origin) and the expected damage.
 | `game/scripts/gm/*_provider.gd` | `GMProvider` base (timeouts, one retry on busy servers) + Anthropic, local OpenAI-compatible, offline (tells each world in its own lines). |
 | `game/scripts/gm/world_memory.gd` | `WorldMemory`: the GM's bounded world memory (people, promises, places, secrets, the fallen), stored in `GameState.memory`. |
 | `game/scripts/main.gd` | The coordinator: builds the screens below, menu choices → new game / host / join, input actions → intents, game state → HUD. Keeps the old menu field names (`name_edit`, `heroes_spin`, `seed_edit`, `provider_option`, `ip_edit`, `lan_list`, `menu_status`, class/species/background options) pointing into the title screen. |
-| `game/scripts/ui/ui_theme.gd` | `UiTheme`: the one `Theme` for every screen, built in code from the UI scale (fonts, colours, panels, focus rings); screens pick looks by type variation (`Title`, `Heading`, `Note`, `Card`, `Banner`, `Primary`…). |
+| `game/scripts/ui/ui_theme.gd` | `UiTheme`: the one `Theme` for every screen, built in code from the UI scale and UI font (the type scale, fonts, colours, panels, focus rings), shared and cached; screens pick looks by style (`UiTheme.apply_label`, type variations `Caption`, `Note`, `Body`, `Heading`, `Card`, `Banner`, `Primary`…). See [UI theme](#ui-theme). |
 | `game/scripts/ui/ui_screen.gd` | `UiScreen`: base of the screens (full rect, sizes that follow the UI scale, label/button/card builders, `focus_first`, Esc/B as back). |
 | `game/scripts/ui/title_screen.gd` | `TitleScreen`: name, tagline, Continue / Play here / Host / Join / Settings and Credits (one row) / Quit; the hero card shared by Play, Host and Join; "The table" (`game_options`: new-game options go here, the World picker among them) and "Find a table" cards. |
 | `game/scripts/ui/hero_creator.gd` | `HeroCreator`: character creation by hand, opened from the hero card's Customize (ability scores by array or point buy, the background increase, skills, feat, Expertise, kit, a live preview); every edit goes through `Character.choice()`. See [DATA.md](DATA.md#character-creation-by-hand). |
@@ -372,7 +437,7 @@ pipeline (conditions, cover from the area's origin) and the expected damage.
 | `game/scripts/ui/map_tooltip.gd` | `MapTooltip`: the note beside the pointer over the map (never takes the mouse, stays left of the side panel). |
 | `game/scripts/ui/hints.gd` | `Hints`: first-run hints (move, attack, end turn, potion, talk, switch hero): which one applies now, done once per profile (`[hints]` in `settings.cfg`). Pure logic, tested headless. |
 | `game/scripts/debug/ui_shots.gd` | `UiShots` (debug builds): `--ui-shots=DIR` saves a picture of every screen. See [DEBUG.md](DEBUG.md). |
-| `game/ui/fonts/` | IM FELL English (SIL Open Font License, `OFL.txt`): titles, headings, GM narration. |
+| `game/ui/fonts/` | Atkinson Hyperlegible (4 weights) and Open Sans (variable): all UI text, the player's pick; IM FELL English: titles, headings, GM narration. All SIL Open Font License 1.1 (`OFL-AtkinsonHyperlegible.txt`, `OFL-OpenSans.txt`, `OFL.txt` for IM FELL). |
 | `game/scripts/input/` | `InputBindings` (actions from `data/input/bindings.json` + player overrides), `MoveRepeater` (held-move repeat on the game clock). See [INPUT.md](INPUT.md). |
 | `game/data/rules/*.json` | Balance, dungeon generation, hero classes, items. |
 | `game/data/srd/monsters.json` | Stat blocks from SRD 5.2.1, simplified to one attack each ([DATA.md](DATA.md#monsters)). |

@@ -7,10 +7,12 @@ The rules content (SRD 5.2.1) and design sources are in [docs/LEGAL.md](docs/LEG
 
 | Font | Author | Source | License | Used for |
 |---|---|---|---|---|
-| IM FELL English (Roman, Italic), IM FELL English SC | Igino Marini | [Google Fonts](https://fonts.google.com/specimen/IM+Fell+English) (`google/fonts`, `ofl/imfellenglish`, `ofl/imfellenglishsc`) | SIL Open Font License 1.1 (`game/ui/fonts/OFL.txt`) | titles, headings, the game master's narration |
+| Atkinson Hyperlegible (Regular, Bold, Italic, Bold Italic) | the Braille Institute of America (Applied Design Works, Elliott Scott, Megan Eiswerth, Linus Boman, Theodore Petrosky) | [Google Fonts](https://fonts.google.com/specimen/Atkinson+Hyperlegible) (`google/fonts`, `ofl/atkinsonhyperlegible`) | SIL Open Font License 1.1 (`game/ui/fonts/OFL-AtkinsonHyperlegible.txt`) | all interface text (the default) |
+| Open Sans (variable: weight and width) | The Open Sans Project Authors | [Google Fonts](https://fonts.google.com/specimen/Open+Sans) (`google/fonts`, `ofl/opensans`) | SIL Open Font License 1.1 (`game/ui/fonts/OFL-OpenSans.txt`) | interface text when chosen in Settings > Display > UI font; symbols Atkinson Hyperlegible lacks |
+| IM FELL English (Roman, Italic), IM FELL English SC | Igino Marini | [Google Fonts](https://fonts.google.com/specimen/IM+Fell+English) (`google/fonts`, `ofl/imfellenglish`, `ofl/imfellenglishsc`) | SIL Open Font License 1.1 (`game/ui/fonts/OFL.txt`) | titles, headings of 28 px or more, the game master's narration |
 
-The rest of the interface uses Godot's default font, Open Sans (The Open Sans Project Authors),
-which is compiled into the engine under the SIL Open Font License 1.1.
+Godot's own default font, also Open Sans (The Open Sans Project Authors), is compiled into the
+engine under the SIL Open Font License 1.1 and is the last fallback for odd symbols.
 
 The game's own Credits screen (title screen > Credits, or Esc > Credits in a game) shows these
 credits from `game/data/credits.json`, the worlds' sources from their files, and the Godot Engine's

@@ -1,18 +1,78 @@
 class_name UiTheme
 extends RefCounted
-## The one Theme every menu and HUD control uses, built in code so the player's UI
-## scale (settings [ui] scale) can rebuild it live. "A storybook at a table": dark wood
-## panels, parchment ink, candle-coloured highlights and focus rings
-## (docs/DESIGN_NOTES.md, UI). Screens ask for a look by type variation, e.g.
-## `label.theme_type_variation = "Heading"`, never by colour overrides of their own.
+## The one Theme every menu and HUD control uses, built in code so the player's UI scale
+## (settings [ui] scale) and UI font ([ui] font) can rebuild it live. "A storybook at a
+## table": dark wood panels, parchment ink, candle-coloured highlights and focus rings
+## (docs/DESIGN_NOTES.md 9.3). Screens ask for a look by *style*, never by colour or size
+## overrides of their own.
 ##
-## Fonts: IM FELL English (SIL Open Font License, game/ui/fonts/OFL.txt; CREDITS.md)
-## for titles, headings and the GM's narration; Godot's default font for everything
-## that must stay readable at small sizes. A missing font file falls back to the default.
+## ## The theme API (0.9.0 T1; the HUD, menus and tooltips build on it)
+##
+## Type scale at 1280x720 and UI scale 1.0 (each size times the UI scale, 0.75 to 2.0):
+##
+## | style      | px | family                  | colour  | for                                       |
+## |------------|----|-------------------------|---------|-------------------------------------------|
+## | caption    | 12 | sans                    | MUTED   | captions, key-glyph labels, bar numbers   |
+## | secondary  | 14 | sans                    | MUTED   | notes, explanations, tooltips' second line |
+## | body       | 16 | sans                    | INK     | everything else (the default font size)   |
+## | story      | 18 | IM FELL italic          | INK     | the game master's voice                   |
+## | label      | 20 | sans bold               | INK     | numbers that matter, banners, big buttons |
+## | heading    | 28 | IM FELL small caps      | CANDLE  | headings of screens and cards             |
+## | title      | 48 | IM FELL small caps      | CANDLE  | screen titles                             |
+## | display    | 72 | IM FELL small caps      | CANDLE  | the game's name on the title screen       |
+## | damage     | 20 | sans bold, dark outline | (state) | damage and heal numbers over the map      |
+##
+## Plus a few named looks kept from 0.7.0 that are styles in a colour: `subheading` (20, sans
+## bold, candle), `status` (14, sans, ember), `tagline` (22, IM FELL roman: part of the title's
+## lock-up). The sans is the player's choice, Settings > Display > UI font: Atkinson
+## Hyperlegible (default; Braille Institute, SIL OFL 1.1) or Open Sans (SIL OFL 1.1). IM FELL
+## (SIL OFL 1.1) is only for titles, headings of 28 px or more and the GM's voice.
+##
+##     UiTheme.theme(scale) -> Theme                 the shared Theme at that scale, built once
+##                                                    (cached per scale and font; main.gd gives it
+##                                                    to every screen and sets UiTheme.scale)
+##     UiTheme.build(scale) -> Theme                 a fresh one (tests; the cache uses it)
+##     UiTheme.apply_label(control, style) -> void   a Label, RichTextLabel, Button or LineEdit
+##                                                    takes the style's type variation, so it
+##                                                    follows every rebuild (scale, font) live
+##     UiTheme.variation(style, rich := false)       the type variation name ("Caption", ...)
+##     UiTheme.size(style, scale := UiTheme.scale)   the style's font size in px at that scale
+##     UiTheme.font(style) -> Font                   the style's font (also takes a res:// path)
+##     UiTheme.color(style) -> Color                 the style's text colour
+##     UiTheme.draw_text(ci, pos, text, style, width, color, align, outline := 0)
+##                                                    for _draw() code: the style's font and size
+##                                                    (damage numbers pass an outline)
+##     UiTheme.set_ui_font(id) / UiTheme.apply(cfg)  "atkinson" | "opensans" ([ui] font); also
+##                                                    makes it ThemeDB.fallback_font, so draw
+##                                                    code using the fallback font follows
+##     UiTheme.contrast(a, b) -> float               the WCAG 2 contrast ratio of two colours
+##     UiTheme.PANELS / UiTheme.STYLES               the panels text sits on and the styles
+##                                                    (tests/test_theme.gd checks every pair)
+##
+## Colours by meaning live in Palette (Palette.meaning(name), Palette.cue(name)): HP, Bloodied,
+## temporary HP, arcane and divine slots, warning, friend and foe, hit and heal... each with a
+## second cue. Disabled controls: Palette.DISABLED_ALPHA with the reason in the tooltip.
+## See docs/ARCHITECTURE.md "UI theme".
 
 const HEADING_FONT := "res://ui/fonts/IMFeENsc28P.ttf"   # small caps: titles, headings
 const STORY_FONT := "res://ui/fonts/IMFeENrm28P.ttf"     # roman: taglines
 const STORY_ITALIC_FONT := "res://ui/fonts/IMFeENit28P.ttf"  # italic: GM narration
+
+## The UI fonts the player can pick (Settings > Display > UI font), in menu order: [id, label].
+const UI_FONTS := [
+	["atkinson", "Atkinson Hyperlegible"],
+	["opensans", "Open Sans"],
+]
+const ATKINSON := {
+	"regular": "res://ui/fonts/AtkinsonHyperlegible-Regular.ttf",
+	"bold": "res://ui/fonts/AtkinsonHyperlegible-Bold.ttf",
+	"italic": "res://ui/fonts/AtkinsonHyperlegible-Italic.ttf",
+	"bold_italic": "res://ui/fonts/AtkinsonHyperlegible-BoldItalic.ttf",
+}
+## Open Sans as one variable font (weight and width axes): regular is SemiBold (600), as the
+## engine's built-in Open Sans that the game used before 0.9.0, bold is ExtraBold (800).
+const OPEN_SANS := "res://ui/fonts/OpenSans-Variable.ttf"
+const OPEN_SANS_WEIGHTS := {"regular": 600, "bold": 800, "italic": 600, "bold_italic": 800}
 
 const INK := Color("efe3c8")          # parchment text
 const MUTED := Color("b3a68c")        # notes, hints of hints
@@ -24,26 +84,226 @@ const WOOD_LIGHT := Color("3a2c20")   # buttons, fields
 const WOOD_HOVER := Color("4c3a28")
 const EDGE := Color("6b5235")         # panel borders
 const DIM := Color(0.04, 0.03, 0.02, 0.72)   # behind menus that open over the game
+const STATUS := Color("e8b27a")       # a status line's ember text
+const DISABLED_INK := Color("a39780")   # a dimmed button's words (still 4.5:1 on its panel)
+const PLACEHOLDER := Color("968a72")    # a field's grey example text (4.5:1 on the field)
 
 # Base sizes at UI scale 1.0 (the game's 1280x720 canvas; larger windows scale it up).
+# The type scale: 12 / 14 / 16 / 20 / 28 / 48 / 72 (DESIGN_NOTES 9.3).
+const CAPTION := 12
+const SMALL := 14
 const FONT := 16
-const SMALL := 13
-const HEADING := 24
-const TITLE := 72
+const STORY := 18
 const BANNER := 20
+const HEADING := 28
+const TITLE := 72
+const MIN_PX := 12            # no text under this at 1280x720 and scale 1.0 (XAG 101's 18 px at 1080p)
+const MIN_PX_SMALLEST := 9    # nor under this at the smallest UI scale, 0.75
+
+## The panels text sits on, as opaque colours. A translucent panel is composited over white,
+## the worst case for light text (tests/test_theme.gd checks every style against each panel
+## it is listed on).
+static var PANELS := {
+	"panel": _over(Color(WOOD, 0.94)),             # PanelContainer, Panel: menus, the side panel
+	"card": Color("2a211a"),                       # Card: a lighter panel inside a panel
+	"banner": _over(Color(WOOD, 0.88)),            # Banner
+	"combat_banner": _over(Color("2b1310", 0.92)), # CombatBanner
+	"hint": _over(Color("2a211a", 0.95)),          # HintPanel
+	"button": WOOD_LIGHT,
+	"button_hover": WOOD_HOVER,
+	"button_pressed": Color("5e472f"),
+	"button_disabled": Color("2a221b"),
+	"primary": Color("6a3d1c"),
+	"primary_hover": Color("7f4a22"),
+	"field": Color("15110d"),                      # LineEdit, SpinBox, ItemList
+	"popup": Color("221a14"),                      # PopupMenu, tooltips
+}
+
+## The text styles: px at scale 1.0, family ("sans", "sans_bold", "serif_caps", "serif",
+## "serif_italic"), colour, the Label type variation that carries it, and the panels it may sit on.
+static var STYLES := {
+	"caption": {"px": CAPTION, "family": "sans", "color": MUTED, "variation": "Caption",
+		"on": ["panel", "card", "banner", "hint", "field", "popup", "combat_banner"]},
+	"secondary": {"px": SMALL, "family": "sans", "color": MUTED, "variation": "Note",
+		"on": ["panel", "card", "banner", "hint", "field", "popup", "button", "combat_banner"]},
+	"body": {"px": FONT, "family": "sans", "color": INK, "variation": "Body",
+		"on": PANELS.keys().filter(func(k): return k != "button_disabled")},
+	"story": {"px": STORY, "family": "serif_italic", "color": INK, "variation": "Story",
+		"on": ["panel", "card", "banner", "popup"]},
+	"label": {"px": BANNER, "family": "sans_bold", "color": INK, "variation": "BannerLabel",
+		"on": PANELS.keys().filter(func(k): return k != "button_disabled")},
+	"heading": {"px": HEADING, "family": "serif_caps", "color": CANDLE, "variation": "Heading",
+		"on": ["panel", "card", "banner", "hint", "popup", "combat_banner"]},
+	"title": {"px": 48, "family": "serif_caps", "color": CANDLE, "variation": "TitleSmall",
+		"on": ["panel", "card"]},
+	"display": {"px": TITLE, "family": "serif_caps", "color": CANDLE, "variation": "Title",
+		"on": ["panel", "card"]},
+	"damage": {"px": 20, "family": "sans_bold", "color": INK, "variation": "Number",
+		"on": ["panel", "card"]},   # over the map it has a dark outline (MapView); as a label, a number
+	"subheading": {"px": BANNER, "family": "sans_bold", "color": CANDLE, "variation": "Subheading",
+		"on": ["panel", "card", "banner", "hint", "popup"]},
+	"status": {"px": SMALL, "family": "sans", "color": STATUS, "variation": "Status",
+		"on": ["panel", "card", "banner", "hint", "popup", "button"]},
+	"tagline": {"px": 22, "family": "serif", "color": MUTED, "variation": "Tagline",
+		"on": ["panel", "card"]},
+	# controls' own text (not a Label variation: the theme sets them on the control types)
+	"button_text": {"px": FONT, "family": "sans", "color": INK, "variation": "",
+		"on": ["button", "button_hover", "button_pressed", "primary", "primary_hover"]},
+	"button_disabled_text": {"px": FONT, "family": "sans", "color": DISABLED_INK, "variation": "",
+		"on": ["button_disabled"]},
+	"placeholder": {"px": FONT, "family": "sans", "color": PLACEHOLDER, "variation": "", "on": ["field"]},
+	"tooltip": {"px": SMALL, "family": "sans", "color": INK, "variation": "", "on": ["popup"]},
+}
+
+## The player's UI scale now (main.gd sets it with the theme; size() reads it by default).
+static var scale := 1.0
+## The player's UI font: "atkinson" or "opensans".
+static var ui_font_id := "atkinson"
 
 static var _fonts: Dictionary = {}
+static var _themes: Dictionary = {}   # "font@scale" -> Theme
+static var _engine_font: Font = null  # Godot's own default, the last fallback for odd glyphs
 
 
-## A font from game/ui/fonts, or Godot's default font if the file is missing.
-static func font(path: String) -> Font:
-	if not _fonts.has(path):
-		_fonts[path] = load(path) if ResourceLoader.exists(path) else ThemeDB.fallback_font
-	return _fonts[path]
+## A style's font, or (given a res:// path) that font file; Godot's default font if the file
+## is missing. `style` is a STYLES key or a family name ("sans", "sans_bold", "serif_caps",
+## "serif", "serif_italic", "sans_italic").
+static func font(style: String) -> Font:
+	if style.begins_with("res://"):
+		if not _fonts.has(style):
+			_fonts[style] = load(style) if ResourceLoader.exists(style) else ThemeDB.fallback_font
+		return _fonts[style]
+	var family := str(STYLES[style]["family"]) if STYLES.has(style) else style
+	match family:
+		"serif_caps":
+			return font(HEADING_FONT)
+		"serif":
+			return font(STORY_FONT)
+		"serif_italic":
+			return font(STORY_ITALIC_FONT)
+		"sans_bold":
+			return sans("bold")
+		"sans_italic":
+			return sans("italic")
+	return sans("regular")
+
+
+## The player's UI font in a weight: "regular", "bold", "italic", "bold_italic" (or of `id`).
+static func sans(weight: String = "regular", id: String = "") -> Font:
+	id = id if id != "" else ui_font_id
+	var key := "sans:%s:%s" % [id, weight]
+	if _fonts.has(key):
+		return _fonts[key]
+	if _engine_font == null:
+		_engine_font = ThemeDB.fallback_font
+	var fv := FontVariation.new()
+	if id == "opensans":
+		fv.base_font = font(OPEN_SANS)
+		var ts := TextServerManager.get_primary_interface()
+		fv.variation_opentype = {ts.name_to_tag("wght"): int(OPEN_SANS_WEIGHTS.get(weight, 600))}
+		if weight.ends_with("italic"):
+			fv.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.2, 1), Vector2.ZERO)   # Open Sans has no italic axis: a slant
+		fv.fallbacks = [_engine_font]
+	else:
+		fv.base_font = font(str(ATKINSON.get(weight, ATKINSON["regular"])))
+		fv.fallbacks = [sans(weight, "opensans"), _engine_font]   # arrows, dots and symbols Atkinson lacks
+	_fonts[key] = fv
+	return fv
+
+
+## A style's font size in px at UI scale `s` (default: the current scale).
+static func size(style: String, s: float = -1.0) -> int:
+	return px(float(STYLES[style]["px"]), scale if s < 0.0 else s)
+
+
+static func color(style: String) -> Color:
+	return STYLES[style]["color"]
+
+
+## The theme type variation a style uses (for RichTextLabel: its "...Rich" twin).
+static func variation(style: String, rich: bool = false) -> String:
+	var v := str(STYLES[style]["variation"])
+	return v + "Rich" if rich and v != "" else v
+
+
+## Gives `c` a text style. It keeps following the shared theme (scale, font) when rebuilt.
+static func apply_label(c: Control, style: String) -> void:
+	assert(STYLES.has(style), "UiTheme: no style " + style)
+	if c is RichTextLabel:
+		c.theme_type_variation = variation(style, true)
+	elif c is Label:
+		c.theme_type_variation = variation(style)
+	else:   # buttons, fields: the size and font of the style on the control's own look
+		c.add_theme_font_override("font", font(style))
+		c.add_theme_font_size_override("font_size", size(style))
+
+
+## Draws `text` in a style from a _draw() function. `outline` > 0 puts a dark outline under it
+## (damage numbers over the map). Returns nothing; `width` -1 means no wrapping box.
+static func draw_text(ci: CanvasItem, pos: Vector2, text: String, style: String, width: float = -1.0,
+		col: Color = Color(0, 0, 0, 0), align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT,
+		outline: int = 0, font_px: int = -1) -> void:
+	var f := font(style)
+	var fs := font_px if font_px > 0 else size(style)
+	var c := col if col.a > 0.0 else color(style)
+	if outline > 0:
+		ci.draw_string_outline(f, pos, text, align, width, fs, outline, Color(0.05, 0.03, 0.04, c.a * 0.9))
+	ci.draw_string(f, pos, text, align, width, fs, c)
+
+
+## Picks the UI font ("atkinson" or "opensans"; anything else: Atkinson Hyperlegible) and makes
+## it the engine's fallback font, so code that draws with ThemeDB.fallback_font follows too.
+## Themes from theme() are rebuilt on the next call.
+static func set_ui_font(id: String) -> void:
+	if _engine_font == null:
+		_engine_font = ThemeDB.fallback_font
+	ui_font_id = id if font_index(id) >= 0 else "atkinson"
+	ThemeDB.fallback_font = sans("regular")
+
+
+## Reads [ui] font from settings (missing or unknown: Atkinson Hyperlegible).
+static func apply(cfg: ConfigFile) -> void:
+	set_ui_font(str(cfg.get_value("ui", "font", "atkinson")) if cfg else "atkinson")
+
+
+static func font_index(id: String) -> int:
+	for i in UI_FONTS.size():
+		if UI_FONTS[i][0] == id:
+			return i
+	return -1
+
+
+## The shared theme at UI scale `s`, built once per scale and font (every screen gets the
+## same Theme object, so a rebuild is one assignment per screen).
+static func theme(s: float) -> Theme:
+	var key := "%s@%.3f" % [ui_font_id, s]
+	if not _themes.has(key):
+		if _themes.size() > 8:
+			_themes.clear()   # a slider dragged through many scales: keep only what's in use
+		_themes[key] = build(s)
+	return _themes[key]
 
 
 static func px(base: float, s: float) -> int:
 	return maxi(1, roundi(base * s))
+
+
+## WCAG 2 relative luminance of an sRGB colour (alpha ignored).
+static func luminance(c: Color) -> float:
+	var f := func(v: float) -> float: return v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
+	return 0.2126 * f.call(c.r) + 0.7152 * f.call(c.g) + 0.0722 * f.call(c.b)
+
+
+## WCAG 2 contrast ratio of two colours, 1 to 21 (AA for normal text: 4.5).
+static func contrast(a: Color, b: Color) -> float:
+	var la := luminance(a)
+	var lb := luminance(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+## `c` (with alpha) over `under` (default white, the worst case for light text), opaque.
+static func _over(c: Color, under: Color = Color.WHITE) -> Color:
+	return Color(lerpf(under.r, c.r, c.a), lerpf(under.g, c.g, c.a), lerpf(under.b, c.b, c.a), 1.0)
 
 
 static func box(bg: Color, border: Color = Color.TRANSPARENT, width: int = 0, radius: int = 4, margin: int = 6) -> StyleBoxFlat:
@@ -60,6 +320,7 @@ static func box(bg: Color, border: Color = Color.TRANSPARENT, width: int = 0, ra
 ## The theme at UI scale `s` (0.75 to 2.0).
 static func build(s: float) -> Theme:
 	var t := Theme.new()
+	t.default_font = sans("regular")
 	t.default_font_size = px(FONT, s)
 	var m := px(6, s)
 	var r := px(4, s)
@@ -79,54 +340,45 @@ static func build(s: float) -> Theme:
 	t.set_type_variation("Bare", "PanelContainer")
 	t.set_stylebox("panel", "Bare", StyleBoxEmpty.new())
 
-	# text
+	# text: every style a Label variation (and a RichTextLabel twin, "<variation>Rich")
 	t.set_color("font_color", "Label", INK)
-	t.set_type_variation("Title", "Label")
-	t.set_font("font", "Title", font(HEADING_FONT))
-	t.set_font_size("font_size", "Title", px(TITLE, s))
-	t.set_color("font_color", "Title", CANDLE)
-	t.set_color("font_shadow_color", "Title", Color(0, 0, 0, 0.7))
-	t.set_constant("shadow_offset_x", "Title", px(2, s))
-	t.set_constant("shadow_offset_y", "Title", px(3, s))
-	t.set_type_variation("TitleSmall", "Title")
-	t.set_font_size("font_size", "TitleSmall", px(44, s))
-	t.set_type_variation("Tagline", "Label")
-	t.set_font("font", "Tagline", font(STORY_FONT))
-	t.set_font_size("font_size", "Tagline", px(22, s))
-	t.set_color("font_color", "Tagline", MUTED)
-	t.set_type_variation("Heading", "Label")
-	t.set_font("font", "Heading", font(HEADING_FONT))
-	t.set_font_size("font_size", "Heading", px(HEADING, s))
-	t.set_color("font_color", "Heading", CANDLE)
-	t.set_type_variation("Subheading", "Label")
-	t.set_font("font", "Subheading", font(HEADING_FONT))
-	t.set_font_size("font_size", "Subheading", px(19, s))
-	t.set_color("font_color", "Subheading", Color(CANDLE, 0.85))
-	t.set_type_variation("Note", "Label")
-	t.set_font_size("font_size", "Note", px(SMALL, s))
-	t.set_color("font_color", "Note", MUTED)
-	t.set_type_variation("BannerLabel", "Label")
-	t.set_font("font", "BannerLabel", font(HEADING_FONT))
-	t.set_font_size("font_size", "BannerLabel", px(BANNER, s))
-	t.set_color("font_color", "BannerLabel", INK)
-	t.set_type_variation("Status", "Label")
-	t.set_font_size("font_size", "Status", px(14, s))
-	t.set_color("font_color", "Status", Color("e8b27a"))
 	t.set_color("default_color", "RichTextLabel", INK)
-	# rich text with button pictures (Glyphs): the help line as a note, the turn banner
-	t.set_type_variation("NoteRich", "RichTextLabel")
-	t.set_font_size("normal_font_size", "NoteRich", px(SMALL, s))
-	t.set_font_size("bold_font_size", "NoteRich", px(SMALL, s))
-	t.set_color("default_color", "NoteRich", MUTED)
-	t.set_type_variation("BannerRich", "RichTextLabel")
-	t.set_font("normal_font", "BannerRich", font(HEADING_FONT))
-	t.set_font_size("normal_font_size", "BannerRich", px(BANNER, s))
-	t.set_font_size("bold_font_size", "BannerRich", px(BANNER, s))
-	t.set_color("default_color", "BannerRich", INK)
-	t.set_font("italics_font", "RichTextLabel", font(STORY_ITALIC_FONT))
-	t.set_font_size("italics_font_size", "RichTextLabel", px(FONT + 2, s))
+	t.set_font("normal_font", "RichTextLabel", sans("regular"))
+	t.set_font("bold_font", "RichTextLabel", sans("bold"))
+	t.set_font("bold_italics_font", "RichTextLabel", sans("bold_italic"))
+	t.set_font("italics_font", "RichTextLabel", font(STORY_ITALIC_FONT))   # [i]: the GM's voice
+	t.set_font_size("italics_font_size", "RichTextLabel", px(STORY, s))
 	t.set_font_size("normal_font_size", "RichTextLabel", px(FONT, s))
 	t.set_font_size("bold_font_size", "RichTextLabel", px(FONT, s))
+	t.set_font_size("bold_italics_font_size", "RichTextLabel", px(FONT, s))
+	for style in STYLES:
+		var v := str(STYLES[style]["variation"])
+		if v == "":
+			continue
+		var f := font(style)
+		var fs := px(float(STYLES[style]["px"]), s)
+		var col: Color = STYLES[style]["color"]
+		t.set_type_variation(v, "Label")
+		t.set_font("font", v, f)
+		t.set_font_size("font_size", v, fs)
+		t.set_color("font_color", v, col)
+		var rv := v + "Rich"
+		t.set_type_variation(rv, "RichTextLabel")
+		t.set_font("normal_font", rv, f)
+		t.set_font("bold_font", rv, sans("bold") if not str(STYLES[style]["family"]).begins_with("serif") else f)
+		t.set_font_size("normal_font_size", rv, fs)
+		t.set_font_size("bold_font_size", rv, fs)
+		t.set_color("default_color", rv, col)
+	# the title's shadow, as 0.7.0
+	for v in ["Title", "TitleSmall"]:
+		t.set_color("font_shadow_color", v, Color(0, 0, 0, 0.7))
+		t.set_constant("shadow_offset_x", v, px(2, s))
+		t.set_constant("shadow_offset_y", v, px(3, s))
+	# a damage number as a label (the dice roller's total): a dark outline as over the map
+	t.set_color("font_outline_color", "Number", Color(0.05, 0.03, 0.04, 0.9))
+	t.set_constant("outline_size", "Number", maxi(2, px(4, s)))
+	# 0.7.0's rich-text names: the help line as a note, the turn banner as a label
+	t.set_type_variation("BannerRich", "BannerLabelRich")
 	t.set_stylebox("focus", "RichTextLabel", StyleBoxEmpty.new())
 	t.set_stylebox("normal", "RichTextLabel", StyleBoxEmpty.new())
 
@@ -158,7 +410,7 @@ static func build(s: float) -> Theme:
 		t.set_color("font_focus_color", type, Color("fff2d6"))
 		t.set_color("font_pressed_color", type, CANDLE)
 		t.set_color("font_hover_pressed_color", type, CANDLE)
-		t.set_color("font_disabled_color", type, Color("7a705f"))
+		t.set_color("font_disabled_color", type, DISABLED_INK)
 	t.set_type_variation("Primary", "Button")
 	var primary := button.duplicate()
 	primary.bg_color = Color("6a3d1c")
@@ -196,7 +448,7 @@ static func build(s: float) -> Theme:
 		t.set_stylebox("focus", type, field_focus)
 		t.set_stylebox("read_only", type, field)
 		t.set_color("font_color", type, INK)
-		t.set_color("font_placeholder_color", type, Color(MUTED, 0.7))
+		t.set_color("font_placeholder_color", type, PLACEHOLDER)
 		t.set_color("caret_color", type, CANDLE)
 	t.set_stylebox("panel", "ItemList", field)
 	t.set_stylebox("focus", "ItemList", focus)
@@ -237,7 +489,7 @@ static func build(s: float) -> Theme:
 	t.set_stylebox("background", "ProgressBar", box(Color("15110d"), Color(EDGE, 0.8), b, px(3, s), 0))
 	t.set_stylebox("fill", "ProgressBar", box(Palette.HP, Color.TRANSPARENT, 0, px(3, s), 0))   # Palette: one place for meaning
 	t.set_color("font_color", "ProgressBar", INK)
-	t.set_font_size("font_size", "ProgressBar", px(11, s))
+	t.set_font_size("font_size", "ProgressBar", px(CAPTION, s))
 
 	# spacing
 	for type in ["VBoxContainer", "HBoxContainer"]:

@@ -344,7 +344,7 @@ func _text_box(parent: Control, base_height: float) -> TextEdit:
 	t.editable = false
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.wrap_mode = TextEdit.LINE_WRAPPING_NONE
-	t.add_theme_font_size_override("font_size", maxi(9, roundi(12 * ui_scale)))
+	t.add_theme_font_size_override("font_size", UiTheme.size("caption", ui_scale))
 	sized(t, Vector2(0, base_height))
 	parent.add_child(t)
 	return t

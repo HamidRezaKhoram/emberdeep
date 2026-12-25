@@ -27,6 +27,7 @@ const DEFAULTS := {
 		"scale": 1.0,                   # text and HUD size, 0.75 to 2.0 (e.g. 1.25 on a Steam Deck)
 		"reduce_motion": false,         # no screen shake, tumbling dice, flicker or typed-out text
 		"colours": "default",           # hero colours: default (Okabe-Ito), deuteranopia, protanopia, tritanopia
+		"font": "atkinson",             # the UI font: atkinson (Atkinson Hyperlegible) or opensans (Open Sans)
 		"follow_turns": true,           # in a fight the view eases to whoever acts
 		"show_fps": false,              # the compact performance readout (FPS, frame ms, MB) in a corner of the map
 	},

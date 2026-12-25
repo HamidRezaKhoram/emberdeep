@@ -42,6 +42,14 @@ const DOWN := VERMILLION            # down or dead in the turn bar: a cross over
 const AREA := ORANGE                # a spell's area of effect (0.8.0): filled squares with a solid edge
 const AREA_ALLY := SKY_BLUE         # an ally inside an area: hatched, a "!" over it, the banner names them
 const COVER := Color("c8c0a8")      # the shield mark on a target behind cover (its shape is the cue)
+# the HUD's meanings (0.9.0 T1; the party frames, action bar and pips use them)
+const HP_BLOODIED := Color("a8261b")   # an HP bar at half or less: it steps to dark red, cracked
+const TEMP_HP := Color("e0f6f2")       # temporary HP: a pale ward past the bar's end, with a shield
+const SLOT_ARCANE := Color("4f8fe0")   # arcane spell slots (Wizard): pips with a star
+const SLOT_DIVINE := Color("d8a626")   # divine spell slots (Cleric): pips with a sun
+const WARNING := YELLOW                # a warning: always with a "!" mark
+## A control that can't be used now: drawn at this opacity, and its tooltip says why.
+const DISABLED_ALPHA := 0.4
 
 ## The pairs a player must tell apart, each with its second cue (besides colour). The palette
 ## test checks every pair under the three simulations; the dev gallery draws them.
@@ -56,6 +64,10 @@ const PAIRS := [
 	["area", "area_ally", "an ally inside a spell's area is hatched, has a \"!\" over it and is named in the banner"],
 ]
 
+## The HUD's bars and pips sit side by side, so every pair of these must stay apart (CIEDE2000
+## 10 or more as seen, and under each of the three simulations: tests/test_theme.gd).
+const HUD_STATES := ["hp", "hp_bloodied", "temp_hp", "slot_arcane", "slot_divine", "warning"]
+
 ## The second cue for meanings that colour alone would carry (the palette test checks each
 ## state above has an entry, and each hero a badge).
 const SECOND_CUE := {
@@ -69,6 +81,10 @@ const SECOND_CUE := {
 	"down": "a cross over a dimmed token, and \"down\" or \"dead\" in the tooltip",
 	"area": "filled squares inside one solid outline", "area_ally": "hatching and a \"!\" over the ally, and the banner names them",
 	"cover": "a shield mark with \"+2\" or \"+5\", and the odds say Half or Three-Quarters Cover",
+	"hp_bloodied": "the bar's length, a crack mark on the bar and \"Bloodied\" in the tooltip",
+	"temp_hp": "a shield mark and \"+N\" past the end of the HP bar",
+	"slot_arcane": "a star in each pip (the arcane mark)", "slot_divine": "a sun in each pip (the divine mark)",
+	"warning": "a \"!\" mark beside it",
 }
 
 # --- heroes ----------------------------------------------------------------------------
@@ -153,7 +169,22 @@ static func state(name: String) -> Color:
 		"area": return AREA
 		"area_ally": return AREA_ALLY
 		"cover": return COVER
+		"hp_bloodied": return HP_BLOODIED
+		"temp_hp": return TEMP_HP
+		"slot_arcane": return SLOT_ARCANE
+		"slot_divine": return SLOT_DIVINE
+		"warning": return WARNING
 	return Color.MAGENTA
+
+
+## A meaning's colour by name (the same as state(); the name the theme API documents).
+static func meaning(name: String) -> Color:
+	return state(name)
+
+
+## A meaning's second cue, the words that say what besides colour tells it apart.
+static func cue(name: String) -> String:
+	return str(SECOND_CUE.get(name, ""))
 
 
 # --- colour-vision simulation and colour distance ---------------------------------------
