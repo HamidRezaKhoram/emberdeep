@@ -68,6 +68,7 @@ func _ready() -> void:
 	DoorTests.run(self)    # locked, trapped and secret doors, searching, stairs and levels: tests/test_doors.gd
 	ReplayFixtures.run(self)   # rules regression: recorded bot games replay to the same state, events and log: tests/replay_fixtures.gd
 	ResolveTests.run(self)   # the rules' resolution and its hook points (0.8.0 T0): tests/test_resolve.gd
+	SpellTests.run(self)   # spells, slots, Concentration, long rests, Arcane Recovery (0.8.0 T2): tests/test_spells.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd
 	_test_hints()

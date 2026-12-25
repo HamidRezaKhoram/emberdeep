@@ -72,5 +72,9 @@
   "combat": {
     "_note": "Combat choices (docs/DATA.md, Combat choices; the rules themselves are SRD 5.2.1 and live in code and heroes.json). monsters_shoot: creatures with a 'ranged' attack in monsters.json use it when a hero is in sight and in normal range and no hero stands within 5 feet; false keeps every creature to its melee attack (a balance switch, tried with scripts/playtest.sh --set=combat.monsters_shoot=false).",
     "monsters_shoot": true
+  },
+  "long_rest": {
+    "_note": "Long rests (SRD 5.2.1 Rules Glossary, Long Rest: at least 8 hours; regain all HP and all spent Hit Point Dice, features recharge (spell slots: the Cleric's and Wizard's Spellcasting); Rolling Initiative interrupts it). Emberdeep's own (DESIGN_NOTES 8.4): once per level of the deep, out of a fight, the whole standing party at the level's landing (where the stairs came down, or the entrance) or by the stairs down, no creature within rest.safe_tiles. interrupt_chance: the seeded wandering-creature roll (d100 at or under this share x 100): a group for the room's depth comes out of the dark and the rest gives nothing; the party may try again after the fight (scripts/core/spellcasting.gd, long_rest()).",
+    "interrupt_chance": 0.2
   }
 }

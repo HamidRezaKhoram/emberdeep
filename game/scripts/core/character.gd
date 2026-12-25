@@ -22,8 +22,10 @@ const TURN_DEFAULTS := {"has_bonus_action": true, "has_reaction": true, "disenga
 ## suggested assignment) with scores {str..cha} before the background's increase;
 ## increase {ability: points} (absent: the best for the class); skills (the class's
 ## picks), species_skills (Keen Senses, Skillful), feat (Versatile), feat_skills
-## (Skilled), expertise (Rogue), equipment (a starting-equipment option id; absent: "a").
-const CUSTOM_KEYS := ["method", "scores", "increase", "skills", "species_skills", "feat", "feat_skills", "expertise", "equipment"]
+## (Skilled), expertise (Rogue), equipment (a starting-equipment option id; absent: "a"),
+## cantrips, spellbook (Wizard), spells (level 1 spells prepared): Spellcasting.clamp_choice().
+const CUSTOM_KEYS := ["method", "scores", "increase", "skills", "species_skills", "feat", "feat_skills", "expertise", "equipment",
+	"cantrips", "spellbook", "spells"]   # the last three: a caster's spells (Spellcasting.clamp_choice)
 const METHODS := ["array", "pointbuy"]
 ## How many entries of a list in a choice are looked at (hellos are untrusted).
 const MAX_LIST := 32
@@ -114,6 +116,7 @@ static func build(raw_choice: Variant) -> Dictionary:
 	}
 	if is_custom(ch):
 		hero["choice"] = ch   # what feats and kit read in play; left out for a suggested build (older hashes stay)
+	hero.merge(Spellcasting.initial_state(cls.id, ch))   # a caster's cantrips, prepared spells, slots (0.8.0)
 	return hero
 
 
@@ -371,6 +374,7 @@ static func upgrade_hero(h: Dictionary) -> void:
 		if not h.has(key):
 			h[key] = TURN_DEFAULTS[key]
 	upgrade_hero_levels(h)
+	Spellcasting.upgrade_hero(h)   # format 9 and older: a caster's spells and full slots
 
 # --- levels 1-5 (heroes.json `levels`; docs/DATA.md, Levels) -----------------------------
 
@@ -609,6 +613,7 @@ static func level_up(hero: Dictionary) -> Dictionary:
 			_pick(known, pool, f.expertise, cls.skill_preference)
 			expertise = known.slice(before)
 			hero["expertise"] = _plain(known)
+	names.append_array(Spellcasting.level_up(hero, old_level))   # slots, cantrips, prepared spells
 	return {"level": level, "hp_gain": hp_gain, "max_hp": int(hero["max_hp"]), "hit_dice": int(hero["hit_dice"]),
 		"proficiency": prof, "asi": asi, "features": names, "later": later, "expertise": expertise}
 
@@ -757,6 +762,7 @@ static func _clamp_custom(d: Dictionary, out: Dictionary) -> void:
 		var ex := _given(d.get("expertise"), _skills_for(out, cls, sp, bg), cls.expertise_count, none)
 		if not ex.is_empty():
 			out["expertise"] = ex
+	Spellcasting.clamp_choice(d, out)
 
 
 ## Six whole scores {str..cha}: a permutation of the standard array ("array"), or

@@ -82,7 +82,7 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 |---|---|---|
 | `reset` | | a new game starts |
 | `spawned` | `actor, pos, key?` | a hero joins, or a monster is placed |
-| `moved` | `actor, from, to` | one step by a hero or monster |
+| `moved` | `actor, from, to, pushed?` | one step by a hero or monster; `pushed: true`: Thunderwave pushed it 10 feet away from the caster (0.8.0 T2) |
 | `door_open` | `actor, pos, room, kind, name` | an unexplored door opens onto a new room; `name` is the room's name in this delve's world ("Feasting Hall"), or its kind in the classic dungeon |
 | `door_blocked` | `actor, pos` | the door turns out to be rubble |
 | `door_locked` | `actor, pos, method?, by?` | a try at a locked door failed (`method` `pick` or `force`; a `check_fail` with `door` and `method` came first), or the GM locked it (`by: gm`, `actor` "") |
@@ -129,6 +129,16 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `remembered` | `actor, kind, name` | the GM noted a person, promise or place in the world memory (`remember`; kind `npc`, `quest` or `place`); nothing on screen yet (a journal later) |
 | `threat` | `clock, of, why, portent, text` | the threat clock (worlds only) filled a step (`why`: doors, a long fight, a natural 1); on a portent step `portent` is the index of the world's portent and `text` its words, else -1 and "" |
 | `party_fallen` | | no hero is conscious |
+| `spell_cast` | `actor, spell, name, level, slot, slots, targets, from, point?, cells?, recast?` | a hero cast a spell (0.8.0, `Spellcasting.cast()`): `level` is the level it was cast at, `slot` the slot spent (0 for a cantrip), `slots` the slots left per level, `cells` the area's squares, `recast` a Spiritual Weapon moved again. The spell's own events follow (`ranged_attack` with `spell: true`, `save`, `spell_hit`, `healed`, `spell_effect`, ...). |
+| `spell_hit` | `attacker, target, from, to, damage, with, damage_type, adjust?` | a spell that hits without a roll struck `target` (each Magic Missile dart) |
+| `spell_effect` | `actor, spell, by, on` | an effect of a hero's (`by`) spell started (`on: true`) or ended on `actor`: Bless, Shield of Faith, Mage Armor, Guiding Bolt's mark, Hold Person, Sleep, Web ... A condition it gives has its own `condition_on` / `condition_off` (T1) |
+| `concentration` | `actor, spell, on, why?` | a hero began (`on: true`) or lost Concentration on `spell` (`why`: "falls", "casts another", "fails a save", "lets go", "rests") |
+| `concentration_save` | `actor, spell, dc, natural, modifier, total, success, damage, mode?, rolls?` | a concentrating hero took `damage` and saved with Constitution against DC max(10, half the damage, round down) (*Rules Glossary, Concentration*); on a failure `concentration` (`on: false`) follows |
+| `teleported` | `actor, from, to, with` | Misty Step: the hero is at `to` with no steps between (the Presenter jumps the token) |
+| `spirit_weapon` | `actor, from, to` | a Spiritual Weapon moved; it lives in the caster's `concentration.weapon` |
+| `prepared` | `actor, spells` | a hero changed its prepared spells (`prepare`, out of a fight and only after a long rest, except a Wizard's first choice) |
+| `arcane_recovery` | `actor, levels, slots` | a Wizard's Arcane Recovery on a short rest gave back the slots in `levels` |
+| `long_rest` | `actor, interrupted, roll` | the party tried a long rest (`long_rest` intent, once per dungeon level): `roll` is the d100 against `long_rest.interrupt_chance`; interrupted, creatures come out of the dark and a fight begins (`spawned`, `woke`, `combat_start` follow), else every hero has full HP, Hit Point Dice and slots |
 
 ## Adding an event
 

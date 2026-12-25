@@ -98,15 +98,19 @@ and must change nothing.
 | `damage_in` (pure) | damage about to land, after the target's `immunities`, `resistances`, `vulnerabilities` | change `amount` (never below 0) and `adjust` (the floater's word) |
 | `damaged` | right after HP is lost, before a hero drops or a creature falls | change state: a concentration save, Undead Fortitude's 1 HP, Relentless Endurance |
 | `attack_hit` | an attack hit, its dice and Sneak Attack rolled | append `extra` damage `{dice, amount, type, why}` (rolled in order, dice doubled on a crit); mark a once-a-turn use |
+| `attack_rolled` | an attack roll hit and is no Critical Hit, before its damage (0.8.0 T2) | append `ac_bonus` `{amount, why}`: a Reaction that raises the AC against this attack (Shield); Resolve decides the hit again |
 | `attack_after` | the attack is over, its damage applied (a felled creature is gone) | riders: Prone, Grappled, a save against poison or paralysis |
 | `healing` (pure) | HP about to be regained (potions, Second Wind, Divine Spark, Hit Point Dice) | change `amount` (Disciple of Life) |
 | `turn_start` | a hero's turn after its resources reset, before `turn_start` is emitted; a creature's before it acts | set `skip` to a reason (Incapacitated: the turn passes); change state (Speed 0, a condition ending) |
 | `turn_end` | the hero ends its turn (or it ends by itself); a creature after it acted | save-ends conditions, "until the end of its turn" effects |
 | `combat_end` | the fight is over, before stable heroes wake | end effects that last a fight |
 | `short_rest` | each standing hero, after Second Wind and feature uses come back | Arcane Recovery; append words to `told` for the GM |
+| `long_rest` | each standing hero, after a long rest restored HP, Hit Point Dice and slots (0.8.0 T2) | what else a long rest gives (Heroic Inspiration, T5); append words to `told` |
 
 Rules for providers: never roll dice (ask for them in the context: Resolve rolls them after the
-d20 or the damage, in list order); never set a creature's `pos` (use `move_monster`); read numbers
+d20 or the damage, in list order), except through `Resolve` itself at the provider's own fixed
+place (Spellcasting's concentration save in `damaged`, a repeated save or Spirit Guardians'
+damage in `turn_end`), so the order of rolls is still fixed; never set a creature's `pos` (use `move_monster`); read numbers
 from `game/data/`; emit an event for anything the player sees. A provider runs in
 `(order, id)` order, so results never depend on load order. A dying hero who stays down only
 rolls its death save: no `turn_start` or `turn_end` for that turn. A skipped turn emits no
@@ -155,6 +159,8 @@ meant to change games records them again, on purpose.
 |---|---|
 | `game/scripts/core/game_state.gd` | Autoload `GameState`. Heroes, monsters, items, modes, initiative, log. Intent handling, turn order, creature turns (where they go), room population, GM action validation, snapshots. How an attack, save, damage, healing or a turn's start resolves is `Resolve`'s. |
 | `game/scripts/core/resolve.gd` | `Resolve`: how the rules resolve, called by `GameState` with itself as `gs`: d20 Tests through one modifier pipeline, attacks, saving throws, damage with a type (resistance, vulnerability, immunity), healing, turn start and end, death saves, traps. See [Resolution and hooks](#resolution-and-hooks). |
+| `game/scripts/core/spellcasting.gd` | `Spellcasting` (0.8.0 T2): spells as data-driven effects, spell slots, prepared spells, Concentration, upcasting, the long rest and Arcane Recovery; the `cast`, `long_rest`, `prepare`, `end_concentration`, `break_free` and `spell_options` intents (`GameState.handle_intent()` hands them over), its hook providers, and the UI contract (`ui_entries()`, `ui_slots()`, `options()`, `describe()`). See [DATA.md](DATA.md#spells). |
+| `game/scripts/core/conditions.gd` | `Conditions`: a stub until 0.8.0 T1 merges (the same API: `apply`, `remove`, `has`, `active`, `install`), so T2's Hold Person, Sleep, Ray of Sickness and Web have conditions to give. |
 | `game/scripts/core/hooks.gd` | `Hooks`: the rules' extension points (`POINTS`), where conditions, spells, creature traits and class features plug in; one `install()` line per rules module. |
 | `game/scripts/core/odds.gd` | `Odds`: the odds on screen (hover, targeting, the sheet), from the same pipeline as the rolls (`Resolve.attack_test`, `save_test`, preview on). |
 | `game/scripts/core/game_data.gd` | `GameData`: loads and validates every file in `game/data/` into typed rules (balance, dungeon, classes, monsters, items); data fingerprint. See [DATA.md](DATA.md). |

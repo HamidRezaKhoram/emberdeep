@@ -147,11 +147,29 @@ static func roll_attack(gs: Node, bonus: int, armor_class: int, test: Dictionary
 			add += int(gs.dice.roll(str(expr))["total"])
 		r["total"] = int(r["total"]) + add
 		r["hit"] = bool(r["crit"]) or (int(r["natural"]) != 1 and int(r["total"]) >= ac)
+	if r["hit"] and not r["crit"] and Hooks.any("attack_rolled") and not bool(test.get("preview", false)):
+		ac = attack_rolled(gs, test, r, ac)
 	if test["auto_crit"] != "" and r["hit"]:
 		r["crit"] = true
 	r["ac"] = ac
 	r["mode"] = int(test["mode"])
 	return r
+
+
+## The "attack_rolled" hook (a Reaction to a hit, like Shield), run only for a hit that is not a
+## Critical Hit (nothing else can turn into a miss): providers may raise the AC for
+## this attack; the hit is decided again (a Critical Hit or a natural 20 still hits). Returns the AC.
+static func attack_rolled(gs: Node, test: Dictionary, r: Dictionary, ac: int) -> int:
+	var ctx := {"attacker": test.get("roller", {}), "target": test.get("target", {}), "attack": str(test.get("attack", "")),
+		"hit": r["hit"], "crit": r["crit"], "natural": r["natural"], "total": r["total"], "ac": ac, "ac_bonus": []}
+	Hooks.run("attack_rolled", gs, ctx)
+	var plus := 0
+	for b in ctx["ac_bonus"]:
+		plus += int(b.get("amount", 0))
+	if plus != 0:
+		ac += plus
+		r["hit"] = bool(r["crit"]) or (int(r["natural"]) != 1 and int(r["total"]) >= ac)
+	return ac
 
 
 ## Rolls a d20 Test that isn't an attack (a save or a check) with a finished test:

@@ -49,6 +49,9 @@ var expertise_box: VBoxContainer
 var expertise_pickers: Array = []
 var equipment_option: OptionButton
 var equipment_note: Label
+var spells_card: Control                 # a Cleric's or Wizard's spells (0.8.0); hidden for others
+var spells_box: VBoxContainer
+var spell_checks := {"cantrips": {}, "spellbook": {}, "spells": {}}   # part -> spell id -> CheckBox
 var preview_label: Label
 var quick_button: Button
 var back_button: Button
@@ -85,6 +88,7 @@ func _init() -> void:
 	scroll.add_child(flow)
 	_build_scores(flow)
 	_build_skills(flow)
+	_build_spells(flow)
 	_build_gear(flow)
 	_build_preview(flow)
 	var footer := HBoxContainer.new()
@@ -163,6 +167,44 @@ func _build_skills(parent: Control) -> void:
 	box.add_child(expertise_box)
 
 
+func _build_spells(parent: Control) -> void:
+	spells_box = _card(parent, "Spells")
+	spells_card = spells_box.get_parent()
+
+
+## The spell checkboxes for the class (Spellcasting.clamp_choice() keeps what is allowed):
+## cantrips, a Wizard's spellbook, the level 1 spells prepared.
+func _rebuild_spells(ch: Dictionary) -> void:
+	for c in spells_box.get_children():
+		if c is Label and c.text == "Spells":
+			continue
+		c.queue_free()
+		spells_box.remove_child(c)
+	for part in spell_checks:
+		spell_checks[part] = {}
+	var c := GameData.caster(str(ch["class"]))
+	spells_card.visible = c != null
+	if c == null:
+		return
+	var first: Array = Spellcasting.class_list(c.id, false).filter(func(id): return GameData.spell(id).level <= c.max_spell_level(1))
+	var parts := [["cantrips", "Cantrips: %d (cast at will)" % c.cantrips_at(1), Spellcasting.class_list(c.id, true)]]
+	if c.spellbook > 0:
+		parts.append(["spellbook", "Spellbook: %d level 1 spells" % c.spellbook, first])
+	parts.append(["spells", "Prepared: %d level 1 spells (%d slots; a long rest brings them back)" % [c.prepared_at(1), c.slots_at(1)[0]], first])
+	for p in parts:
+		label(spells_box, p[1])
+		var grid := GridContainer.new()
+		grid.columns = 2
+		spells_box.add_child(grid)
+		for id in p[2]:
+			var cb := CheckBox.new()
+			cb.text = GameData.spell(id).name
+			cb.tooltip_text = Spellcasting.describe(Character.build(ch), id)
+			cb.toggled.connect(func(_on): _changed())
+			grid.add_child(cb)
+			spell_checks[p[0]][id] = cb
+
+
 func _build_gear(parent: Control) -> void:
 	var box := _card(parent, "Starting equipment")
 	equipment_option = _option(box)
@@ -207,6 +249,7 @@ func _rebuild_for(ch: Dictionary) -> void:
 		feat_option.item_selected.connect(func(_i): _changed())
 	feat_skill_pickers = []
 	_rebuild_feat_skills(ch)
+	_rebuild_spells(ch)
 	expertise_pickers = _pickers(expertise_box, "Expertise: %d of your skills count your proficiency twice" % cls.expertise_count, cls.expertise_count)
 	equipment_option.clear()
 	for id in cls.kits:
@@ -379,6 +422,14 @@ func _changed() -> void:
 	raw["expertise"] = _picked(expertise_pickers)
 	if equipment_option.selected >= 0:
 		raw["equipment"] = equipment_option.get_item_metadata(equipment_option.selected)
+	for part in spell_checks:
+		var ids: Array = []
+		for id in spell_checks[part]:
+			var cb: CheckBox = spell_checks[part][id]
+			if cb.button_pressed and not cb.disabled:
+				ids.append(id)
+		if not ids.is_empty():
+			raw[part] = ids
 	current = Character.choice(raw)
 	_rebuild_feat_skills(current)
 	_sync()
@@ -482,10 +533,32 @@ func _sync() -> void:
 	for i in equipment_option.item_count:
 		if str(equipment_option.get_item_metadata(i)) == str(ch.get("equipment", "a")):
 			equipment_option.select(i)
+	_sync_spells(b)
 	preview_label.text = preview(ch)
 	# the header keeps the key numbers in view while the cards scroll
 	subheading.text = "%s, %s · HP %d · AC %d · %s %+d" % [Character.title(b), bg.name, b["hp"], b["ac"], str(b["weapon"]).capitalize(), b["attack_bonus"]]
 	_syncing = false
+
+
+## The spell checkboxes from the hero the choice builds: what it knows is ticked; a full list
+## greys out the rest; the class's own ranged cantrip (F) is always known; a Wizard prepares
+## only from its spellbook.
+func _sync_spells(b: Dictionary) -> void:
+	var c := GameData.caster(str(b["class_id"]))
+	if c == null:
+		return
+	var have := {"cantrips": b.get("cantrips", []), "spellbook": b.get("spellbook", []), "spells": b.get("prepared", [])}
+	var most := {"cantrips": c.cantrips_at(1), "spellbook": c.spellbook, "spells": c.prepared_at(1)}
+	var fixed := Character.kit(b).ranged
+	for part in spell_checks:
+		for id in spell_checks[part]:
+			var cb: CheckBox = spell_checks[part][id]
+			var on: bool = id in have[part]
+			cb.set_pressed_no_signal(on)
+			cb.disabled = (part == "cantrips" and id == fixed) or (not on and have[part].size() >= int(most[part])) \
+				or (part == "spells" and c.spellbook > 0 and not (id in have["spellbook"]))
+			if part == "cantrips" and id == fixed:
+				cb.tooltip_text = "Always known: your class's ranged option (F). " + Spellcasting.describe(b, id)
 
 
 ## Fills each picker with "Picked for you" and the skills of `from` not in `known`,
@@ -553,4 +626,7 @@ static func preview(ch: Dictionary) -> String:
 	lines.append("Skills: " + ", ".join(names))
 	var feats: Array = Character._feats_of(ch).map(func(f): return f.name)
 	lines.append("Feats: " + ", ".join(feats) + (" · Second Wind ×%d" % b["second_wind"] if int(b["second_wind"]) > 0 else ""))
+	if b.has("slots"):
+		lines.append("Spells (%d slots, DC %d, %+d): %s" % [int(b["slots"][0]), Spellcasting.save_dc(b), Spellcasting.attack_bonus(b),
+			", ".join(Spellcasting.known(b).map(func(id): return GameData.spell(id).name))])
 	return "\n".join(lines)

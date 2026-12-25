@@ -167,3 +167,167 @@ static func health_word(hp: int, max_hp: int) -> String:
 	if hp >= max_hp:
 		return "unhurt"
 	return "Bloodied" if is_bloodied(hp, max_hp) else "wounded"
+
+
+
+# --- areas of effect and cover on the grid (roadmap 0.8.0 T4) ---------------------------------
+# SRD 5.2.1 Rules Glossary, Area of Effect: an area has a point of origin and extends in
+# straight lines from it; "If all straight lines extending from the point of origin to a
+# location in the area of effect are blocked", that location is not in the area, and only
+# Total Cover blocks a line. The shapes: Cone, Cube, Emanation, Line, Sphere (Cylinder plays
+# as a Sphere on a flat map). The SRD gives no grid templates, so Emanation places them on the
+# squares with its own grid rules (Playing the Game: each square is 5 feet, a diagonal step
+# counts as one square, as squares_between() counts range), which keep one distance rule for
+# range and areas: a creature 4 squares away is in reach of a 20-ft range and inside a 20-ft
+# Sphere alike. docs/ARCHITECTURE.md, "Spell UI contract", has the tables and pictures.
+
+## The shapes area() knows. "square" is a Cube placed at a point (Web), "cube" a Cube that
+## originates from its creator (Thunderwave); "emanation" leaves out its creator's square.
+const AREA_SHAPES := ["sphere", "emanation", "square", "cube", "cone", "line"]
+## The eight directions a Cone, a Cube from its creator or a Line snaps to (east first,
+## clockwise on screen: y grows downwards).
+const DIRS_8 := [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]
+
+
+## The squares an area of effect covers, sorted by row then column (a Line: in order from its
+## origin) (pure; the preview and the
+## rules call this same function, so the picture is the truth). Sizes are in squares.
+##   sphere     every square within `size` of `origin` (the point), origin included
+##   emanation  as sphere around a creature at `origin`, its own square left out
+##   square     a Cube of side `size` set down at the point `origin` (centred; an even side
+##              reaches one square further right and down), origin included
+##   cube       a Cube of side `size` from a creature at `origin` towards `toward`: its near
+##              face touches the creature's square (diagonally: the corner)
+##   cone       from a creature at `origin` towards `toward` (snapped to 8 directions), `size`
+##              squares long; the row k squares out is k squares wide at its far edge, so it
+##              holds 2*floor(k/2)+1 squares: 1, 3, 3, 5, 5... (a 15-ft Cone: 7 squares)
+##   line       from `origin` towards `toward` (any direction), `size` squares long, 1 wide
+## map: the DungeonGenerator, or null for open floor (the spell bar's little pictures, tests).
+## With a map, only squares light passes through count (walls and closed doors never), and
+## only those the origin has a line of sight to (DungeonGenerator.has_line_of_sight, the
+## game's own sight); a Line stops at the first square it cannot enter, or where it would
+## slip diagonally between two blocked squares.
+static func area(shape: String, origin: Vector2i, size: int, toward: Vector2i = Vector2i.ZERO, map: DungeonGenerator = null) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var n := maxi(0, size)
+	match shape:
+		"sphere", "emanation":
+			for y in range(-n, n + 1):
+				for x in range(-n, n + 1):
+					var p := origin + Vector2i(x, y)
+					if (x != 0 or y != 0 or shape == "sphere") and _area_reaches(map, origin, p):
+						out.append(p)
+			return out
+		"square":
+			var lo := -floori((n - 1) / 2.0)
+			for y in range(lo, lo + n):
+				for x in range(lo, lo + n):
+					var p := origin + Vector2i(x, y)
+					if _area_reaches(map, origin, p):
+						out.append(p)
+			return out
+		"line":
+			return _area_line(origin, n, toward, map)
+	var d := direction_8(origin, toward)
+	if shape == "cone":
+		for k in range(1, n + 1):
+			var half := floori(k / 2.0)
+			if d.x == 0 or d.y == 0:
+				var across := Vector2i(-d.y, d.x)
+				for o in range(-half, half + 1):
+					_area_add(out, map, origin, origin + d * k + across * o)
+			else:
+				_area_add(out, map, origin, origin + Vector2i(d.x * k, d.y * k))
+				for o in range(1, half + 1):
+					_area_add(out, map, origin, origin + Vector2i(d.x * k, d.y * (k - o)))
+					_area_add(out, map, origin, origin + Vector2i(d.x * (k - o), d.y * k))
+	elif shape == "cube":
+		if d.x == 0 or d.y == 0:
+			var across := Vector2i(-d.y, d.x)
+			var lo := -floori((n - 1) / 2.0)
+			for k in range(1, n + 1):
+				for o in range(lo, lo + n):
+					_area_add(out, map, origin, origin + d * k + across * o)
+		else:
+			for a in range(1, n + 1):
+				for b in range(1, n + 1):
+					_area_add(out, map, origin, origin + Vector2i(d.x * a, d.y * b))
+	out.sort_custom(_row_major)
+	return out
+
+
+## The direction from `origin` to `toward` snapped to the nearest of the 8 (DIRS_8); east
+## when they are the same square. Ties at exactly 22.5 degrees go to the straight direction.
+static func direction_8(origin: Vector2i, toward: Vector2i) -> Vector2i:
+	var v := toward - origin
+	if v == Vector2i.ZERO:
+		return Vector2i(1, 0)
+	var ax := absi(v.x)
+	var ay := absi(v.y)
+	# tan(22.5) = 0.41421...: within it, straight; else diagonal. Integer test, no floats.
+	if ay * 1000 <= ax * 414:
+		return Vector2i(signi(v.x), 0)
+	if ax * 1000 <= ay * 414:
+		return Vector2i(0, signi(v.y))
+	return Vector2i(signi(v.x), signi(v.y))
+
+
+## A spell's area (ARCHITECTURE.md, spell UI contract: area {shape, size_tiles}) for a cast
+## by a creature at `caster` aimed at `point`: a spell that targets a point sets a Sphere
+## or a Cube down there ("square"); a spell from the caster ("self") sends its Cone, Cube or
+## Line towards the point, and an Emanation or a Sphere goes round the caster.
+static func spell_area(spell: Dictionary, caster: Vector2i, point: Vector2i, map: DungeonGenerator = null) -> Array[Vector2i]:
+	var a = spell.get("area")
+	if typeof(a) != TYPE_DICTIONARY:
+		return [] as Array[Vector2i]
+	var shape := str(a.get("shape", ""))
+	var size := int(a.get("size_tiles", 0))
+	var at_point := str(spell.get("target", "")) == "point"
+	match shape:
+		"sphere", "cylinder":
+			return area("sphere", point if at_point else caster, size, point, map)
+		"emanation":
+			return area("emanation", caster, size, point, map)
+		"cube":
+			return area("square", point, size, point, map) if at_point else area("cube", caster, size, point, map)
+		"cone", "line":
+			return area(shape, caster, size, point, map)
+	return [] as Array[Vector2i]
+
+
+static func _row_major(a: Vector2i, b: Vector2i) -> bool:
+	return a.y < b.y if a.y != b.y else a.x < b.x
+
+
+static func _area_add(out: Array[Vector2i], map: DungeonGenerator, origin: Vector2i, p: Vector2i) -> void:
+	if _area_reaches(map, origin, p):
+		out.append(p)
+
+
+## An area reaches p from its origin: open floor (light passes) in the origin's line of sight.
+static func _area_reaches(map: DungeonGenerator, origin: Vector2i, p: Vector2i) -> bool:
+	if map == null:
+		return true
+	if not map.is_transparent(p):
+		return false
+	return p == origin or map.has_line_of_sight(origin, p)
+
+
+static func _area_line(origin: Vector2i, n: int, toward: Vector2i, map: DungeonGenerator) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var v := toward - origin
+	if v == Vector2i.ZERO:
+		v = Vector2i(1, 0)
+	var steps := maxi(absi(v.x), absi(v.y))
+	var prev := origin
+	for k in range(1, n + 1):
+		var p := origin + Vector2i(roundi(float(k * v.x) / steps), roundi(float(k * v.y) / steps))
+		if map != null:
+			if not map.is_transparent(p):
+				break
+			var step := p - prev
+			if step.x != 0 and step.y != 0 and not map.is_transparent(prev + Vector2i(step.x, 0)) and not map.is_transparent(prev + Vector2i(0, step.y)):
+				break   # no slipping between two walls that meet at a corner
+		out.append(p)
+		prev = p
+	return out

@@ -48,8 +48,9 @@ next to the builds.
 
 ## Data files
 
-`game/data/srd/` (monsters, skills, and in `spells.json` the cantrips Fire Bolt and Sacred Flame
-from the SRD 5.2.1 section Spells), `game/data/rules/heroes.json` (classes, species,
+`game/data/srd/` (monsters, skills, and in `spells.json` 34 Cleric and Wizard spells (7 cantrips
+and 27 of levels 1-3, under their SRD names) from the SRD 5.2.1 section Spells, with the
+Cleric's and Wizard's spellcasting tables, spellbook and Arcane Recovery from Classes), `game/data/rules/heroes.json` (classes, species,
 backgrounds, Origin feats and which are Repeatable, weapons (the Shortbow's, Longbow's and
 Scimitar's numbers too), armor (Studded Leather too), the standard array and its per-class
 assignment, the Point Cost table and budget, the Fighter's starting equipment B, Second Wind, and
@@ -61,7 +62,11 @@ the cantrips' Cantrip Upgrade is in `spells.json`) and the `consumables` in
 character-creation-by-hand rules (Point Cost, Standard Array in any order, the background's
 increase, class skill lists and counts, Keen Senses, Skillful, Versatile, Repeatable feats,
 Expertise, starting equipment options) were checked in December 2026 against the SRD 5.2.1 as
-converted at rules.omnisgm.com; recheck against the PDF before release. Each file says where it came from. `game/data/settings/` holds original setting text (see below), not SRD text.
+converted at rules.omnisgm.com; recheck against the PDF before release. The spells' numbers
+(range, casting time, duration, damage, saves, areas, upcasting) and the casters' tables were
+checked the same way on 2026-12-25, from the conversion's source files (`07_Spells.md`,
+`03_Cleric.md`, `12_Wizard.md`); each spell's `_srd` paraphrases the rule in our own words and
+says what is played. Recheck against the PDF before release. Each file says where it came from. `game/data/settings/` holds original setting text (see below), not SRD text.
 
 `game/data/srd/monsters.json` holds only creatures in the SRD 5.2.1's index of stat blocks, under
 their SRD names; each entry records its SRD 5.2.1 page in `_srd`. The numbers were checked in

@@ -4,7 +4,7 @@
   "standard_array": [15, 14, 13, 12, 10, 8],
   "_point_buy_note": "SRD 5.2.1 Character Creation, Step 3: Ability Scores, Generate Your Scores: Point Cost. 27 points; a score of 8 to 15 costs 0, 1, 2, 3, 4, 5, 7 or 9 points. The standard array may be assigned to any abilities (the class's assignment is the 'Standard Array by Class' suggestion). Hand-picked creation: docs/DATA.md (Character creation by hand).",
   "point_buy": {"budget": 27, "costs": {"8": 0, "9": 1, "10": 2, "11": 3, "12": 4, "13": 5, "14": 7, "15": 9}},
-  "_hit_dice_per_level_note": "SRD 5.2.1 Character Creation: at level 1 a character has 1 Hit Point Die (its class's hit_die) and gains one per level. Spent on short rests (balance.json, rest); a long rest would restore them (not in the game yet).",
+  "_hit_dice_per_level_note": "SRD 5.2.1 Character Creation: at level 1 a character has 1 Hit Point Die (its class's hit_die) and gains one per level. Spent on short rests (balance.json, rest); a long rest restores them all (SRD 5.2.1 Long Rest; balance.json long_rest).",
   "hit_dice_per_level": 1,
   "_background_increases_note": "SRD: a background lists three abilities; increase one by 2 and another by 1, or all three by 1. Each pattern goes on distinct abilities of the three. The engine picks the one that raises the most modifiers, weighted by each class's ability_priority (docs/DATA.md).",
   "background_increases": [[2, 1], [1, 1, 1]],
@@ -39,7 +39,7 @@
       "sear_undead": {"name": "Sear Undead", "played": false, "_srd": "Cleric level 5: Turn Undead also deals Radiant damage"},
       "scholar": {"name": "Scholar", "played": true, "expertise": 1, "skills": ["arcana", "history", "investigation", "medicine", "nature", "religion"], "_srd": "Wizard level 2: Expertise in one of these skills you are proficient in (the first by the class's skill_preference)"},
       "potent_cantrip": {"name": "Potent Cantrip", "played": true, "_srd": "Wizard level 3, Evoker: a damaging cantrip that misses, or whose target succeeds on the save, still deals half its damage (round down); Evocation Savant is left out (no spellbook yet)"},
-      "memorize_spell": {"name": "Memorize Spell", "played": false, "_srd": "Wizard level 5: swap a prepared spell on a Short Rest (no spells beyond cantrips yet)"},
+      "memorize_spell": {"name": "Memorize Spell", "played": false, "_srd": "Wizard level 5: swap a prepared spell on a Short Rest (not played: prepared spells change after a long rest, data/srd/spells.json)"},
       "asi": {"name": "Ability Score Improvement", "played": true, "_srd": "Every class, level 4: the Ability Score Improvement feat (asi above)"}
     },
     "_classes_note": "Per class: hp_per_level (SRD 5.2.1 Character Creation, Fixed Hit Points by Class: Fighter 6, Cleric and Rogue 5, Wizard 4, each + Con), features gained at each level (ids above), and the columns of its features table that change with level, one entry per level from 1: second_wind and action_surge (Fighter), sneak_attack dice (Rogue), channel_divinity uses (Cleric). A class with no such column keeps its level-1 value.",
@@ -120,7 +120,7 @@
     },
     "cleric": {
       "name": "Cleric",
-      "_srd": "Core Cleric Traits; Standard Array by Class; starting equipment A (Chain Shirt, Shield, Mace). Spellcasting (Wisdom): of the three cantrips a level-1 Cleric knows, Sacred Flame (one the SRD recommends) is played; spell slots, prepared spells and Divine Order wait for spells (M4).",
+      "_srd": "Core Cleric Traits; Standard Array by Class; starting equipment A (Chain Shirt, Shield, Mace). Spellcasting (Wisdom): cantrips, spell slots and prepared spells by the Cleric Features table, from the curated Cleric list (data/srd/spells.json casters.cleric); Sacred Flame is its ranged option (F). Divine Order waits for 0.8.0 T3.",
       "hit_die": 8,
       "abilities": {"str": 14, "dex": 8, "con": 13, "int": 10, "wis": 15, "cha": 12},
       "ability_priority": ["wis", "con", "str", "dex", "cha", "int"],
@@ -139,11 +139,11 @@
       "second_wind": {"uses": 0, "heal": "1d10"},
       "suggested_species": "dwarf",
       "suggested_background": "acolyte",
-      "note": "Sacred Flame (F): a cantrip, 60 ft, the foe makes a Dexterity save or takes 1d8 radiant. Up close, the mace and shield. Other spells arrive in a later update."
+      "note": "Sacred Flame (F): a cantrip, 60 ft, a Dexterity save or 1d8 radiant. Spells: Bless, Cure Wounds, Guiding Bolt, Healing Word to start (two slots, back on a long rest). Up close, the mace and shield."
     },
     "wizard": {
       "name": "Wizard",
-      "_srd": "Core Wizard Traits; Standard Array by Class; starting equipment A (2 Daggers, no armor). Spellcasting (Intelligence): of the three cantrips a level-1 Wizard knows (its choice; the SRD recommends Light, Mage Hand, Ray of Frost), Fire Bolt is played; spell slots and the spellbook wait for spells (M4).",
+      "_srd": "Core Wizard Traits; Standard Array by Class; starting equipment A (2 Daggers, no armor). Spellcasting (Intelligence): cantrips, a spellbook, spell slots and prepared spells by the Wizard Features table, from the curated Wizard list (data/srd/spells.json casters.wizard); Fire Bolt is its ranged option (F); Arcane Recovery on a short rest.",
       "hit_die": 6,
       "abilities": {"str": 8, "dex": 12, "con": 13, "int": 15, "wis": 14, "cha": 10},
       "ability_priority": ["int", "con", "dex", "wis", "cha", "str"],
@@ -162,7 +162,7 @@
       "second_wind": {"uses": 0, "heal": "1d10"},
       "suggested_species": "elf",
       "suggested_background": "sage",
-      "note": "Fire Bolt (F): a cantrip, 120 ft, a ranged spell attack for 1d10 fire. Up close, a dagger. Other spells arrive in a later update."
+      "note": "Fire Bolt (F): a cantrip, 120 ft, a ranged spell attack for 1d10 fire. Spells: Magic Missile, Sleep, Shield, Mage Armor to start (two slots; Arcane Recovery on a short rest). Up close, a dagger."
     }
   },
   "_species_note": "SRD 5.2.1 Character Origins. speed in feet. hp_per_level: Dwarven Toughness. skill_choices + skill_count: Keen Senses (Elf), Skillful (Human). feat: Versatile (Human; Skilled, as the SRD recommends); feat_choices: the Origin feats a hand-picked Human may take instead (Versatile: \"an Origin feat of your choice\"; Magic Initiate is left out until it does something). lucky: Halfling Luck (a natural 1 on a d20 Test is rerolled once). Traits the engine can't play yet (darkvision, resistances, Brave, Trance, Stonecunning...) are left out.",

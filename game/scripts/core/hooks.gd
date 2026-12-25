@@ -41,6 +41,11 @@ const POINTS := {
 	"combat_end": "The fight is over, before the heroes recover (stable heroes wake). in: round. May change state.",
 	"short_rest": "Each standing hero on a short rest, after Second Wind and feature uses come back. in: hero, told "
 		+ "(append words for the GM's line). May change state (Arcane Recovery).",
+	"attack_rolled": "An attack roll was rolled, before its hit is final (not for the odds on screen). in: attacker, target, "
+		+ "attack, hit, crit, natural, total, ac. out: append to ac_bonus ({amount, why}): the target's AC rises for this attack "
+		+ "(a Reaction like Shield); Resolve then decides the hit again (a Critical Hit still hits). May change state (the Reaction, a slot).",
+	"long_rest": "Each standing hero at the end of a long rest, after its HP, Hit Point Dice, slots and feature uses are back. "
+		+ "in: hero, told (append words for the GM's line). May change state (Heroic Inspiration, conditions ending).",
 }
 
 static var _points := {}          # point -> Array of [order, id, Callable], sorted
@@ -102,10 +107,12 @@ static func reset() -> void:
 ## The rules modules' providers. Each module adds its own in one install() call; keep one
 ## line per module, a comment line between them, so the 0.8.0 tracks merge without conflicts.
 static func install() -> void:
-	pass
+	# T1 (stub in T2's branch until T1 merges: scripts/core/conditions.gd)
+	Conditions.install()
 	# T1 conditions, saving-throw proficiencies, damage types: Conditions.install()
 	#
 	# T2 spells, concentration, long rests, Heroic Inspiration: Spellcasting.install()
+	Spellcasting.install()
 	#
 	# T3 creature traits, Weapon Mastery, Fighting Styles, Help: Traits.install()
 	#

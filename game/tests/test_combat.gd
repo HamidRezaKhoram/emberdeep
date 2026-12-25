@@ -149,11 +149,11 @@ static func _test_combat_data(t: Node) -> void:
 	# validation: a class naming an unknown ranged option is an error, and falls back to none
 	var errs: Array[String] = []
 	var raw = JSON.parse_string(FileAccess.get_file_as_string(GameData.SPELLS_PATH))
-	raw["spells"]["fire_bolt"]["level"] = 3
+	raw["spells"]["fire_bolt"]["level"] = 4   # the curated list stops at level 3 (0.8.0)
 	raw["spells"]["sacred_flame"]["kind"] = "zap"
 	var sp1 := GameData.SpellSpec.new(GameData._Reader.new(raw["spells"]["fire_bolt"], "spells.fire_bolt", errs))
 	var sp2 := GameData.SpellSpec.new(GameData._Reader.new(raw["spells"]["sacred_flame"], "spells.sacred_flame", errs))
-	t.check(errs.size() == 2 and sp2.kind == "attack" and sp1.range == 120, "spells.json: a levelled spell and an unknown kind are reported (%s)" % str(errs))
+	t.check(errs.size() == 2 and sp2.kind == "attack" and sp1.range == 120, "spells.json: a spell above level 3 and an unknown kind are reported (%s)" % str(errs))
 
 
 static func _test_squares_and_sight(t: Node) -> void:

@@ -21,6 +21,10 @@ signal began(ev: Dictionary)
 
 ## Seconds each event type holds the queue. Types not listed play instantly.
 const DURATIONS := {
+	"spell_cast": 0.14,   # spells (0.8.0 T2): the name over the caster, then what it does
+	"spell_hit": 0.22,
+	"teleported": 0.12,
+	"long_rest": 0.5,
 	"moved": 0.09,
 	"attack": 0.18,
 	"monster_die": 0.22,
@@ -138,8 +142,10 @@ func mark_stale() -> void:
 ## caster of a save spell; "" for events nobody does (a door the GM opens, a reset).
 static func actor_of(ev: Dictionary) -> String:
 	match str(ev.get("type", "")):
-		"attack", "ranged_attack", "opportunity_attack":
+		"attack", "ranged_attack", "opportunity_attack", "spell_hit":
 			return str(ev.get("attacker", ""))
+		"spell_cast", "teleported":
+			return str(ev.get("actor", ""))
 		"save":
 			return str(ev.get("by", ""))
 		"moved", "turn_start", "woke", "lost_track", "dash", "disengage":
@@ -270,10 +276,12 @@ func _begin(ev: Dictionary) -> void:
 		"attack":
 			if not visual.has(ev["attacker"]) or not visual.has(ev["target"]):
 				_dur = 0.0   # one side isn't on screen yet: nothing to show
-		"ranged_attack", "save":
+		"teleported":
+			visual[ev["actor"]] = Vector2(ev["to"])   # gone and back at once: no slide
+		"ranged_attack", "save", "spell_hit":
 			# the shot flies between the tiles the event names, even if a token isn't drawn
 			var to := Vector2(ev.get("to", Vector2i.ZERO))
-			var from := Vector2(ev.get("from", Vector2i.ZERO)) if ev["type"] == "ranged_attack" else to + Vector2(0, -2.5)
+			var from := Vector2(ev.get("from", Vector2i.ZERO)) if ev["type"] != "save" else to + Vector2(0, -2.5)
 			projectiles = [{"from": from, "to": to, "k": 0.0, "color": projectile_color(ev), "kind": projectile_kind(ev)}]
 
 
@@ -282,6 +290,8 @@ func _begin(ev: Dictionary) -> void:
 static func projectile_kind(ev: Dictionary) -> String:
 	if ev.get("type") == "save":
 		return "flame"
+	if ev.get("type") == "spell_hit":
+		return "bolt"
 	return "bolt" if ev.get("spell", false) else "arrow"
 
 
@@ -310,7 +320,7 @@ func _animate(ev: Dictionary, k: float) -> void:
 		"monster_die":
 			if ghosts.has(ev["actor"]):
 				ghosts[ev["actor"]]["alpha"] = 1.0 - k
-		"ranged_attack", "save":
+		"ranged_attack", "save", "spell_hit":
 			if not projectiles.is_empty():
 				projectiles[0]["k"] = k
 		"opportunity_attack":
@@ -327,6 +337,20 @@ func _finish(ev: Dictionary) -> void:
 		"ranged_attack":
 			projectiles.clear()
 			_impact(ev)
+		"spell_hit":
+			projectiles.clear()
+			_impact({"target": ev["target"], "hit": true, "crit": false, "damage": ev["damage"]})
+		"spell_cast":
+			if visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], RADIANT_COLOR if ev.get("reaction", false) else LEVEL_COLOR, 0.4, 1.1, 2.0)
+				_float({"pos": visual[ev["actor"]], "text": str(ev.get("name", "")), "color": RADIANT_COLOR, "t": FLOATER_SECONDS})
+		"concentration":
+			if not ev.get("on", true) and str(ev.get("why", "")) != "" and visual.has(ev["actor"]):
+				_float({"pos": visual[ev["actor"]], "text": "focus lost", "color": MISS_COLOR, "t": FLOATER_SECONDS})
+		"long_rest":
+			for id in visual:
+				if GameState.players.has(id):
+					_float({"pos": visual[id], "text": "ambush!" if ev.get("interrupted", false) else "rested", "color": HIT_COLOR if ev.get("interrupted", false) else HEAL_COLOR, "t": FLOATER_SECONDS})
 		"save":
 			projectiles.clear()
 			if visual.has(ev["actor"]):

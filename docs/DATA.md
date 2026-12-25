@@ -11,7 +11,7 @@ To tune the game, edit a file; no code changes needed.
 | `data/rules/heroes.json` | character creation: classes, species, backgrounds, Origin feats, weapons, armor, the standard array ([below](#character-creation)) | SRD 5.2.1 derived |
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
 | `data/srd/skills.json` | skill ids, names and associated abilities | SRD 5.2.1 derived |
-| `data/srd/spells.json` | the cantrips the classes cast: range, spell attack or saving throw, damage ([below](#combat-choices)) | SRD 5.2.1 derived (Fire Bolt, Sacred Flame) |
+| `data/srd/spells.json` | the curated Cleric and Wizard spells (7 cantrips, 27 of levels 1-3) as data-driven effects, and each caster's slots, cantrips and prepared spells by level ([Spells](#spells)) | SRD 5.2.1 derived |
 | `data/srd/monsters.json` | monster stat blocks (below) | SRD 5.2.1 derived, checked against the SRD; page per entry in `_srd` |
 | `data/srd/traps.json` | traps on doors (detect, disarm, save, damage by level tier, the depth they start at) and Thieves' Tools (who is proficient, the DCs) ([below](#doors-and-traps)) | SRD 5.2.1 derived (Gameplay Toolbox, Traps; Equipment, Tools); simplifications in each `_srd` |
 | `data/rules/instincts.json` | what each creature wants (`instincts`: monster key -> text), shown to the GM in STATE `creature_wants` | original text; a setting's `instinct` wins; words only |
@@ -250,7 +250,7 @@ roll has no Disadvantage, `Resolve.sneak_attack()`), Second Wind (`second_wind`)
 ranged option (`ranged`: [Combat choices](#combat-choices)), Savage Attacker and Alert
 (`feats.*`; damage and initiative), Halfling Luck (`species.*.lucky`; attack rolls, checks and
 death saves, `Dice.d20(mode, lucky)`). Everything else in the SRD's class and origin descriptions
-(saving-throw proficiencies, Weapon Mastery, spell slots and levelled spells, Magic Initiate,
+(saving-throw proficiencies, Weapon Mastery, Magic Initiate,
 darkvision, resistances, tool proficiencies, equipment beyond
 the weapons and armor) is left out until the engine has the rules it needs
 ([ROADMAP.md](ROADMAP.md)). Each class's `note` is the menu's one-line reminder of what plays
@@ -333,16 +333,16 @@ The class features of levels 2-5 (`levels.features`; which class gains which at 
 | Rogue 3 | **Steady Aim**: a Bonus Action for Advantage on your next attack roll this turn, only if you haven't moved; Speed 0 after. Sneak Attack dice 2d6 | intent `steady_aim` (C): `steady_aim` until the next attack roll (melee or shot); Advantage and Disadvantage cancel; Advantage alone allows Sneak Attack (the SRD's "if you have Advantage on the roll"). The Thief's Fast Hands and Second-Story Work are not played |
 | Rogue 5 | Sneak Attack 3d6; **Uncanny Dodge**: your Reaction halves an attack's damage from an attacker you can see (round down) | taken for the player whenever the Reaction is free, as heroes' opportunity attacks are **(ours)**. Cunning Strike is not played (it needs conditions) |
 | Cleric 2 | **Channel Divinity** (two uses, one back on a Short Rest): **Divine Spark**, a Magic action at a creature within 30 feet you can see: 1d8 + Wis HP back, or a Con save for that much Radiant damage, half on a success | intent `divine_spark` (C: the most hurt ally in reach, the dying first; any `target` by intent): in a fight it takes the action, outside it's free; a dying hero gets up. A creature's Con save is +0 (stat blocks keep only Dex, as for Sacred Flame). Turn Undead is not played (conditions) |
-| Cleric 3-5 | Life Domain, Sear Undead | not played: they need spell slots and Turn Undead (M4) |
+| Cleric 3-5 | Life Domain, Sear Undead | not played here (0.8.0 T3); the slots and spells by level are [Spells](#spells) |
 | Wizard 2 | **Scholar**: Expertise in one of Arcana, History, Investigation, Medicine, Nature or Religion you're proficient in | the first of them by the class's `skill_preference` (Arcana for the shipped Wizard) |
 | Wizard 3 | Evoker: **Potent Cantrip**: a cantrip that misses, or whose target saves, still deals half its damage | `ranged_attack` `potent: true`, half of a fresh damage roll (round down). Evocation Savant is not played (no spellbook) |
-| Wizard 5 | Memorize Spell | not played (no levelled spells, M4) |
+| Wizard 5 | Memorize Spell | not played: prepared spells change after a long rest ([Spells](#spells)) |
 | everyone 4 | Ability Score Improvement | above |
 
 Features marked `"played": false` are listed (the level-up log names only the played ones; its
-event's `later` has the rest) so the data reads like the SRD's features table. Spells beyond
-cantrips are M4's next step; spell slots, Tactical Mind, Tactical Shift and Cunning Strike wait
-for it or for conditions.
+event's `later` has the rest) so the data reads like the SRD's features table. Spell slots and
+levelled spells are [Spells](#spells); Tactical Mind, Tactical Shift and Cunning Strike wait for
+conditions (0.8.0 T3).
 
 The suggested heroes at level 5 (from the level-1 table under [Character creation](#character-creation)):
 
@@ -357,6 +357,65 @@ The suggested heroes at level 5 (from the level-1 table under [Character creatio
 hero's class, species and background, never XP. Encounters already follow the party
 (`party_levels()` sums each hero's XP budget per character), so a levelled party meets bigger
 groups.
+
+## Spells
+
+0.8.0 T2. `data/srd/spells.json`, loaded and checked against a schema by `GameData._load_spells()`
+(`SpellSpec`, `CasterSpec`); played by `scripts/core/spellcasting.gd` (`Spellcasting`). Every
+spell's `_srd` names its SRD 5.2.1 section and says what is played and what is left out; the
+numbers were read from the SRD 5.2.1 conversion at rules.omnisgm.com (its source repository,
+`07_Spells.md` and the Cleric and Wizard class files) on 2026-12-25. None of the curated list
+([DESIGN_NOTES.md](DESIGN_NOTES.md) §8.4) was cut.
+
+| Level | Cleric | Wizard |
+|---|---|---|
+| Cantrip | Sacred Flame, Guidance, Spare the Dying, Light | Fire Bolt, Ray of Frost, Shocking Grasp, Light |
+| 1 | Bless, Cure Wounds, Guiding Bolt, Healing Word, Shield of Faith, Inflict Wounds | Magic Missile, Shield, Sleep, Burning Hands, Thunderwave, Mage Armor, Ray of Sickness |
+| 2 | Aid, Hold Person, Lesser Restoration, Prayer of Healing, Spiritual Weapon | Misty Step, Scorching Ray, Hold Person, Web, Shatter |
+| 3 | Spirit Guardians, Mass Healing Word, Revivify | Fireball, Lightning Bolt |
+
+**Keys** (one object per spell id): `level` (0 = cantrip), `classes`, `school`, `casting`
+(`action`, `bonus`, `reaction`, or `minutes`: out of a fight only), `range` in feet (0 = self;
+`touch: true` spells have 5), `target` (`foe`, `ally`, `self`, `point`, `self_area`, `dying`,
+`dead`, `space`), `count` and `count_per_level` (creatures, darts or rays; more per slot level
+above the spell's), `area` (`shape` sphere, cube, cone, line or emanation; `size` in feet;
+`width` for a line: read by `Rules.spell_area()`, the one function the preview and the rules
+share), `kind` (`attack` with `attack` ranged or melee; `save` with `save` and `half`; `auto`;
+`heal`; `effect`), `damage`, `damage_type`, `damage_mod`, `heal`, `heal_mod`, `upcast`
+(`damage` / `heal` dice added per slot level above), `upgrade` (a cantrip's dice at levels 5, 11
+and 17) and `upgrade_range`, `concentration`, `duration` in rounds (1 minute = 10, 10 minutes =
+100, 1 hour = 600, 8 hours = 4800), `effect` (`kind` one of `SpellSpec.EFFECTS`, with its own
+numbers), `creature_type`, `disadvantage_types`, `foes_only`, `unarmored`. The loader refuses an
+unknown key, kind, target, shape or effect, a damage roll that isn't dice, and a pick list that
+names a spell off the class's list.
+
+**Casters** (`casters.cleric`, `casters.wizard`; kept in `spells.json`, not `heroes.json`, so
+the class rows stay T1's and T3's): per level 1-5 the Cleric and Wizard Features tables'
+`cantrips` (3, 3, 3, 4, 4), `prepared` (4, 5, 6, 7, 9) and `slots` ([2], [3], [4, 2], [4, 3],
+[4, 3, 2]); `cantrip_picks` and `spell_picks`, the order Emberdeep chooses for a hero whose
+player doesn't (the SRD's recommendations first). The Wizard adds `spellbook` (6 level-1 spells)
+and `spellbook_per_level` (2 at each Wizard level after 1, of a level it has slots for), and
+`arcane_recovery` (`share` 0.5: slots whose levels add up to half the Wizard level, rounded up,
+`max_slot_level` 5; none of level 6+).
+
+| Rule | SRD 5.2.1 | In Emberdeep |
+|---|---|---|
+| Spell slots | *Spells, Spell Slots*; the class tables | `hero.slots` (left per level); a slot is spent when the spell is cast, at least the spell's level; all back on a long rest |
+| Prepared spells | *Cleric / Wizard, Spellcasting*: change the list after a Long Rest | `hero.spells`; the creator's Spells card, the `prepare` intent (before the delve's first fight, or after a long rest), a level-up adds the new picks |
+| Casting | *Casting Spells*: casting time, range, a target you can see, one levelled spell a turn with a slot | intent `cast` {`spell`, `level`, `target` / `targets` / `point`}: `Spellcasting.plan()` checks the action, range (squares, a diagonal as one), line of sight and `GameState.can_see()`, the slot; one slot per turn (*One Spell with a Spell Slot per Turn*; `slot_turn`) |
+| Upcasting | each spell's *Using a Higher-Level Spell Slot* | `upcast` dice per level above; `count_per_level` (Magic Missile darts, Scorching Ray rays, Hold Person and Aid targets) |
+| Concentration | *Rules Glossary, Concentration*: one spell at a time; damage forces a Con save, DC 10 or half the damage (round down), whichever is higher, up to DC 30; ends at Incapacitated or death | `hero.concentration`; `Spellcasting.concentration_dc()`; the `damaged` hook rolls it (`concentration_save`); a new concentration spell ends the old one |
+| Cantrip upgrade | the cantrip's *Cantrip Upgrade* | `upgrade` dice at character level 5 |
+| Light | *Light*: bright light 20 ft, dim 20 ft more | an hour-long effect on the caster (`Spellcasting.light_feet()`): `MapView` widens that hero's torch by `glow` |
+| Arcane Recovery | *Wizard 1*: once per Long Rest, on a Short Rest | the `short_rest` hook; `hero.arcane_recovery` is true while unused since the last long rest; the highest slots first, within the budget |
+| Long Rest | *Rules Glossary, Long Rest*: 8 hours; all HP, all Hit Point Dice, all spell slots; interrupted by combat | intent `long_rest` (the sheet's Long rest button), once per dungeon level, the whole party in the landing room or the room with the stairs down, out of a fight, no creature within `rest_safe_tiles`. A d100 under `balance.long_rest.interrupt_chance` (0.2) brings wandering creatures from the level's group table and a fight begins **(ours)**; the rest is spent either way |
+| Shield | a Reaction when hit | cast for the player when it turns a hit into a miss and a slot is free (`auto_shield`, on by default) **(ours: no prompt mid-turn)** |
+
+Adapted: Prayer of Healing heals but gives no Short Rest benefit; Revivify needs no 300 GP
+diamond (no gold yet) and works within 10 rounds of the death in a fight, or until the next
+fight, rest or stairs if it was the fight's last; Spirit Guardians hurts a creature that ends
+its turn in the emanation (the trigger for entering it is left out); Web restrains and is
+torn free with a Strength (Athletics) check, without difficult terrain or obscurement.
 
 ## Doors and traps
 

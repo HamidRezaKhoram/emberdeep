@@ -36,6 +36,7 @@ const OPS := {
 	"down": "a hero drops to 0 HP, dying",
 	"kill": "a hero dies",
 	"revive": "a hero back on their feet at full HP (also after a wipe)",
+	"spells": "a caster's spell slots full again, Arcane Recovery back, a long rest free on this level, prepared spells open to change",
 	"god": "god mode on or off: heroes take no damage",
 	"free": "free actions and moves on or off: a hero's turn keeps its moves, action and bonus action",
 	# Map
@@ -131,6 +132,9 @@ static func run(hero: Dictionary, intent: Dictionary) -> void:
 			_kill(target)
 		"revive":
 			_revive(target)
+		"spells":
+			if Spellcasting.dev_refill(gs, target):
+				gs.add_log("system", "[debug] %s's spell slots refilled" % target["name"])
 		"god", "free":
 			var on = intent.get("on", not gs.dev.get(op, false))
 			if on is bool and on:
