@@ -80,6 +80,9 @@ var _record_paused := false
 ## so they are recorded and replays still reproduce. main.gd turns it on in debug builds.
 var debug_enabled := false
 var _debug_ops := 0
+## Dev-mode switches set by debug ops (DebugOps): "god" (heroes take no damage), "free"
+## (a hero's turn keeps its moves and actions). Saved and hashed only when one is on.
+var dev: Dictionary = {}
 ## The creature whose turn is being played right now ("" otherwise). Never saved: it is
 ## set and cleared inside _advance_turn(), so a creature that falls to an opportunity
 ## attack on its own turn leaves the initiative without starting a turn inside a turn.
@@ -133,6 +136,7 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 		names.append(str(hero_names[i]))
 		picks.append(Character.choice(choices[i] if i < choices.size() else {}))
 	_debug_ops = 0
+	dev = {}
 	_start_recording({"kind": "new", "seed": world_seed, "heroes": names, "choices": picks, "owner": owner_peer, "setting": setting_id})
 	var start := dungeon.create_start_room()
 	map_version += 1
@@ -240,8 +244,10 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 	if int(hero["owner"]) != sender:
 		return
 	var kind := str(intent.get("type", ""))
-	if game_over and kind != "say":
+	if game_over and kind != "say" and not (kind == "debug" and DebugOps.allowed_when_over(intent)):
 		return
+	if not dev.is_empty() and dev.has("free") and mode == "combat" and current_actor() == actor_id:
+		DebugOps.refill(hero)   # dev mode: free actions and moves
 	match kind:
 		"move":
 			var d := _parse_dir(intent.get("dir"))
@@ -544,57 +550,10 @@ func apply_snapshot(s: Dictionary, fresh: bool = false) -> void:
 
 # --- debug commands (debug builds only; see docs/DEBUG.md) ---------------------------
 
-## {type: "debug", op: "spawn"|"heal"|"clear", key?, count?}
+## {type: "debug", op, ...}: the ops and what each does are in DebugOps (scripts/core/debug_ops.gd).
 func _intent_debug(hero: Dictionary, intent: Dictionary) -> void:
 	_debug_ops += 1
-	match str(intent.get("op", "")):
-		"spawn":
-			var key := str(intent.get("key", ""))
-			var rid := dungeon.room_at(hero["pos"])
-			if not GameData.monsters.has(key) or rid < 0:
-				add_log("system", "[debug] can't spawn '%s' here (known: %s; must be inside a room)" % [key, ", ".join(GameData.monsters.keys())])
-				return
-			var rng := dungeon.rng_for("debug:%d" % _debug_ops)
-			var n := 0
-			for i in clampi(int(intent.get("count", 1)), 1, 6):
-				if _spawn_monster(key, dungeon.rooms[rid], rng, true):
-					n += 1
-			add_log("system", "[debug] spawned %d %s" % [n, key])
-			if mode == "explore" and _any_monster_awake():
-				_start_combat()
-		"heal":
-			for id in player_order:
-				var h: Dictionary = players[id]
-				h["dead"] = false
-				_revive(h, int(h["max_hp"]))
-			add_log("system", "[debug] party healed")
-		"clear":
-			var n := 0
-			for id in _sorted_awake_ids():
-				_remove_monster(id)
-				n += 1
-			add_log("system", "[debug] removed %d awake monsters" % n)
-			_check_combat_over()
-		"doors":
-			# Every door look at once, for screenshots: the doors of the hero's room become
-			# locked, trapped (found) and secret (found), and stairs appear in the room if the
-			# level has none. Debug only: such a map no longer rebuilds, so a save made after
-			# this won't load.
-			var rid := dungeon.room_at(hero["pos"])
-			if rid < 0:
-				add_log("system", "[debug] stand in a room for /doors")
-				return
-			var looks := [{"lock": true}, {"trap": "poisoned_darts", "trap_found": true}, {"secret": true, "found": true}]
-			var doors := _room_doors(rid, true)
-			for i in mini(doors.size(), looks.size()):
-				dungeon.set_door(doors[i], looks[i])
-			if dungeon.stairs == DungeonGenerator.NO_STAIRS:
-				var c: Vector2i = dungeon.rooms[rid]["center"] + Vector2i(1, 1)
-				dungeon.tiles[c] = DungeonGenerator.Tile.STAIRS_DOWN
-				dungeon._changed[c] = true
-				dungeon.stairs = c
-			map_version += 1
-			add_log("system", "[debug] %d doors dressed; stairs at %s" % [mini(doors.size(), looks.size()), str(dungeon.stairs)])
+	DebugOps.run(hero, intent)
 
 
 # --- saves, replays and state hashing ------------------------------------------------
@@ -609,6 +568,8 @@ func state_hash() -> String:
 		snap["memory"] = memory
 	if threat > 0 or portent_pending >= 0:   # likewise for the threat clock
 		snap["threat"] = [threat, portent_pending]
+	if not dev.is_empty():   # likewise for the dev mode's switches
+		snap["dev"] = dev
 	snap["map"]["doors"] = dungeon.doors   # the whole truth, hidden doors and traps too
 	if not searched.is_empty() or not hinted.is_empty() or not _gm_doors.is_empty():
 		snap["doors_state"] = [searched, hinted, _gm_doors]
@@ -652,7 +613,7 @@ static func _canonical(v: Variant) -> Variant:
 ## Everything a save needs. The map is not stored: it is rebuilt from the seed and the
 ## doors opened, in order, and checked against map_hash.
 func to_save() -> Dictionary:
-	return {
+	var out := {
 		"seed": world_seed, "opened_doors": dungeon.opened_doors.duplicate(), "map_hash": dungeon.map_hash(),
 		"players": players.duplicate(true), "player_order": player_order.duplicate(),
 		"monsters": monsters.duplicate(true), "items": items.duplicate(true),
@@ -665,6 +626,9 @@ func to_save() -> Dictionary:
 		"level": dungeon_level, "legacy_openings": dungeon.legacy_openings, "doors": dungeon.doors.duplicate(true),
 		"searched": searched.duplicate(true), "hinted": hinted.duplicate(), "gm_doors": _gm_doors.duplicate(),
 	}
+	if not dev.is_empty():
+		out["dev"] = dev.duplicate()   # the dev mode's switches (debug builds), only when one is on
+	return out
 
 
 const _SAVE_KEYS := ["seed", "opened_doors", "map_hash", "players", "player_order", "monsters", "items", "mode",
@@ -732,6 +696,7 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 		e["seq"] = log_seq   # renumbered: sequence numbers only ever grow
 	_next_id = int(d["next_id"])
 	_debug_ops = int(d.get("debug_ops", 0))
+	dev = d["dev"].duplicate() if typeof(d.get("dev")) == TYPE_DICTIONARY else {}
 	_gm_spawned = d["gm_spawned"].duplicate()
 	_gm_actions = int(d["gm_actions"])
 	_init_order = d["init_order"].duplicate(true)
@@ -1191,6 +1156,8 @@ func _monster_attacks(m: Dictionary, hero: Dictionary, opportunity: bool = false
 
 ## Damage to a hero; at 0 HP they drop, dying.
 func _hero_takes(hero: Dictionary, dmg: int) -> void:
+	if dev.has("god"):
+		dmg = 0   # dev mode: god mode
 	var was_up := int(hero["hp"]) > 0
 	hero["hp"] = maxi(0, int(hero["hp"]) - dmg)
 	if was_up and int(hero["hp"]) == 0:
@@ -1705,6 +1672,8 @@ func _remove_from_initiative(id: String) -> void:
 ## Ends the hero's turn by itself once nothing is left to do: no moves, no action, and no
 ## bonus action worth taking (bonus_action_useful()).
 func _maybe_auto_end(hero: Dictionary) -> void:
+	if dev.has("free"):
+		return   # dev mode: free actions and moves; the player ends the turn
 	if int(hero["moves_left"]) <= 0 and not hero["has_action"] and not bonus_action_useful(hero) and not _more_attacks_useful(hero) and current_actor() == hero["id"]:
 		_advance_turn()
 
