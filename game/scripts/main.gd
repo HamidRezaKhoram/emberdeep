@@ -1611,11 +1611,12 @@ func _print_netbot(round_no: int) -> void:
 	var own := GameState.players.has(controlled_id) and int(GameState.players[controlled_id]["owner"]) == Net.local_peer_id()
 	var heroes: Array = GameState.player_order.map(func(id): return Character.title(GameState.players[id]).replace(" ", "-"))
 	var state := GameState.state_hash() if Net.is_authority() and GameState.dice else "-"
-	# each hero's build: max HP/AC/scores (str.dex.con.int.wis.cha)/weapon, so a hand-picked
-	# joiner can be checked (scripts/net-test.sh)
+	# each hero's build: level-1 max HP/AC/scores (str.dex.con.int.wis.cha)/weapon, so a
+	# hand-picked joiner can be checked (scripts/net-test.sh) whatever level it has reached
+	# (max HP at level 1 from its scores; the Ability Score Improvement waits for level 4)
 	var builds: Array = GameState.player_order.map(func(id):
 		var h: Dictionary = GameState.players[id]
-		return "%d/%d/%s/%s" % [int(h["max_hp"]), int(h["ac"]), ".".join(Rules.ABILITIES.map(func(a): return str(h["abilities"][a]))), str(h.get("weapon", "")).replace(" ", "-")])
+		return "%d/%d/%s/%s" % [Character.max_hp_at(h, 1, h["abilities"]), int(h["ac"]), ".".join(Rules.ABILITIES.map(func(a): return str(h["abilities"][a]))), str(h.get("weapon", "")).replace(" ", "-")])
 	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d level=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s state=%s heroes=%s builds=%s party=[%s]" % [
 		round_no, Net.local_peer_id(), Net.is_authority(), in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0, GameState.dungeon_level + 1,
 		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), state, "|".join(heroes), "|".join(builds), "|".join(party)])
