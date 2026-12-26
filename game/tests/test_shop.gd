@@ -363,7 +363,8 @@ static func _test_stacks(t: Node) -> void:
 		by[str(st["key"]) if st["key"] != "" else st["flavor"]] = st
 	t.check(int(by["potion_of_healing"]["n"]) == 2 and int(by["dagger"]["n"]) == 3 and int(by["longsword"]["n"]) == 1 and by.has("a rusted key")
 		and int(by["cloak_of_protection"].get("id", -1)) == 7, "stacks: names and T2's stacks both read as stacks (%s)" % str(s))
-	t.check(Inventory.count(h, "potion_of_healing") == 2 and Inventory.count(h, "dagger") == 3, "inventory: counts potions by key over either shape")
+	var h2 := {"inventory": [{"key": "dagger", "n": 2}, {"key": "potion_of_healing", "n": 1}]}   # the contract's shape only (T2's engine)
+	t.check(Inventory.count(h2, "potion_of_healing") == 1 and Inventory.count(h2, "dagger") == 2, "inventory: counts by key over the contract's stacks")
 
 
 # --- the panels -----------------------------------------------------------------------------------

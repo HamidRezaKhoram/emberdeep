@@ -47,6 +47,7 @@ const CATEGORY_COLORS := {"weapon": Color("9aa3b5"), "armor": Color("7f8794"), "
 	"wondrous": Color("8a6fc0"), "ring": Color("d8a838"), "rod": Color("9a7a50"), "staff": Color("7a5a38"), "wand": Color("6a90c8"),
 	"coin": Color("d8a838"), "": Color("6b5235")}
 const SLOTS := ["main_hand", "off_hand", "armor", "shield"]
+const MAX_ATTUNED := 3   # SRD 5.2.1: three attuned items at most (the item contract; T2 enforces it)
 const SLOT_NAMES := {"main_hand": "Main hand", "off_hand": "Off hand", "armor": "Armor", "shield": "Shield"}
 
 var hero_id := ""
@@ -268,7 +269,7 @@ func refresh() -> void:
 	purse_label.text = Shop.gold_text(int(_model["gold_cp"]))
 	purse.tooltip_text = Shop.coins_text(int(_model["gold_cp"]))
 	purse_label.tooltip_text = purse.tooltip_text
-	attuned_label.text = "Attuned %d of %d" % [_model["attuned"].size(), Inventory.MAX_ATTUNED]
+	attuned_label.text = "Attuned %d of %d" % [_model["attuned"].size(), MAX_ATTUNED]
 	attuned_label.tooltip_text = ("Attuned: " + ", ".join(_model["attuned_names"])) if not _model["attuned"].is_empty() else "Nothing attuned yet (three at most; attuning takes a short rest)."
 	attuned_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	equipped_label.text = _model["equipped_line"]
