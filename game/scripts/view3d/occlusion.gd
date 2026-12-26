@@ -309,7 +309,7 @@ func compute() -> void:
 			for q in pts:
 				for p in walls_between(q, full, hovered):
 					wanted[p] = true
-		for id in Picking3D.figure_ids():
+		for id in drawn_figures():
 			# each column's lowest point, opaque or not: a covered point higher up the column
 			# means this one is covered too (0.13.0 integration: the standing dolls' feet are
 			# transparent between the legs, so the opaque lowest row could miss a covered body)
@@ -318,6 +318,18 @@ func compute() -> void:
 					outlined[id] = true
 					break
 	spent_usec = Time.get_ticks_usec() - t0
+
+
+## The figures drawn now (a visible sprite): the only ones that can be covered or outlined.
+## A level holds hundreds of creatures, nearly all off screen; looking at every one each frame
+## (and every half second for the outlines) cost the 2.5D view its slowest frames (0.13.0
+## integration: the bench's frame p95 46 ms with all 493, 29 ms with occlusion off).
+func drawn_figures() -> Array:
+	var out: Array = []
+	for id in Picking3D.figure_ids():
+		if sprite_for(str(id)) != null:
+			out.append(id)
+	return out
 
 
 # --- each frame ---------------------------------------------------------------------------------
@@ -375,7 +387,8 @@ func _inputs_key() -> Array:
 	if d != null:
 		key.append(d.revealed.size())
 		key.append(d.doors.size())
-	for id in Picking3D.figure_ids():
+	for id in drawn_figures():
+		key.append(id)
 		key.append(board._subject_pos(str(id)))
 	return key
 
@@ -479,7 +492,7 @@ static func outline_color(id: String) -> Color:
 
 
 func _apply_outlines() -> void:
-	for id in Picking3D.figure_ids():
+	for id in drawn_figures():
 		var node := sprite_for(str(id))
 		if node == null:
 			continue
