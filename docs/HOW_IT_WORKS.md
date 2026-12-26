@@ -650,7 +650,7 @@ So two level-1 heroes meet one CR 1/8 creature by the entrance; four meet four.
 
 Goblins, kobolds, bandits, cultists, hobgoblins, bugbears and ogres can talk. Each room's group of
 one kind is **Willing**, **Hesitant** or **Unwilling** to (SRD 5.2.1 Influence), shown in the
-tooltip before anyone acts, the same on every machine. Press **P** (or the bar's Talk button; your
+tooltip before anyone acts, the same on every machine. Press **U** (or the bar's Talk button; your
 action in a fight) within 6 squares: a willing group goes its way, a hesitant one goes on a
 Persuasion, Deception, Intimidation or Performance check (your best) against DC 15, an unwilling one
 refuses. Talked round, they leave and the party earns their XP; refused or failed, they won't listen
@@ -827,6 +827,9 @@ Details: [PLAY_WITH_FRIENDS.md](PLAY_WITH_FRIENDS.md), [NETWORKING.md](NETWORKIN
 | **The host quits** | every friend goes back to the menu ("The host closed the game") |
 | **After a wipe** | the host presses R: a new delve with the host's heroes and one hero for each friend still connected, same names and builds, all level 1 |
 | **Saving** | F5 quick save (a local game, or the host out of a fight); the host also autosaves on each new level; F9 quick load (local games only); **Host for friends > Continue with friends** lists the saves with their party and opens the table: friends take back their heroes, and a hero whose friend doesn't come waits; F12 saves a replay anywhere |
+| **Chat** (0.10.0) | the story page has two tabs, Story and Chat. On the Chat tab the talk box speaks to the table, not the GM (Tab or pad X while typing switches; the GM / Table chip beside the box too). Names in their heroes' colours. The GM never hears it, it is not recorded or saved; the host allows 5 lines per 10 s per player, 200 characters each. In hot-seat a line is a note on the screen |
+| **Pings** (0.10.0) | P (or, online, the bar's flag button; on a pad LB/RB to it): a cursor on the map, the kind the square suggests (this foe, open here, go here, help me, careful); Tab or 1-5 another kind, the move keys or the mouse the square, P / Space / a click pings. Everyone sees a pin in the pinger's colour with the kind and name, hears a short sound, for 5 s; off-screen pings show as an arrow at the edge. 3 per 5 s per player |
+| **Spectating** (0.10.0) | when all your heroes are down or dead and someone else's stands, the camera follows a living hero (Tab / pad X: the next); the turn bar, chat and pings go on; your game sends no moves or actions (and the host would refuse them) |
 | **Not on the same network** | not built in. Works over a virtual LAN (Tailscale, ZeroTier) or with UDP 24565 forwarded on the host's router. Steam lobbies are planned |
 
 ---

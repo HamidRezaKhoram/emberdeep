@@ -35,7 +35,8 @@ static var debug_actions: Dictionary = {}
 ## talks only while no tooltip shows (main.gd). LB/RB walk the action bar (0.9.0 T2) except
 ## while casting, when they pick the slot.
 const SHAREABLE := [["cancel", "pause"], ["rest", "help_action"], ["restart", "shove"], ["rest", "spell_level_down"], ["use_item", "spell_level_up"],
-	["help_action", "spell_level_down"], ["talk", "tooltip_more"], ["bar_prev", "spell_level_down"], ["bar_next", "spell_level_up"]]
+	["help_action", "spell_level_down"], ["talk", "tooltip_more"], ["bar_prev", "spell_level_down"], ["bar_next", "spell_level_up"],
+	["switch_hero", "chat_channel"]]   # 0.10.0 T3: chat_channel listens only inside the talk box
 ## action -> the action a pad reaches it through ("pad_via" in bindings.json: Preserve Life
 ## through the second class feature's button; the spell keys 1-9 through the pad's spell wheel).
 static var pad_via: Dictionary = {}

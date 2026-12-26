@@ -231,6 +231,29 @@ each new seat gets a new hero; the recording starts from the save, so the contin
     accepted peers, and not while the lobby is open.
   - `_rpc_ready(on: bool)` (0.10.0): a friend in the lobby is ready, or not; ignored once the delve
     has started.
+- Chat and pings (protocol `emberdeep/9`, 0.10.0 T3): RPCs of their own on the autoload `Chatter`
+  (`scripts/net/chatter.gd`, at `/root/Chatter` on every peer), so `Net`'s traffic is unchanged.
+  Friend → host (`any_peer`, reliable): `_rpc_say(text)` and `_rpc_ping(kind, x, y)`. Host → friends
+  (`authority`, reliable): `_rpc_chat({peer, name, color, text, kind})` and
+  `_rpc_pinged({peer, name, color, kind, x, y, level})` to every accepted peer, and
+  `_rpc_refused(what, reason)` to the sender alone. The host checks each: an accepted peer or a friend seated in the open lobby (`Net.lobby_peers()`;
+  the hooks `Chatter.peer_allowed`, `Chatter.recipients` for tests), a string trimmed to 200
+  characters with control characters turned to spaces, a known kind (`foe`, `open`, `go`, `help`,
+  `careful`) on whole-number square the party has seen, and a sliding-window rate limit per peer
+  (`Chatter.CHAT_BURST` 5 lines per 10 s, `PING_BURST` 3 pings per 5 s; the host's own lines too).
+  The sender's name and colour come from the host (the first hero that peer owns), never from the
+  message. **Chat is not a game intent:** it never goes through `GameState.handle_intent()`, is never
+  recorded (replays are the same with or without it), is not in the game's log, never reaches the GM
+  (no `gm_event`; the GM's history, story and prompt hold none of it) and is not saved. Offline
+  (hot-seat) a line is a note on this screen and a ping is drawn at once.
+  `scripts/net-scenarios.sh chat_ping` checks delivery to every peer, the limits and the GM's input.
+- Spectating (0.10.0 T3): a hero at 0 HP sends no rules intents. The client doesn't send them
+  (`Net.send_intent()` asks `Spectate.client_allows()`), and the host refuses any that come
+  (`Spectate.host_refuses()` at the top of `GameState.handle_intent()`, after recording, so a replay
+  refuses them the same way); a downed hero may still `say` to the GM, the host's `debug` ops and the
+  question `spell_options` pass, and a dying (not dead) hero may `arm_inspiration` for its death saves.
+  A player whose heroes are all down keeps getting snapshots, follows a living hero's view and can
+  chat and ping (`net-scenarios.sh spectate`).
 - Host → clients (`authority`, reliable): `_rpc_snapshot(snapshot)` to accepted peers only, at
   most once per frame; the map is included only when `map_version` changed. A client counts as
   joined once it has the map; that first snapshot restarts its log and event numbering

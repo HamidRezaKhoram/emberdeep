@@ -441,7 +441,7 @@ static func _test_bar_covers_bindings(t: Node) -> void:
 			var h := _hero(i)
 			if mode == "combat":
 				GameState.turn_index = GameState.initiative.find(h["id"])
-			bar.show_hero(h, {"own_heroes": 4})
+			bar.show_hero(h, {"own_heroes": 4, "online": true})   # online: the ping button too
 			for b in bar.buttons():
 				var action := bar.action_of(b)
 				seen[action] = true

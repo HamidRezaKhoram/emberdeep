@@ -15,7 +15,7 @@ extends RefCounted
 ##
 ## Two ways in, both recorded and validated here:
 ##   intent  {type: "parley", actor, target?: monster id, skill?: influence skill id}
-##           (the P key: target "" picks the nearest group that will listen)
+##           (the U key, or the bar's Talk button: target "" picks the nearest group that will listen)
 ##   GM      {type: "parley", monster: <SRD key>, skill} in reply to a player's words (the
 ##           acting hero's room; GameState._apply_gm_action)
 ## Either way the hero must stand within range_tiles of a creature of the group and see it, be
@@ -155,7 +155,7 @@ static func skill_for(hero: Dictionary, m: Dictionary, wanted: String = "") -> S
 
 # --- what the view shows (the 0.9.0 MapTooltip) -------------------------------------------
 
-## The tooltip's short line: "Hesitant: talk it round (P), Persuasion DC 15"; "" for a creature
+## The tooltip's short line: "Hesitant: could be talked round  ·  Persuasion DC 15"; "" for a creature
 ## that doesn't talk.
 static func short_line(gs: Node, mid: String, hero_id: String = "") -> String:
 	if not gs.monsters.has(mid):
@@ -176,7 +176,7 @@ static func short_line(gs: Node, mid: String, hero_id: String = "") -> String:
 
 
 ## The long tooltip's lines: the short one, then what Influence does with it.
-static func long_lines(gs: Node, mid: String, hero_id: String = "", key: String = "P") -> Array:
+static func long_lines(gs: Node, mid: String, hero_id: String = "", key: String = "U") -> Array:
 	var head := short_line(gs, mid, hero_id)
 	if head == "":
 		return []

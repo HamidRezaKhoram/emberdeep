@@ -483,7 +483,7 @@ static func _test_parley_words(t: Node) -> void:
 	t.check(Parley.short_line(GameState, zid) == "", "parley: nothing for one that doesn't talk")
 	Parley.creatures["goblin"] = old
 	InputBindings.apply()
-	t.check(InputMap.has_action("parley") and InputBindings.describe("parley").contains("P"), "parley: the P key is bound (%s)" % InputBindings.describe("parley"))
+	t.check(InputMap.has_action("parley") and InputBindings.describe("parley").contains("U"), "parley: the U key is bound (P is the ping, 0.10.0 integration) (%s)" % InputBindings.describe("parley"))
 
 
 # --- the end of a delve ----------------------------------------------------------------------

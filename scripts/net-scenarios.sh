@@ -27,6 +27,13 @@
 #          continues the save in the lobby, a cheating client with a friend's name and another
 #          client id is refused, the two friends rejoin and take back their heroes (the same XP,
 #          level, items, HP and conditions), and every peer agrees
+#   chat_ping  (0.10.0 T3) the host and two friends each say 8 lines and make 5 pings at once:
+#          every peer hears the 5 lines and 3 pings of each that the host's rate limits let
+#          through (5 per 10 s, 3 per 5 s), the rest are refused with a line saying why, and no
+#          chat line is in the GM's input, the rules' recording or the game's log
+#   spectate  (0.10.0 T3) the host kills a friend's hero (the dev op): the friend watches a
+#          living hero, keeps getting snapshots, sends no rules intent (its bot keeps pressing
+#          keys) and the ones it forces through the RPC are all refused by the host
 #
 #   scripts/net-scenarios.sh [--port=N] [--repeat=N] [scenario ...]   (default: all; port 24575)
 # Uses UDP port N (and 24566 for the LAN beacon). NET_SCALE=2 doubles the waits (slow networks);
@@ -45,11 +52,11 @@ for a in "$@"; do
   case "$a" in
     --port=*) PORT="${a#--port=}" ;;
     --repeat=*) REPEAT="${a#--repeat=}" ;;
-    party|drop|late|spam|looks|lobby|reconnect|save_resume) SCENARIOS="$SCENARIOS $a" ;;
-    *) echo "usage: $0 [--port=N] [--repeat=N] [party|drop|late|spam|looks|lobby|reconnect|save_resume ...]" >&2; exit 2 ;;
+    party|drop|late|spam|looks|lobby|reconnect|save_resume|chat_ping|spectate) SCENARIOS="$SCENARIOS $a" ;;
+    *) echo "usage: $0 [--port=N] [--repeat=N] [party|drop|late|spam|looks|lobby|reconnect|save_resume|chat_ping|spectate ...]" >&2; exit 2 ;;
   esac
 done
-[[ -n "$SCENARIOS" ]] || SCENARIOS="party drop late spam looks lobby reconnect save_resume"
+[[ -n "$SCENARIOS" ]] || SCENARIOS="party drop late spam looks lobby reconnect save_resume chat_ping spectate"
 SCALE="${NET_SCALE:-1}"
 # GNU timeout is `gtimeout` on macOS with Homebrew coreutils; run uncapped if neither exists.
 CAP=$((240 * SCALE))
@@ -498,6 +505,67 @@ scenario_save_resume() {
   [[ "$(echo "$AGREED_PARTY" | sed 's/\/[0-9]*//g')" == "$(echo "$saved_party" | sed 's/\/[0-9]*//g')" ]] || fail "the party after the resume [$AGREED_PARTY] is not the saved one [$saved_party]"
   replay_ok 1 host2
   if [[ -n "$file" && -f "$file" ]]; then rm -f "$file"; fi
+}
+
+# --- 0.10.0 T3: chat, pings, spectate ------------------------------------------------------
+
+# last NAME REGEX: the last line of NAME's log that starts with REGEX
+last() { grep -E "^$2" "$DIR/$1.log" 2>/dev/null | tail -n 1 || true; }
+
+scenario_chat_ping() {
+  # shellcheck disable=SC2046
+  run host $(HOST_ARGS) --seed=7 --heroes=1 --bot=120 --wait-friends=2 --chat-test=3
+  sleep 2
+  run ann --join="$JOIN" --name=Ann --bot=120 --chat-test=3
+  run bob --join="$JOIN" --name=Bob --bot=120 --chat-test=3
+  finish
+  agree "chat_ping" host:1 ann:1 bob:1
+  local who l want="Ann:5,Bob:5,Host:5" wantp="Ann:3,Bob:3,Host:3"
+  for who in host ann bob; do
+    l="$(last "$who" "NETCHAT ")"
+    echo "  $who: $l"
+    [[ "$(field "$l" heard)" == "$want" ]] || fail "$who heard $(field "$l" heard) of the table's lines, expected $want (delivered to every peer, rate limit 5 per 10 s)"
+    [[ "$(field "$l" pings)" == "$wantp" ]] || fail "$who saw pings $(field "$l" pings), expected $wantp (rate limit 3 per 5 s)"
+  done
+  for who in ann bob; do
+    l="$(last "$who" "NETCHAT ")"
+    [[ "$(field "$l" refusals)" -ge 5 ]] 2>/dev/null || fail "$who was not told its 3 extra lines and 2 extra pings were refused ($(field "$l" refusals))"
+  done
+  l="$(last host "NETCHAT ")"
+  [[ "$(field "$l" gm_chat)" == "false" ]] || fail "a chat line reached the GM's input"
+  [[ "$(field "$l" recorded_chat)" == "false" ]] || fail "a chat line is in the rules' recording"
+  [[ "$(field "$l" logged_chat)" == "false" ]] || fail "a chat line is in the game's log"
+  l="$(last host "NETCHATHOST ")"
+  echo "  host: $l"
+  [[ "$(field "$l" chat_sent)" == "15" && "$(field "$l" chat_refused)" == "9" && "$(field "$l" ping_sent)" == "9" && "$(field "$l" ping_refused)" == "6" ]] \
+    || fail "the host's rate limits: $l (expected 15 lines sent, 9 refused, 9 pings sent, 6 refused)"
+  replay_ok 1
+}
+
+scenario_spectate() {
+  # shellcheck disable=SC2046
+  run host $(HOST_ARGS) --seed=42 --heroes=2 --bot=200 --wait-friends=1 --spectate-kill
+  sleep 2
+  run ann --join="$JOIN" --name=Ann --bot=200 --spectate-test --spectate-cheat
+  finish
+  local k h a
+  k="$(line host "NETKILL ")"
+  echo "  host: $k"
+  [[ "$(field "$k" dead)" == "true" ]] || fail "the host could not kill the friend's hero ($k)"
+  a="$(last ann "NETSPECTATE ")"
+  echo "  ann: $a"
+  [[ "$(field "$a" dead)" == "true" && "$(field "$a" spectating)" == "true" ]] || fail "the friend is not watching after its hero died ($a)"
+  [[ "$(field "$a" watching)" != "-" && "$(field "$a" watching)" == "$(field "$a" focus)" ]] || fail "the friend's camera does not follow a living hero ($a)"
+  [[ "$(field "$a" intents_out_after)" == "0" ]] || fail "the dead hero's game sent $(field "$a" intents_out_after) intents"
+  [[ "$(field "$a" snapshots_after)" -ge 3 ]] 2>/dev/null || fail "the dead hero's game got too few snapshots ($(field "$a" snapshots_after))"
+  [[ "$(field "$a" pinged)" == "true" ]] || fail "the dead hero's player could not ping"
+  h="$(last host "NETSPECTATE ")"
+  echo "  host: $h"
+  [[ "$(field "$h" refused)" -ge "$(field "$a" cheats)" && "$(field "$a" cheats)" -ge 50 ]] 2>/dev/null \
+    || fail "the host did not refuse every forced intent of the dead hero ($h, cheats $(field "$a" cheats))"
+  [[ "$(field "$h" down_passed)" == "0" ]] || fail "the host let a downed hero's intent through ($h)"
+  agree "spectate" host:1 ann:1
+  replay_ok 1
 }
 
 # --- main ------------------------------------------------------------------------------

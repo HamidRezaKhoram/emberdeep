@@ -711,6 +711,13 @@ def sfx():
         "ui_close": mix(tone(698, 0.16, 0.2, 0.55), noise("page2", 0.16, 0.15, 0.6)),
         "ui_error": seq(tone(185, 0.08, 0.3, 1.0, "square"), [0.0] * int(0.04 * RATE), tone(175, 0.1, 0.3, 1.0, "square")),
         "ui_ping": mix(tone(1319, 0.4, 0.22), tone(2637, 0.25, 0.06)),
+        # 0.10.0 T3: map pings (scripts/view/pings.gd), short and distinct per kind
+        "ping": mix(tone(988, 0.22, 0.22), tone(1976, 0.16, 0.05)),
+        "ping_foe": notes([784, 587], 0.09, "square", 0.18),
+        "ping_open": mix(notes([659, 880], 0.08, vol=0.22), noise("pingdoor", 0.16, 0.1, 0.8)),
+        "ping_go": notes([880, 1175], 0.08, vol=0.22),
+        "ping_help": notes([988, 784, 988], 0.08, vol=0.22),
+        "ping_careful": seq(tone(1047, 0.07, 0.2, 1.0, "square"), [0.0] * int(0.05 * RATE), tone(1047, 0.07, 0.2, 1.0, "square")),
     }
 
 

@@ -90,6 +90,8 @@ func _ready() -> void:
 	await _test_ui_screens()
 	await _test_hud_layout()
 	await HudTests.run(self)   # the HUD at the edges: layout, coverage, words, the bar, the story page (0.9.0 T2): tests/test_hud.gd
+	await ChatTests.run(self)   # chat, pings, spectate: rate limits, the GM never hears, replays unchanged (0.10.0 T3): tests/test_chat.gd
+	Seams10Tests.run(self)   # 0.10.0 integration: delve_over to the GM and the end screen, the goal, the lobby's options, its chat, spectate beside away seats, keys: tests/test_seams10.gd
 	await _test_keyboard_only()
 	await MouseTests.run(self)   # mouse play and the character sheet: tests/test_mouse.gd
 	await ControlsTests.run(self)   # palette, button pictures, rebinding: tests/test_controls.gd
@@ -2018,7 +2020,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0", "hero": {"class": "fighter", "looks": Looks.default_for("Ann", "human")}}
-	check(Net.PROTOCOL == "emberdeep/9", "protocol is emberdeep/9 (0.10.0: the delve's shape, the run and the threat clock in snapshots (T1); the lobby and reconnect, the hello's client id (T2); the parley intent, difficulty and parley in snapshots (T4))")
+	check(Net.PROTOCOL == "emberdeep/9", "protocol is emberdeep/9 (0.10.0: the delve's shape, the run and the threat clock in snapshots (T1); the lobby and reconnect, the hello's client id (T2); chat and pings (T3); the parley intent, difficulty and parley in snapshots (T4))")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")

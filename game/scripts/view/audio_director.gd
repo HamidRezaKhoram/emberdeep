@@ -297,7 +297,8 @@ static func sound_names() -> Array[String]:
 		"disengage", "action_surge", "dash", "steady_aim", "divine_spark", "uncanny_dodge", "dice_roll",
 		"help", "shove", "turn_undead", "preserve_life", "escape", "trait", "mastery",
 		"launch_spell", "launch_shot", "gm_speak", "ui_hover", "ui_click", "ui_confirm", "ui_back", "ui_toggle",
-		"ui_slide", "ui_open", "ui_close", "ui_error", "ui_ping", "condition_saved", "condition_immune"]
+		"ui_slide", "ui_open", "ui_close", "ui_error", "ui_ping", "condition_saved", "condition_immune",
+		"ping", "ping_foe", "ping_open", "ping_go", "ping_help", "ping_careful"]   # 0.10.0 T3: map pings (TableView.sound_for)
 	for n in Storyteller.sound_bases():   # condition_on, cast, concentration_broken, inspired ...
 		if not n in out:
 			out.append(n)

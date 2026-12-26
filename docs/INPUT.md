@@ -30,7 +30,10 @@ Defaults live in `game/data/input/bindings.json`.
 | `examine` (look closer at a creature or hero: the examine panel, below; also a right-click on it) | L | right stick right (`joy_axis:right_x+`) |
 | `tooltip_more` (hold: the map tooltip's long size, every number and the rules of its keywords; 0.9.0 T3) | Alt | Y, only while a tooltip shows (else Y is `talk`: the two share it, `InputBindings.SHAREABLE`) |
 | `inspiration` (Heroic Inspiration: ready it for your next failed d20 roll, or keep it for later; free, any time; it is ready as soon as it is gained) | H | none of its own: the wheel (`pad_via: spell_menu`; its last entry, "Inspiration") |
-| `talk` (open the text box to the GM) | Enter | Y |
+| `talk` (open the text box: to the GM on the Story tab, to the table on the Chat tab) | Enter | Y |
+| `chat_channel` (0.10.0, only while typing: speak to the game master or to the table, the players only; the GM / Table chip beside the box does it by mouse) | Tab | X (both shared with `switch_hero`, which never listens while the box has the keys: `SHAREABLE`) |
+| `ping` (0.10.0: the ping mode, below; also the action bar's flag button, online only) | P | none of its own: the action bar (`pad_via: bar_next`, LB/RB walk to it) |
+| `parley` (0.10.0: talk a creature round, SRD Influence; your action in a fight: the one under the mouse, else the nearest that will listen; also the action bar's Talk button. U, since P is the ping) | U | none of its own: the action bar (`pad_via: bar_next`) |
 | `cancel` (leave the text box) | Escape | B |
 | `pause` (the in-game menu: Resume, Settings, Credits, Leave game) | Escape | Back / View |
 | `restart` (new delve after a loss) | R | Start |
@@ -104,6 +107,30 @@ damage with its range, Concentration, what upcasting adds) and a tiny picture of
   - Esc (pad B), or a right-click: put it away. Other game keys wait until then; the first-run hint
     steps aside while you aim.
   The cast mode sends one intent: `{type: "cast", actor, spell, level, target? | targets? | point?}`.
+
+## Pings and spectating (0.10.0 T3)
+
+**Pings** point something out to everyone at the table (`scripts/view/pings.gd`, carried by
+`Chatter`, [NETWORKING.md](NETWORKING.md)). P, or (online) the action bar's flag button (on a pad: LB/RB to
+it, then A), opens the **ping mode**: a square cursor under the mouse (or on your hero, on a pad)
+with the kind the square suggests: a creature you see "This foe", a closed door or the stairs
+"Open here", your own hero "Help me", anything else "Go here"; "Careful" is one Tab away.
+
+- the move keys (D-pad, stick) or the mouse: the square;
+- Tab (pad X) or 1-5: another kind;
+- P, Space, Enter (pad A) or a left click: ping; Esc (pad B) or a right click: put it away.
+  Other game keys wait until then. A square the party hasn't seen can't be pinged.
+
+Every peer sees a pin over the square in the pinger's hero colour, the kind's picture and, under
+it, the kind and the name in words (colour is never the only cue), with a short sound
+(`ping_<kind>`), for 5 seconds; one off the map area shows as an arrow at its edge. The host lets
+through 3 pings per 5 seconds per player. Pings are free, any time, and change nothing in the game.
+
+**Spectating:** when every hero of yours is down or dead and someone else's still stands, the
+camera follows a living hero and the banner says whom ("Your heroes are down. Watching Ann");
+`switch_hero` (Tab, pad X; the bar's button reads "Watch the next hero") watches the next. The turn
+bar, the story page, chat and pings go on; moves, attacks and the other actions are not sent (the
+bar's buttons say why: "Mara is down"). It ends when a hero of yours stands again.
 
 ## Examine
 

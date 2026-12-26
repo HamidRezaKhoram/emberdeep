@@ -153,7 +153,7 @@ refuses); after a failed check, not the same urging again for 24 hours. Emberdee
 - A group talked round goes its way: every creature of that kind in the room leaves the map, and the
   party earns each one's XP, as for a fight (SRD 5.2.1 Challenge Rating: XP for defeating a monster
   "in combat or otherwise neutralizing it"); a fight ends if none is left awake.
-- Two ways in: the player's intent `parley {actor, target?, skill?}` (the P key, or the action bar's
+- Two ways in: the player's intent `parley {actor, target?, skill?}` (the U key, or the action bar's
   Talk button: the creature under the mouse, else the nearest that will listen) and the GM's
   `parley` action (above). Either way: the event `parley`, a log line, the roll in the log, and a
   `parley` GM event to narrate.
