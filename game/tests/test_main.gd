@@ -2040,7 +2040,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0", "hero": {"class": "fighter", "looks": Looks.default_for("Ann", "human")}}
-	check(Net.PROTOCOL == "emberdeep/10", "protocol is emberdeep/10 (0.11.0: the items engine's intents, stacks, gold and gear (T2), buy and sell (T3), loot on the floor, rolled starting items, the hoard, the hello's kit_roll (T4), the GM's gifts (T5); 0.10.0: the delve's shape, the lobby, chat and pings, parley and difficulty)")
+	check(Net.PROTOCOL == "emberdeep/11", "protocol is emberdeep/11 (0.12.0: rooms' biome region, biome_changed, the biome creatures, drained and worn; 0.11.0: the items engine's intents, stacks, gold and gear (T2), buy and sell (T3), loot on the floor, rolled starting items, the hoard, the hello's kit_roll (T4), the GM's gifts (T5); 0.10.0: the delve's shape, the lobby, chat and pings, parley and difficulty)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2366,7 +2366,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 15, "save format 15 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11), spells (12), looks (13), the delve's shape, difficulty and talking (14) and the items engine, loot and rolled starting items and the GM's gifts (15)")
+	check(SaveGame.FORMAT == 16, "save format 16 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11), spells (12), looks (13), the delve's shape, difficulty and talking (14) and the items engine, loot and rolled starting items and the GM's gifts (15), the biome creatures' drained and worn on generator v3 (16)")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

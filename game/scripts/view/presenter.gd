@@ -546,7 +546,10 @@ func _finish(ev: Dictionary) -> void:
 		"door_open":
 			var door := Vector2(ev["pos"])
 			_ring(door, DOOR_COLOR, 0.2, 1.8, 2.0)
-			var room_name := str(ev.get("name", str(ev.get("kind", "")).capitalize()))   # 0.12.0: the biome's name for it ("Bramble Den")
+			# 0.12.0: the room's own name (the biome's: "Bramble Den"), its kind capitalised where it has none
+			var room_name := str(ev.get("name", ""))
+			if room_name == "" or room_name == str(ev.get("kind", "")):
+				room_name = str(ev.get("kind", "")).capitalize()
 			if room_name != "":
 				_float({"pos": door, "text": room_name, "color": DOOR_COLOR, "t": TITLE_SECONDS, "size": 17})
 		"door_blocked":

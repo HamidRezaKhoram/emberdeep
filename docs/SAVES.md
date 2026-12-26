@@ -176,6 +176,15 @@ whose player was away when the game was saved holds `away: true`, which `load_sa
 are given out again after every load). A save without seats (every older one, and every local one)
 is a party of the host's own heroes, which is what it was.
 
+Format 16 (0.12.0 "The deep changes") is one format for all five tracks, with a `15:` step that
+adds nothing: a hero may carry `drained` (a Specter's Life Drain on its HP maximum, given back by
+a long rest) and a gear stack `worn` (a Rust Monster's rust on nonmagical metal armour or
+weapons), both absent until used, and the map is generator v3 (rooms carry `region`, their
+biome). A v2 save is rebuilt as v3 by `SaveGame.check()` (the same tiles and secret doors; its
+saved door records go back over the rebuilt ones, so the map hash still checks it); a v2 replay
+reports the intended mismatch. The words, the look and the sound follow the rooms' region and
+`Biomes.of()`, so nothing of theirs is saved.
+
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
 
 ## Saves with friends

@@ -578,7 +578,7 @@ static func _test_saves_and_snapshots(t: Node) -> void:
 	var stats := GameState.run_stats.to_dict()
 	var saved := GameState.to_save().duplicate(true)
 	t.check(saved["run_length"] == "short" and saved["run_state"].has("boss") and int(saved["run_stats"]["rooms"]) == int(stats["rooms"]), "saves: the run, its lair and its numbers are saved (format 14)")
-	t.check(SaveGame.FORMAT == 15, "saves: FORMAT 15 (0.11.0: items, loot, the GM's gifts)")
+	t.check(SaveGame.FORMAT == 16, "saves: FORMAT 16 (0.12.0: biomes, the biome creatures' drained and worn; 0.11.0: items, loot, the GM's gifts)")
 	var err := GameState.load_save(saved)
 	t.check(err == "" and GameState.state_hash() == h and GameState.dungeon.lair_level and GameState.dungeon.lair_room >= 0, "saves: a run loads back to the same state, the lair level rebuilt (%s)" % err)
 	t.check(JSON.stringify(GameState.run_stats.to_dict()) == JSON.stringify(stats), "saves: the numbers counted so far come back")
@@ -595,7 +595,7 @@ static func _test_saves_and_snapshots(t: Node) -> void:
 	GameState.run_state = {}
 	GameState.apply_snapshot(snap, true)
 	t.check(GameState.run_length == keep[0] and GameState.run_state == keep[1] and GameState.dungeon.lair_room >= 0, "snapshots: a peer learns the run and the lair")
-	t.check(Net.PROTOCOL == "emberdeep/10", "snapshots: PROTOCOL emberdeep/10")
+	t.check(Net.PROTOCOL == "emberdeep/11", "snapshots: PROTOCOL emberdeep/11 (0.12.0)")
 	GameState.debug_enabled = false
 
 

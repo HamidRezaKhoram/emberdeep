@@ -302,7 +302,7 @@ static func _test_damage_numbers(t: Node) -> void:
 	t.check(((UiTheme.font("damage") as FontVariation).base_font as FontFile).font_style & TextServer.FONT_BOLD != 0, "damage numbers: bold")
 	# drawn with an outline: MapView passes one to UiTheme.draw_text
 	var src := FileAccess.get_file_as_string("res://scripts/world/map_view.gd")
-	t.check("UiTheme.draw_text(self, pos, str(f[\"text\"]), \"damage\"" in src, "damage numbers: drawn in the damage style with a dark outline")
+	t.check("UiTheme.draw_text(self, pos, text, \"damage\"" in src and "var text := str(f[\"text\"])" in src, "damage numbers: drawn in the damage style with a dark outline")
 	pr.push({"seq": 4, "type": "attack", "attacker": "h1", "target": "m1", "hit": true, "crit": true, "damage": 9, "natural": 20})
 	for i in 20:
 		pr.advance(0.02, tf)

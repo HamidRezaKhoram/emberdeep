@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 15   # 15 (0.11.0 "Treasure", one bump for all five tracks; SaveGame migrates 14 -> 15 in one step): T2 the items engine: a hero's inventory is stacks {key, n, name?, base?, spell?, damage_type?, charges?} (was item names: the potion of healing became potion_of_healing, other names <world>__<words> keeping their name), and heroes carry gold_cp and equipped {main_hand?, armor?, shield?, ranged?} (their class kit, migrated), and may carry attuned, attune_pending, item_abilities, item_fx, item_speed, item_added, item_temp; floor items carry key and n (and may carry hazard, cells, by, gold_cp); monsters may carry burning and oiled; T3 gold and the peddler: nothing new is saved (the stock is drawn from the seed and the level, the purse is T2's gold_cp); T4 loot and starting items: floor items may be loot (T2's {key, n} or {key: "gold", gold_cp}), heroes may carry rolled ([{key, n}] of the trinket and gear rolled for them) and kit_roll (the creator's roll they were rolled with, carried into New delve), run_state may carry hoard ([{id, key, n} | {id, gold_cp}], the lair's finds) and a choice may carry kit_roll (the creator's roll); T5 the GM's items: heroes may carry gm_gifts ["<level>:<room>", ...] (where the GM's give_item gave them a Common or mundane thing). 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none); S2 (the Dragonborn and the Tiefling) heroes may carry breath_used (a Dragonborn's Breath Weapon uses) and legacy_used ([spell ids] a Tiefling cast without a slot since its long rest), and a choice's ancestry may name a Draconic Ancestry or a Fiendish Legacy (absent for every older hero: nothing to migrate)
+const FORMAT := 16   # 16 (0.12.0 "The deep changes", one bump for all five tracks, chained by the integrator; nothing to migrate): T1 biome rules: the map is generator v3 (rooms carry `region`, their biome; a v2 save is rebuilt as v3 by SaveGame.check, its door records kept); T2 words, T3 look, T4 sound: nothing saved (all of it follows the rooms' region and Biomes.of()); T5 creatures: the ten biome creatures' keys may stand in monsters, heroes may carry `drained` (a Specter's Life Drain on the HP maximum, back on a long rest) and a gear stack may carry `worn` (a Rust Monster's rust on nonmagical metal armour or weapons). 15 (0.11.0 "Treasure", one bump for all five tracks; SaveGame migrates 14 -> 15 in one step): T2 the items engine: a hero's inventory is stacks {key, n, name?, base?, spell?, damage_type?, charges?} (was item names: the potion of healing became potion_of_healing, other names <world>__<words> keeping their name), and heroes carry gold_cp and equipped {main_hand?, armor?, shield?, ranged?} (their class kit, migrated), and may carry attuned, attune_pending, item_abilities, item_fx, item_speed, item_added, item_temp; floor items carry key and n (and may carry hazard, cells, by, gold_cp); monsters may carry burning and oiled; T3 gold and the peddler: nothing new is saved (the stock is drawn from the seed and the level, the purse is T2's gold_cp); T4 loot and starting items: floor items may be loot (T2's {key, n} or {key: "gold", gold_cp}), heroes may carry rolled ([{key, n}] of the trinket and gear rolled for them) and kit_roll (the creator's roll they were rolled with, carried into New delve), run_state may carry hoard ([{id, key, n} | {id, gold_cp}], the lair's finds) and a choice may carry kit_roll (the creator's roll); T5 the GM's items: heroes may carry gm_gifts ["<level>:<room>", ...] (where the GM's give_item gave them a Common or mundane thing). 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none); S2 (the Dragonborn and the Tiefling) heroes may carry breath_used (a Dragonborn's Breath Weapon uses) and legacy_used ([spell ids] a Tiefling cast without a slot since its long rest), and a choice's ancestry may name a Draconic Ancestry or a Fiendish Legacy (absent for every older hero: nothing to migrate)
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -190,7 +190,8 @@ static func load_slot(slot: String) -> Dictionary:
 ##   won, spoke, room}, run_stats (RunStats' numbers so far); heroes may carry a cosmetic `title`;
 ##   an older save is a delve with no goal; 0.10.0 S2: the Dragonborn's breath_used and the
 ##   Tiefling's legacy_used, absent on older heroes); 15 adds the items engine (0.11.0 T2: inventories of
-##   stacks, gold_cp, equipped; Inventory.upgrade_hero() and upgrade_floor())
+##   stacks, gold_cp, equipped; Inventory.upgrade_hero() and upgrade_floor()); 16 (0.12.0) adds
+##   nothing to migrate (drained and worn are optional; the v2 map's step is check()'s)
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -342,6 +343,10 @@ static func _migrate(data: Dictionary) -> Dictionary:
 				# are optional (a 0.10.0 hero rolled nothing; a lair opened before 0.11.0 has no hoard).
 				# T5 the GM's items: gm_gifts is optional (no gifts yet).
 				data["format"] = 15
+			15:
+				# 0.12.0 "The deep changes": every new key is optional (drained, worn) and the map's
+				# v2 -> v3 step is SaveGame.check()'s (the generator version), so nothing to add.
+				data["format"] = 16
 			_:
 				break
 	return data

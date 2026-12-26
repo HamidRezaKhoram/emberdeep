@@ -138,7 +138,7 @@ each new seat gets a new hero; the recording starts from the save, so the contin
   beyond it can still connect and be told why it can't join. `SceneMultiplayer.server_relay`
   is off: friends talk only to the host and don't learn of each other.
 - Discovery: the host broadcasts
-  `{"proto":"emberdeep/10","version","name","port","players","max","open"}` (`open`: "lobby" or
+  `{"proto":"emberdeep/11","version","name","port","players","max","open"}` (`open`: "lobby" or
   "delve", 0.10.0) once a second to
   `255.255.255.255:24566`; the menu listens on 24566 and lists games of the same protocol.
 - Handshake: on connecting, the client sends `_rpc_hello({name, proto, version, hero, client})` with
@@ -239,6 +239,9 @@ each new seat gets a new hero; the recording starts from the save, so the contin
     accepted peers, and not while the lobby is open.
   - `_rpc_ready(on: bool)` (0.10.0): a friend in the lobby is ready, or not; ignored once the delve
     has started.
+- Protocol `emberdeep/11` (0.12.0, one bump for the five tracks): the map's rooms carry `region`
+  (their biome), event `biome_changed {from, to, level}` after `descend`, the ten biome creatures'
+  keys, heroes may carry `drained` and gear stacks `worn`; a 0.11.0 copy is refused.
 - Protocol `emberdeep/10` (0.11.0 T5): heroes may carry `gm_gifts` (the GM's `give_item`); nothing
   else on the wire changes for this track (the other 0.11.0 tracks add theirs to the same version).
 - Chat and pings (protocol `emberdeep/9`, 0.10.0 T3): RPCs of their own on the autoload `Chatter`
@@ -316,7 +319,7 @@ Windows and macOS: [TESTING.md](TESTING.md).
 1. Add **GodotSteam** (GDExtension build matching Godot 4.6; pin the version, since its
    networking APIs changed to Steam IDs in later releases).
 2. `SteamInit` at startup with the app id (480 "Spacewar" for development).
-3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/10` (`Net.PROTOCOL`). Clients: join from
+3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/11` (`Net.PROTOCOL`). Clients: join from
    the friend list / invite overlay.
 4. Create a Steam `MultiplayerPeer` (from GodotSteam) instead of ENet, and assign it to
    `multiplayer.multiplayer_peer`. Nothing else in `Net` or `GameState` changes, because all
