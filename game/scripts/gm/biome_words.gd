@@ -9,9 +9,8 @@ extends RefCounted
 ##   data/settings/ ({name, line, rooms, offline} beside T1's `rules`; read by WorldSetting into
 ##   `biome_words` with read_world());
 ## - the shared biomes (cellars, overgrown, mines, crypt, fungal_deep), the classic dungeon's
-##   words: data/rules/biome_words.json `biomes.<id>`, the same shape as data/rules/biomes.json
-##   `biomes.<id>` (T1's rules), so the two merge by key; words found in biomes.json are read too,
-##   biome_words.json's win.
+##   words: data/rules/biomes.json `biomes.<id>` (name, line, rooms, offline beside T1's rules;
+##   one file, so Biomes.info(id).name and these words are the same).
 ## A world's words win over the shared ones; a world in a shared biome names its rooms its own way
 ## (the world's biome rooms, else its room_kinds), never the classic dungeon's.
 ##
@@ -19,8 +18,7 @@ extends RefCounted
 ## (Biomes.of(world, level, seed)), so STATE and narration work on any map. View and GM code only:
 ## nothing here changes the game.
 
-const SHARED_PATH := "res://data/rules/biome_words.json"
-const RULES_PATH := "res://data/rules/biomes.json"   # T1's: its name and line are read when ours has none
+const SHARED_PATH := "res://data/rules/biomes.json"   # the shared biomes' words sit beside T1's rules
 const OFFLINE_KEYS: Array[String] = ["biome_enter", "room"]
 ## The shared biomes' ids (the biome contract): a world may say them its own way, but needn't.
 const SHARED_IDS: Array[String] = ["cellars", "overgrown", "mines", "crypt", "fungal_deep"]
@@ -171,7 +169,7 @@ static func change_of(event: Dictionary, world: WorldSetting, gen: DungeonGenera
 
 # --- reading ------------------------------------------------------------------------------
 
-## The shared words of a biome ({} if none): biome_words.json, else biomes.json's name and line.
+## The shared words of a biome ({} if none): data/rules/biomes.json's.
 static func shared_entry(id: String) -> Dictionary:
 	_ensure_shared()
 	return _shared.get(id, {})
@@ -195,15 +193,6 @@ static func _ensure_shared() -> void:
 	_loaded = true
 	_shared = {}
 	errors = []
-	if FileAccess.file_exists(RULES_PATH):   # T1's names and lines, if it has any
-		var rules = JSON.parse_string(FileAccess.get_file_as_string(RULES_PATH))
-		var section = rules.get("biomes", {}) if typeof(rules) == TYPE_DICTIONARY else {}
-		if typeof(section) == TYPE_DICTIONARY:
-			var quiet: Array[String] = []   # T1's file: T1's loader reports its problems
-			for id in section:
-				var e := read_entry(GameData._Reader.new(section[id], RULES_PATH + ": biomes." + str(id), quiet), false)
-				if not e.is_empty():
-					_shared[str(id)] = e
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SHARED_PATH))
 	if typeof(data) != TYPE_DICTIONARY or typeof(data.get("biomes")) != TYPE_DICTIONARY:
 		errors.append("%s: not a JSON object with `biomes` (missing file or syntax error?)" % SHARED_PATH)
@@ -211,12 +200,10 @@ static func _ensure_shared() -> void:
 	var r := GameData._Reader.new(data["biomes"], SHARED_PATH + ": biomes", errors)
 	for id in r.keys():
 		if not WorldSetting.is_valid_id(str(id)):
-			r.fail(str(id), "a biome id is lower case letters, digits and underscores")
-			continue
-		var e := read_entry(r.child(str(id)), true)
-		var merged: Dictionary = _shared.get(str(id), {})
-		merged.merge(e, true)
-		_shared[str(id)] = merged
+			continue   # T1's loader (Biomes) reports a bad id
+		var e := read_entry(r.child(str(id)), true)   # T1's rule keys beside the words are left alone
+		if not e.is_empty():
+			_shared[str(id)] = e
 	WorldSetting.new()._check_forbidden(data, r)   # the trademark, nowhere (docs/LEGAL.md)
 
 

@@ -1162,7 +1162,7 @@ static func long_rest(gs: Node, hero: Dictionary) -> void:
 		var rng: RandomNumberGenerator = gs.dungeon.rng_for("long_rest:%d:%d" % [gs.dungeon_level, gs.dice.roll_die(1000000)])
 		var group := {}
 		for attempt in 8:   # the roll said something comes: the first group the room's depth gives
-			group = gs.roll_monster_group(rng, int(room["depth"]), gs.party_levels())
+			group = gs.roll_monster_group(rng, int(room["depth"]), gs.party_levels(), str(room.get("region", "")))   # 0.12.0: the room's biome
 			if not group.is_empty():
 				break
 		var spawned := 0

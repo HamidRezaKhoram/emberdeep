@@ -1,7 +1,7 @@
 class_name BiomeWordTests
 extends RefCounted
 ## 0.12.0 T2, "the worlds' words": every biome's name, line, rooms and offline lines in each
-## world's voice (data/settings/*.json `biomes`, data/rules/biome_words.json), the GM's STATE
+## world's voice (data/settings/*.json `biomes`, data/rules/biomes.json), the GM's STATE
 ## `location.biome`, the offline storyteller on the stairs (a change of biome, `biome_changed`),
 ## the delve's opening, rooms by their region, and the story page's heading "Level 2 · The Root
 ## Hollows". Run from test_main.gd: await BiomeWordTests.run(self). `t.check(cond, what)`.
@@ -52,7 +52,7 @@ static func _short(name: String) -> String:
 # --- the data -----------------------------------------------------------------------------
 
 static func _test_load(t: Node) -> void:
-	t.check(BiomeWords.errors.is_empty(), "biome words: data/rules/biome_words.json loads without problems %s" % str(BiomeWords.errors.slice(0, 3)))
+	t.check(BiomeWords.errors.is_empty(), "biome words: data/rules/biomes.json's words load without problems %s" % str(BiomeWords.errors.slice(0, 3)))
 	var mine := GameData.errors.filter(func(e): return ".biomes" in e or "biome_words" in e)
 	t.check(mine.is_empty(), "biome words: the worlds' biomes load without problems %s" % str(mine.slice(0, 3)))
 	t.check(SHARED.all(func(id): return BiomeWords.shared_ids().has(id)), "biome words: the classic dungeon has words for all five shared biomes")
