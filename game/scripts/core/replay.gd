@@ -51,7 +51,9 @@ static func begin(rec: Dictionary) -> String:
 		return "replay made with dungeon generator v%s, this game uses v%d" % [str(start.get("generator_version")), GameData.dungeon.generator_version]
 	match start.get("kind"):
 		"new":
-			# Recordings from before worlds have no setting: the classic dungeon.
+			# Recordings from before worlds have no setting: the classic dungeon; from before 0.10.0
+			# (or of a standard delve) no difficulty: standard.
+			GameState.difficulty_choice = start.get("difficulty", "standard")
 			GameState.new_game(int(start["seed"]), start["heroes"], int(start.get("owner", 1)), start.get("choices", []), str(start.get("setting", "")))
 		"save":
 			var err := GameState.load_save(start["save"], 1)

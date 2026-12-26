@@ -43,6 +43,23 @@ var max_steps := 20000
 var species_mix := true        # heroes' species rotate over every species (bot_choice()); false: each class's suggestion
 var start_level := 1           # > 1: every hero starts at this level (recorded dev-mode set_level inputs;
                                # needs GameState.debug_enabled, as the replay fixtures use it)
+## 0.10.0: the delve's difficulty (Difficulty.resolve(): "story", "standard", "grim" or
+## {id: "custom", values}); --difficulty= in scripts/playtest.sh. The bots' GM is the offline
+## storyteller, and only its answer to `hero_down` (the GM's mercy) is applied: that is the one
+## event whose reply changes the rules (every other offline reply is narration).
+var difficulty: Variant = "standard"
+var _gm_events: Array = []
+
+
+## "story", "grim", "custom:encounter_share=0.8,mercy=2" -> a Difficulty choice.
+static func parse_difficulty(text: String) -> Variant:
+	if not text.begins_with("custom"):
+		return text
+	var values := {}
+	for part in text.trim_prefix("custom").trim_prefix(":").split(",", false):
+		if part.contains("="):
+			values[part.get_slice("=", 0).strip_edges()] = part.get_slice("=", 1).to_float()
+	return {"id": "custom", "values": values}
 
 # one game's tallies, filled from GameState.game_event
 var _stats: Dictionary = {}
@@ -97,6 +114,9 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 	_gather_off = false
 	_stairs_off = false
 	GameState.game_event.connect(_on_event)
+	_gm_events = []
+	GameState.gm_event.connect(_on_gm_event)
+	GameState.difficulty_choice = difficulty
 	GameState.new_game(seed_value, names, 1, choices)
 	if start_level > 1 and GameState.debug_enabled:
 		for id in GameState.player_order.duplicate():
@@ -112,6 +132,7 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 			break
 		var before := [GameState.event_seq, GameState.log_seq]
 		GameState.handle_intent(1, intent)
+		_answer_gm()
 		if [GameState.event_seq, GameState.log_seq] == before:
 			# nothing happened: in a fight, end the turn; exploring, stop trying that
 			idle += 1
@@ -125,6 +146,7 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 		else:
 			idle = 0
 	GameState.game_event.disconnect(_on_event)
+	GameState.gm_event.disconnect(_on_gm_event)
 	_stats["final_level"] = _party_level()
 	if int(_stats["steps"]) >= max_steps - 1:
 		var tail: Array = GameState.recording["inputs"].slice(-12)
@@ -135,6 +157,22 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 	if not _fight.is_empty():
 		_close_fight()
 	return _stats.duplicate(true)
+
+
+func _on_gm_event(ev: Dictionary) -> void:
+	if str(ev.get("kind", "")) == "hero_down":
+		_gm_events.append(ev.duplicate())
+
+
+## The offline storyteller's answers to the GM events that change the rules (the GM's mercy),
+## after the input that raised them, as a GM's reply arrives after the turn in play. Recorded
+## like any reply, so a bot game still replays.
+func _answer_gm() -> void:
+	while not _gm_events.is_empty():
+		var ev: Dictionary = _gm_events.pop_front()
+		GameState.apply_gm_response(OfflineProvider.reply(ev, GameState.world(), GameState.dungeon, GameState.log_entries.size()), ev)
+		if GameState.last_gm_result.get("applied", []).has("mercy"):
+			_stats["mercies"] = int(_stats.get("mercies", 0)) + 1
 
 
 ## The bot's next input, or {} when it has nothing left to do.
@@ -956,6 +994,8 @@ static func table(games: Array, survive_rooms: int = 8) -> String:
 		choice.call("oa_by_heroes"), choice.call("oa_by_creatures"), choice.call("creature_shots")])
 	lines.append("Levels per game: level-ups %.1f, party XP %.0f; class features: Action Surges %.2f, Divine Sparks %.2f, Steady Aims %.2f, Uncanny Dodges %.2f" % [
 		choice.call("level_ups"), choice.call("xp"), choice.call("action_surges"), choice.call("divine_sparks"), choice.call("steady_aims"), choice.call("uncanny_dodges")])
+	if games.any(func(g): return int(g.get("mercies", 0)) > 0):
+		lines.append("The GM's mercy per game (0.10.0 difficulty): %.2f" % choice.call("mercies"))
 	var kinds := {}
 	var mkinds := {}
 	for g in games:

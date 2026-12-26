@@ -1118,7 +1118,7 @@ static func long_rest(gs: Node, hero: Dictionary) -> void:
 		return
 	var b := GameData.balance
 	var roll: int = gs.dice.roll_die(100)
-	if roll <= int(round(b.long_rest_interrupt_chance * 100.0)):
+	if roll <= int(round(Difficulty.long_rest_interrupt(gs) * 100.0)):   # long_rest.interrupt_chance, or the difficulty's
 		var rid: int = gs.dungeon.room_at(hero["pos"])
 		var room: Dictionary = gs.dungeon.rooms[rid]
 		var rng: RandomNumberGenerator = gs.dungeon.rng_for("long_rest:%d:%d" % [gs.dungeon_level, gs.dice.roll_die(1000000)])

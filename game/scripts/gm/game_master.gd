@@ -33,6 +33,9 @@ var _failure := ""                 # why the provider failed this turn, when it 
 ## storyteller answered instead.
 var perf := {"turns": 0, "last_ms": 0.0, "total_ms": 0.0, "failures": 0, "fallbacks": 0}
 var _turn_usec := 0
+## Fields added to STATE as they are, for what this build's GameState doesn't make yet (the eval
+## harness's fixtures: a run goal before the run track lands). Empty in play.
+var extra_state: Dictionary = {}
 ## The game's GameMaster (the one that listens to GameState), for PerfCounters.
 static var _active: WeakRef = null
 
@@ -91,12 +94,12 @@ static func build_schema() -> Dictionary:
 					"additionalProperties": false,
 					"required": ["type", "ability", "skill", "dc", "mode", "monster", "count", "item", "secret", "kind", "name", "note", "door", "feature", "trap", "reason"],
 					"properties": {
-						"type": {"type": "string", "enum": ["ability_check", "spawn_monster", "place_item", "reveal_secret", "remember", "secure_door", "hint_secret", "inspire", "none"]},
+						"type": {"type": "string", "enum": ["ability_check", "spawn_monster", "place_item", "reveal_secret", "remember", "secure_door", "hint_secret", "inspire", "parley", "mercy", "none"]},
 						"ability": {"type": "string", "enum": ability_keys},
-						"skill": {"type": "string", "enum": skill_keys},
+						"skill": {"type": "string", "enum": skill_keys, "description": "ability_check: the skill; parley: the Influence skill the hero uses (persuasion, deception, intimidation, performance), or \"\" for their best"},
 						"dc": {"type": "integer"},
 						"mode": {"type": "string", "enum": ["", "normal", "advantage", "disadvantage"]},
-						"monster": {"type": "string", "enum": monster_keys},
+						"monster": {"type": "string", "enum": monster_keys, "description": "spawn_monster: which creature; parley: the kind the acting hero talks to (one in STATE location.creature_attitudes)"},
 						"count": {"type": "integer"},
 						"item": {"type": "string"},
 						"secret": {"type": "integer", "description": "reveal_secret: the id of one of STATE secrets; 0 otherwise"},
@@ -139,6 +142,8 @@ func _pump() -> void:
 func build_message(event: Dictionary) -> String:
 	var summary := GameState.summary_for_gm(str(event.get("actor", "")))
 	add_rules_state(summary, event)
+	add_run_state(summary)
+	summary.merge(extra_state, true)
 	if not story.is_empty():
 		summary["story_so_far"] = story.duplicate()
 	return "STATE: %s\n\nEVENT (%s): %s" % [JSON.stringify(summary), event.get("kind", ""), event.get("text", "")]
@@ -167,6 +172,45 @@ static func add_rules_state(summary: Dictionary, event: Dictionary) -> void:
 			summary["location"]["creature_conditions"] = held
 	if str(event.get("kind", "")) in Storyteller.gm_events:
 		summary["inspire"] = Inspiration.gm_state(GameState, event)
+
+
+## The delve's goal (0.10.0, the run track): STATE `goal`, when GameState can say it
+## (`goal_for_gm()`: {levels, level, lair, creature, found, here}; docs/AI_GAME_MASTER.md, "The
+## goal and the lair"). Left out when there is none, so STATE reads as before.
+static func add_run_state(summary: Dictionary) -> void:
+	if GameState.has_method("goal_for_gm"):
+		var goal = GameState.call("goal_for_gm")
+		if typeof(goal) == TYPE_DICTIONARY and not goal.is_empty():
+			summary["goal"] = goal
+
+
+## The GM event for the end of a delve (0.10.0): the run track's `delve_over` facts
+## ({result: "won"|"wiped", world, levels, rooms, felled, fallen, lair}; docs/AI_GAME_MASTER.md,
+## "The end of a delve") as one event whose text carries them as JSON, like a room's facts.
+## The actor is the first hero still standing, else the first hero.
+static func delve_over_event(gs: Node, facts: Dictionary) -> Dictionary:
+	var clean := {"result": "won" if str(facts.get("result", "")) == "won" else "wiped"}
+	for k in ["world", "lair"]:
+		clean[k] = str(facts.get(k, "")).left(80)
+	for k in ["levels", "rooms"]:
+		clean[k] = maxi(0, int(facts.get(k, 0))) if typeof(facts.get(k)) in [TYPE_INT, TYPE_FLOAT] else 0
+	var felled = facts.get("felled", {})
+	clean["felled"] = {}
+	if typeof(felled) == TYPE_DICTIONARY:
+		for k in felled:
+			if clean["felled"].size() < 12 and typeof(felled[k]) in [TYPE_INT, TYPE_FLOAT]:
+				clean["felled"][str(k).left(40)] = maxi(0, int(felled[k]))
+	clean["fallen"] = []
+	if typeof(facts.get("fallen")) == TYPE_ARRAY:
+		for n in facts["fallen"]:
+			if clean["fallen"].size() < 8:
+				clean["fallen"].append(str(n).left(24))
+	var alive: Array = gs.living_players() if gs != null else []
+	var actor := str(alive[0]) if not alive.is_empty() else (str(gs.player_order[0]) if gs != null and not gs.player_order.is_empty() else "")
+	return {"kind": "delve_over", "text": DELVE_OVER_PREFIX + JSON.stringify(clean), "actor": actor, "chain": 0}
+
+
+const DELVE_OVER_PREFIX := "The delve is over: "
 
 
 ## The system prompt for a delve: the rules and style, then the setting's own section.

@@ -28,6 +28,16 @@ const CLASSIC_LINES := {
 	"short_rest": ["You rest a while by a guttering light. The dark keeps its distance, for now."],
 	"level_up": ["Something settles in you, old and sure: the deep has taught you a little of its trade."],
 	"idle": [],
+	# 0.10.0 T4: the end of a delve, the GM's mercy, a talk, the lair (each world may have its own)
+	"delve_won": ["Whatever ruled the deep has fallen, and the long stair up smells of rain and open air. You carry the quiet out with you, like a lantern.",
+		"The heart of the deep is still. Somewhere far above, a door stands open on daylight, and it is yours to walk through."],
+	"delve_wiped": ["The dark keeps what it takes. One day other hands will open these doors, and find your names scratched by the stair.",
+		"The last light gutters out, and the deep goes back to its long patience. It will wait for the next ones, as it waited for you."],
+	"delve_mourn": ["Remember {names}, who went down and did not come back."],
+	"mercy": ["The blow should have ended it, but the deep is not done with {name}. They rise."],
+	"parley_talked": ["Words win where steel might not: they let you pass."],
+	"parley_failed": ["Words fail. Steel it is."],
+	"lair": ["The last door opens on the heart of the deep, and something old is waiting there."],
 }
 const HINT := "(The offline storyteller only describes the world. Pick a Local LLM or Claude in the menu for a game master who answers.)"
 
@@ -42,7 +52,23 @@ func answers_players() -> bool:
 
 func request_turn(_system_prompt: String, _messages: Array, _schema: Dictionary, event: Dictionary) -> void:
 	# The log length tells apart events with the same text (every fight ends "The party won").
-	_finish_json(JSON.stringify({"narration": narrate(event, GameState.world(), GameState.dungeon, GameState.log_entries.size()), "actions": []}))
+	_finish_json(JSON.stringify(reply(event, GameState.world(), GameState.dungeon, GameState.log_entries.size())))
+
+
+## The whole reply for one event: the narration, and the one action the offline storyteller
+## takes: on `hero_down` (only raised while the difficulty allows mercy), `mercy`. Pure like
+## narrate(); the bot playtests answer `hero_down` with it too (scripts/debug/playtest.gd).
+static func reply(event: Dictionary, world: WorldSetting, gen: DungeonGenerator, salt: int = 0) -> Dictionary:
+	var actions: Array = []
+	if str(event.get("kind", "")) == "hero_down":
+		actions.append(action("mercy"))
+	return {"narration": narrate(event, world, gen, salt), "actions": actions}
+
+
+## An action object of `type` with every field the schema asks for, empty.
+static func action(type: String) -> Dictionary:
+	return {"type": type, "ability": "", "skill": "", "dc": 0, "mode": "", "monster": "", "count": 0, "item": "", "secret": 0,
+		"kind": "", "name": "", "note": "", "door": 0, "feature": "", "trap": "", "reason": ""}
 
 
 ## The narration for one event. Pure apart from the RNGs it derives from `gen`, so
@@ -65,14 +91,38 @@ static func _narrate(event: Dictionary, world: WorldSetting, gen: DungeonGenerat
 			var facts = JSON.parse_string(text.trim_prefix("A new area is revealed: "))
 			if typeof(facts) != TYPE_DICTIONARY:
 				return "You step into the unknown."
-			return room_line(facts, world, gen) + creatures_line(facts.get("creatures", []))
+			var lair := (pick(_lines("lair", world), _event_rng(gen, "lair", text, salt)) + " ") if facts.get("lair", false) == true else ""
+			return lair + room_line(facts, world, gen) + creatures_line(facts.get("creatures", []))
 		"check_result", "combat_over", "short_rest", "level_up":
 			return pick(_lines(kind, world), _event_rng(gen, kind, text, salt))
+		"delve_over":
+			return delve_over_line(text, world, gen, salt)
+		"hero_down":
+			return pick(_lines("mercy", world), _event_rng(gen, kind, text, salt)).replace("{name}", text.get_slice(" drops", 0))
+		"parley":
+			var talked := str(event.get("result", "")) == "talked"
+			return pick(_lines("parley_talked" if talked else "parley_failed", world), _event_rng(gen, kind, text, salt))
 		_:
 			var idle := _lines("idle", world)
 			if idle.is_empty():
 				return HINT
 			return pick(idle, _event_rng(gen, kind, text, salt)) + " " + HINT
+
+
+## The closing paragraph of a delve (`delve_over`, GameMaster.delve_over_event()): the world's
+## line for a win or a wipe, then a line for the fallen, by name.
+static func delve_over_line(text: String, world: WorldSetting, gen: DungeonGenerator, salt: int) -> String:
+	var facts = JSON.parse_string(text.trim_prefix(GameMaster.DELVE_OVER_PREFIX))
+	if typeof(facts) != TYPE_DICTIONARY:
+		facts = {}
+	var kind := "delve_won" if str(facts.get("result", "")) == "won" else "delve_wiped"
+	var line := pick(_lines(kind, world), _event_rng(gen, kind, text, salt))
+	var fallen: Array = facts.get("fallen", []) if typeof(facts.get("fallen")) == TYPE_ARRAY else []
+	if not fallen.is_empty():
+		var names: Array = fallen.map(func(n): return str(n))
+		var joined: String = str(names[0]) if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + str(names[-1])
+		line += " " + pick(_lines("delve_mourn", world), _event_rng(gen, "delve_mourn", text, salt)).replace("{names}", joined)
+	return line
 
 
 ## The room's description: the setting's lines for its kind (one picked by the room's

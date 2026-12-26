@@ -78,5 +78,25 @@
   "long_rest": {
     "_note": "Long rests (SRD 5.2.1 Rules Glossary, Long Rest: at least 8 hours; regain all HP and all spent Hit Point Dice, features recharge (spell slots: the Cleric's and Wizard's Spellcasting); Rolling Initiative interrupts it). Emberdeep's own (DESIGN_NOTES 8.4): once per level of the deep, out of a fight, the whole standing party at the level's landing (where the stairs came down, or the entrance) or by the stairs down, no creature within rest.safe_tiles. interrupt_chance: the seeded wandering-creature roll (d100 at or under this share x 100): a group for the room's depth comes out of the dark and the rest gives nothing; the party may try again after the fight (scripts/core/spellcasting.gd, long_rest()).",
     "interrupt_chance": 0.2
+  },
+  "difficulty": {
+    "_note": "Difficulty (ROADMAP 0.10.0, scripts/core/difficulty.gd, docs/DATA.md Difficulty): the host picks story, standard, grim or custom in the lobby (new-game option `difficulty`; scripts/playtest.sh --difficulty=). Each knob scales or replaces one number of the rules above; standard is the rules above exactly (every knob at its standard value, so a Standard delve plays, saves and replays as before difficulty existed). A preset lists only the knobs it changes; custom starts from standard and the host moves the sliders (min, max, step). Knobs: encounter_share x every room's XP budget (encounters: fewer or weaker creatures per room); monster_chance the share of new rooms with creatures (replaces encounters.monster_chance); starting_potions potions of healing each new hero carries (replaces the potions in starting_items); potions_found x the potions rooms hold (below 1 some found potions are gone, above 1 rooms hold extra ones); mercy how many times a delve the game master may soften a blow that drops a hero (the GM's validated `mercy` action: the hero gets back up with 1 HP; 0 = never, today's GM); xp_share x the XP a fallen creature gives; long_rest_interrupt the chance a long rest is broken by wandering creatures (replaces long_rest.interrupt_chance).",
+    "default": "standard",
+    "order": ["story", "standard", "grim", "custom"],
+    "knobs": {
+      "encounter_share": {"label": "Foes per room", "min": 0.5, "max": 1.5, "step": 0.05, "standard": 1.0, "format": "times"},
+      "monster_chance": {"label": "Rooms with foes", "min": 0.2, "max": 0.6, "step": 0.05, "standard": "encounters.monster_chance", "format": "percent"},
+      "starting_potions": {"label": "Potions to start", "min": 0, "max": 4, "step": 1, "standard": "starting_items", "format": "count"},
+      "potions_found": {"label": "Potions found", "min": 0.0, "max": 3.0, "step": 0.25, "standard": 1.0, "format": "times"},
+      "mercy": {"label": "The game master's mercy", "min": 0, "max": 5, "step": 1, "standard": 0, "format": "count"},
+      "xp_share": {"label": "Experience", "min": 0.5, "max": 2.0, "step": 0.25, "standard": 1.0, "format": "times"},
+      "long_rest_interrupt": {"label": "Long rests broken", "min": 0.0, "max": 0.5, "step": 0.05, "standard": "long_rest.interrupt_chance", "format": "percent"}
+    },
+    "presets": {
+      "story": {"label": "Story", "blurb": "For the tale more than the danger: fewer and weaker foes, more potions, and a game master who may spare a fallen hero.", "values": {"encounter_share": 0.75, "monster_chance": 0.35, "starting_potions": 3, "potions_found": 2.0, "mercy": 3, "xp_share": 1.25, "long_rest_interrupt": 0.1}},
+      "standard": {"label": "Standard", "blurb": "The deep as it was built: a win must be earned.", "values": {}},
+      "grim": {"label": "Grim", "blurb": "For the bold: more foes and stronger ones, fewer potions, no mercy.", "values": {"encounter_share": 1.25, "monster_chance": 0.45, "starting_potions": 1, "potions_found": 0.5, "long_rest_interrupt": 0.3}},
+      "custom": {"label": "Custom", "blurb": "Set each slider yourself.", "values": {}}
+    }
   }
 }

@@ -2015,7 +2015,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0", "hero": {"class": "fighter", "looks": Looks.default_for("Ann", "human")}}
-	check(Net.PROTOCOL == "emberdeep/8", "protocol is emberdeep/8 (0.9.0: species and looks; the hello's hero carries looks)")
+	check(Net.PROTOCOL == "emberdeep/9", "protocol is emberdeep/9 (0.10.0 T4: the parley intent; snapshots carry difficulty and parley)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2341,7 +2341,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 13, "save format 13 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11), spells (12) and looks (13)")
+	check(SaveGame.FORMAT == 14, "save format 14 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11), spells (12), looks (13) and difficulty and talking (14)")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

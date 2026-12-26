@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 13
+const FORMAT := 14   # 14 (0.10.0 T4): state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used; all optional (absent: standard, none)
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -259,6 +259,10 @@ static func _migrate(data: Dictionary) -> Dictionary:
 						if typeof(h) == TYPE_DICTIONARY and not h.has("looks"):
 							h["looks"] = Looks.default_for(str(h.get("name", "")), str(h.get("species", "")))
 				data["format"] = 13
+			13:
+				# Difficulty and talking (0.10.0 T4): an older delve was standard, nobody had been
+				# talked to and the GM had shown no mercy; the keys are optional, so nothing to add.
+				data["format"] = 14
 			_:
 				break
 	return data

@@ -24,5 +24,23 @@
     "ghast": "to lead the hungry dead to a feast",
     "gelatinous_cube": "to fill the corridor and digest whatever does not move fast enough",
     "ogre": "to eat well, sleep warm, and smash whoever disagrees"
+  },
+  "_talks_note": "Talk instead of fight (ROADMAP 0.10.0, scripts/core/parley.gd, docs/DATA.md Talking). SRD 5.2.1 Playing the Game > Actions > Influence: you urge a monster to do something; a Willing one does it (no check), a Hesitant one needs an ability check (Influence Checks: Charisma (Deception), (Intimidation), (Performance) or (Persuasion), or Wisdom (Animal Handling) for a Beast or Monstrosity) with a default DC of 15 or the monster's Intelligence score, whichever is higher; an Unwilling one refuses; after a failed check you wait 24 hours before urging it the same way again. The SRD leaves the attitude to the Game Master; Emberdeep rolls it (Emberdeep's own): a room's group of one kind shares one attitude, picked by weight on the dungeon's RNG for that room and kind (never the dice, so it can be shown before anyone acts and replays the same); a group the party has hurt is one step less willing (hurt_shift); a failed or refused urging makes it Unwilling for the rest of the delve. A group talked round goes its way (it leaves) and the party earns its XP, as for a fight (SRD 5.2.1 Challenge Rating: XP for defeating a monster in combat or otherwise neutralizing it). creatures: the kinds that talk, with the Intelligence score of their SRD 5.2.1 stat block (all below 15 here, so the DC is 15) and their own weights (else weights). range_tiles: how near a hero must be (and see it). Words and numbers only; the rules are in parley.gd.",
+  "talks": {
+    "dc": 15,
+    "range_tiles": 6,
+    "hurt_shift": 1,
+    "skills": ["persuasion", "deception", "intimidation", "performance"],
+    "beast_skill": "animal_handling",
+    "weights": {"willing": 1, "hesitant": 3, "unwilling": 2},
+    "creatures": {
+      "goblin": {"int": 10, "weights": {"willing": 1, "hesitant": 3, "unwilling": 2}},
+      "kobold_warrior": {"int": 8, "weights": {"willing": 1, "hesitant": 3, "unwilling": 2}},
+      "bandit": {"int": 10, "weights": {"willing": 2, "hesitant": 3, "unwilling": 1}},
+      "cultist": {"int": 10, "weights": {"willing": 0, "hesitant": 2, "unwilling": 3}},
+      "hobgoblin_warrior": {"int": 10, "weights": {"willing": 0, "hesitant": 2, "unwilling": 3}},
+      "bugbear_warrior": {"int": 8, "weights": {"willing": 1, "hesitant": 2, "unwilling": 2}},
+      "ogre": {"int": 5, "weights": {"willing": 1, "hesitant": 2, "unwilling": 2}}
+    }
   }
 }
