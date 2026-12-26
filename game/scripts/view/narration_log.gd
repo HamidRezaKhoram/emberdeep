@@ -74,6 +74,12 @@ func chapter(title: String) -> void:
 			break
 	finish()
 	var e := {"kind": "chapter", "text": title}
+	if not _entries.is_empty() and _entries[-1]["kind"] == "chapter":
+		# nothing was said under the last heading (the party only passed through): this one
+		# takes its place, so walking back and forth doesn't stack empty headings
+		_entries[-1] = e
+		rebuild()
+		return
 	_entries.append(e)
 	_trim()
 	append_text(_bbcode(e))

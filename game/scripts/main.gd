@@ -2022,8 +2022,11 @@ func _run_smoke() -> void:
 			var target := _smoke_mouse_target()
 			if target != MouseController.NO_TILE:
 				var at_start: Vector2i = GameState.players[_acting_id()]["pos"]
-				var moved_before := GameState.recent_events.filter(func(e): return e["type"] == "moved").size()
-				var attacks_before := GameState.recent_events.filter(func(e): return e["type"] == "attack").size()
+				# counted by event number: recent_events is capped (it drops its oldest), so its
+				# size before and after can go down
+				var seq_before: int = GameState.event_seq
+				var since := func(type: String) -> int:
+					return GameState.recent_events.filter(func(e): return e["type"] == type and int(e["seq"]) > seq_before).size()
 				_smoke_click(target)
 				await get_tree().process_frame
 				if mouse.walking():
@@ -2031,10 +2034,11 @@ func _run_smoke() -> void:
 				var until := Time.get_ticks_msec() + 4000
 				while mouse.walking() and Time.get_ticks_msec() < until:
 					await get_tree().process_frame
-				mouse_steps += GameState.recent_events.filter(func(e): return e["type"] == "moved").size() - moved_before
-				mouse_attacks += GameState.recent_events.filter(func(e): return e["type"] == "attack").size() - attacks_before
+				mouse_steps += since.call("moved")
+				var hit: int = since.call("attack")
+				mouse_attacks += hit
 				await get_tree().process_frame
-				if GameState.players.has(_acting_id()) and GameState.players[_acting_id()]["pos"] != at_start or GameState.recent_events.filter(func(e): return e["type"] == "attack").size() != attacks_before:
+				if GameState.players.has(_acting_id()) and GameState.players[_acting_id()]["pos"] != at_start or hit > 0:
 					continue   # the click did something; else the keys take this step
 		if _smoke_wants_second_wind():
 			_smoke_press(KEY_C)   # Second Wind, through the real class_action binding

@@ -498,6 +498,13 @@ static func _test_story_page(t: Node) -> void:
 	t.check("tables are set" in text and not "rolls 14" in text and not "hits Mara" in text and "Feasting Hall" in text, "story page: 'story only' keeps the GM and the chapters, hides the rolls")
 	page.set_story_only(false)
 	t.check("rolls 14" in log.get_parsed_text(), "story page: and every row comes back")
+	# passing through rooms with nothing said: the headings don't stack
+	log.chapter("Hound Run")
+	log.chapter("Honey Cellar")
+	log.chapter("Hound Run")
+	text = log.get_parsed_text()
+	t.check(text.count("Hound Run") == 1 and not "Honey Cellar" in text and "tables are set" in text,
+		"story page: a room passed through with nothing said leaves no empty heading: %s" % text.replace("\n", " | "))
 	page.set_folded(true)
 	t.check(not page.unread and page.tab.visible and not page.panel.visible, "story page: folds to a tab")
 	log.add_entry({"kind": "system", "text": "Mara opens a door."})
