@@ -8,7 +8,7 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 0.10.0, a delve with an ending, and friends who stay (docs/ROADMAP.md 0.10.0), in four tracks:
 the run and its ending (T1), the lobby, reconnect and saves with friends (T2), chat, pings and
 spectating (T3), difficulty, talking and the GM's side of the ending (T4). Save FORMAT 14 (the
-run, difficulty, talking, the GM's mercy), PROTOCOL emberdeep/9 (all four tracks). 5938 tests pass.
+run, difficulty, talking, the GM's mercy), PROTOCOL emberdeep/9 (all four tracks, and S2: the owner's extra asks). 6037 tests pass.
 
 ### A delve with a goal (T1)
 - **Run lengths** Short 2, Standard 3 or Long 5 levels (`dungeon.json` `goal`; the lobby,
