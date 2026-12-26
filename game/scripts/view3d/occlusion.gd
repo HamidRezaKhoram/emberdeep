@@ -310,7 +310,10 @@ func compute() -> void:
 				for p in walls_between(q, full, hovered):
 					wanted[p] = true
 		for id in Picking3D.figure_ids():
-			for q in figure_samples(str(id), FIGURE_U, low):
+			# each column's lowest point, opaque or not: a covered point higher up the column
+			# means this one is covered too (0.13.0 integration: the standing dolls' feet are
+			# transparent between the legs, so the opaque lowest row could miss a covered body)
+			for q in figure_samples(str(id), FIGURE_U, low, false):
 				if not walls_between(q, full).is_empty():
 					outlined[id] = true
 					break
