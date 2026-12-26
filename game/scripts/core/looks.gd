@@ -222,10 +222,23 @@ static func randomized(rng: RandomNumberGenerator, species_id: String) -> Dictio
 	var out := {}
 	for part in PARTS:
 		var list: Array = _parts[part]
-		if part == "skin" and _species_skin.has(species_id) and rng.randf() < 0.5:
-			list = _species_skin[species_id]
+		if part == "skin" and _species_skin.has(species_id) and (_scaled(species_id) or rng.randf() < 0.5):
+			list = _species_skin[species_id]   # a scaled species (the Dragonborn) draws only its scales
 		out[part] = list[rng.randi_range(0, list.size() - 1)]["id"]
+	out.merge(_species_default.get(species_id, {}), true)   # a Dragonborn stays bald and beardless
 	return out
+
+
+## True for a species whose own tones are all scales (ids "scale_..."): Randomise never gives
+## it skin from the ramp (0.10.0 looks review).
+static func _scaled(species_id: String) -> bool:
+	var own: Array = _species_skin.get(species_id, [])
+	if own.is_empty():
+		return false
+	for e in own:
+		if not str(e["id"]).begins_with("scale_"):
+			return false
+	return true
 
 
 # --- words ---------------------------------------------------------------------------------

@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-26 - A delve with an ending
+
 0.10.0, a delve with an ending, and friends who stay (docs/ROADMAP.md 0.10.0), in four tracks:
 the run and its ending (T1), the lobby, reconnect and saves with friends (T2), chat, pings and
 spectating (T3), difficulty, talking and the GM's side of the ending (T4). Save FORMAT 14 (the

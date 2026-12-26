@@ -46,7 +46,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
   menus in steps and sections; and heroes with their own look: Gnome, Goliath and Orc join the
   four species, with skin tone, hair, beard, marks and cloak, shown on the token, sheet and to
   friends.
-- **0.10.0, A delve with an ending, and friends who stay:** a goal and a lair at the bottom of
+- **0.10.0, A delve with an ending, and friends who stay** (released): a goal and a lair at the bottom of
   each world, an end-of-run screen and a chronicle, a lobby, reconnect, save-and-resume with
   friends, chat, pings, spectating, and difficulty choices.
 - **0.11.0, Treasure:** the SRD 5.2.1's whole equipment and magic-item lists (about 400 items),

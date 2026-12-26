@@ -95,7 +95,9 @@ static func _test_clamp_and_defaults(t: Node) -> void:
 	var ok := true
 	for i in 40:
 		ok = ok and Looks.problem(Looks.randomized(rng, "goliath")) == ""
-	t.check(ok, "looks: Randomise gives known ids")
+		var dl := Looks.randomized(rng, "dragonborn")
+		ok = ok and str(dl["skin"]).begins_with("scale_") and dl["beard"] == "none" and dl["hair_style"] == "shaved"
+	t.check(ok, "looks: Randomise gives known ids; a Dragonborn gets scales, no hair, no beard")
 
 
 static func _test_choice_and_hero(t: Node) -> void:
