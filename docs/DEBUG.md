@@ -68,6 +68,10 @@ starts the sandbox, then saves a picture of every tab (`dev-<tab>.png`), every g
 (`dev-gallery-<page>.png`), the room labels with fog off (`dev-map-labels.png`) and every gallery
 effect caught on the map (`fx-01-a-new-game.png` ... `fx-81-the-threat-clock-a-portent.png`), the Spawn tab's items (`dev-items-tab.png`, `dev-items.png`), prints
 `DEVSHOT <path>` for each and `DEVSHOTS count=N`, and quits (131 pictures in 0.11.0, about a minute).
+0.12.0 adds the gallery's Biomes page (`dev-gallery-biomes.png`: each biome's palette, tiles and
+dressing) and `biome-<world>-<id>.png` for every biome (`classic` for the classic dungeon's five,
+then each world's own three; seed 42, three rooms opened), with `biome-classic-overgrown-ladder.png`
+and `biome-classic-crypt-ladder.png` (dark creatures and items on the lit floor: the rims).
 
 `--dev-probe` prints `DEV=on tabs=Jump,Spawn,Heroes,Map,Story,Gallery,Bots,Record ops=34` in a
 debug build and `DEV=off` in a release build, and quits (CI checks the release build).

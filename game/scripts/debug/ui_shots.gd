@@ -404,8 +404,36 @@ static func run_dev(dev: DevMode, dir: String) -> void:
 		# caught mid-flight for a shot or a spell, else as the effect lands
 		var wait := 0.15 if str(s["event"]["type"]) in ["ranged_attack", "save"] else 0.3
 		await shot.call("fx-%02d-%s" % [i + 1, slug], wait)
+	await biome_shots(dev, shot)
 	print("DEVSHOTS count=%d dir=%s" % [count[0], dir])
 	tree.quit(0)
+## 0.12.0 T3: biome-<world>-<id>.png for every biome: the classic dungeon's five and each world's
+## own three, each its level of a delve on seed 42 (Jump: new delve, go to level), three rooms
+## opened around the party, with the torchlight and the remembered tiles in the biome's tints.
+static func biome_shots(dev: DevMode, shot: Callable) -> void:
+	var p: DevPanel = dev.panel
+	var main: Node = dev.main
+	for w in ["", "hollow_hill", "merehall", "saltmill", "spindlefell"]:
+		var own: Array = Biomes.all_for(w).slice(0, 5 if w == "" else 3)
+		p.send("new_delve", {"seed": 42, "world": w if w != "" else "classic"})
+		await main.get_tree().create_timer(0.3).timeout
+		for i in own.size():
+			if i > 0:
+				p.send("goto_level", {"level": i + 1})
+				await main.get_tree().create_timer(0.3).timeout
+			p.send("reveal", {"rooms": 3})
+			main.map_view.reset_zoom()
+			await shot.call("biome-%s-%s" % ["classic" if w == "" else w, own[i]], 0.9)
+			if w == "" and own[i] in ["overgrown", "crypt"]:
+				# the contrast ladder at work: dark creatures (rimmed) and dark items on the lit floor
+				for key in ["shadow", "giant_bat", "darkmantle"]:
+					p.send("spawn", {"key": key, "count": 1, "awake": key != "darkmantle"})
+				for key in ["wand_of_magic_missiles", "caltrops", "potion_of_healing"]:
+					p.send("spawn_item", {"key": key, "floor": true})
+				await shot.call("biome-classic-%s-ladder" % own[i], 0.9)
+				p.send("clear")
+
+
 ## 0.11.0 T5: dev-items.png: the Spawn tab's Items, its catalogue list open (every item with
 ## its icon, by rarity), after two potions went into the hero's pack and 25 gp were given.
 static func dev_items_shot(p: DevPanel, shot: Callable) -> void:

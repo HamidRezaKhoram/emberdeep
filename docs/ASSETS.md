@@ -19,6 +19,10 @@ game/art/
                                                 art each is drawn as a shape with its mark (a keyhole,
                                                 a red cross, a dotted outline, steps)
   regions/<region id>/tiles/...                 same names; overrides tiles/ in that region's rooms
+                                                (0.12.0: a region is a biome; below, "Biome looks")
+  dressing/<id>.png  <id>_2.png ...             0.12.0: a biome's floor dressing (roots, vines, rails,
+                                                bones, puddles, mushrooms, ice, kelp, webs, coal, gold,
+                                                salt), drawn on some floor tiles under the tokens
   tokens/layers/<part>/<id>.png                 the hero's paper doll (0.9.0): every hero with looks is drawn
                                                 from these layers, back to front, each 32x32 and tinted
                                                 (below, "Hero layers")
@@ -88,6 +92,32 @@ scaled by the species' `species_scale` and the height's `scale` (a 40x40 canvas:
 reaches over the tile above); the player's coloured ring is drawn at its feet. A missing layer is
 drawn as a plain stand-in shape in the same colours; `scripts/make-placeholders.py` writes the
 shipped stand-ins (original pixel art, to be replaced).
+
+## Biome looks (0.12.0)
+
+Each dungeon level is a biome (`Biomes.of(world, level, seed)`; the ids are the 0.12.0 contract's:
+`cellars`, `overgrown`, `mines`, `crypt`, `fungal_deep` and each world's own three). How one looks:
+
+- **Tiles:** `art/regions/<biome>/tiles/` with the same names as `tiles/`, file by file (a missing
+  one falls back to `tiles/`). The stand-ins there are the grey `tiles/` set recoloured by
+  `scripts/recolour-biome.py`: a **gradient map** (Dead Cells' method) that looks up each pixel's
+  lightness on a gradient through the biome's colours (shadow, floor, wall, the accent on lit
+  edges); pixels with a colour of their own (a door's wood, its handle, a trap's red cross) keep
+  it. Paint a biome's tiles and drop them in its folder; or paint `tiles/` in greys and run
+  `scripts/recolour-biome.py --force` to recolour it for every biome (only files still generated
+  are rewritten, never yours). `--check` prints the floors' mean CIEDE2000 between the biomes of
+  each world (15 or more) and their luminance (0.04 or less).
+- **Palette:** `data/rules/biome_palettes.json`: `floor`, `wall`, `accent`, `torch` (the heroes'
+  torchlight there), `remembered` (the cold overlay on explored tiles out of sight, near-black).
+  Keep floors dark: tokens, numbers and markers must stand 3:1 over them (tests/test_biome_look.gd).
+- **Dressing:** `art/dressing/<id>.png` (32x32, variants `_2`, `_3`), drawn on about one floor
+  tile in ten, picked from the seed and the square (rails as a track along a room's middle row),
+  on a layer above the tiles and under the tokens. Paint grey pixels to take the biome's accent
+  (a vine is green in the overgrown level, rose in the Under-Court); coloured pixels keep theirs
+  (roots, rails, bones, coal, gold). Keep it faint: under 3:1 over its floor, so it never reads as
+  an item. `scripts/make-placeholders.py` writes the stand-ins.
+- The map gives a creature or a floor item whose picture is too dark over a biome's lit floor a
+  thin rim (the foes' colour, or candle light for items), and lightens a hero's ring there.
 
 ## Light and fog
 

@@ -79,11 +79,12 @@ static func shade(seen: int, dist: float, sight: int) -> Color:
 
 ## The overlay for `area` (in tiles) as RGBA8 bytes, one pixel per tile, row by row.
 ## Drawn scaled up with linear filtering, so light falls off smoothly between tiles.
-static func paint(d: DungeonGenerator, area: Rect2i, visible: Dictionary, lights: Array, sight: int) -> PackedByteArray:
+## `remembered_color`: the overlay on remembered tiles (0.12.0: the biome's, BiomeLook).
+static func paint(d: DungeonGenerator, area: Rect2i, visible: Dictionary, lights: Array, sight: int, remembered_color: Color = REMEMBERED_COLOR) -> PackedByteArray:
 	var bytes := PackedByteArray()
 	bytes.resize(area.size.x * area.size.y * 4)
 	var unknown := _rgba8(UNKNOWN_COLOR)
-	var remembered := _rgba8(REMEMBERED_COLOR)
+	var remembered := _rgba8(remembered_color)
 	var i := 0
 	for y in range(area.position.y, area.end.y):
 		for x in range(area.position.x, area.end.x):

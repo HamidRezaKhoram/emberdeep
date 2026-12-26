@@ -189,6 +189,9 @@ func _draw_marker(m: Dictionary, z: float, area: Rect2) -> void:
 		_draw_edge_arrow(c, area, col, a, s, kind)
 		return
 	# on the floor: a ring round the square, and the wave that grows out of it at the start
+	var parent := get_parent()
+	if parent != null and parent.has_method("floor_color_at"):   # 0.12.0 T3: 3:1 over the biome's floor
+		col = BiomeLook.readable(col, parent.floor_color_at(Vector2i(m["pos"])))
 	var ring := Color(col, a)
 	draw_arc(c, tile * 0.55, 0, TAU, 40, ring, maxf(2.0 * s, 1.0), true)
 	if age < PULSE and not reduce_motion:

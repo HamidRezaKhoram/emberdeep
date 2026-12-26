@@ -19,7 +19,7 @@ const BASE_WIDTH := 440.0
 const WIDTH_SHARE := 0.5      # never more than half the window
 const MARGIN := 8.0
 const SPEEDS := [1, 2, 4, 8]
-const GALLERY_PAGES := ["Effects", "Sounds", "Art", "Palette", "Screens"]
+const GALLERY_PAGES := ["Effects", "Sounds", "Art", "Palette", "Biomes", "Screens"]   # Biomes: 0.12.0 T3
 
 var main: Node = null
 var dock: PanelContainer
@@ -787,6 +787,8 @@ func show_gallery(page: String) -> void:
 					sized(sw, Vector2(40, 22))
 					sw.tooltip_text = kind if kind != "" else "normal"
 					r.add_child(sw)
+		"Biomes":
+			DevGallery.build_biome_page(self, gallery_box)   # 0.12.0 T3: palettes, tiles, dressing
 		"Screens":
 			note(gallery_box, "Opens a screen over the game; F10 brings the dev panel back.")
 			for sc in DevGallery.SCREENS:

@@ -1,0 +1,22 @@
+{
+ "_note": "0.12.0 T3 (the look): each biome's palette and floor dressing, by the biome ids of the 0.12.0 biome contract. Hex colours: floor and wall are what the grey stand-in tiles' floor and wall tones are recoloured to (scripts/recolour-biome.py, a gradient map: shadow, floor, wall, accent by luminance), accent the brightest stop and the dressing's tint, torch the colour of the heroes' torchlight there, remembered the cold overlay on explored tiles out of sight (near-black; drawn at the overlay's own alpha). dressing: view-only sprites (art/dressing/<id>.png) drawn on floor tiles from the seed. Floors stay dark (relative luminance 0.04 or less) so tokens, numbers and markers keep 3:1 over them (tests/test_biome_look.gd); two biomes of one world differ by a mean CIEDE2000 of 15 or more. T1's biomes.json `palette` and `dressing` win over these when present (BiomeLook).",
+ "biomes": {
+  "cellars":      {"palette": {"floor": "3c3434", "wall": "6e6460", "accent": "c8a070", "torch": "ffb36b", "remembered": "0c0a10"}, "dressing": ["puddles", "webs", "bones"]},
+  "overgrown":    {"palette": {"floor": "123e0c", "wall": "4f6e3a", "accent": "a6d860", "torch": "e2f08c", "remembered": "06140a"}, "dressing": ["roots", "vines", "mushrooms"]},
+  "mines":        {"palette": {"floor": "42300a", "wall": "7a6040", "accent": "e8982c", "torch": "ff9a3c", "remembered": "120c04"}, "dressing": ["rails", "coal", "puddles"]},
+  "crypt":        {"palette": {"floor": "18303c", "wall": "607888", "accent": "b4cede", "torch": "b8d0ff", "remembered": "040a12"}, "dressing": ["bones", "webs"]},
+  "fungal_deep":  {"palette": {"floor": "491b5f", "wall": "6e4a86", "accent": "5fe0c8", "torch": "c79cff", "remembered": "0e0618"}, "dressing": ["mushrooms", "puddles", "webs"]},
+  "root_hollows": {"palette": {"floor": "18221b", "wall": "46583e", "accent": "8cc070", "torch": "d8eb9a", "remembered": "060e08"}, "dressing": ["roots", "mushrooms"]},
+  "barrows":      {"palette": {"floor": "1a354a", "wall": "5e7486", "accent": "d0ccb0", "torch": "d0dcff", "remembered": "040a12"}, "dressing": ["bones", "roots"]},
+  "under_court":  {"palette": {"floor": "3d2126", "wall": "7a4a50", "accent": "e8a0b0", "torch": "ffc0a0", "remembered": "10060a"}, "dressing": ["vines", "mushrooms"]},
+  "howes":        {"palette": {"floor": "491a28", "wall": "70484a", "accent": "ecc450", "torch": "ffcf70", "remembered": "10060a"}, "dressing": ["gold", "bones"]},
+  "sea_caves":    {"palette": {"floor": "061d2d", "wall": "3a5a6e", "accent": "7ad0e0", "torch": "a8e0ff", "remembered": "020a12"}, "dressing": ["kelp", "puddles"]},
+  "drowned_hall": {"palette": {"floor": "113b38", "wall": "4a6e66", "accent": "8ae0c0", "torch": "b8f0d8", "remembered": "041210"}, "dressing": ["kelp", "puddles", "bones"]},
+  "ice_graves":   {"palette": {"floor": "193331", "wall": "7aa0a8", "accent": "d8f4ff", "torch": "c8e8ff", "remembered": "040e12"}, "dressing": ["ice", "bones"]},
+  "black_river":  {"palette": {"floor": "141d30", "wall": "3e4660", "accent": "8890c8", "torch": "9fb0ff", "remembered": "03050e"}, "dressing": ["puddles", "coal"]},
+  "mill_deeps":   {"palette": {"floor": "481325", "wall": "8a6068", "accent": "f0d0d8", "torch": "ffd8c8", "remembered": "0e0408"}, "dressing": ["salt", "rails"]},
+  "old_workings": {"palette": {"floor": "133a45", "wall": "4e6a70", "accent": "6fd0a8", "torch": "ffb060", "remembered": "040e12"}, "dressing": ["rails", "coal", "webs"]},
+  "warrens":      {"palette": {"floor": "3e2127", "wall": "6e4a3a", "accent": "d07040", "torch": "ff8a50", "remembered": "0e0606"}, "dressing": ["bones", "puddles", "webs"]},
+  "sump":         {"palette": {"floor": "161b10", "wall": "3a4a30", "accent": "9ab040", "torch": "c8e070", "remembered": "040804"}, "dressing": ["puddles", "kelp", "roots"]}
+ }
+}

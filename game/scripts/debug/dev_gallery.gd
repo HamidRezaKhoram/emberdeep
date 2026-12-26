@@ -485,6 +485,82 @@ static func simulate(c: Color, kind: String) -> Color:
 	return Palette.simulate(c, kind)
 
 
+# --- biomes (0.12.0 T3) --------------------------------------------------------------------------
+
+## Every biome the look knows, in contract order: [{id, worlds: [world ids that reach it ("" the
+## classic dungeon)], palette: {key: Color}, dressing: [ids]}].
+static func biome_rows() -> Array:
+	var worlds := {}
+	for w in ["", "hollow_hill", "merehall", "saltmill", "spindlefell"]:
+		for b in Biomes.all_for(w):
+			if not worlds.has(b):
+				worlds[b] = []
+			worlds[b].append(w)
+	var out: Array = []
+	for id in BiomeLook.ids():
+		out.append({"id": str(id), "worlds": worlds.get(id, []), "palette": BiomeLook.palette(str(id)), "dressing": BiomeLook.dressing_ids(str(id))})
+	return out
+
+
+## The gallery's Biomes page: for each biome its palette (floor, wall, accent, torch,
+## remembered), its tiles (art/regions/<biome>/tiles/: the recoloured stand-ins or the owner's)
+## and its dressing, tinted, on its floor. `panel` is the DevPanel (its row and label helpers).
+static func build_biome_page(panel, box: VBoxContainer) -> void:
+	panel.note(box, "Each biome's palette (floor, wall, accent, torch, remembered), its tiles from art/regions/<biome>/tiles/ (stand-ins: scripts/recolour-biome.py, a gradient map of the grey set) and its floor dressing, as the map draws them. View only.")
+	var lib := AssetLibrary.new("res://art/")
+	for row in biome_rows():
+		var id: String = row["id"]
+		var where: Array = row["worlds"].map(func(w): return "classic" if w == "" else w)
+		panel._section(box, "%s  ·  %s" % [id, ", ".join(where) if not where.is_empty() else "no world"])
+		var sw: HBoxContainer = panel._row(box)
+		for k in BiomeLook.KEYS:
+			var c := ColorRect.new()
+			c.color = Color(row["palette"][k], 1.0)
+			c.tooltip_text = "%s #%s" % [k, (row["palette"][k] as Color).to_html(false)]
+			panel.sized(c, Vector2(34, 22))
+			sw.add_child(c)
+		var tiles: HBoxContainer = panel._row(box)
+		for n in ["floor", "floor_2", "wall_autotile", "door_closed", "rubble", "stairs_down"]:
+			var v := lib.first_textures(["regions/%s/tiles/%s" % [id, n], "tiles/" + n])
+			var tr := _picture(v[0] if not v.is_empty() else null, n == "wall_autotile")
+			tr.tooltip_text = "regions/%s/tiles/%s" % [id, n]
+			panel.sized(tr, Vector2(36, 36))
+			tiles.add_child(tr)
+		var dress: HBoxContainer = panel._row(box)
+		for dr in row["dressing"]:
+			var v := lib.textures(BiomeLook.DRESSING_DIR + str(dr))
+			var cell := VBoxContainer.new()
+			cell.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			dress.add_child(cell)
+			var bg := ColorRect.new()
+			bg.color = row["palette"]["floor"]
+			bg.tooltip_text = "dressing/%s (%d variants)" % [dr, v.size()]
+			bg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			panel.sized(bg, Vector2(48, 48))
+			cell.add_child(bg)
+			if not v.is_empty():
+				var img := BiomeLook.tinted((v[0] as Texture2D).get_image(), BiomeLook.dressing_tint(id))
+				var tr := _picture(ImageTexture.create_from_image(img), false)
+				tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+				bg.add_child(tr)
+			var l: Label = panel.label(cell, str(dr), "Note")
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+static func _picture(tex: Texture2D, first_piece: bool) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if tex != null and first_piece:
+		var at := AtlasTexture.new()   # the wall sheet's piece 0 (a lone wall)
+		at.atlas = tex
+		at.region = Rect2(0, 0, 32, 32)
+		tex = at
+	tr.texture = tex
+	return tr
+
+
 # --- screens ----------------------------------------------------------------------------------
 
 ## The screens the gallery opens (the --ui-shots list as a menu): [id, label].
