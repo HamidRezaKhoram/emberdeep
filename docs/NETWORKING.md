@@ -58,7 +58,7 @@ no relay or NAT punching of our own.
   beyond it can still connect and be told why it can't join. `SceneMultiplayer.server_relay`
   is off: friends talk only to the host and don't learn of each other.
 - Discovery: the host broadcasts
-  `{"proto":"emberdeep/8","version","name","port","players","max"}` once a second to
+  `{"proto":"emberdeep/9","version","name","port","players","max"}` once a second to
   `255.255.255.255:24566`; the menu listens on 24566 and lists games of the same protocol.
 - Handshake: on connecting, the client sends `_rpc_hello({name, proto, version, hero})` with
   `Net.PROTOCOL`, `application/config/version` and the hero picked in its menu,
@@ -141,6 +141,29 @@ no relay or NAT punching of our own.
     fields to heroes in snapshots.
   - `_rpc_intent(intent)`: forwarded to `GameState.handle_intent(sender_id, intent)`, only from
     accepted peers.
+- Chat and pings (protocol `emberdeep/9`, 0.10.0 T3): RPCs of their own on the autoload `Chatter`
+  (`scripts/net/chatter.gd`, at `/root/Chatter` on every peer), so `Net`'s traffic is unchanged.
+  Friend → host (`any_peer`, reliable): `_rpc_say(text)` and `_rpc_ping(kind, x, y)`. Host → friends
+  (`authority`, reliable): `_rpc_chat({peer, name, color, text, kind})` and
+  `_rpc_pinged({peer, name, color, kind, x, y, level})` to every accepted peer, and
+  `_rpc_refused(what, reason)` to the sender alone. The host checks each: an accepted peer (T2's
+  lobby may widen this: `Chatter.peer_allowed`, `Chatter.recipients`), a string trimmed to 200
+  characters with control characters turned to spaces, a known kind (`foe`, `open`, `go`, `help`,
+  `careful`) on whole-number square the party has seen, and a sliding-window rate limit per peer
+  (`Chatter.CHAT_BURST` 5 lines per 10 s, `PING_BURST` 3 pings per 5 s; the host's own lines too).
+  The sender's name and colour come from the host (the first hero that peer owns), never from the
+  message. **Chat is not a game intent:** it never goes through `GameState.handle_intent()`, is never
+  recorded (replays are the same with or without it), is not in the game's log, never reaches the GM
+  (no `gm_event`; the GM's history, story and prompt hold none of it) and is not saved. Offline
+  (hot-seat) a line is a note on this screen and a ping is drawn at once.
+  `scripts/net-scenarios.sh chat_ping` checks delivery to every peer, the limits and the GM's input.
+- Spectating (0.10.0 T3): a hero at 0 HP sends no rules intents. The client doesn't send them
+  (`Net.send_intent()` asks `Spectate.client_allows()`), and the host refuses any that come
+  (`Spectate.host_refuses()` at the top of `GameState.handle_intent()`, after recording, so a replay
+  refuses them the same way); a downed hero may still `say` to the GM, the host's `debug` ops and the
+  question `spell_options` pass, and a dying (not dead) hero may `arm_inspiration` for its death saves.
+  A player whose heroes are all down keeps getting snapshots, follows a living hero's view and can
+  chat and ping (`net-scenarios.sh spectate`).
 - Host → clients (`authority`, reliable): `_rpc_snapshot(snapshot)` to accepted peers only, at
   most once per frame; the map is included only when `map_version` changed. A client counts as
   joined once it has the map; that first snapshot restarts its log and event numbering
@@ -185,7 +208,7 @@ Windows and macOS: [TESTING.md](TESTING.md).
 1. Add **GodotSteam** (GDExtension build matching Godot 4.6; pin the version, since its
    networking APIs changed to Steam IDs in later releases).
 2. `SteamInit` at startup with the app id (480 "Spacewar" for development).
-3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/8` (`Net.PROTOCOL`). Clients: join from
+3. Host: create a lobby (friends-only), set lobby data `proto=emberdeep/9` (`Net.PROTOCOL`). Clients: join from
    the friend list / invite overlay.
 4. Create a Steam `MultiplayerPeer` (from GodotSteam) instead of ENet, and assign it to
    `multiplayer.multiplayer_peer`. Nothing else in `Net` or `GameState` changes, because all

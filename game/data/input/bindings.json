@@ -22,6 +22,8 @@
     "bar_prev":    {"label": "The action bar: the previous button (then A presses it, B leaves the bar)", "bind": ["joy_button:left_shoulder"]},
     "bar_next":    {"label": "The action bar: the next button (then A presses it, B leaves the bar)", "bind": ["joy_button:right_shoulder"]},
     "talk":        {"label": "Talk to the GM",   "bind": ["key:Enter", "key:Kp Enter", "joy_button:y"]},
+    "chat_channel": {"label": "While typing: speak to the game master or to the table (the players only)", "bind": ["key:Tab", "joy_button:x"]},
+    "ping":        {"label": "Ping the map: point out a foe, a door, a place, ask for help or warn (then pick the square and the kind)", "bind": ["key:P"], "pad_via": "bar_next"},
     "spell_menu":  {"label": "The wheel: your spells (pick one, then aim) and the rarely used actions, Heroic Inspiration", "bind": ["key:B", "joy_axis:right_x-"]},
     "spell_1":     {"label": "Cast spell 1 of the spell bar (press again to cast, Esc to put it away)", "bind": ["key:1"], "pad_via": "spell_menu"},
     "spell_2":     {"label": "Cast spell 2 of the spell bar", "bind": ["key:2"], "pad_via": "spell_menu"},

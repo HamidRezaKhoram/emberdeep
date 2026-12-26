@@ -273,6 +273,8 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 	if int(hero["owner"]) != sender:
 		return
 	var kind := str(intent.get("type", ""))
+	if Spectate.host_refuses(hero, kind):
+		return   # 0.10.0 T3: a hero at 0 HP sends no rules intents (scripts/core/spectate.gd)
 	if game_over and kind != "say" and not (kind == "debug" and DebugOps.allowed_when_over(intent)):
 		return
 	if not dev.is_empty() and dev.has("free") and mode == "combat" and current_actor() == actor_id:

@@ -5,6 +5,24 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### Added (0.10.0 T3: chat, pings, spectate)
+
+- **Chat between players:** the story page has two tabs, Story and Chat; on the Chat tab the talk
+  box speaks to the table (Tab or pad X while typing switches, so does the GM / Table chip). Names
+  in their heroes' colours; the GM never hears it, nothing is recorded or saved; the host allows
+  5 lines per 10 s per player, 200 characters each; in hot-seat a line is a note on the screen.
+  `ChatPanel.build_into(slot)` hosts the same chat in any container (the lobby's `chat_slot`).
+- **Context pings:** P or the bar's flag button (pad: LB/RB to it) opens the ping mode: this foe,
+  open here, go here, help me, careful, the square by keys or mouse. Every peer sees a pin in the
+  pinger's colour with the kind and name and hears a short sound for 5 s; off the map area an edge
+  arrow. 3 per 5 s per player on the host. Original marker art (`scripts/make-ping-icons.py`) and
+  generated stand-in sounds (`ping`, `ping_<kind>`).
+- **Spectate:** a player whose heroes are all down or dead follows a living hero's view (Tab / pad
+  X: the next), keeps the turn bar, chat and pings, and sends no rules intents; the host refuses any
+  that come. Protocol `emberdeep/9` (Chatter's RPCs).
+- `scripts/net-scenarios.sh chat_ping` and `spectate`; `tests/test_chat.gd`; `--ui-shots` `chat`,
+  `pings`, `spectate`.
+
 ## [0.9.0] - 2026-12-26 - A clear table
 
 The UI redesign and heroes with their own look (docs/ROADMAP.md 0.9.0), in five tracks: type and

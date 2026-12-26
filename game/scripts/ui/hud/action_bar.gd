@@ -31,7 +31,7 @@ const ICON_DIR := "res://art/ui/actions/"
 const GROUPS := [
 	["attack", ["fire", "spells", "spell_menu"]],
 	["turn", ["use_item", "class_action", "class_action_2", "class_action_3", "disengage", "help_action", "shove", "search", "rest", "inspiration"]],
-	["look", ["examine", "sheet", "switch_hero", "talk"]],
+	["look", ["examine", "sheet", "switch_hero", "ping", "talk"]],
 ]
 ## Every action in bindings.json that has no button of its own, and why (tests/test_hud.gd
 ## checks that every other action has one, so a new action can't be forgotten).
@@ -44,6 +44,7 @@ const NOT_ON_BAR := {
 	"tooltip_more": "a held modifier for the tooltip",
 	"spell_level_down": "only inside the cast mode", "spell_level_up": "only inside the cast mode",
 	"bar_prev": "walks the bar itself", "bar_next": "walks the bar itself",
+	"chat_channel": "only inside the talk box (the GM / Table chip beside it is its button)",
 }
 const SPELL_KEYS := ["spell_1", "spell_2", "spell_3", "spell_4", "spell_5", "spell_6", "spell_7", "spell_8", "spell_9"]
 
@@ -270,10 +271,17 @@ static func entry(gs: Node, h: Dictionary, action: String, ctx: Dictionary = {})
 			e["name"] = "Character sheet"
 			e["does"] = "Abilities, attacks, skills and what you carry."
 		"switch_hero":
+			if ctx.get("spectating", false):   # 0.10.0 T3: down or dead, watching another hero
+				e["name"] = "Watch the next hero"
+				e["does"] = "Your heroes are down: follow another hero's view."
+				return e
 			if int(ctx.get("own_heroes", 1)) < 2:
 				return {}
 			e["name"] = "Next hero"
 			e["does"] = "Pass the candle to your next hero."
+		"ping":   # 0.10.0 T3 (scripts/view/pings.gd): free, any time, even down or dead
+			e["name"] = "Ping the map"
+			e["does"] = "Point something out to everyone: this foe, open here, go here, help me, careful."
 		"talk":
 			e["name"] = "Talk to the GM"
 			e["does"] = "Say what you do, or ask what you see."

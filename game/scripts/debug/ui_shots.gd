@@ -25,6 +25,7 @@ extends RefCounted
 ##   (`--ui-shots-only=intents`: just these)
 ##   0.9.0 T2 (scripts/debug/hud_shots.gd): hud-explore, hud-combat, actionbar, actionbar-pad,
 ##   story-folded (`--ui-shots-only=hud`: just these)
+##   0.10.0 T3 (scripts/debug/chat_shots.gd): chat, pings, spectate (`--ui-shots-only=chat`: just these)
 ##   0.9.0 T4 (scripts/debug/menu_shots.gd): play-card, host-card, creator-steps-<n>-<step> (one
 ##   per step), settings-sections-<id> (one per section), sheet-fit, pause-menu
 ##   (`--ui-shots-only=menus`: just these)
@@ -65,6 +66,10 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		return
 	if "--ui-shots-only=looks" in OS.get_cmdline_user_args():   # only creator-looks ... sheet-looks (LooksShots, 0.9.0 T5)
 		await LooksShots.run(main, shot)
+		tree.quit(0)
+		return
+	if "--ui-shots-only=chat" in OS.get_cmdline_user_args():   # only chat, pings, spectate (ChatShots, 0.10.0 T3)
+		await ChatShots.run(main, shot)
 		tree.quit(0)
 		return
 	if "--ui-shots-only=hud" in OS.get_cmdline_user_args():   # only hud-explore ... story-folded (HudShots, 0.9.0 T2)
@@ -190,6 +195,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	await SpellShots.run(main, shot)   # spellbar, radial, aoe-cone, aoe-allies, aoe-line, cast-creature, cover, conditions, examine, examine-hero (0.8.0 T4)
 	await IntentShots.run(main, shot)   # intents, tooltip-keyword (0.9.0 T3)
 	await HudShots.run(main, shot)   # hud-explore, hud-combat, actionbar, actionbar-pad, story-folded (0.9.0 T2)
+	await ChatShots.run(main, shot)   # chat, pings, spectate (0.10.0 T3)
 	await perf_shots(main, shot)   # perf-compact, perf-full (0.8.1 T1)
 	await MenuShots.run_game(main, shot)   # sheet-fit, pause-menu (0.9.0 T4)
 	main._open_pause()

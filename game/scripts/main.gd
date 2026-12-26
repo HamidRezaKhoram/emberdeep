@@ -75,6 +75,7 @@ var continue_button: Button
 var hud: Hud
 var fight: FightView   # turn bar, odds, camera follow, enemy speed, risky-move question (T3)
 var spells: SpellView  # 0.8.0 T4: spell bar, pad spell wheel, cast mode and area previews, examine
+var table: TableView   # 0.10.0 T3: chat (the talk box's channel), pings, spectating (scripts/view/table_view.gd)
 var status_label: Label    # the HUD's text form (hidden); NETHUD prints its first line
 var log_label: NarrationLog
 var dice_roller: DiceRoller
@@ -125,6 +126,9 @@ func _ready() -> void:
 	spells.setup(hud, map_view, _acting_id, func(intent: Dictionary): Net.send_intent(intent))
 	spells.note_action = _note_action
 	spells.aim_target = aim_target
+	table = TableView.new()   # 0.10.0 T3: chat, pings, spectate
+	add_child(table)
+	table.setup(self)
 	perf = PerfOverlay.new()   # the compact readout keeps clear of the HUD and the dice
 	perf.hud = hud
 	perf.dice = dice_roller
@@ -612,6 +616,8 @@ func _apply_ui_scale() -> void:
 		dice_roller.set_ui_scale(ui_scale)
 	if perf:
 		perf.set_ui_scale(ui_scale)
+	if table:
+		table.set_ui_scale(ui_scale)
 	map_view.queue_redraw()
 
 
@@ -626,6 +632,8 @@ func _apply_reduce_motion() -> void:
 		log_label.finish()
 	if dice_roller:
 		dice_roller.reduce_motion = on
+	if table:
+		table.set_reduce_motion(on)
 
 
 func _show_game() -> void:
@@ -642,6 +650,7 @@ func _show_game() -> void:
 	get_viewport().gui_release_focus()   # no menu button may keep focus: game keys must reach the game
 	controlled_id = ""
 	_hint_steps = 0
+	table.on_game_shown()   # 0.10.0 T3: a new local game, a new chat; no old pings
 	_on_state_changed()
 
 
@@ -694,6 +703,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("cancel"):
 			input_line.release_focus()
 			get_viewport().set_input_as_handled()
+		return
+	if table.on_input(event):   # 0.10.0 T3: the ping mode, P, and Tab while spectating
+		get_viewport().set_input_as_handled()
 		return
 	if not _aim.is_empty():
 		_aim_input(event)
@@ -794,7 +806,10 @@ func _do_action(action: String) -> void:
 		"end_turn":
 			_end_turn()
 		"switch_hero":
-			_cycle_hero()
+			if table.spectating:
+				table.watch_next()   # 0.10.0 T3: down or dead: watch the next hero
+			else:
+				_cycle_hero()
 		"use_item":
 			_use_potion()
 		"rest":
@@ -827,6 +842,8 @@ func _do_action(action: String) -> void:
 				_note_action("examine")
 		"spell_menu":
 			spells.open_radial()
+		"ping":
+			table.open_ping()
 		_:
 			if action.begins_with("spell_"):
 				spells.start(action.trim_prefix("spell_").to_int() - 1)
@@ -1087,6 +1104,8 @@ func _on_say(text: String) -> void:
 	input_line.release_focus()
 	if debug and debug.run(text.strip_edges()):
 		return
+	if table.on_say(text):
+		return   # 0.10.0 T3: to the table (Chatter), never to the GM
 	if not text.strip_edges().is_empty():
 		Net.send_intent({"type": "say", "text": text, "actor": _acting_id()})
 
@@ -1152,7 +1171,7 @@ func _on_state_changed() -> void:
 	hud.show_where(_where_text())
 	_note_chapter(acting)
 	var me: Dictionary = GameState.players.get(acting, {})
-	hud.show_actions(me if int(me.get("owner", -1)) == Net.local_peer_id() else {}, {"own_heroes": _own_heroes().size()},
+	hud.show_actions(me if int(me.get("owner", -1)) == Net.local_peer_id() else {}, {"own_heroes": _own_heroes().size(), "spectating": Spectate.spectating(GameState, Net.local_peer_id())},
 		spells.cast.slot if spells.casting() else -1)
 	if not _aim.is_empty():
 		_update_aim()   # after the banner: the aim's own line replaces it
@@ -1164,6 +1183,7 @@ func _on_state_changed() -> void:
 		header = _hosting_line() + "\n" + header
 	status_label.text = header + "\n" + "\n".join(lines)
 	_update_hint()
+	table.refresh(acting)   # 0.10.0 T3: spectating's camera and banner, the ping mode's banner
 	_refresh_mouse()
 
 
@@ -1180,6 +1200,8 @@ func _mouse_input(event: InputEventMouse) -> void:
 		return
 	_mouse_screen = event.position
 	var tile: Vector2i = map_view.screen_to_tile(event.position)
+	if table.on_mouse(event, tile):   # 0.10.0 T3: the ping mode points with the mouse
+		return
 	if _aim.is_empty() and spells.on_mouse(event, tile):   # casting: aim and cast; a right-click examines
 		mouse.hover = tile
 		_refresh_mouse()
@@ -1577,6 +1599,7 @@ func _quick_net(args: PackedStringArray) -> void:
 	var rounds := 2 if "--restart" in args else 1
 	var restart := "--restart" in args
 	if OS.is_debug_build():
+		TableBot.attach(self, args)   # 0.10.0 T3: --chat-test, --spectate-kill, --spectate-test (net-scenarios.sh)
 		for a in args:
 			if a.begins_with("--rounds="):
 				rounds = maxi(1, a.trim_prefix("--rounds=").to_int())

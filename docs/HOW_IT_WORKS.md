@@ -762,6 +762,9 @@ Details: [PLAY_WITH_FRIENDS.md](PLAY_WITH_FRIENDS.md), [NETWORKING.md](NETWORKIN
 | **The host quits** | every friend goes back to the menu ("The host closed the game") |
 | **After a wipe** | the host presses R: a new delve with the host's heroes and one hero for each friend still connected, same names and builds, all level 1 |
 | **Saving** | F5 quick save (host or a local game); F9 quick load (local games only); F12 saves a replay anywhere |
+| **Chat** (0.10.0) | the story page has two tabs, Story and Chat. On the Chat tab the talk box speaks to the table, not the GM (Tab or pad X while typing switches; the GM / Table chip beside the box too). Names in their heroes' colours. The GM never hears it, it is not recorded or saved; the host allows 5 lines per 10 s per player, 200 characters each. In hot-seat a line is a note on the screen |
+| **Pings** (0.10.0) | P (or the bar's flag button; on a pad LB/RB to it): a cursor on the map, the kind the square suggests (this foe, open here, go here, help me, careful); Tab or 1-5 another kind, the move keys or the mouse the square, P / Space / a click pings. Everyone sees a pin in the pinger's colour with the kind and name, hears a short sound, for 5 s; off-screen pings show as an arrow at the edge. 3 per 5 s per player |
+| **Spectating** (0.10.0) | when all your heroes are down or dead and someone else's stands, the camera follows a living hero (Tab / pad X: the next); the turn bar, chat and pings go on; your game sends no moves or actions (and the host would refuse them) |
 | **Not on the same network** | not built in. Works over a virtual LAN (Tailscale, ZeroTier) or with UDP 24565 forwarded on the host's router. Steam lobbies are planned |
 
 ---
