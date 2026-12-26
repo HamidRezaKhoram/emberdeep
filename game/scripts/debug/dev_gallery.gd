@@ -165,6 +165,9 @@ static func event_samples() -> Array:
 	add.call("Checks and story", "Heroic Inspiration from the GM (inspired)", {"type": "inspired", "actor": "@hero", "by": "gm", "reason": "sang the rhyme at the goblins", "armed": true})
 	add.call("Checks and story", "Heroic Inspiration kept for later (inspiration_armed)", {"type": "inspiration_armed", "actor": "@hero", "armed": false})
 	add.call("Checks and story", "A failed check rolled again (inspiration_used)", {"type": "inspiration_used", "actor": "@hero", "test": "check", "before": 4, "natural": 17, "success": true})
+	add.call("Checks and story", "Goblins talked round (parley)", {"type": "parley", "actor": "@hero", "target": "@foe", "key": "goblin", "attitude": "hesitant", "result": "talked",
+		"by": "player", "skill": "persuasion", "dc": 15, "natural": 14, "total": 17, "gone": ["@foe"]})
+	add.call("Checks and story", "The GM's mercy (mercy)", {"type": "mercy", "actor": "@hero", "used": 1, "of": 3})
 	return out
 
 

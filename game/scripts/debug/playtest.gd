@@ -51,15 +51,9 @@ var difficulty: Variant = "standard"
 var _gm_events: Array = []
 
 
-## "story", "grim", "custom:encounter_share=0.8,mercy=2" -> a Difficulty choice.
+## "story", "grim", "custom:encounter_share=0.8,mercy=2" -> a Difficulty choice (Difficulty.parse).
 static func parse_difficulty(text: String) -> Variant:
-	if not text.begins_with("custom"):
-		return text
-	var values := {}
-	for part in text.trim_prefix("custom").trim_prefix(":").split(",", false):
-		if part.contains("="):
-			values[part.get_slice("=", 0).strip_edges()] = part.get_slice("=", 1).to_float()
-	return {"id": "custom", "values": values}
+	return Difficulty.parse(text)
 
 # one game's tallies, filled from GameState.game_event
 var _stats: Dictionary = {}

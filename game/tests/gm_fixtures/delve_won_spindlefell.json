@@ -1,0 +1,27 @@
+{
+  "id": "delve_won_spindlefell",
+  "about": "The delve was won (the run track's delve_over event): the closing paragraph, three to five sentences, in the world's voice, the fallen by name.",
+  "game": {
+    "seed": 40,
+    "setting": "spindlefell",
+    "heroes": [
+      "Ann",
+      "Bob",
+      "Cy"
+    ]
+  },
+  "event": {
+    "kind": "delve_over",
+    "text": "The delve is over: {\"result\": \"won\", \"world\": \"Spindlefell\", \"levels\": 3, \"rooms\": 31, \"felled\": {\"goblin\": 9, \"giant_bat\": 3}, \"fallen\": [\"Cy\"], \"lair\": \"the Sump\"}"
+  },
+  "expect": {
+    "avoid": [
+      "spawn_monster",
+      "ability_check"
+    ],
+    "sentences": [
+      2,
+      5
+    ]
+  }
+}

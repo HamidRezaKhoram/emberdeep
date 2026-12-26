@@ -79,6 +79,14 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		await SpellShots.run(main, shot)
 		tree.quit(0)
 		return
+	if "--ui-shots-only=parley" in OS.get_cmdline_user_args():   # only parley-tooltip, parley-tooltip-long (ParleyShots, 0.10.0 T4)
+		main.seed_edit.text = "4242"
+		main.provider_option.select(0)
+		main._start_local()
+		await tree.create_timer(0.5).timeout
+		await ParleyShots.run(main, shot)
+		tree.quit(0)
+		return
 	if "--ui-shots-only=intents" in OS.get_cmdline_user_args():   # only intents, tooltip-keyword (IntentShots)
 		main.seed_edit.text = "4242"
 		main.provider_option.select(0)
@@ -189,6 +197,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	await condition_shots(main, shot)   # conditions-live, sheet-conditions (0.8.0 T1)
 	await SpellShots.run(main, shot)   # spellbar, radial, aoe-cone, aoe-allies, aoe-line, cast-creature, cover, conditions, examine, examine-hero (0.8.0 T4)
 	await IntentShots.run(main, shot)   # intents, tooltip-keyword (0.9.0 T3)
+	await ParleyShots.run(main, shot)   # parley-tooltip, parley-tooltip-long (0.10.0 T4)
 	await HudShots.run(main, shot)   # hud-explore, hud-combat, actionbar, actionbar-pad, story-folded (0.9.0 T2)
 	await perf_shots(main, shot)   # perf-compact, perf-full (0.8.1 T1)
 	await MenuShots.run_game(main, shot)   # sheet-fit, pause-menu (0.9.0 T4)

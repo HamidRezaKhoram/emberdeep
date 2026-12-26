@@ -30,7 +30,7 @@ const ICON_DIR := "res://art/ui/actions/"
 ## after "fire" in the first group (the SpellBar), End turn is its own control.
 const GROUPS := [
 	["attack", ["fire", "spells", "spell_menu"]],
-	["turn", ["use_item", "class_action", "class_action_2", "class_action_3", "disengage", "help_action", "shove", "search", "rest", "inspiration"]],
+	["turn", ["use_item", "class_action", "class_action_2", "class_action_3", "disengage", "help_action", "shove", "parley", "search", "rest", "inspiration"]],
 	["look", ["examine", "sheet", "switch_hero", "talk"]],
 ]
 ## Every action in bindings.json that has no button of its own, and why (tests/test_hud.gd
@@ -225,6 +225,19 @@ static func entry(gs: Node, h: Dictionary, action: String, ctx: Dictionary = {})
 			var sp := _traits_problem(gs, h, "shove", base, turn)
 			if sp != "":
 				return _no(e, sp)
+		"parley":
+			# 0.10.0: only while a creature that talks is in sight and near (Parley); else no button
+			var near := Parley.near_talkers(gs, h)
+			if near.is_empty():
+				return {}
+			e["name"] = "Talk them round"
+			e["does"] = "Influence (your action in a fight): a willing creature goes its way, a hesitant one may, with a check; you earn its XP."
+			var mid := Parley.target_for(gs, h, str(ctx.get("hover_monster", "")) if near.has(str(ctx.get("hover_monster", ""))) else "")
+			if mid == "":
+				return _no(e, "none near will listen")
+			var why := Parley.problem(gs, h, mid)
+			if base != "" or why != "":
+				return _no(e, base if base != "" else why.trim_suffix("."))
 		"search":
 			var st: Dictionary = gs.stairs_status(h)
 			if st["on"]:

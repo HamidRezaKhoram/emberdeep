@@ -95,7 +95,7 @@
     "presets": {
       "story": {"label": "Story", "blurb": "For the tale more than the danger: fewer and weaker foes, more potions, and a game master who may spare a fallen hero.", "values": {"encounter_share": 0.75, "monster_chance": 0.35, "starting_potions": 3, "potions_found": 2.0, "mercy": 3, "xp_share": 1.25, "long_rest_interrupt": 0.1}},
       "standard": {"label": "Standard", "blurb": "The deep as it was built: a win must be earned.", "values": {}},
-      "grim": {"label": "Grim", "blurb": "For the bold: more foes and stronger ones, fewer potions, no mercy.", "values": {"encounter_share": 1.25, "monster_chance": 0.45, "starting_potions": 1, "potions_found": 0.5, "long_rest_interrupt": 0.3}},
+      "grim": {"label": "Grim", "blurb": "For the bold: more foes and stronger ones, fewer potions, no mercy.", "values": {"encounter_share": 1.35, "monster_chance": 0.5, "starting_potions": 1, "potions_found": 0.5, "long_rest_interrupt": 0.3}},
       "custom": {"label": "Custom", "blurb": "Set each slider yourself.", "values": {}}
     }
   }

@@ -208,6 +208,18 @@ static func describe(d: Dictionary) -> String:
 
 # --- what the rules read (GameState's difficulty) ---------------------------------------
 
+## A command line's difficulty: "story", "grim", "custom:encounter_share=0.8,mercy=2" -> a choice
+## for resolve() (an id, or {id: "custom", values}).
+static func parse(text: String) -> Variant:
+	if not text.begins_with(CUSTOM):
+		return text
+	var values := {}
+	for part in text.trim_prefix(CUSTOM).trim_prefix(":").split(",", false):
+		if part.contains("="):
+			values[part.get_slice("=", 0).strip_edges()] = part.get_slice("=", 1).to_float()
+	return {"id": CUSTOM, "values": values}
+
+
 ## The value of `id` for the game in `gs` (its standard value when the game has none).
 static func value(gs: Node, id: String) -> float:
 	var d: Dictionary = gs.difficulty if gs != null else {}

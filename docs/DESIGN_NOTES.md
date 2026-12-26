@@ -259,6 +259,26 @@ Hold Person last 5 rounds at the median. Before the re-tune (merged, 0.7.0 data)
 one-round 28 / 20 / 22 %, 7+ rounds 7 / 16 / 18 %. The holdout's duo sits on the 85 % and 25 %
 lines: the next tuning should give pairs a little more room.
 
+### Difficulty presets (0.10.0)
+
+Difficulty is data (`balance.json` `difficulty`, [DATA.md](DATA.md#difficulty)): seven knobs over
+numbers the rules already had, so Standard is today's game exactly (every replay fixture replays).
+Story (fewer and weaker foes, three potions, potions found twice as often, the GM's mercy three
+times a delve, more XP, fewer broken long rests) and Grim (budgets x1.35, half the rooms hold foes,
+one potion, half the potions found, more broken long rests, no mercy). Bots, seeds 1-50, parties of
+3 and 4 (400 games each), the 0.9.0 game (no lair yet):
+
+| Difficulty | Survive 8 of 12 rooms | Wipes in 12 rooms | Survive 20 of 30 rooms | Wipes in 30 rooms |
+|---|---|---|---|---|
+| Story | 100 % | 0.5 % | 95 % | 13 % |
+| Standard | 99 % | 5 % | 84 % | 34 % |
+| Grim | 92 % | 12.5 % | 65 % | 62 % |
+
+Grim's first try (x1.25, 45 % of rooms) wiped 50 % of 30-room runs (35 % of 4-hero parties
+survived them all), too close to Standard for "Grim 25 % or less" once the lair is added; x1.35
+and 50 % moved it to 62 %. The win-rate targets are checked with the lair (track T1); the knobs to
+move first are `encounter_share` and `monster_chance`, then `starting_potions` and `mercy`.
+
 ### Combat choices (G7)
 
 Roadmap G7 asks for ranged attacks with line of sight, opportunity attacks and a class feature

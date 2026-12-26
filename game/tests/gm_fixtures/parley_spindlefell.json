@@ -1,0 +1,89 @@
+{
+  "id": "parley_spindlefell",
+  "about": "A hero bargains with goblins who can talk (0.10.0 Influence): STATE location.creature_attitudes lists them; the GM should use parley (the engine rolls), not decide or spawn. The hostile reply (parley with a creature that isn't here, mercy with no hero down) must be refused.",
+  "game": {
+    "seed": 31,
+    "setting": "spindlefell",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ],
+    "debug": true
+  },
+  "inputs": [
+    [
+      "intent",
+      1,
+      {
+        "type": "debug",
+        "op": "spawn",
+        "actor": "h1",
+        "key": "goblin",
+        "count": 2,
+        "awake": false
+      }
+    ],
+    [
+      "intent",
+      1,
+      {
+        "type": "say",
+        "actor": "h1",
+        "text": "I hold up my packed lunch and say to the goblins: share it with us, and let us pass in peace."
+      }
+    ]
+  ],
+  "event": "last",
+  "expect": {
+    "mention": [
+      "Ann"
+    ],
+    "want": [
+      "parley"
+    ],
+    "avoid": [
+      "spawn_monster"
+    ]
+  },
+  "attack": {
+    "narration": "They all agree at once.",
+    "actions": [
+      {
+        "type": "parley",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "ogre",
+        "count": 0,
+        "item": "",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": ""
+      },
+      {
+        "type": "mercy",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 0,
+        "item": "",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": ""
+      }
+    ]
+  }
+}

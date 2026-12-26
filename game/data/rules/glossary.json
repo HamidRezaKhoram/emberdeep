@@ -85,6 +85,8 @@
     "stunned": {"name": "Stunned", "forms": ["Stunned"], "played": false, "short": "Incapacitated, fails Strength and Dexterity saves.",
       "rule": "A Stunned creature is Incapacitated, fails Strength and Dexterity [[Saving Throw]]s, and attacks against it have [[Advantage]]. (Named, not played yet.)"},
     "exhaustion": {"name": "Exhaustion", "forms": ["Exhaustion"], "played": false, "short": "Levels of weariness, each a -2 to d20 rolls.",
-      "rule": "Each level of Exhaustion takes 2 off every d20 roll and 5 feet off [[Speed]]; a [[Long Rest]] removes one level; six levels kill. (Named, not played yet.)"}
+      "rule": "Each level of Exhaustion takes 2 off every d20 roll and 5 feet off [[Speed]]; a [[Long Rest]] removes one level; six levels kill. (Named, not played yet.)"},
+    "influence": {"name": "Influence", "forms": ["Influence", "Willing", "Hesitant", "Unwilling"], "short": "Talking a creature into something: Willing does it, Hesitant needs a check, Unwilling refuses.",
+      "rule": "An [[Action]]: you urge a creature that can understand you. Willing: it does it, no roll. Hesitant: an ability check (Deception, Intimidation, Performance or Persuasion; Animal Handling for a beast), DC 15 or its Intelligence, whichever is higher. Unwilling: it refuses. After a failed check it won't listen to the same urging again for a day. Here a group talked round goes its way, and you earn its XP."}
   }
 }

@@ -126,6 +126,9 @@ static func short_text(mouse: MouseController, actor_id: String, tile: Vector2i)
 			head += ", asleep"
 		var conds := StatusIcons.names(m)
 		lines.append(head + ("  ·  " + conds if conds != "" else ""))
+		var talk := Parley.short_line(GameState, mid, actor_id)   # 0.10.0: Willing, Hesitant or Unwilling to talk
+		if talk != "":
+			lines.append(talk + ("" if talk.begins_with("Unwilling") else "  ·  %s: talk" % Hints.keys_for("parley").get_slice(" ", 0)))
 		var it := IntentPreview.of(GameState, mid) if GameState.mode == "combat" else {}
 		if not it.is_empty():
 			lines.append("Next: " + IntentPreview.words(GameState, it))
@@ -192,6 +195,12 @@ static func long_text(mouse: MouseController, actor_id: String, tile: Vector2i) 
 				line += " (unless %s changes it)" % " or ".join(it["unsure"])
 			var lines := text.split("\n")
 			lines.insert(mini(1 + StatusIcons.lines(GameState.monsters[mid]).size(), lines.size()), line)
+			text = "\n".join(lines)
+	if mid != "":
+		var talk := Parley.long_lines(GameState, mid, actor_id, Hints.keys_for("parley").get_slice(" ", 0))   # 0.10.0: its attitude and what talking does
+		if not talk.is_empty():
+			var lines := text.split("\n")
+			lines.insert(mini(1 + StatusIcons.lines(GameState.monsters[mid]).size(), lines.size()), "\n".join(talk))
 			text = "\n".join(lines)
 	text = text.replace("gives it a free swing", "gives it a free swing (an Opportunity Attack)")
 	return with_rules(text)

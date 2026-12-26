@@ -76,6 +76,7 @@ func _ready() -> void:
 	IntentTests.run(self)   # intent preview and icons, the honesty check (0.9.0 T3): tests/test_intents.gd
 	SpeciesTests.run(self)   # the Gnome, Goliath and Orc, Temporary Hit Points, folk lines, the bots' mix (0.9.0 T5): tests/test_species.gd
 	await LooksTests.run(self)   # looks: data, hello checks, saves, replays, the paper doll, the picker (0.9.0 T5): tests/test_looks.gd
+	DifficultyTests.run(self)   # difficulty presets, the GM's mercy, talking instead of fighting, delve_over (0.10.0 T4): tests/test_difficulty.gd
 	IntegrationTests.run(self)   # the 0.8.0 tracks together (conditions, spells, traits, the spell UI, the storyteller): tests/test_integration.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd

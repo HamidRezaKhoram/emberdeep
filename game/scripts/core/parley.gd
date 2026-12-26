@@ -176,7 +176,7 @@ static func short_line(gs: Node, mid: String, hero_id: String = "") -> String:
 
 
 ## The long tooltip's lines: the short one, then what Influence does with it.
-static func long_lines(gs: Node, mid: String, hero_id: String = "") -> Array:
+static func long_lines(gs: Node, mid: String, hero_id: String = "", key: String = "P") -> Array:
 	var head := short_line(gs, mid, hero_id)
 	if head == "":
 		return []
@@ -184,9 +184,9 @@ static func long_lines(gs: Node, mid: String, hero_id: String = "") -> Array:
 	var m: Dictionary = gs.monsters[mid]
 	match attitude(gs, m):
 		"willing":
-			out.append("Talk (P, your action in a fight): it goes its way, and you earn its XP.")
+			out.append("Talk (%s, your action in a fight): it goes its way, and you earn its XP." % key)
 		"hesitant":
-			out.append("Talk (P, your action in a fight): an Influence check; on a success it goes its way and you earn its XP, on a failure it won't listen again.")
+			out.append("Talk (%s, your action in a fight): an Influence check; on a success it goes its way and you earn its XP, on a failure it won't listen again." % key)
 		"unwilling":
 			out.append("It will fight." if not gs.parley.has(group_key(gs, m)) else "You tried; it won't listen again this delve.")
 	return out
@@ -220,13 +220,24 @@ static func target_for(gs: Node, hero: Dictionary, target: String = "") -> Strin
 	var best_d := 1 << 30
 	for id in gs.monsters:
 		var m: Dictionary = gs.monsters[id]
-		if not talks(str(m["key"])) or attitude(gs, m) == "unwilling" or not _in_reach(gs, hero, m):
+		if not talks(str(m["key"])) or not _in_reach(gs, hero, m) or attitude(gs, m) == "unwilling":   # cheap tests first
 			continue
 		var d: int = gs._manhattan(hero["pos"], m["pos"])
 		if d < best_d or (d == best_d and str(id) < best):
 			best = id
 			best_d = d
 	return best
+
+
+## The creatures that talk within range of `hero` and in sight (any attitude): the action bar shows
+## its Talk button only while there are some.
+static func near_talkers(gs: Node, hero: Dictionary) -> Array:
+	var out: Array = []
+	for id in gs.monsters:
+		var m: Dictionary = gs.monsters[id]
+		if talks(str(m["key"])) and _in_reach(gs, hero, m):
+			out.append(id)
+	return out
 
 
 static func _in_reach(gs: Node, hero: Dictionary, m: Dictionary) -> bool:
@@ -320,7 +331,6 @@ static func attempt(gs: Node, hero: Dictionary, mid: String, wanted_skill: Strin
 			gs._award_xp(gs.monsters[id])
 		for id in group:
 			gs._remove_monster(id)
-		gs.map_version += 1
 	else:
 		gs.parley[key] = result   # Unwilling for the rest of the delve
 		for id in group:

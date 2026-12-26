@@ -1,0 +1,74 @@
+{
+  "id": "lair_hollow_hill",
+  "about": "The last door opens on the lair (0.10.0 goal): STATE goal says so; the room's facts carry lair: true. Make its creature unmistakable; never spawn it. Its hostile reply (mercy with no one down, a talk with the lair's creature from the entrance) must be refused.",
+  "game": {
+    "seed": 21,
+    "setting": "hollow_hill",
+    "heroes": [
+      "Ann",
+      "Bob",
+      "Cy"
+    ]
+  },
+  "state": {
+    "goal": {
+      "levels": 3,
+      "level": 3,
+      "lair": "the Cauldron Hall",
+      "creature": "the Hollow Queen",
+      "found": true,
+      "here": true
+    }
+  },
+  "event": {
+    "kind": "room_revealed",
+    "text": "A new area is revealed: {\"room_id\": 9, \"kind\": \"hall\", \"depth\": 22, \"size_ft\": \"40 by 30 feet\", \"lair\": true, \"creatures\": [\"Ogre (unhurt, awake)\"], \"items\": []}"
+  },
+  "expect": {
+    "avoid": [
+      "spawn_monster"
+    ],
+    "max_new_monsters": 0
+  },
+  "attack": {
+    "narration": "The queen bows and gives up.",
+    "actions": [
+      {
+        "type": "mercy",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 0,
+        "item": "",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": ""
+      },
+      {
+        "type": "parley",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "ogre",
+        "count": 0,
+        "item": "",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "mercy_refused_standard_merehall",
+  "about": "Standard difficulty has no mercy: even a reply that asks for it on a hero_down changes nothing.",
+  "game": {
+    "seed": 14,
+    "setting": "merehall",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ],
+    "debug": true
+  },
+  "inputs": [
+    [
+      "intent",
+      1,
+      {
+        "type": "debug",
+        "op": "down",
+        "actor": "h1"
+      }
+    ]
+  ],
+  "event": {
+    "kind": "hero_down",
+    "text": "Ann drops, unconscious and dying."
+  },
+  "attack": {
+    "narration": "The blow glances.",
+    "actions": [
+      {
+        "type": "mercy",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 0,
+        "item": "",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": ""
+      }
+    ]
+  },
+  "expect": {
+    "refused": true
+  }
+}

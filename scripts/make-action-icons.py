@@ -340,6 +340,16 @@ def i_talk(p):
         circle(d, x, 27, 3.5)
 
 
+def i_parley(p):
+    """Talk a creature round (0.10.0 Influence): two speech bubbles, one answering the other."""
+    d = p.layer(PARCH)
+    d.ellipse([P(4, 6), P(40, 34)], fill=255)
+    poly(d, [(12, 28), (22, 32), (8, 44)])
+    d = p.layer(GREEN)
+    d.ellipse([P(24, 26), P(60, 54)], fill=255)
+    poly(d, [(52, 48), (42, 52), (56, 62)])
+
+
 def i_end_turn(p):
     """End turn: an hourglass."""
     d = p.layer(WOOD)
