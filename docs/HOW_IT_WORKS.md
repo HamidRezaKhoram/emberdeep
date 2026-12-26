@@ -3,7 +3,7 @@
 This page describes the game as it is in the code and data today, not as the roadmap plans it.
 "**Now (0.7.0)**" marks what 0.7.0 played. Boxes marked **Coming in 0.8.0** describe what 0.8.0
 added; 0.8.0 is now released and on `main` (commit `2360581`), so those boxes are part of the game
-today. The "Known gaps" list at the end is updated for 0.10.0.
+today. The "Known gaps" list at the end is updated for 0.12.0.
 
 Every number here comes from a data file in `game/data/` (named in each section), from the code
 that reads it, or from a run of the game (the playtest bot, the GM eval, `--dev-probe`). To change
@@ -255,25 +255,55 @@ what is inside follows the biome (below).
 
 ### Biomes (0.12.0)
 
-Each level is one biome (`scripts/world/biomes.gd`, `data/rules/biomes.json`, each world's
-`biomes`); every room carries it as its `region`.
+The deeper you go, the more the world changes: each level is one biome (`scripts/world/biomes.gd`,
+`data/rules/biomes.json`, each world's `biomes`), a pure function of the world, the level and the
+seed, so saves, replays and every peer agree with nothing saved or sent; every room carries it as
+its `region`.
 
 | | Level 1 | Level 2 | Level 3 | Level 4 | Level 5+ |
 |---|---|---|---|---|---|
-| Classic dungeon | Cellars | Overgrown | Mines | Crypt | Fungal deep |
-| The Hollow Hill | Root hollows | Barrows | Under-court | overgrown or mines (seed) | Fungal deep |
-| Hearthmere | Howes | Sea-caves | Drowned hall | overgrown or mines | Fungal deep |
-| The Saltmill | Ice graves | Black river | Mill deeps | overgrown or mines | Fungal deep |
-| Spindlefell | Old workings | Warrens | Sump | overgrown or mines | Fungal deep |
+| Classic dungeon | The Cellars | The Overgrown Halls | The Old Mines | The Crypt | The Fungal Deep |
+| The Hollow Hill | The Root Hollows | The Barrows | The Under-Court | The Wildwood or The Iron Seams (seed) | The Pale Garden |
+| Hearthmere | The Howes | The Sea-Caves | The Drowned Hall | The Ash-Roots or The Hoard-Diggings | The Rot-Lights |
+| The Saltmill | The Ice Graves | The Black River | The Mill Deeps | The Sown Wood or The Copper Workings | The Lantern Bog |
+| Spindlefell | The Old Workings | The Goblin Warrens | The Sump | The Garden Drifts or The Singing Seams | The Dreaming Deep |
 
-A biome weighs: **room kinds**; **creatures** (only among the kinds the SRD XP budget and the CR
-cap allow, so fights are no harder, only different: rats and kobolds in the cellars, wolves,
-spiders and centipedes in the overgrown level, kobolds, goblins, grimlocks and hobgoblins in the
-mines, undead in the crypt, oozes and darkmantles in the fungal deep); **traps** (falling rocks,
-the Collapsing Roof, in the mines; pits in the overgrown level); **doors** (how the depth's
-locked and trapped odds are shared: the mines have more traps, the crypt more locks; the secret
-odds are the depth's). Its loot adds gear in its tone (miner's gear in the mines). The stairs onto
-a new biome tell the story (`biome_changed`). The dev panel's Jump tab goes to any world's biome.
+A world's level 4 is the shared overgrown level or the mines (the seed picks, named the world's
+way), level 5 and below the shared fungal deep. A Standard run (3 levels) shows three biomes, a
+Long run (5) all five; the lair keeps the biome of its level.
+
+What a biome changes:
+
+- **Rooms:** the room kinds' weights (storerooms in the cellars, kennels and caverns in the
+  overgrown level, barracks and caverns in the mines, crypts and shrines in the crypt) and their
+  names and lines ("Bramble Den", "Rail Junction", "Ossuary"; a world's in its own voice).
+- **Creatures:** encounter weights by creature (only among the kinds the SRD XP budget and the CR
+  cap allow, so fights are no harder, only different): rats, kobolds and the Swarm of Rats in the
+  cellars; wolves, spiders, centipedes, Giant Bats and the Swarm of Insects in the overgrown
+  level; kobolds, goblins, grimlocks, hobgoblins, the Rust Monster, the Swarm of Bats and the
+  Steam Mephit in the mines; skeletons, zombies, ghouls, shadows, the Specter in the crypt; oozes,
+  the Violet Fungus, darkmantles and the Gelatinous Cube in the fungal deep; the worlds' own add
+  the Giant Crab (sea-caves, black river, sump), the Sahuagin Warrior (sea-caves), the Ice Mephit
+  (ice graves).
+  Ten creatures come only through the biomes that name them (`biome_only`, below in section 6).
+- **Traps and doors:** trap weights (the Collapsing Roof in the mines, pits in the overgrown
+  level), how the depth's locked and trapped odds are shared (more traps in the mines, more locks
+  in the crypt; the secret odds stay the depth's).
+- **Loot:** each band adds gear in the biome's tone (miner's gear in the mines). Loot is as
+  generous as in 0.11.0.
+- **Look:** its own tiles (`art/regions/<biome>/tiles/`, stand-ins recoloured from the grey set by
+  a gradient map, `scripts/recolour-biome.py`), its torchlight colour and the cold tint on
+  remembered squares, and view-only floor dressing from the seed (roots and vines, rails and coal,
+  bones, puddles, mushrooms, ice, kelp, webs, salt, gold). Floors are dark so tokens, items and
+  numbers stand 3:1 over them (the contrast ladder).
+- **Sound:** music `music/<world>/<biome>/`, then the world's, then the shared; an ambience bed
+  per biome under the rooms' own; a 2-second crossfade on the stairs and when a game loads.
+- **Words:** the GM's STATE has `location.biome {id, name, line}` (and `from` on the stairs); the
+  story page opens each level with "Level 2 · The Overgrown Halls", the map shows it above the
+  landing, the narration on the stairs names the change (offline too), and where you are (top
+  left) names the biome.
+- The dev panel's Jump tab goes to any world's biome; the Gallery's Biomes page shows each
+  biome's palette, tiles and dressing; `--dev-shots` takes `biome-<world>-<id>` for every one.
 
 ### Depth, and what it changes
 
@@ -612,7 +642,7 @@ moves the threat clock.
 Data: `game/data/srd/monsters.json` (SRD 5.2.1 stat blocks), `game/data/rules/instincts.json`
 (what each wants, for the GM), `balance.json` `encounters`.
 
-### The 23 creatures
+### The 33 creatures
 
 HP is rolled for each creature from its dice. Today each creature makes one melee attack a turn
 (Multiattack and riders like poison or knock-down are left out and come in 0.8.0). "XP" is the
@@ -643,6 +673,22 @@ SRD's; the party gets 12 times that. Speed is in squares (5 ft each).
 | Ghast | 2 | 450 (5,400) | 8d8 (~36) | 13 | +5, 3d8+3 | - | 6 | Stench; paralysing claw; bite 1d8+3 + 2d8 necrotic |
 | Gelatinous Cube | 2 | 450 (5,400) | 6d10+30 (~63) | 6 | +4, 3d6+2 | - | 3 | - |
 | Ogre | 2 | 450 (5,400) | 8d10+24 (~68) | 11 | +6, 2d8+4 | javelin +6, 2d6+4, 30/120 ft | 8 | - |
+
+**0.12.0, the biomes' ten** (SRD 5.2.1, `biome_only`: met only where a biome's creature weights
+name them; traits in [DATA.md](DATA.md)):
+
+| Creature | CR | HP | AC | Where | What it does |
+|---|---|---|---|---|---|
+| Giant Crab | 1/8 | 3d8 | 15 | sea-caves, black river, the sump | its claw Grapples |
+| Violet Fungus | 1/4 | 4d8 | 5 | the fungal deep | two rotting touches, barely moves |
+| Swarm of Bats | 1/4 | 2d10 | 12 | the overgrown level, the mines, the fungal deep, sea-caves, old workings | a swarm: weaker once Bloodied, can't be healed |
+| Swarm of Rats | 1/4 | 4d8-4 | 10 | the cellars, the crypt, black river | a swarm |
+| Steam Mephit | 1/4 | 5d6 | 10 | the mines, the sump | Blurred Form (attacks at Disadvantage), Death Burst, Steam Breath |
+| Swarm of Insects | 1/2 | 3d8+6 | 11 | the overgrown level, the root hollows, the fungal deep | a swarm |
+| Rust Monster | 1/2 | 6d8+6 | 14 | the mines, mill deeps, old workings | its antennae rust nonmagical metal armour and weapons (-1 a time) |
+| Sahuagin Warrior | 1/2 | 4d8+4 | 12 | sea-caves | Blood Frenzy (Advantage on the hurt) |
+| Ice Mephit | 1/2 | 6d6 | 11 | the ice graves | Death Burst, Frost Breath |
+| Specter | 1 | 5d8 | 12 | the crypt, barrows, howes, drowned hall, ice graves | Life Drain lowers the HP maximum until a long rest |
 
 ### How rooms get creatures
 
@@ -1057,9 +1103,15 @@ F10 the dev panel. **Chat commands:** `/spawn <monster> [count]`, `/heal`, `/cle
   Cunning Strike, Turn Undead, Life Domain, Sear Undead, Memorize Spell); Magic Initiate does
   nothing.
 - **Creatures** never open doors and never wander (they have tricks and Multiattack since 0.8.0).
-- **The dungeon looks the same at every depth:** room kinds are picked evenly at every depth, one
-  tile set, no regions or biomes, rooms are plain rectangles, the map is a tree (no loops), no
-  stairs back up, traps only on doors.
+- ~~**The dungeon looks the same at every depth.**~~ Since 0.12.0 every level is a biome with its
+  own rooms, creatures, traps, look, sound and words. Still open: the biome tiles and dressing are
+  recoloured stand-ins and the ambience beds and music are generated stand-ins (the owner's art and
+  sound drop in by file name, [ASSETS.md](ASSETS.md)); rooms are plain rectangles, the map is a
+  tree (no loops), no stairs back up, traps only on doors; a biome never changes a room's shape;
+  the Shrieker Fungus and a few other candidates were left out (not in the SRD 5.2.1 or not
+  needed); the swarms resist weapons and make some of the longest fights (median 3-4 rounds, p90
+  7-9 in their biomes); the fixed-colour damage numbers fall to about 1.9:1 against a floor at a
+  torch's brightest point (their dark outline keeps them readable).
 - **Species and backgrounds** are thin: speed, a skill or two, a feat; no darkvision or
   resistances; no appearance choices (one tinted token).
 - **Placeholder art and audio** everywhere; the Kenney stand-ins are not fetched; no world music.

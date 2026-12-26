@@ -154,6 +154,17 @@ shipped stand-ins (original pixel art, to be replaced).
 Each dungeon level is a biome (`Biomes.of(world, level, seed)`; the ids are the 0.12.0 contract's:
 `cellars`, `overgrown`, `mines`, `crypt`, `fungal_deep` and each world's own three). How one looks:
 
+**At a glance, for the owner** (every path under `game/`; a file you add wins over the stand-in,
+by file name; run `scripts/make-placeholders.py` afterwards so the manifest records it as yours):
+
+| What | Where | Ids |
+|---|---|---|
+| Biome tiles | `art/regions/<biome>/tiles/<name>.png` (the names of `art/tiles/`: `floor`, `floor_2`, `floor_3`, `wall`, `wall_2`, `wall_autotile`, `door_closed`, `door_open`, `door_locked`, `door_trapped`, `door_secret`, `rubble`, `stairs_down`) | `cellars`, `overgrown`, `mines`, `crypt`, `fungal_deep`; `root_hollows`, `barrows`, `under_court` (the Hollow Hill); `howes`, `sea_caves`, `drowned_hall` (Hearthmere); `ice_graves`, `black_river`, `mill_deeps` (the Saltmill); `old_workings`, `warrens`, `sump` (Spindlefell) |
+| Floor dressing | `art/dressing/<id>.png`, variants `<id>_2.png`, `<id>_3.png` (32x32) | `roots`, `vines`, `rails`, `coal`, `bones`, `puddles`, `mushrooms`, `ice`, `kelp`, `webs`, `salt`, `gold` |
+| Ambience bed | `audio/ambience/<biome>.ogg` (or `audio/ambience/<world>/<biome>.ogg` for one world; delete the generated `.wav`) | the biome ids above |
+| Music | `audio/music/<world>/<biome>/explore.ogg` (one world), `audio/music/<biome>/explore.ogg` (the classic dungeon, and any world without its own); looked up after the world's biome: `music/<world>/explore.ogg`, then `music/explore.ogg` | the biome ids; worlds `hollow_hill`, `merehall`, `saltmill`, `spindlefell` |
+| Palette, dressing list, music and ambience names | `data/rules/biomes.json` (the shared five), `data/settings/<world>.json` `biomes.<id>.rules` (a world's own) | |
+
 - **Tiles:** `art/regions/<biome>/tiles/` with the same names as `tiles/`, file by file (a missing
   one falls back to `tiles/`). The stand-ins there are the grey `tiles/` set recoloured by
   `scripts/recolour-biome.py`: a **gradient map** (Dead Cells' method) that looks up each pixel's

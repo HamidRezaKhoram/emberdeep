@@ -18,7 +18,7 @@
       "monster_weights": {
         "giant_rat": 6,
         "kobold_warrior": 5,
-        "swarm_of_rats": 5,
+        "swarm_of_rats": 2,
         "bandit": 3,
         "cultist": 3,
         "stirge": 2,
@@ -82,7 +82,7 @@
         "giant_centipede": 4,
         "stirge": 4,
         "giant_bat": 4,
-        "swarm_of_insects": 4,
+        "swarm_of_insects": 2,
         "swarm_of_bats": 2,
         "gray_ooze": 1.5,
         "ogre": 1.5,

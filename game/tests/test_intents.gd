@@ -207,14 +207,17 @@ static func _test_icon_layer(t: Node) -> void:
 
 
 static func _test_harness(t: Node) -> void:
+	# 0.12.0 integration: 150 fights (was 60): with the biomes' creature mix the 60-fight sample's
+	# rate swung around the 95 % line (94.5 % on 343 turns, 96.4 % on 887), so the bar is measured
+	# on a sample big enough to be the preview's, not the seeds'.
 	var h := IntentHarness.new()
-	h.fights_wanted = 60
+	h.fights_wanted = 150
 	var s := h.run()
 	var plain := IntentHarness.new()
 	plain.preview = false
-	plain.fights_wanted = 60
+	plain.fights_wanted = 150
 	plain.run()
-	t.check(int(s["fights"]) >= 60 and int(s["turns"]) > 200, "the honesty check plays seeded bot fights (%d fights, %d creature turns)" % [s["fights"], s["turns"]])
+	t.check(int(s["fights"]) >= 150 and int(s["turns"]) > 200, "the honesty check plays seeded bot fights (%d fights, %d creature turns)" % [s["fights"], s["turns"]])
 	t.check(float(s["shown_rate"]) >= 0.95, "intent icons: the icon shown before a creature's turn names what it did in %.1f %% of %d turns (95 %% or more)" % [100.0 * float(s["shown_rate"]), s["turns"]])
 	t.check(int(s["reasons"].get("unexplained", 0)) == 0, "intent icons: every miss is explained (the board changed, or a roll in its turn): %s" % str(s["reasons"]))
 	t.check(float(s["immediate_rate"]) >= 0.99, "intent icons: the preview made just before its turn names the deed in %.1f %% of turns" % (100.0 * float(s["immediate_rate"])))

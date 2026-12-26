@@ -546,7 +546,7 @@ func _finish(ev: Dictionary) -> void:
 		"door_open":
 			var door := Vector2(ev["pos"])
 			_ring(door, DOOR_COLOR, 0.2, 1.8, 2.0)
-			var room_name := str(ev.get("kind", "")).capitalize()
+			var room_name := str(ev.get("name", str(ev.get("kind", "")).capitalize()))   # 0.12.0: the biome's name for it ("Bramble Den")
 			if room_name != "":
 				_float({"pos": door, "text": room_name, "color": DOOR_COLOR, "t": TITLE_SECONDS, "size": 17})
 		"door_blocked":
@@ -600,7 +600,14 @@ func _finish(ev: Dictionary) -> void:
 		"descend":
 			var at := Vector2(ev.get("pos", Vector2i.ZERO))
 			_ring(at, DOOR_COLOR, 0.2, 2.5, 3.0)
-			_float({"pos": at, "text": "Level %d" % int(ev.get("level", 1)), "color": DOOR_COLOR, "t": TITLE_SECONDS, "size": 20})
+			# 0.12.0: the chapter heading ("Level 2 · The Overgrown Halls"), two squares above the
+			# landing's middle where the party arrives, so it never covers their tokens
+			var heading := "Level %d" % int(ev.get("level", 1))
+			if GameState.dungeon != null:
+				var biome := GameState.dungeon.biome()
+				if biome != "":
+					heading = BiomeWords.chapter_title(int(ev.get("level", 1)), BiomeWords.biome_name(GameState.world(), biome))
+			_float({"pos": at - Vector2(0, 2), "text": heading, "color": DOOR_COLOR, "t": TITLE_SECONDS, "size": 20})
 		"condition_on":   # the condition's name in its colour, a ring (0.8.0 T1)
 			var spec: GameData.ConditionSpec = GameData.conditions.get(str(ev.get("condition", "")))
 			if spec != null and visual.has(ev["actor"]) and str(ev.get("source", "")) != Conditions.DYING["id"]:

@@ -96,6 +96,11 @@ The art and sound in `game/art/` and `game/audio/` are stand-ins made by
 `scripts/make-placeholders.py` (including the `dice_roll` and `attack_fumble` sounds, the menu
 sounds and the variants of the most-heard sounds), to be replaced by the owner's own work
 ([docs/ASSETS.md](docs/ASSETS.md)).
+The 0.12.0 biome stand-ins are ours too: the region tiles (`game/art/regions/<biome>/tiles/`) are
+the grey stand-in set recoloured by `scripts/recolour-biome.py` (a gradient map, Dead Cells'
+method; the code and colours are ours), the floor dressing (`game/art/dressing/`) is drawn by
+`scripts/make-placeholders.py`, and the sixteen biome ambience beds (`game/audio/ambience/<biome>.wav`)
+are synthesised by `scripts/biome_sounds.py`.
 
 Where each sound file came from, under which licence, is recorded in
 `game/audio/STANDINS.json`. Open-licence stand-in sounds fetched by `scripts/fetch-standins.py`
