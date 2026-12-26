@@ -55,7 +55,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 - **0.12.0, The deep changes** (released): biomes by level in every world (a green overgrown level, the mines,
   crypts, sea-caves, ice graves, a fungal deep): their own tiles and colours, light, rooms,
   creatures, traps, music and the game master's words, the same from the same seed.
-- **0.13.0, The long view:** the 2.5D three-quarter view like Hades: walls that stand up,
+- **0.13.0, The long view** (released): the 2.5D three-quarter view like Hades: walls that stand up,
   torchlight on the floor, figures standing in the room; today's top-down view kept as a setting;
   an art spec and a sprite-render tool for the owner.
 - **1.0.0-beta, Ready for the table:** a full stand-in look (biomes and 2.5D included) and layered

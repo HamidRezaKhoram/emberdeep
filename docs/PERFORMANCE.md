@@ -276,3 +276,11 @@ them on the 2D overlay at `token_anchor()` or bake them into the token's own tex
   of what changed (roadmap M3).
 - The tile layer draws every revealed tile in one cached batch; move to `TileMapLayer` chunks
   when the art arrives.
+
+**0.13.0 as released** (the real Board3D at pitch 50, yaw 45, `scripts/bench.sh --view=2.5d`,
+2026-12-26, Linux container, xvfb, Mesa llvmpipe, 4 cores): build 174 ms, 592 board nodes, 145
+draw calls with six heroes and 61 figures in view, frame p95 29.4 ms (avg 25.5), 7 lights on the
+busiest chunk, 0 shadowed lights, a door 2.7 ms (median 2.6, max 5.3). The top-down map in the
+same view: 590 draw calls, p95 about 23 ms. The occlusion part first looked at every creature on
+the level each frame (493 here), which put the p95 at 46 ms; it now looks only at the figures
+drawn. The owner's Intel UHD 630 is still to be measured (the real target: 60 fps).
