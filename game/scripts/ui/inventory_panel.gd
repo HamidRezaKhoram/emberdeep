@@ -416,6 +416,7 @@ static func model(gs: Node, h: Dictionary, mine: bool) -> Dictionary:
 	for st in Shop.stacks(h):
 		var it := GameData.item(str(st["key"])) if str(st["key"]) != "" else {}
 		var name := Shop.item_name(gs, str(st["key"]), str(st.get("flavor", "")))
+		name = name.left(1).to_upper() + name.substr(1)   # a curio's words start the row like every other name
 		var tags: Array = []
 		for slot in SLOTS:
 			if str(eq.get(slot, "")) == str(st["key"]) and str(st["key"]) != "":

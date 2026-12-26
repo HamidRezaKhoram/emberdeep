@@ -48,8 +48,9 @@ static func run(main: Node, shot: Callable) -> void:
 	await tree.process_frame
 	var panel: InventoryPanel = main.inventory_panel
 	var stacks: Array = panel._model["stacks"]
+	var worn: Array = GameState.players[a].get("equipped", {}).values()
 	for i in stacks.size():
-		if stacks[i]["category"] == "weapon" and stacks[i]["rarity"] == "mundane":
+		if stacks[i]["category"] == "weapon" and stacks[i]["rarity"] == "mundane" and not stacks[i]["key"] in worn:   # a spare weapon: Equip, Give, Drop
 			panel.select(i)
 			break
 	await tree.process_frame
