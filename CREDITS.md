@@ -22,7 +22,7 @@ license notice and third-party components read from the engine itself ([docs/LEG
 
 | Work | Author | Source | License | Used for |
 |---|---|---|---|---|
-| Monk Skin Tone Scale (its ten tones) | Dr. Ellis Monk with Google | [skintone.google](https://skintone.google) | CC BY 4.0 | the skin ramp of `game/data/rules/looks.json` (tone_01-05, 07, 08, 10-12) |
+| Monk Skin Tone Scale (its range of ten tones) | Dr. Ellis Monk with Google | [skintone.google](https://skintone.google) | CC BY 4.0 | the skin ramp of `game/data/rules/looks.json`, adapted: twelve tones respaced to even lightness steps over the scale's range (0.10.0) |
 
 The paper-doll layers (`game/art/tokens/layers/`) are original stand-ins drawn by
 `scripts/make-placeholders.py`, to be replaced by the owner's own.

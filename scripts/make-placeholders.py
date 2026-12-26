@@ -199,17 +199,32 @@ def hero():
 # (eyes, tusks, the outfits) are drawn as they are. Same layout as HeroLooks.stand_in().
 
 G1, G2, G3 = "ececec", "b8b8b8", "8a8a8a"   # light, mid, shade (all grey: tinted)
+# 0.10.0 (the looks review, docs/DESIGN_NOTES.md): a grey pixel at alpha 254 is a highlight,
+# tinted and then mixed toward white by HeroLooks, so black hair or a dark beard keeps its shape
+# on deep skin and the dark floor; eyes carry a light catchlight so a face reads on any skin.
+SHEEN = (236, 236, 236, 254)
+CATCHLIGHT = "f2e8d4"
+HORN, HORN_TIP = "5e4a44", "a08878"   # a Tiefling's horns: coloured, so never tinted
+
+
+def face_eyes(im, y=9):
+    eyes(im, 13, 17, y, "201418")
+    im.rect(13, y, 1, 1, rgb(CATCHLIGHT))
+    im.rect(17, y, 1, 1, rgb(CATCHLIGHT))
 
 
 def layer_body(species):
     im = Img()
-    wide = 1 if species in ("dwarf", "goliath", "orc") else 0
+    wide = 1 if species in ("dwarf", "goliath", "orc", "dragonborn") else 0
+    if species == "tiefling":                            # a tail behind the right leg (under the outfit)
+        im.rect(21, 27, 3, 2, rgb(G2))
+        im.rect(23, 24, 2, 3, rgb(G2))
+        im.rect(24, 22, 2, 2, rgb(G3))
     im.rect(14, 15, 4, 2, rgb(G2))                       # neck
-    im.rect(7 - wide, 17, 3, 7, rgb(G1))                 # hands and forearms
-    im.rect(22 + wide, 17, 3, 7, rgb(G1))
-    big = 8 if species == "gnome" else 7
-    im.oval(16, 10, big, 7, rgb(G1))                     # head
-    im.oval(16, 13, 4, 2, rgb(G2))                       # jaw shade
+    im.rect(7 - wide, 17, 3 + wide, 7, rgb(G1))          # hands and forearms (broad folk: a wider arm, still touching the torso)
+    im.rect(22, 17, 3 + wide, 7, rgb(G1))
+    im.oval(16, 10, 7, 7, rgb(G1))                       # head (one size, so every hair style fits every head)
+    # 0.10.0: no jaw shade (a multiplied shade read as a grey beard on fair skin)
     if species == "elf":
         im.rect(7, 6, 2, 4, rgb(G1))
         im.rect(23, 6, 2, 4, rgb(G1))
@@ -217,7 +232,17 @@ def layer_body(species):
         im.rect(15, 10, 2, 3, rgb(G2))                   # a round nose
     if species == "goliath":
         im.rect(10, 7, 12, 1, rgb(G2))                   # a heavy brow
-    eyes(im, 13, 17, 9, "201418")
+    if species == "dragonborn":
+        im.rect(11, 12, 10, 4, rgb(G2))                  # a broad snout, a shade darker
+        im.rect(12, 11, 8, 1, rgb(G1))                   # its ridge catches the light
+        im.rect(13, 12, 1, 1, rgb(G3))                   # nostrils
+        im.rect(18, 12, 1, 1, rgb(G3))
+        im.rect(12, 15, 8, 1, rgb(G3))                   # the mouth's line
+        im.rect(11, 8, 3, 1, rgb(G2))                    # a hard brow over each eye
+        im.rect(18, 8, 3, 1, rgb(G2))
+        for x, y in ((8, 18), (23, 19), (9, 21), (22, 22)):
+            im.rect(x, y, 1, 1, rgb(G2))                 # scales on the forearms
+    face_eyes(im)
     if species == "orc":
         im.rect(13, 14, 1, 2, rgb("f0e6c8"))             # tusks: kept white
         im.rect(18, 14, 1, 2, rgb("f0e6c8"))
@@ -268,22 +293,30 @@ def layer_hair(style):
     im = Img()
     if style == "cropped":
         im.oval(16, 6, 7, 3, rgb(G1))
+        im.rect(12, 4, 5, 1, SHEEN)
     elif style == "long":
         im.oval(16, 6, 8, 4, rgb(G1))
         im.rect(8, 6, 3, 12, rgb(G1))
         im.rect(21, 6, 3, 12, rgb(G1))
+        im.rect(12, 3, 5, 1, SHEEN)
+        im.rect(9, 8, 1, 7, SHEEN)
     elif style == "braid":
         im.oval(16, 6, 7, 3, rgb(G1))
         im.rect(22, 7, 2, 13, rgb(G2))
         for y in range(9, 20, 3):
             im.rect(22, y, 2, 1, rgb(G3))
+        im.rect(12, 4, 5, 1, SHEEN)
     elif style == "bun":
         im.oval(16, 6, 7, 3, rgb(G1))
         im.oval(16, 2, 3, 2, rgb(G2))
+        im.rect(12, 4, 5, 1, SHEEN)
+        im.rect(15, 1, 2, 1, SHEEN)
     elif style == "topknot":
         im.oval(16, 5, 5, 2, rgb(G1))
         im.rect(15, 0, 2, 4, rgb(G2))
+        im.rect(13, 4, 3, 1, SHEEN)
     im.outline()
+    im.rect(12, 9, 8, 7, CLEAR)   # 0.10.0: the face stays clear (the hair's outline used to cover the eyes' top row)
     return im
 
 
@@ -294,10 +327,30 @@ def layer_beard(beard):
             im.rect(x, 14, 1, 2, rgb(G3))
         return im
     im.oval(16, 15, 5, 3, rgb(G1))
+    im.rect(13, 15, 2, 1, SHEEN)
     if beard == "long_braid":
         im.rect(15, 17, 3, 8, rgb(G1))
         for y in range(19, 25, 2):
             im.rect(15, y, 3, 1, rgb(G3))
+        im.rect(15, 18, 1, 1, SHEEN)
+    im.outline()
+    return im
+
+
+def layer_horns(species):
+    """0.10.0: drawn over the hair. A Tiefling's horns (coloured: never tinted), curving up and out
+    from the temples, thick at the root; a Dragonborn's two backswept horns (grey: the colour of its
+    scales, a lighter tip)."""
+    im = Img()
+    if species == "tiefling":
+        shape = ((10, 4, 3, 1, HORN), (9, 3, 3, 1, HORN), (8, 2, 2, 1, HORN), (7, 1, 2, 1, HORN_TIP), (7, 0, 1, 1, HORN_TIP))
+    elif species == "dragonborn":
+        shape = ((11, 3, 2, 2, G2), (11, 1, 2, 2, G2), (12, 0, 1, 1, G1))
+    else:
+        return im
+    for (px, py, w, h, c) in shape:
+        im.rect(px, py, w, h, rgb(c) if isinstance(c, str) else c)
+        im.rect(32 - px - w, py, w, h, rgb(c) if isinstance(c, str) else c)
     im.outline()
     return im
 
@@ -307,23 +360,26 @@ def layer_mark(mark):
     if mark == "freckles":
         for x, y in ((12, 12), (13, 13), (14, 12), (18, 12), (19, 13), (20, 12)):
             im.rect(x, y, 1, 1, rgb(G3))
-    elif mark == "scar":
+    elif mark == "scar":                                 # 0.10.0: below the hairline, beside the right eye (not over it)
         for i in range(6):
-            im.rect(18 + i // 2, 6 + i, 1, 1, rgb(G2))
-    elif mark == "woad":
+            im.rect(19 + i // 2, 7 + i, 1, 1, rgb(G2))
+    elif mark == "woad":                                 # two stripes under each eye (the forehead's was under the hair)
         im.rect(10, 11, 4, 1, rgb(G2))
         im.rect(18, 11, 4, 1, rgb(G2))
-        im.rect(15, 4, 2, 3, rgb(G2))
-    elif mark == "tattoo":
-        im.rect(15, 4, 2, 4, rgb(G2))
-        im.rect(14, 5, 4, 2, rgb(G2))
+        im.rect(11, 13, 2, 1, rgb(G2))
+        im.rect(19, 13, 2, 1, rgb(G2))
+    elif mark == "tattoo":                               # the world's sign on the left cheek, where hair never falls
+        im.rect(11, 11, 1, 3, rgb(G2))
+        im.rect(10, 12, 3, 1, rgb(G2))
     return im
 
 
 def hero_layers():
     out = {}
-    for sp in ("dwarf", "elf", "halfling", "human", "gnome", "goliath", "orc"):
+    for sp in ("dwarf", "elf", "halfling", "human", "gnome", "goliath", "orc", "dragonborn", "tiefling"):
         out["tokens/layers/body/" + sp] = layer_body(sp)
+    for sp in ("dragonborn", "tiefling"):
+        out["tokens/layers/horns/" + sp] = layer_horns(sp)
     for cls in ("fighter", "rogue", "cleric", "wizard"):
         out["tokens/layers/outfit/" + cls] = layer_outfit(cls)
     out["tokens/layers/cloak/cloak"] = layer_cloak()

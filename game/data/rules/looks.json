@@ -1,66 +1,66 @@
 {
- "_note": "Looks (0.9.0, docs/DESIGN_NOTES.md 9.4): cosmetic only, never a rule or a number. Every part is a list of {id, name, color?}; a hero's looks are {skin, hair, hair_style, beard, mark, cloak, height}, one id of each (Looks, scripts/core/looks.gd, checks them: a friend's hello with an unknown or missing id is refused). The paper doll (HeroLooks, scripts/view/hero_looks.gd) draws tokens/layers/<part>/<id>.png tinted with the colour, or a drawn stand-in.",
- "_skin_note": "The skin ramp: the ten tones of the Monk Skin Tone Scale (Dr. Ellis Monk with Google, CC BY 4.0, skintone.google; credited in data/credits.json) plus two between them (tone_06, tone_09), very fair to very deep, for every species. species: more tones offered first to that species (any hero may take any tone).",
+ "_note": "Looks (0.9.0, docs/DESIGN_NOTES.md 9.4): cosmetic only, never a rule or a number. Every part is a list of {id, name, color?}; a hero's looks are {skin, hair, hair_style, beard, mark, cloak, height}, one id of each (Looks, scripts/core/looks.gd, checks them: a friend's hello with an unknown or missing id is refused). The paper doll (HeroLooks, scripts/view/hero_looks.gd) draws tokens/layers/<part>/<id>.png tinted with the colour, or a drawn stand-in; 0.10.0 adds tokens/layers/horns/<species>.png over the hair (Tiefling horns, a Dragonborn's crest).",
+ "_skin_note": "The skin ramp: twelve tones, very fair to very deep, for every species; after the range of the Monk Skin Tone Scale (Dr. Ellis Monk with Google, CC BY 4.0, skintone.google; credited in data/credits.json), respaced in 0.10.0 (docs/DESIGN_NOTES.md, Looks review): even steps of CIELAB lightness (L* 90 to 20, 6.4 apart), every neighbour at least 5 apart in CIEDE2000, the deep tones kept warm so they never read grey. species: more tones offered first to that species (any hero may take any tone).",
  "skin": [
   {
    "id": "tone_01",
    "name": "very fair",
-   "color": "#f6ede4"
+   "color": "#f1dfcf"
   },
   {
    "id": "tone_02",
    "name": "fair",
-   "color": "#f3e7db"
+   "color": "#e6ccb5"
   },
   {
    "id": "tone_03",
    "name": "light",
-   "color": "#f7ead0"
+   "color": "#dab99c"
   },
   {
    "id": "tone_04",
-   "name": "light warm",
-   "color": "#eadaba"
+   "name": "light tan",
+   "color": "#cfa686"
   },
   {
    "id": "tone_05",
-   "name": "medium light",
-   "color": "#d7bd96"
+   "name": "tan",
+   "color": "#c29371"
   },
   {
    "id": "tone_06",
    "name": "golden",
-   "color": "#c49a6c"
+   "color": "#b28261"
   },
   {
    "id": "tone_07",
-   "name": "medium",
-   "color": "#a07e56"
+   "name": "medium brown",
+   "color": "#a17154"
   },
   {
    "id": "tone_08",
    "name": "warm brown",
-   "color": "#825c43"
+   "color": "#8f6149"
   },
   {
    "id": "tone_09",
    "name": "brown",
-   "color": "#6f4d3a"
+   "color": "#7b523f"
   },
   {
    "id": "tone_10",
-   "name": "deep brown",
-   "color": "#604134"
+   "name": "dark brown",
+   "color": "#674536"
   },
   {
    "id": "tone_11",
-   "name": "deep",
-   "color": "#3a312a"
+   "name": "deep brown",
+   "color": "#54382d"
   },
   {
    "id": "tone_12",
    "name": "very deep",
-   "color": "#292420"
+   "color": "#412b24"
   }
  ],
  "species_skin": {
@@ -76,14 +76,14 @@
     "color": "#8e8b85"
    },
    {
-    "id": "stone_slate",
-    "name": "slate",
-    "color": "#646a70"
-   },
-   {
     "id": "stone_granite",
     "name": "granite",
     "color": "#7d7067"
+   },
+   {
+    "id": "stone_slate",
+    "name": "slate",
+    "color": "#646a70"
    }
   ],
   "orc": [
@@ -107,18 +107,107 @@
     "name": "deep green",
     "color": "#465c3b"
    }
+  ],
+  "dragonborn": [
+   {
+    "id": "scale_red",
+    "name": "red scales",
+    "color": "#a8322b"
+   },
+   {
+    "id": "scale_copper",
+    "name": "copper scales",
+    "color": "#b5653a"
+   },
+   {
+    "id": "scale_brass",
+    "name": "brass scales",
+    "color": "#b8943e"
+   },
+   {
+    "id": "scale_gold",
+    "name": "gold scales",
+    "color": "#d6b13e"
+   },
+   {
+    "id": "scale_bronze",
+    "name": "bronze scales",
+    "color": "#8a6a30"
+   },
+   {
+    "id": "scale_green",
+    "name": "green scales",
+    "color": "#3f7a3c"
+   },
+   {
+    "id": "scale_blue",
+    "name": "blue scales",
+    "color": "#2f5fa8"
+   },
+   {
+    "id": "scale_silver",
+    "name": "silver scales",
+    "color": "#aab2bb"
+   },
+   {
+    "id": "scale_white",
+    "name": "white scales",
+    "color": "#dde1e6"
+   },
+   {
+    "id": "scale_black",
+    "name": "black scales",
+    "color": "#3a3742"
+   }
+  ],
+  "tiefling": [
+   {
+    "id": "fiend_crimson",
+    "name": "crimson",
+    "color": "#8f2f2f"
+   },
+   {
+    "id": "fiend_brick",
+    "name": "brick red",
+    "color": "#b5503e"
+   },
+   {
+    "id": "fiend_rose",
+    "name": "rose",
+    "color": "#b8697a"
+   },
+   {
+    "id": "fiend_plum",
+    "name": "plum",
+    "color": "#6a3466"
+   },
+   {
+    "id": "fiend_violet",
+    "name": "violet",
+    "color": "#7d5aa6"
+   },
+   {
+    "id": "fiend_lilac",
+    "name": "lilac",
+    "color": "#a58cc4"
+   },
+   {
+    "id": "fiend_indigo",
+    "name": "indigo",
+    "color": "#3f4c8c"
+   }
   ]
  },
  "hair": [
   {
    "id": "black",
    "name": "black",
-   "color": "#1d1a19"
+   "color": "#262122"
   },
   {
    "id": "dark_brown",
    "name": "dark brown",
-   "color": "#3c2a21"
+   "color": "#4a3326"
   },
   {
    "id": "brown",
@@ -238,10 +327,10 @@
   {
    "id": "tattoo",
    "name": "a tattoo of the world's sign",
-   "color": "#2b2b38"
+   "color": "#2f5f7a"
   }
  ],
- "_cloak_note": "player: the player's own colour (Palette.hero, Okabe-Ito); the default. The badge and the ring under the token always show the player's colour, so another cloak never hides who is who.",
+ "_cloak_note": "player: the player's own colour (Palette.hero, Okabe-Ito); the default. The badge and the ring under the token always show the player's colour, so another cloak never hides who is who. 0.10.0 (Looks review): every other cloak stands at least 15 apart in CIEDE2000 from each player colour of the default set, so a cloak is never taken for another player's colour (rust, sky and rose were within 9; now rust, dusk blue and dusty rose).",
  "cloak": [
   {
    "id": "player",
@@ -255,7 +344,7 @@
   {
    "id": "rust",
    "name": "rust",
-   "color": "#b5562b"
+   "color": "#94502e"
   },
   {
    "id": "ochre",
@@ -279,8 +368,8 @@
   },
   {
    "id": "sky",
-   "name": "sky",
-   "color": "#4f86b8"
+   "name": "dusk blue",
+   "color": "#758a9c"
   },
   {
    "id": "navy",
@@ -294,8 +383,8 @@
   },
   {
    "id": "rose",
-   "name": "rose",
-   "color": "#b06a85"
+   "name": "dusty rose",
+   "color": "#94606f"
   },
   {
    "id": "ash",
@@ -338,6 +427,14 @@
   "dwarf": 0.9,
   "gnome": 0.78,
   "goliath": 1.08,
-  "halfling": 0.8
+  "halfling": 0.8,
+  "dragonborn": 1.04
+ },
+ "_species_default_note": "0.10.0: the parts a species' default looks take instead of the hashed or data defaults (Looks.default_for): a Dragonborn has no hair or beard by default.",
+ "species_default": {
+  "dragonborn": {
+   "hair_style": "shaved",
+   "beard": "none"
+  }
  }
 }

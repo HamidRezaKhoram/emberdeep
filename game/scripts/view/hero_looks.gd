@@ -11,8 +11,13 @@ extends RefCounted
 ##   tokens/layers/mark/<mark>.png       tinted with the mark's colour (none: no layer)
 ##   tokens/layers/beard/<beard>.png     tinted with the hair colour (none: no layer)
 ##   tokens/layers/hair/<style>.png      tinted with the hair colour
+##   tokens/layers/horns/<species>.png   tinted with the skin tone (0.10.0: a Tiefling's horns,
+##                                       coloured so they keep theirs; a Dragonborn's crest)
 ## A layer's grey pixels are multiplied by the tint; coloured pixels (eyes, tusks, a buckle)
-## keep their colour. A missing file is drawn as a plain stand-in shape in the same colours,
+## keep their colour. A grey pixel at alpha 254 is a highlight (0.10.0, the looks review):
+## tinted, then mixed SHEEN toward white, so black hair keeps its shape on deep skin. A mark's
+## colour is pushed lighter or darker when it would sit too close to the skin under it
+## (mark_tint(): MARK_CONTRAST in L*), so freckles, scars and tattoos show on every tone. A missing file is drawn as a plain stand-in shape in the same colours,
 ## so the doll always shows (scripts/make-placeholders.py writes nicer stand-ins).
 ##
 ## The doll is drawn on a CANVAS x CANVAS image: the 32x32 frame scaled by the species'
@@ -30,7 +35,13 @@ const TILE_RECT := Rect2(4, 8, 32, 32)
 const LAYER_DIR := "tokens/layers/"
 ## The parts drawn, back to front: [layer folder, how its file is named, how it is tinted].
 const LAYERS := [["cloak", "cloak", "cloak"], ["body", "species", "skin"], ["outfit", "class", ""],
-	["mark", "mark", "mark"], ["beard", "beard", "hair"], ["hair", "hair_style", "hair"]]
+	["mark", "mark", "mark"], ["beard", "beard", "hair"], ["hair", "hair_style", "hair"], ["horns", "species", "skin"]]
+## How far a highlight pixel (alpha 254) is mixed toward white after its tint.
+const SHEEN := 0.35
+## A mark at least this far in CIELAB L* from the skin it sits on (mark_tint()).
+const MARK_CONTRAST := 18.0
+## Skin at least this light in L* takes a darker mark; deeper skin a lighter one.
+const DARK_SKIN_L := 40.0
 const CACHE_MAX := 96
 
 static var _cache: Dictionary = {}       # key -> ImageTexture
@@ -93,7 +104,10 @@ static func compose(looks: Dictionary, species: String, class_id: String, color_
 		var img := _layer_image(folder, id)
 		if img == null:
 			continue
-		_tint(img, _tint_color(str(layer[2]), looks, color_index))
+		var tint := _tint_color(str(layer[2]), looks, color_index)
+		if folder == "mark":
+			tint = mark_tint(tint, _tint_color("skin", looks, color_index))
+		_tint(img, tint)
 		frame.blend_rect(img, Rect2i(0, 0, SIZE, SIZE), Vector2i.ZERO)
 	var s := scale_of(looks, species)
 	var w := maxi(8, roundi(SIZE * s))
@@ -169,6 +183,8 @@ static func _layer_id(layer: Array, looks: Dictionary, species: String, class_id
 		"cloak":
 			return "cloak"
 		"species":
+			if str(layer[0]) == "horns":
+				return species if species in HORNED else ""   # most folk have no horns layer
 			return species if species != "" else "human"
 		"class":
 			return class_id if class_id != "" else "fighter"
@@ -206,23 +222,50 @@ static func _tint_color(kind: String, looks: Dictionary, color_index: int) -> Co
 	return Color.WHITE
 
 
-## Multiplies the grey pixels of `img` by `tint`; coloured pixels keep their colour.
+## Multiplies the grey pixels of `img` by `tint`; coloured pixels keep their colour. A grey
+## pixel at alpha 254 (a highlight) is tinted, then mixed SHEEN toward white, and made opaque.
 static func _tint(img: Image, tint: Color) -> void:
-	if tint == Color.WHITE:
-		return
 	for y in img.get_height():
 		for x in img.get_width():
 			var p := img.get_pixel(x, y)
 			if p.a <= 0.0 or absf(p.r - p.g) > 0.02 or absf(p.g - p.b) > 0.02:
 				continue
-			img.set_pixel(x, y, Color(p.r * tint.r, p.g * tint.g, p.b * tint.b, p.a))
+			var c := Color(p.r * tint.r, p.g * tint.g, p.b * tint.b, p.a)
+			if p.a8 == 254:
+				c = c.lerp(Color.WHITE, SHEEN)
+				c.a = 1.0
+			img.set_pixel(x, y, c)
+
+
+## The colour a mark is drawn in over `skin`: its own, or pushed lighter (on skin deeper than
+## DARK_SKIN_L: brighter in its own hue, then a little paler) or darker (on lighter skin) until its middle grey (the layers' G2, 72 %) stands MARK_CONTRAST in
+## L* from the skin's light grey (G1). Pure: the same pair gives the same colour everywhere.
+static func mark_tint(mark: Color, skin: Color) -> Color:
+	var s_l := Palette.to_lab(skin * 0.925).x
+	var c := mark
+	for i in 8:
+		var m_l := Palette.to_lab(Color(c.r * 0.72, c.g * 0.72, c.b * 0.72)).x
+		if absf(m_l - s_l) >= MARK_CONTRAST:
+			break
+		if s_l >= DARK_SKIN_L:
+			c = c.darkened(0.25)
+		elif c.v < 1.0:
+			c = Color.from_hsv(c.h, c.s, minf(1.0, c.v + 0.15))   # lighter, keeping its hue (white would grey it)
+		else:
+			c = Color.from_hsv(c.h, maxf(0.35, c.s - 0.15), 1.0)
+	c.a = 1.0
+	return c
 
 
 # --- stand-ins (no file) ------------------------------------------------------------------
 
+## The species with a horns layer (a stand-in is drawn for these when the file is missing).
+const HORNED := ["dragonborn", "tiefling"]
 const _G := Color(0.92, 0.92, 0.92)       # light grey: tinted to the full colour
 const _GD := Color(0.62, 0.62, 0.62)      # darker grey: a shade of it
 const _EYE := Color("201418")
+const _LIGHT := Color("f2e8d4")           # an eye's catchlight
+const _HORN := Color("5e4a44")            # a Tiefling's horns (coloured: never tinted)
 
 ## A plain drawn layer for `folder`/`id` when the file is missing (the same layout as
 ## make-placeholders.py's, simpler); null for an id that draws nothing.
@@ -233,15 +276,23 @@ static func stand_in(folder: String, id: String) -> Image:
 			img.fill_rect(Rect2i(8, 14, 16, 16), _GD)
 			img.fill_rect(Rect2i(7, 24, 18, 6), _GD)
 		"body":
-			var wide := 1 if id in ["dwarf", "goliath", "orc"] else 0
+			var wide := 1 if id in ["dwarf", "goliath", "orc", "dragonborn"] else 0
+			if id == "tiefling":
+				img.fill_rect(Rect2i(21, 27, 3, 2), _GD)
+				img.fill_rect(Rect2i(23, 23, 2, 4), _GD)
 			_oval(img, 16, 10, 7, 7, _G)
-			img.fill_rect(Rect2i(7 - wide, 16, 3, 8), _G)
-			img.fill_rect(Rect2i(22 + wide, 16, 3, 8), _G)
+			img.fill_rect(Rect2i(7 - wide, 16, 3 + wide, 8), _G)
+			img.fill_rect(Rect2i(22, 16, 3 + wide, 8), _G)
 			if id == "elf":
 				img.fill_rect(Rect2i(8, 7, 2, 3), _G)
 				img.fill_rect(Rect2i(22, 7, 2, 3), _G)
+			if id == "dragonborn":
+				img.fill_rect(Rect2i(12, 11, 8, 5), _G)
+				img.fill_rect(Rect2i(12, 15, 8, 1), _GD)
 			img.fill_rect(Rect2i(13, 9, 2, 2), _EYE)
 			img.fill_rect(Rect2i(17, 9, 2, 2), _EYE)
+			img.set_pixel(13, 9, _LIGHT)
+			img.set_pixel(17, 9, _LIGHT)
 			if id == "orc":
 				img.fill_rect(Rect2i(13, 14, 1, 2), Color("f0e6c8"))
 				img.fill_rect(Rect2i(18, 14, 1, 2), Color("f0e6c8"))
@@ -257,12 +308,13 @@ static func stand_in(folder: String, id: String) -> Image:
 						img.set_pixelv(p, _GD)
 				"scar":
 					for i in 5:
-						img.set_pixel(18 + (i >> 1), 7 + i, _GD)
+						img.set_pixel(19 + (i >> 1), 7 + i, _GD)
 				"woad":
 					img.fill_rect(Rect2i(11, 11, 3, 1), _GD)
 					img.fill_rect(Rect2i(18, 11, 3, 1), _GD)
 				"tattoo":
-					img.fill_rect(Rect2i(15, 5, 2, 3), _GD)
+					img.fill_rect(Rect2i(11, 11, 1, 3), _GD)
+					img.fill_rect(Rect2i(10, 12, 3, 1), _GD)
 				_:
 					return null
 		"beard":
@@ -274,6 +326,16 @@ static func stand_in(folder: String, id: String) -> Image:
 				"long_braid":
 					_oval(img, 16, 15, 5, 3, _G)
 					img.fill_rect(Rect2i(15, 17, 3, 7), _G)
+				_:
+					return null
+		"horns":
+			match id:
+				"tiefling":
+					img.fill_rect(Rect2i(10, 2, 2, 3), _HORN)
+					img.fill_rect(Rect2i(20, 2, 2, 3), _HORN)
+				"dragonborn":
+					img.fill_rect(Rect2i(7, 3, 2, 4), _GD)
+					img.fill_rect(Rect2i(23, 3, 2, 4), _GD)
 				_:
 					return null
 		"hair":

@@ -21,6 +21,7 @@ static var _species_skin: Dictionary = {}  # species id -> Array of extra skin t
 static var _by_id: Dictionary = {}         # part -> {id: entry} (skin: ramp and every species tone)
 static var _default: Dictionary = {}       # part -> id (data's default), for clamp's fallback
 static var _species_scale: Dictionary = {}  # species id -> how big its doll stands (view only)
+static var _species_default: Dictionary = {}  # species id -> {part: id}: its default looks' parts (0.10.0)
 
 
 ## Reads looks.json (GameData.load_all calls this, after the species).
@@ -52,6 +53,24 @@ static func load_from(r: GameData._Reader) -> void:
 				sc.fail(sid, "is not a species")
 				continue
 			_species_scale[sid] = sc.float_(sid, 1.0, 0.6, 1.3)
+	_species_default.clear()
+	if r.data.has("species_default"):
+		var sd := r.child("species_default")
+		for sid in sd.keys():
+			if not GameData.species.has(sid):
+				sd.fail(sid, "is not a species")
+				continue
+			var parts := {}
+			var raw = sd.data[sid]
+			if typeof(raw) != TYPE_DICTIONARY:
+				sd.fail(sid, "is {part: id}")
+				continue
+			for part in raw:
+				if not str(part) in PARTS or not _by_id[str(part)].has(str(raw[part])):
+					sd.fail(sid, "'%s: %s' is not a part and one of its ids" % [str(part), str(raw[part])])
+					continue
+				parts[str(part)] = str(raw[part])
+			_species_default[sid] = parts
 	if not _by_id["cloak"].has(PLAYER_CLOAK):
 		r.fail("cloak", "must offer '%s' (the player's colour, the default)" % PLAYER_CLOAK)
 		_parts["cloak"].push_front({"id": PLAYER_CLOAK, "name": "my player colour"})
@@ -192,6 +211,7 @@ static func default_for(hero_name: String, species_id: String) -> Dictionary:
 	out["hair_style"] = _parts["hair_style"][int(h[2]) % _parts["hair_style"].size()]["id"]
 	for part in ["beard", "mark", "cloak", "height"]:
 		out[part] = _default.get(part, _parts[part][0]["id"])
+	out.merge(_species_default.get(species_id, {}), true)   # 0.10.0: a Dragonborn has no hair by default
 	return out
 
 
@@ -218,26 +238,27 @@ static func describe(looks: Dictionary, species_name: String) -> String:
 	var height := str(looks.get("height", "average"))
 	var who := species_name.to_lower() if species_name != "" else "hero"
 	bits.append(("a %s %s" % [height, who]) if height != "average" and has("height", height) else _article(who))
-	bits.append("%s skin" % _name("skin", looks))
+	var skin := _name("skin", looks)
+	bits.append(skin if skin.ends_with("scales") else "%s skin" % skin)   # a Dragonborn's "red scales" (0.10.0)
 	var style := str(looks.get("hair_style", ""))
 	var hair := _name("hair", looks)
 	match style:
 		"shaved":
 			bits.append("a shaved head")
 		"braid":
-			bits.append("a %s braid" % hair)
+			bits.append(_article(hair) + " braid")
 		"bun":
 			bits.append("%s hair in a bun" % hair)
 		"topknot":
-			bits.append("a %s topknot" % hair)
+			bits.append(_article(hair) + " topknot")
 		_:
 			bits.append("%s %s hair" % [_name("hair_style", looks), hair])
 	if str(looks.get("beard", "none")) != "none":
-		bits.append(("a %s" % _name("beard", looks)) if str(looks["beard"]) != "stubble" else "stubble")
+		bits.append(_article(_name("beard", looks)) if str(looks["beard"]) != "stubble" else "stubble")
 	if str(looks.get("mark", "none")) != "none":
 		bits.append(_name("mark", looks))
 	if str(looks.get("cloak", PLAYER_CLOAK)) != PLAYER_CLOAK:
-		bits.append("a %s cloak" % _name("cloak", looks))
+		bits.append(_article(_name("cloak", looks)) + " cloak")
 	return ", ".join(bits)
 
 

@@ -76,6 +76,35 @@ run, difficulty, talking, the GM's mercy), PROTOCOL emberdeep/9 (all four tracks
   X: the next), keeps the turn bar, chat and pings, and sends no rules intents; the host refuses any
   that come. Away heroes count as someone else's.
 
+### The owner's extra asks: Open Sans, two more species, a looks review (S2)
+- **Open Sans is the default UI font again** (Atkinson Hyperlegible stays the other choice in
+  Settings > Display > UI font). A 0.9.0 settings file switches once: it held the old default
+  whether the game wrote it or the player picked it, and the two can't be told apart; a pick made
+  since (`[ui] font_chosen`) is never overridden. Open Sans' lines are trimmed a pixel so 0.9.0's
+  layouts still fit; the creator's title steps aside when the steps would wrap; the sheet moves its
+  last features beside the others when the features card outgrows the room.
+- **The Dragonborn and the Tiefling** (SRD 5.2.1 Character Origins): a Dragonborn picks one of ten
+  dragons (Draconic Ancestry) for the damage type of its **Breath Weapon** (a 15 ft cone or 30 ft
+  line in place of one attack, a Dexterity save against 8 + Con + Proficiency Bonus, 1d10, 2d10 at
+  level 5, half on a success, uses equal to the Proficiency Bonus per long rest, aimed from the spell
+  bar like Burning Hands) and its **Damage Resistance**; Darkvision and Draconic Flight are listed.
+  A Tiefling picks a **Fiendish Legacy** (Abyssal, Chthonic, Infernal): its resistance (poison,
+  necrotic, fire) and its cantrip for any class (Poison Spray and Chill Touch join the curated
+  spells; Fire Bolt), and the Abyssal legacy's Ray of Sickness (level 3) and Hold Person (level 5)
+  once a long rest without a slot; Otherworldly Presence, Darkvision and the other legacies' spells
+  are listed. The choice is on the creator's Species step; a hello with an ancestry its species
+  doesn't have is refused. Every world has a line for both. The bots rotate over nine species and
+  a Dragonborn bot breathes when it catches two foes or more and no friend.
+- **The looks, reviewed** ([DESIGN_NOTES "Looks review"](docs/DESIGN_NOTES.md#looks-review-0100)):
+  the skin ramp in even lightness steps (its lightest three were one colour) with warm deep tones;
+  names that match the swatches; no grey jaw shade; hair that never covers the eyes, a highlight on
+  dark hair and beards, eyes with a catchlight; marks moved where hair doesn't fall and drawn darker
+  or brighter when they'd vanish into the skin; no cloak within 15 (CIEDE2000) of a player's colour
+  (rust deepened, dusk blue, dusty rose); broad folk's arms joined to the torso, one head size for
+  every hair style. New: Tiefling reds, purples and blues with horns and a tail, ten Dragonborn scale
+  colours with a snout and horns. `--ui-shots` adds `creator-ancestry`, `looks-swatches` and
+  `looks-swatches-hair`.
+
 ### Testing
 - `scripts/net-scenarios.sh` adds `lobby`, `reconnect`, `save_resume` (each with a cheating
   client), `chat_ping` and `spectate`; `scripts/soak.sh --stay` keeps friends across delves with

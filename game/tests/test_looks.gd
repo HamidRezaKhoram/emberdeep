@@ -4,7 +4,10 @@ extends RefCounted
 ## data/rules/looks.json, the checks a friend's hello gets (an unknown or missing id is
 ## refused), the forgiving clamp of local paths and the defaults, the choice and the hero,
 ## saves, migrations and replays, the paper doll (HeroLooks: layers by file name, stand-ins,
-## the same pixels on every peer), the GM's line and the looks picker. Cosmetic only: no
+## the same pixels on every peer), the GM's line and the looks picker; 0.10.0 S2, the looks review
+## (docs/DESIGN_NOTES.md "Looks review"): the skin ramp's even L* steps, every list's neighbours
+## told apart (CIEDE2000), cloaks never a player's colour, marks that show on every skin, the
+## highlight on dark hair, eyes that stay clear of the hair, the new species' layers. Cosmetic only: no
 ## test here may find a number that looks change. Run from test_main.gd: await LooksTests.run(self).
 
 const MINE := {"skin": "stone_slate", "hair": "red", "hair_style": "braid", "beard": "long_braid", "mark": "freckles", "cloak": "moss", "height": "tall"}
@@ -20,6 +23,7 @@ static func run(t: Node) -> void:
 	_test_never_a_number(t)
 	_test_doll(t)
 	_test_words(t)
+	_test_review(t)
 	await _test_picker(t)
 	await _test_creator(t)
 
@@ -344,3 +348,91 @@ static func _test_creator(t: Node) -> void:
 	t.check(out.size() == 2 and out[1].has("looks"), "creator: Quick build keeps the looks")
 	c.queue_free()
 	await t.get_tree().process_frame
+
+
+# --- 0.10.0 S2: the looks review ------------------------------------------------------------------
+
+static func _test_review(t: Node) -> void:
+	# the skin ramp: L* from light to deep in even steps, every neighbour apart
+	var ls: Array = Looks.choices("skin").map(func(e): return Palette.to_lab(Color.html(e["color"])).x)
+	var steps: Array = []
+	for i in range(1, ls.size()):
+		steps.append(float(ls[i - 1]) - float(ls[i]))
+	var lo: float = steps.min()
+	var hi: float = steps.max()
+	t.check(lo > 0.0 and hi - lo <= 1.0, "skin ramp: L* falls in even steps (%.1f to %.1f)" % [lo, hi])
+	t.check(float(ls[0]) <= 92.0 and float(ls[-1]) >= 18.0, "skin ramp: no tone so pale it reads as paper or so deep it vanishes on the floor (L* %.0f to %.0f)" % [ls[0], ls[-1]])
+	var deep := Palette.to_lab(Color.html(Looks.choices("skin")[-1]["color"]))
+	t.check(Vector2(deep.y, deep.z).length() >= 8.0, "skin ramp: the deepest tone keeps its warmth (chroma %.1f; a grey tone reads as ashen)" % Vector2(deep.y, deep.z).length())
+	# every list the picker shows: neighbours at least 5 apart in CIEDE2000, any two at least 5
+	var near: Array = []
+	var lists := {"hair": Looks.choices("hair"), "mark": Looks.choices("mark"), "cloak": Looks.choices("cloak")}
+	for sid in GameData.species:
+		lists["skin " + sid] = Looks.choices("skin", sid)
+	for name in lists:
+		var cs: Array = (lists[name] as Array).filter(func(e): return e.has("color"))
+		for i in cs.size():
+			for j in range(i + 1, cs.size()):
+				var d := Palette.delta_e(Color.html(cs[i]["color"]), Color.html(cs[j]["color"]))
+				if d < 5.0:
+					near.append("%s: %s / %s %.1f" % [name, cs[i]["id"], cs[j]["id"], d])
+	t.check(near.is_empty(), "looks: every two choices of a list are 5 or more apart in CIEDE2000 (%s)" % str(near))
+	# a cloak is never taken for another player's colour (the ring and badge show who is who)
+	var close: Array = []
+	for e in Looks.choices("cloak"):
+		if e.has("color"):
+			for i in 6:
+				var d := Palette.delta_e(Color.html(e["color"]), Palette.HERO_SETS["default"][i])
+				if d < 15.0:
+					close.append("%s ~ hero %d (%.1f)" % [e["id"], i + 1, d])
+	t.check(close.is_empty(), "looks: no cloak within 15 (CIEDE2000) of a player's colour (%s)" % str(close))
+	# names: what the picker calls a tone
+	t.check(Looks.entry("skin", "tone_01")["name"] == "very fair" and Looks.entry("skin", "tone_12")["name"] == "very deep" and Looks.entry("cloak", "sky")["name"] == "dusk blue",
+		"looks: names follow what the swatches show (very fair to very deep; sky renamed dusk blue)")
+	# marks show on every tone of the ramp
+	var faint: Array = []
+	for m in Looks.choices("mark"):
+		if not m.has("color"):
+			continue
+		for e in Looks.choices("skin"):
+			var skin := Color.html(e["color"])
+			var c := HeroLooks.mark_tint(Color.html(m["color"]), skin)
+			var dl := absf(Palette.to_lab(Color(c.r * 0.72, c.g * 0.72, c.b * 0.72)).x - Palette.to_lab(skin * 0.925).x)
+			if dl < HeroLooks.MARK_CONTRAST - 0.5:
+				faint.append("%s on %s (%.1f)" % [m["id"], e["id"], dl])
+	t.check(faint.is_empty(), "looks: every mark stands %d in L* from every skin it can sit on (%s)" % [HeroLooks.MARK_CONTRAST, str(faint)])
+	var fair_freckle := HeroLooks.mark_tint(Color.html(Looks.entry("mark", "freckles")["color"]), Color.html(Looks.entry("skin", "tone_01")["color"]))
+	var deep_freckle := HeroLooks.mark_tint(Color.html(Looks.entry("mark", "freckles")["color"]), Color.html(Looks.entry("skin", "tone_12")["color"]))
+	t.check(fair_freckle.v < deep_freckle.v and deep_freckle.s >= 0.35, "looks: freckles go darker on fair skin, lighter but still coloured on very deep skin")
+	# black hair on very deep skin keeps a highlight; the eyes stay clear of every hair style
+	HeroLooks.clear()
+	var dark := {"species": "human", "class_id": "rogue", "color": 0, "looks": {"skin": "tone_12", "hair": "black", "hair_style": "cropped", "beard": "none", "mark": "none", "cloak": "player", "height": "average"}}
+	var img := HeroLooks.image(dark)
+	var black := Color.html(Looks.entry("hair", "black")["color"])
+	var lit := 0
+	for y in range(int(HeroLooks.TILE_RECT.position.y), int(HeroLooks.TILE_RECT.position.y) + 10):   # the head
+		for x in HeroLooks.CANVAS:
+			var p := img.get_pixel(x, y)
+			if p.a > 0.9 and p.r > black.r + 0.2 and absf(p.r - p.g) < 0.06:
+				lit += 1
+	t.check(lit >= 3, "looks: black hair on very deep skin has its highlight (%d light pixels in the hair)" % lit)
+	var hidden: Array = []
+	for st in Looks.choices("hair_style"):
+		var h := dark.duplicate(true)
+		h["looks"]["hair_style"] = st["id"]
+		h["looks"]["skin"] = "tone_06"
+		var im := HeroLooks.image(h)
+		var eye := im.get_pixel(int(HeroLooks.TILE_RECT.position.x) + 13, int(HeroLooks.TILE_RECT.position.y) + 9)   # the left eye's catchlight
+		if eye.v < 0.8:
+			hidden.append(st["id"])
+	t.check(hidden.is_empty(), "looks: no hair style covers the eyes (%s)" % str(hidden))
+	# the new species' dolls: a horns layer, a Dragonborn bald by default, scales named as scales
+	for sid in ["dragonborn", "tiefling"]:
+		t.check(not HeroLooks.art().textures("tokens/layers/body/" + sid).is_empty() and not HeroLooks.art().textures("tokens/layers/horns/" + sid).is_empty(),
+			"looks: %s has its body and horns layers" % sid)
+	t.check(HeroLooks._layer_id(["horns", "species", "skin"], {}, "elf", "fighter") == "", "looks: other folk draw no horns")
+	t.check(Looks.default_for("Vrax", "dragonborn")["hair_style"] == "shaved" and str(Looks.default_for("Vrax", "dragonborn")["skin"]).begins_with("scale_"),
+		"looks: a Dragonborn by default: scales, no hair")
+	t.check(Looks.species_skin("tiefling").size() >= 5 and Looks.species_skin("dragonborn").size() == 10, "looks: Tiefling reds, purples and blues; ten Dragonborn scale colours")
+	var words := Looks.describe({"skin": "scale_red", "hair": "auburn", "hair_style": "topknot", "beard": "none", "mark": "none", "cloak": "ash", "height": "average"}, "Dragonborn")
+	t.check(words == "a dragonborn, red scales, an auburn topknot, an ash cloak", "looks: words read right (%s)" % words)

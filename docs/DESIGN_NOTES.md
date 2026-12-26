@@ -1187,6 +1187,49 @@ one texture; with no files, a drawn figure in the same colours. The GM gets one 
 ("a tall grey goliath with a long red braid") so narration can mention it. Randomise and
 "keep my looks" buttons; looks are remembered with the hero.
 
+*0.10.0:* the owner asked for "more species": the **Tiefling** and the **Dragonborn** join (nine
+species; [DATA.md, Species](DATA.md#species-090-gnome-goliath-orc-0100-dragonborn-tiefling)).
+The Dragonborn's Breath Weapon reuses 0.8.0's areas and the spells' save code; the Tiefling's
+legacy cantrips needed two more SRD cantrips (Poison Spray, Chill Touch) and a cantrip a
+non-caster can cast; the Abyssal legacy's Ray of Sickness and Hold Person are played (curated),
+the Chthonic and Infernal legacies' level 3 and 5 spells are listed. Flagged as not certain from
+memory of SRD 5.2.1: the Draconic Ancestors table's damage types (Black and Copper acid; Blue and
+Bronze lightning; Brass, Gold and Red fire; Green poison; Silver and White cold), the legacies'
+spells (Abyssal: Poison Spray, Ray of Sickness, Hold Person; Chthonic: Chill Touch, False Life,
+Ray of Enfeeblement; Infernal: Fire Bolt, Hellish Rebuke, Darkness), Poison Spray as a 30 ft
+ranged spell attack for 1d12 and Chill Touch as a melee spell attack for 1d10 that stops healing.
+
+#### Looks review (0.10.0)
+
+The owner asked to "check the gallery of skin tones, hair...". We looked at `looks-gallery`,
+`creator-looks`, `party-looks` and `sheet-looks` as a pixel artist would, zoomed 2-6x, measured
+every colour in CIELAB and CIEDE2000, and added two boards for the next look
+(`looks-swatches`: every skin tone on a doll over the map's floor colour, each named as the
+picker names it; `looks-swatches-hair`: hair on the fairest and deepest skin, styles with beards,
+marks on three skins). Before and after pictures: `/mnt/project-files/emberdeep/0.10.0/looks-review/`.
+What we found and changed:
+
+| Found | Changed | Why |
+|---|---|---|
+| The ramp's three lightest tones were 1.9 and 0.8 apart in L*, `light` lighter than `fair` (CIEDE2000 1.9: the same colour on screen); the rest stepped unevenly (4 to 14 in ΔE) | twelve new tones on even L* steps of 6.4, 90 down to 20, chroma rising to the middle and falling, hue warm all the way; every neighbour 5.2 or more apart (CIEDE2000), the closest pair of the whole ramp too | twelve choices should be twelve looks; "after the Monk Skin Tone Scale" keeps its range and credit |
+| The two deepest tones were nearly grey (chroma 4 to 7), which reads ashen on a 32 px doll, and L* 15 vanished into the dark floor | the deep end keeps warmth (chroma 12 at L* 20) and stops at L* 20 | deep skin should read as skin, not as a shadow or an illness |
+| Names: `golden`, `medium` and `deep` no longer matched the swatches | very fair, fair, light, light tan, tan, golden, medium brown, warm brown, brown, dark brown, deep brown, very deep | the picker's words should match what you see |
+| The face's "jaw shade" (a multiplied grey) read as a grey beard or a dirty chin on fair skin | removed | a multiplied shade only darkens, never warms: it reads grey |
+| A hair style's outline covered the eyes' top row (every style but shaved): faces looked eyeless on deep skin | the hair layers keep the face clear; eyes carry a light catchlight | a face needs its eyes on every skin |
+| Black and dark brown hair and dark beards vanished on deep skin and the floor | highlight pixels (alpha 254 in a layer: tinted, then 35 % toward white) along the hair and beard; black hair L* 9.6 to 13, dark brown to 24 | dark hair keeps its shape without changing its colour |
+| The forehead woad stripe and the tattoo sat under every hair style but shaved; the scar crossed the eye; freckles and the tattoo were invisible on deep skin | woad under the eyes, the tattoo on the cheek in a teal ink, the scar beside the eye; a mark too close in L* to the skin under it is drawn darker (on fair skin) or brighter in its own hue (on deep skin) until 18 apart (`HeroLooks.mark_tint()`) | a mark you pick should show |
+| Rust, sky and rose cloaks were 9 or less (CIEDE2000) from the vermillion, blue and reddish-purple player colours: a cloak could pass for another player's | rust deepened, sky became dusk blue, rose became dusty rose: every cloak 15 or more from every player colour | the ring and badge say who is who; the cloak shouldn't argue |
+| Broad folk's arms (Dwarf, Goliath, Orc) floated a pixel off the torso; the Gnome's wider head showed skin past every hair style | broad arms are a pixel wider instead of further out; one head size for all, so every style fits every species | layers must line up between species |
+| The Goliath's stone tones were out of lightness order (granite after slate) | pale stone, stone grey, granite, slate | a list reads light to dark |
+| The gallery's panel let the map show through its words, and fit seven species | an opaque panel, a column per species | |
+| "a auburn topknot", "a ash cloak", "red scales skin" | articles from the word; a Dragonborn's scales are named as scales | |
+
+New for the two species: Tiefling horns (coloured, never tinted) and a tail behind the right
+leg; a Dragonborn's snout, brows and two backswept horns in its scale colour; ten scale colours
+named for the Draconic Ancestors (offered first; a Dragonborn's default looks are scales and no
+hair) and seven Tiefling tones (crimson, brick red, rose, plum, violet, lilac, indigo), every one
+5 or more apart from every other in its picker list. `tests/test_looks.gd` keeps all of this true.
+
 ### 9.5 Items, loot and where they come from
 
 | Source | Licence | What it gives | Use |
