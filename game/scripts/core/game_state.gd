@@ -386,6 +386,8 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 			Spellcasting.intent(self, hero, kind, intent)   # spells, long rests (scripts/core/spellcasting.gd)
 		"parley":
 			Parley.intent(self, hero, intent)   # talk instead of fight (0.10.0): scripts/core/parley.gd
+		"buy", "sell":
+			Shop.intent(self, hero, kind, intent)   # the peddler (0.11.0 T3): scripts/core/shop.gd
 		"arm_inspiration":
 			var on = intent.get("on", true)
 			Inspiration.arm(self, hero, on is bool and on)
@@ -2820,6 +2822,7 @@ func _open_door_at(hero: Dictionary, p: Vector2i) -> bool:
 	Run.on_room_opened(self, hero, room)   # 0.10.0 T1: a haven warms the story
 	if room.has("stairs"):
 		add_log("system", "Stairs lead down from the middle of %s.%s" % [room_name(room), _door_line("stairs", room["stairs"])])
+		Shop.on_room_opened(self, room)   # 0.11.0 T3: and the peddler by them
 	gm_event.emit({"kind": "room_revealed", "text": _describe_room(room), "actor": hero["id"], "chain": 0})
 	return true
 
@@ -3096,6 +3099,7 @@ func _descend(hero: Dictionary) -> void:
 			h["revivable"] = false   # Revivify's minute is long past
 		_emit("spawned", {"actor": id, "pos": h["pos"]})
 	add_log("system", "%s leads the party down the stairs to level %d of the deep." % [hero["name"], dungeon_level + 1])
+	Shop.on_landing(self)   # 0.11.0 T3: the peddler waits at the landing
 	var facts := _room_facts(start)
 	facts["level"] = dungeon_level + 1
 	facts["arrived_by"] = "the stairs down"

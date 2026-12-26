@@ -524,5 +524,7 @@
     "orc": "Orcs are the salt-carriers of the north road, singing to keep the cold off; they say the mill's salt was always theirs to carry.",
     "dragonborn": "Dragonborn come up the frozen sea-roads to trade, and the villages beg them to breathe on the ice-locked doors; they are paid in smoked fish and songs.",
     "tiefling": "The Birchlands say tieflings are the Northwife's godchildren, and give them the warmest corner of the sauna and a great deal of room."
-  }
+  },
+  "_peddler_note": "0.11.0 T3: who trades at the stair landings (scripts/core/shop.gd); our own words.",
+  "peddler": {"name": "Kaisa of the Sledge", "line": "A trader has dragged a whole shop down the stairs on birch runners: \"Salt, silver, a song if you're short of both. Nothing here is free, and all of it is fair.\""}
 }

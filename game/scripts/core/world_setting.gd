@@ -63,6 +63,10 @@ var lair: Dictionary = {}
 ## narration there. {kinds: [room kinds], lines: [..]}; empty for none.
 var haven_kinds: Array[String] = []
 var haven_lines: Array[String] = []
+## The peddler (0.11.0 T3, scripts/core/shop.gd): {name: who trades at the stair landings, as the
+## log writes it ("Pip Lanternbag", "a peddler"), line: how they greet the party}; {} for the
+## classic one (data/rules/shop.json `peddler`).
+var peddler: Dictionary = {}
 
 
 ## Reads one setting file's JSON. Returns null when it can't be a setting at all;
@@ -108,8 +112,18 @@ static func from_data(data: Variant, path: String, file_id: String, errors: Arra
 		s._read_lair(r.child("lair"))
 	if data.has("havens"):
 		s._read_havens(r.child("havens"))
+	if data.has("peddler"):
+		s._read_peddler(r.child("peddler"))
 	s._check_forbidden(data, r)
 	return s
+
+
+## 0.11.0 T3: {name, line} of the world's peddler; a missing or too long field: the classic one's.
+func _read_peddler(r: GameData._Reader) -> void:
+	var n := _text(r, "name", "", MAX_NAME)
+	var l := _text(r, "line", "", MAX_LINE)
+	if n != "":
+		peddler = {"name": n, "line": l}
 
 
 static func is_valid_id(text: String) -> bool:

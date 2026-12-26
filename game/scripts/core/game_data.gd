@@ -19,8 +19,9 @@ const TRAPS_PATH := "res://data/srd/traps.json"
 const CONDITIONS_PATH := "res://data/rules/conditions.json"
 const STORYTELLER_PATH := "res://data/rules/storyteller.json"   # Storyteller: event lines, sounds, Heroic Inspiration
 const LOOKS_PATH := "res://data/rules/looks.json"   # Looks: skin, hair, marks, cloaks, heights (0.9.0; cosmetic)
+const SHOP_PATH := "res://data/rules/shop.json"   # Shop: the peddler's stock and prices (0.11.0 T3)
 const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH, TRAPS_PATH, CONDITIONS_PATH,
-	STORYTELLER_PATH, LOOKS_PATH]
+	STORYTELLER_PATH, LOOKS_PATH, SHOP_PATH]
 ## One file per setting ("world"): <id>.json (docs/settings/README.md). Every file here is read.
 const SETTINGS_DIR := "res://data/settings/"
 
@@ -104,6 +105,7 @@ static func load_all() -> Array[String]:
 	_load_instincts(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))
 	Parley.load_from(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))   # 0.10.0: who talks (instincts.json talks)
 	_load_traps(_Reader.new(raw[TRAPS_PATH], TRAPS_PATH, errors))
+	Shop.load_from(_Reader.new(raw[SHOP_PATH], SHOP_PATH, errors))   # 0.11.0 T3: the peddler (shop.json)
 	Storyteller.load_from(_Reader.new(raw[STORYTELLER_PATH], STORYTELLER_PATH, errors))   # before the settings: they use its families
 	_load_settings(setting_raw)
 	_check_goal()   # 0.10.0 T1: the lairs name monsters and room kinds that exist
@@ -377,6 +379,20 @@ static func consumable_named(item_name: String) -> ConsumableSpec:
 	ensure_loaded()
 	var id: String = _consumable_by_name.get(item_name, "")
 	return consumables.get(id)
+
+
+# --- STUB (0.11.0 T3): T1 owns item() and items_by() (the 0.11.0 item contract). Until T1's
+# catalogue is merged they read the few hand-made entries in scripts/core/stub_catalogue.gd.
+# The integrator replaces these two functions with T1's and deletes stub_catalogue.gd.
+## Any item by key: {key, name, category, rarity ("mundane" for equipment), value_cp, played, ...}; {} if none. STUB.
+static func item(key: String) -> Dictionary:
+	return StubCatalogue.item(key)
+
+
+## Items whose fields equal the filter's (category, rarity, played, world; a list value: any of). STUB.
+static func items_by(filter: Dictionary) -> Array:
+	return StubCatalogue.items_by(filter)
+# --- end STUB ---
 
 
 static func _load_items(r: _Reader) -> void:

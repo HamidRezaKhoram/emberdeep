@@ -34,6 +34,7 @@ const OPS := {
 	"set_xp": "a hero's XP; out of a fight the levels it reaches follow",
 	"give": "an item into a hero's pack",
 	"take": "an item out of a hero's pack (by index)",
+	"gold": "coins into a hero's purse (cp, copper; negative takes; never below 0) (0.11.0 T3)",
 	"down": "a hero drops to 0 HP, dying",
 	"kill": "a hero dies",
 	"revive": "a hero back on their feet at full HP (also after a wipe)",
@@ -125,6 +126,11 @@ static func run(hero: Dictionary, intent: Dictionary) -> void:
 				target["inventory"].append(item_name)
 				gs.add_log("system", "[debug] %s gets %s" % [target["name"], gs.item_display_name(item_name)])
 				gs._emit("pickup", {"actor": target["id"], "item": item_name, "pos": target["pos"]})
+		"gold":
+			var cp := clampi(int(intent.get("cp", 0)), -100000000, 100000000)
+			Inventory.add_gold(target, cp)
+			gs.add_log("system", "[debug] %s's purse: %s" % [target["name"], Shop.gold_text(Inventory.gold(target))])
+			gs._emit("gold", {"actor": target["id"], "cp": cp, "from": "debug"})
 		"take":
 			var i := int(intent.get("index", -1))
 			if i >= 0 and i < target["inventory"].size():
