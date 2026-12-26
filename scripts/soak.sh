@@ -320,6 +320,7 @@ while true; do
   if [[ $SAVING -eq 1 ]]; then
     echo "soak-$PORT" >"$DIR/save-$K"
     wait_until 30 all_files "saved-$K" "host" || die "checkpoint $K: the host did not save"
+    rm -f "$DIR/save-$K"   # the next host starts at K+1 and must not take it as its own
     sv="$(line host "NETSAVE ")"
     [[ "$(field "$sv" error)" == "-" ]] || die "checkpoint $K: the host's save failed ($sv)"
     for n in host $LIVE; do wait_until 40 gone "$n" || die "$n did not quit when the host did"; done
