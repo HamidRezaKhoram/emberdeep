@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-26 - The deep changes
+
 0.12.0, The deep changes: the deeper you go, the more the world changes (docs/ROADMAP.md 0.12.0;
 the owner's "as we delve deeper into the world it should change, like maybe a green biome, and a
 mines biome"), in five tracks: the biome rules (T1), the worlds' words (T2), the look (T3), the

@@ -52,7 +52,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 - **0.11.0, Treasure** (released): the SRD 5.2.1's whole equipment and magic-item lists (about 400 items),
   about 40 magic items you can use, gold and a peddler, random starting trinkets and gear, 100
   curios of our own and magic items per world, loot by depth and world.
-- **0.12.0, The deep changes:** biomes by level in every world (a green overgrown level, the mines,
+- **0.12.0, The deep changes** (released): biomes by level in every world (a green overgrown level, the mines,
   crypts, sea-caves, ice graves, a fungal deep): their own tiles and colours, light, rooms,
   creatures, traps, music and the game master's words, the same from the same seed.
 - **0.13.0, The long view:** the 2.5D three-quarter view like Hades: walls that stand up,
