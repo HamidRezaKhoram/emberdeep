@@ -43,6 +43,8 @@ static func spam_intents(me: int, step: int) -> Array:
 		out.append({"type": "escape", "actor": id})
 		out.append({"type": "help", "actor": id, "target": mine})
 		out.append({"type": "arm_inspiration", "actor": id, "on": true})   # never someone else's (0.8.0)
+		out.append({"type": "buy", "actor": id, "key": "potion_of_healing"})   # 0.11.0 T3: never for someone else's hero
+		out.append({"type": "sell", "actor": id, "key": "potion_of_healing"})
 		for mid in GameState.monsters.keys().slice(0, 2):
 			out.append({"type": "ranged", "actor": id, "target": mid})
 			out.append({"type": "shove", "actor": id, "target": mid})
