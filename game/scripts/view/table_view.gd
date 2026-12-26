@@ -152,7 +152,8 @@ func _ping_input(event: InputEvent) -> bool:
 		var moved := false
 		for a in InputBindings.MOVES:
 			if main._just(event, a):
-				var to: Vector2i = pings.mode["cursor"] + InputBindings.MOVES[a]
+				var step: Vector2i = ScreenMoves.cursor_step(a) if ScreenMoves.applies(main.board) else InputBindings.MOVES[a]   # 0.13.0: the screen's way on the 2.5D board
+				var to: Vector2i = pings.mode["cursor"] + step
 				pings.move_cursor(to, context_kind(to))
 				moved = true
 		if not moved:

@@ -31,8 +31,15 @@ extends Node3D
 ## the Presenter, as a child of its world).
 
 const TILE := 32
-## Tokens are lit by the torches (view-contract.md 4: shaded = true). One constant for the integrator.
-const SHADED := true
+## Tokens are not lit by the torches (0.13.0 integration: 0.12.0's rule, figures keep their
+## colours; lit, heroes washed out yellow beside a torch). The fog still never draws them where
+## the party doesn't see. One constant.
+const SHADED := false
+## The soft shadow under each standing figure: radius in squares, darkness (alpha), and its
+## height above the floor (under the rings). All of them are one MultiMesh: one draw call.
+const SHADOW_RADIUS := 0.34
+const SHADOW_ALPHA := 0.42
+const SHADOW_Y := 0.008
 ## A floor item stands half size (whole pixels at zoom 2 and 4) at the back of its square, so a
 ## creature standing on it stands in front of it.
 const ITEM_SCALE := 0.5
@@ -66,6 +73,8 @@ var _sprites: Dictionary = {}
 var _item_sprites: Array = []
 ## "kind|id" -> Sprite3D lying on the floor
 var _floor: Dictionary = {}
+## Every figure's floor shadow, one MultiMesh (see SHADOW_*).
+var _shadows: MultiMeshInstance3D
 ## id -> {at: Vector2 (board point), head: art px above the feet, kind, ...}: the tokens drawn
 ## this frame, for the marks and the anchors
 var drawn: Dictionary = {}
@@ -108,6 +117,9 @@ func attach(b: BoardView, world: Node3D, cam: Camera3D, ov: Node2D) -> void:
 	marks.add_child(intents)
 	if not b.seen_changed.is_connected(_on_seen_changed):
 		b.seen_changed.connect(_on_seen_changed)
+	if _shadows == null:
+		_shadows = _make_shadows()
+		add_child(_shadows)
 	_dirty = true
 
 
@@ -373,14 +385,81 @@ func sync() -> void:
 		if not used_floor.has(k):
 			_floor[k].queue_free()
 			_floor.erase(k)
+	_update_shadows()
+
+
+## The figures' shadows: a soft dark disc on the floor under each drawn creature and hero (a
+## dying one's fades with it), so a figure reads as standing in the room, not pasted on it.
+func _update_shadows() -> void:
+	if _shadows == null:
+		return
+	var mm := _shadows.multimesh
+	var list: Array = []
+	for id in drawn:
+		var e: Dictionary = drawn[id]
+		var s: Sprite3D = _sprites.get(id)
+		if s != null and s.visible:
+			list.append([Vector2(e["at"]), float(e.get("alpha", 1.0)) * (0.5 if e.get("dead", false) else 1.0)])
+	mm.instance_count = list.size()
+	for i in list.size():
+		var at: Vector2 = list[i][0]
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * SHADOW_RADIUS * 2.0), Vector3(at.x, SHADOW_Y, at.y)))
+		mm.set_instance_color(i, Color(0, 0, 0, SHADOW_ALPHA * float(list[i][1])))
+	_shadows.visible = list.size() > 0
+
+
+static func _make_shadows() -> MultiMeshInstance3D:
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Shadows"
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(1, 1)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = plane
+	mmi.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = shadow_texture()
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.render_priority = -1   # under the floor rings (transparent too)
+	m.disable_receive_shadows = true
+	mmi.material_override = m
+	# the camera culls by the whole level's box: the shadows move every frame
+	mmi.custom_aabb = AABB(Vector3(-4096, -1, -4096), Vector3(8192, 2, 8192))
+	return mmi
+
+
+## A soft disc, opaque in the middle, fading to nothing at the edge (white: the instance colour
+## darkens it).
+static func shadow_texture() -> Texture2D:
+	var k := "shadow"
+	if _made.has(k):
+		return _made[k]
+	var n := 64
+	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n, n) / 2.0
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(c) / (n / 2.0)
+			if d < 1.0:
+				var a := clampf((1.0 - d) / 0.55, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1, 1, 1, a * a * (3.0 - 2.0 * a)))
+	var t := ImageTexture.create_from_image(img)
+	_remember(k, t)
+	return t
 
 
 func _place_hero(id: String, at: Vector2, h: Dictionary, flash: bool, flash_color: Color, sy: float, used_floor: Dictionary) -> void:
 	var c: Color = Palette.hero(int(h["color"]))
 	var dead: bool = h.get("dead", false)
 	var down := int(h["hp"]) <= 0
-	var doll: Texture2D = board.hero_token(h)
-	var sprite: Array = [null, false] if doll != null else board.hero_texture(str(h.get("class", "")))
+	var doll: Texture2D = hero_picture(h)
+	var sprite: Array = [null, false] if doll != null else class_picture(str(h.get("class", "")))
 	var tex: Texture2D
 	var mod := Color.WHITE
 	var card := false
@@ -426,7 +505,7 @@ func _place_hero(id: String, at: Vector2, h: Dictionary, flash: bool, flash_colo
 
 
 func _place_monster(id: String, at: Vector2, key: String, mname: String, awake: bool, flash: bool, alpha: float, sy: float) -> void:
-	var tex: Texture2D = board.monster_texture(key, id) if key != "" else null
+	var tex: Texture2D = monster_picture(key, id) if key != "" else null
 	var mod := Color.WHITE
 	var card := false
 	if tex != null:
@@ -535,12 +614,42 @@ func _texture_of(id: String) -> Texture2D:
 		return null
 	if GameState.players.has(id):
 		var h: Dictionary = GameState.players[id]
-		var doll: Texture2D = board.hero_token(h)
-		return doll if doll != null else board.hero_texture(str(h.get("class", "")))[0]
+		var doll: Texture2D = hero_picture(h)
+		return doll if doll != null else class_picture(str(h.get("class", "")))[0]
 	if GameState.monsters.has(id):
 		var m: Dictionary = GameState.monsters[id]
-		return board.monster_texture(str(m["key"]), id)
+		return monster_picture(str(m["key"]), id)
 	return null
+
+
+## T5's standing pictures (AssetLibrary, 32x48, feet at the bottom centre), else the board's
+## square ones (which stand as cards): a hero's paper doll, a hero without looks by class, a
+## creature (its variant picked by id, as the top-down board picks it).
+func hero_picture(h: Dictionary) -> Texture2D:
+	var a: AssetLibrary = board.art
+	if a != null and a.has_method("standing_hero"):
+		var t: Texture2D = a.standing_hero(h)
+		if t != null:
+			return t
+	return board.hero_token(h)
+
+
+func class_picture(cls: String) -> Array:
+	var a: AssetLibrary = board.art
+	if a != null and a.has_method("standing_hero_texture"):
+		var r: Array = a.standing_hero_texture(cls, board.level_biome)
+		if r[0] != null:
+			return r
+	return board.hero_texture(cls)
+
+
+func monster_picture(key: String, id: String) -> Texture2D:
+	var a: AssetLibrary = board.art
+	if a != null and a.has_method("standing_token"):
+		var t: Texture2D = a.standing_token("monster", key, board.level_biome, id)
+		if t != null:
+			return t
+	return board.monster_texture(key, id)
 
 
 ## Moves a floor point (y = 0) the least so it projects onto the screen's whole-pixel lattice

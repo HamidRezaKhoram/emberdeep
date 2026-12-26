@@ -196,7 +196,8 @@ func _cast_input(event: InputEvent) -> void:
 	else:
 		for action in InputBindings.MOVES:
 			if _just(event, action):
-				cast.move(InputBindings.MOVES[action])
+				# 0.13.0: on the turned 2.5D board the aim follows the screen (ScreenMoves)
+				cast.move(ScreenMoves.cursor_step(action) if ScreenMoves.applies(board) else InputBindings.MOVES[action])
 				refresh()
 				return
 		for k in 9:

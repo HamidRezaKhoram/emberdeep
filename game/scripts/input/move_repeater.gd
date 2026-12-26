@@ -33,6 +33,13 @@ func held() -> Vector2i:
 	return _dir
 
 
+## The held walk goes another way from now on, keeping its timing (no extra step): 0.13.0's
+## screen-relative keys, when one of two keys held together comes up.
+func retarget(dir: Vector2i) -> void:
+	if _dir != Vector2i.ZERO:
+		_dir = dir
+
+
 ## Advances time while `still_held` (is the direction's action still down?).
 ## Returns the direction when a repeat is due, else ZERO. At most one step per call,
 ## so a frame hitch never fires a burst of moves.

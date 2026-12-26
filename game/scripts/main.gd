@@ -30,6 +30,8 @@ var board: BoardView
 var in_game := false
 var controlled_id := ""
 var repeater: MoveRepeater
+## 0.13.0: the move keys follow the screen on the turned 2.5D board (ScreenMoves.applies(board)).
+var screen_moves: ScreenMoves
 var audio: AudioDirector
 var debug: DebugTools   # debug builds only
 var perf: PerfOverlay   # F1 (debug builds) and Settings > Display > Show FPS (every build)
@@ -207,6 +209,10 @@ func _ready() -> void:
 
 func _new_repeater() -> void:
 	repeater = MoveRepeater.new(float(cfg.get_value("controls", "move_repeat_delay")), float(cfg.get_value("controls", "move_repeat_interval")))
+	if screen_moves == null:
+		screen_moves = ScreenMoves.new(repeater)
+	else:
+		screen_moves.reset(repeater)
 	if mouse:
 		mouse.interval = repeater.interval
 
@@ -1054,6 +1060,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if pulled != "":
 			get_viewport().set_input_as_handled()
 			return
+	if _screen_move_input(event):
+		return
 	for action in InputBindings.MOVES:
 		if event.is_action_released(action):
 			repeater.release(InputBindings.MOVES[action])
@@ -1232,6 +1240,9 @@ func _process(delta: float) -> void:
 			_refresh_mouse()
 	if not in_game or input_line.has_focus() or pause_menu.visible or settings_screen.visible or credits_screen.visible:
 		return
+	if screen_moves != null and ScreenMoves.applies(board):
+		_send_move(screen_moves.tick(delta, func(a: String) -> bool: return Input.is_action_pressed(a)))
+		return
 	var held := repeater.held()
 	if held == Vector2i.ZERO:
 		return
@@ -1240,6 +1251,25 @@ func _process(delta: float) -> void:
 		if InputBindings.MOVES[a] == held:
 			action = a
 	_send_move(repeater.tick(delta, Input.is_action_pressed(action)))
+
+
+## 0.13.0: the move keys on the turned 2.5D board (ScreenMoves): a key's press waits a chord's
+## moment for a second key, then the grid direction nearest the screen direction goes as the
+## usual move intent. False (and nothing done) on the top-down board or at yaw 0, where the keys
+## keep the grid's own directions.
+func _screen_move_input(event: InputEvent) -> bool:
+	if screen_moves == null or not ScreenMoves.applies(board):
+		return false
+	for action in InputBindings.MOVES:
+		if event.is_action_released(action):
+			screen_moves.release(action)
+		elif event.is_action_pressed(action):
+			_send_move(screen_moves.press(action))
+			_hint_steps += 1
+			_note_action(action)
+			get_viewport().set_input_as_handled()
+			return true
+	return false
 
 
 func _send_move(dir: Vector2i) -> void:

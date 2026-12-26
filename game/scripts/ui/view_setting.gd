@@ -14,14 +14,14 @@ const TOP_DOWN := "top_down"
 const VIEW_25D := "2.5d"
 ## [value, label] in the option's order.
 const VIEWS := [[VIEW_25D, "2.5D"], [TOP_DOWN, "Top-down"]]
-## The view when settings.cfg has none. "top_down" until the 2.5D board is merged and passes
-## (0.13.0 T1-T4); the integrator then makes it "2.5d" (top-down stays as the fallback).
-const DEFAULT := TOP_DOWN
+## The view when settings.cfg has none: "2.5d" from 0.13.0 (the board passed its checks at
+## integration); top-down stays as the option and the fallback (a build without the 2.5D board).
+const DEFAULT := VIEW_25D
 const BOARD_3D_PATH := "res://scripts/view3d/board_3d.gd"
 const TOP_DOWN_PATH := "res://scripts/world/map_view.gd"
 const LINE := "2.5D: walls stand and figures stand in the room. Top-down: the flat map, seen from above."
 const LINE_NO_3D := "Top-down: the flat map, seen from above. The 2.5D board isn't in this build yet."
-const MORE := "2.5D shows the same squares at a three-quarter angle: walls and doors stand up, torchlight pools on the floor, the heroes and creatures stand on their squares. Top-down is the flat map seen from straight above. The rules, the squares and every key and click are the same in both; it switches at once, even in a game. Only this computer: friends each pick their own."
+const MORE := "2.5D shows the same squares at a three-quarter angle: walls and doors stand up, torchlight pools on the floor, the heroes and creatures stand on their squares. Top-down is the flat map seen from straight above. The rules, the squares and every click are the same in both; in 2.5D the move keys follow the screen (up goes up the screen, two keys together go between). It switches at once, even in a game. Only this computer: friends each pick their own."
 
 ## Where the 2.5D board's script is looked for (a test may point it at a stand-in).
 static var board_3d_path := BOARD_3D_PATH

@@ -94,6 +94,8 @@ var _torches: Array[OmniLight3D] = []
 var _sprites: Array[Sprite3D] = []
 var _plain_intents := IntentIcons.new()
 var _disc_cache: Dictionary = {}
+var _pings: Pings = null
+var _ping_heads := _PingHeads.new()
 var _torch_lead := Vector3(CameraRig.back_dir().x, 0.0, CameraRig.back_dir().z).normalized() * TORCH_LEAD
 
 
@@ -114,6 +116,10 @@ func _init() -> void:
 	overlay.name = "Overlay"
 	overlay.board = self
 	add_child(overlay)
+	_ping_heads.name = "PingHeads"
+	_ping_heads.board = self
+	_ping_heads.z_index = 20   # over the figures' marks and the floaters, as a ping is over all on the top-down board
+	overlay.add_child(_ping_heads)
 	meshes.art = art
 	_plain_intents.view = self
 	zoom_level = 2.0
@@ -410,6 +416,39 @@ func attach_overlay(node: CanvasItem) -> void:
 		overlays_3d.attach_floor(node)
 	else:
 		overlay.add_child(node)
+	if node is Pings:
+		# the pings' ring lies on the floor; their pin head and words stand up, in screen space
+		# above the figures (_PingHeads): a ping on a creature's square shows over it
+		var pings := node as Pings
+		pings.standing = true
+		_pings = pings
+		if not pings.tree_exiting.is_connected(_on_pings_leaving):
+			pings.tree_exiting.connect(_on_pings_leaving.bind(pings), CONNECT_ONE_SHOT)
+
+
+## The pings move to another board (main.set_board): the top-down one draws all of a ping.
+func _on_pings_leaving(pings: Pings) -> void:
+	if is_instance_valid(pings):
+		pings.standing = false
+	if _pings == pings:
+		_pings = null
+
+
+## A square's ping pin: the screen point where its head goes, over the head of a figure standing
+## there (the top-down board's pin clears the square; here it clears the figure), else about a
+## figure's height above the floor.
+func ping_head_at(p: Vector2i) -> Vector2:
+	for id in GameState.player_order:
+		if Vector2i(GameState.players[id]["pos"]) == p:
+			var h = token_anchor(id, "head")
+			if h != null:
+				return h
+	for id in GameState.monsters:
+		if Vector2i(GameState.monsters[id]["pos"]) == p:
+			var h = token_anchor(id, "head")
+			if h != null:
+				return h
+	return point_to_screen(Vector2(p), 1.0)
 
 
 func _fog_visible_changed(on: bool) -> void:
@@ -480,6 +519,7 @@ func _process(delta: float) -> void:
 		_update_plain_tokens()
 	if visible:
 		overlay.queue_redraw()   # screen space: the camera moves everything on it
+		_ping_heads.queue_redraw()
 
 
 ## The map: a new one (a new delve, the stairs, a load) gets its biome and a full build; a
@@ -761,3 +801,17 @@ class _Overlay:
 	func _draw() -> void:
 		if board != null:
 			board._draw_plain_overlay(self)
+
+
+## The pings' standing part (Pings.draw_standing), in screen space above everything on the board.
+class _PingHeads:
+	extends Node2D
+	var board
+
+	func _draw() -> void:
+		if board == null or board._pings == null or not is_instance_valid(board._pings):
+			return
+		var pg: Pings = board._pings
+		if pg.markers.is_empty() and not pg.is_open():
+			return
+		pg.draw_standing(self, func(p: Vector2i) -> Vector2: return board.tile_to_screen(p), board.ping_head_at, pg.screen_map_area(get_viewport_rect().size))
