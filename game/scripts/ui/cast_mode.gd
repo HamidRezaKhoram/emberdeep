@@ -294,7 +294,10 @@ func banner() -> String:
 	if not can["ok"]:
 		line += "  ·  " + str(can["why"])
 	var warn := str(p.get("warn", ""))
-	var keys := "%s: cast  ·  %s: aim  ·  %s: next  ·  %s: back" % [Glyphs.tag("fire"), Glyphs.tag("move"), Glyphs.tag("switch_hero"), Glyphs.tag("cancel")]
+	var verb := "throw" if entry.has("throw_key") else ("use" if entry.has("item_key") else "cast")   # 0.11.0 T2: an item aimed
+	var keys := "%s: %s  ·  %s: aim  ·  %s: next  ·  %s: back" % [Glyphs.tag("fire"), verb, Glyphs.tag("move"), Glyphs.tag("switch_hero"), Glyphs.tag("cancel")]
+	if entry.has("throw_key") or entry.has("item_key"):
+		keys += "  ·  %s: item" % Glyphs.tag("use_gear")
 	if warn != "" and armed == _aim_key():
 		return "%s\nIt %s! %s again: cast anyway  ·  %s: aim elsewhere  ·  %s: back" % [line, warn, Glyphs.tag("fire"), Glyphs.tag("move"), Glyphs.tag("cancel")]
 	if warn != "":

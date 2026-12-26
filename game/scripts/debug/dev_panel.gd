@@ -920,8 +920,8 @@ func _fill_lists(has_game: bool, rid: int, sel: String) -> void:
 		hp_spin.value = int(h["hp"])
 		xp_spin.value = int(h.get("xp", 0))
 		take_pick.clear()
-		for n in h["inventory"]:
-			take_pick.add_item(gs.item_display_name(str(n)))
+		for n in Inventory.stacks(h):
+			take_pick.add_item(Inventory.display_name(gs, n))
 	# the doors of your room
 	door_pick.clear()
 	if has_game and rid >= 0:

@@ -210,6 +210,12 @@ static func kit(d: Dictionary) -> GameData.Kit:
 
 
 static func kit_of(cls: GameData.HeroClass, d: Dictionary) -> GameData.Kit:
+	var k := _class_kit(cls, d)
+	# 0.11.0 T2: a hero who carries gear fights with what it holds and wears (Inventory.kit_for)
+	return Inventory.kit_for(d, k) if typeof(d.get("equipped")) == TYPE_DICTIONARY else k
+
+
+static func _class_kit(cls: GameData.HeroClass, d: Dictionary) -> GameData.Kit:
 	var c := _custom_of(d)
 	var id := str(c.get("equipment", "a")) if typeof(c.get("equipment", "a")) == TYPE_STRING else "a"
 	var k: GameData.Kit = cls.kits[id] if id != "a" and cls.kits.has(id) else cls.kit_a()

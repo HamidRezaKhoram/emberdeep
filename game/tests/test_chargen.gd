@@ -413,6 +413,7 @@ static func _test_custom_heroes_replay_and_save(t: Node) -> void:
 	odd["choice"] = {"equipment": "zz", "feat": "skilled"}
 	t.check(Character.kit(odd).id == "a" and Character.initiative_bonus(odd) == Rules.ability_modifier(int(odd["abilities"]["dex"])), "a stored choice with unknown parts falls back (kit A, no Alert)")
 	odd["choice"] = "garbage"
+	odd.erase("equipped")   # 0.11.0: the choice's kit, not the gear in hand (Inventory.kit_for)
 	t.check(Character.kit(odd).id == "a" and Character.ranged_option(odd).is_empty(), "a stored choice that isn't a dictionary is ignored")
 
 

@@ -9,6 +9,9 @@ extends RefCounted
 ##                  tooltip saying why (the rules' reason)
 ##   actionbar-pad  the same bar as an Xbox pad shows it, LB/RB walking the focus to a button
 ##   story-folded   the story page folded to its tab, with the new-words dot
+##   throw-aim      0.11.0 T2: the same fight, the Fighter aiming a flask of Alchemist's Fire (the
+##                  action bar's Use or throw, M): the cast mode's preview on the foe, the DC
+##   throw-spread   caltrops aimed at the floor next to the Fighter: the square they cover
 ## `--ui-shots-only=hud` takes only these. A picture tool only: the arena is set up directly.
 
 
@@ -30,6 +33,7 @@ static func run(main: Node, shot: Callable) -> void:
 	await tree.create_timer(0.8).timeout
 	_away(main)
 	await _take(main, shot, "hud-combat")
+	await _throw_shots(main, shot)
 	# the Wizard's turn: spells in the bar; a dimmed button's tooltip (Help: no foe within 5 ft)
 	var iso := str(GameState.player_order[3])
 	SpellShots.make_caster(GameState.players[iso])
@@ -68,6 +72,27 @@ static func run(main: Node, shot: Callable) -> void:
 	main._on_state_changed()
 	await _take(main, shot, "story-folded")
 	main.hud.story_page.set_folded(false)
+
+
+## 0.11.0 T2: the Fighter's Use or throw in the fight of twelve (main._use_gear(), the cast mode).
+static func _throw_shots(main: Node, shot: Callable) -> void:
+	var tree: SceneTree = main.get_tree()
+	var fid := GameState.current_actor()
+	if not GameState.players.has(fid):
+		return
+	var f: Dictionary = GameState.players[fid]
+	Inventory.add(f, "alchemists_fire", 2)
+	Inventory.add(f, "caltrops")
+	main._on_state_changed()
+	main._use_gear()
+	await tree.create_timer(0.4).timeout
+	_away(main)
+	await _take(main, shot, "throw-aim")
+	main._use_gear()   # M again: the next item, the caltrops
+	await tree.create_timer(0.3).timeout
+	await _take(main, shot, "throw-spread")
+	main.spells.clear()
+	main._on_state_changed()
 
 
 ## The picture with the story's line typed whole (not caught mid-word).

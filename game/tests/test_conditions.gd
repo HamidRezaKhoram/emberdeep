@@ -121,7 +121,9 @@ static func _test_data(t: Node) -> void:
 		"saving throw proficiencies: Fighter Str/Con, Rogue Dex/Int, Cleric Wis/Cha, Wizard Int/Wis (%s)" % str(profs))
 	var types := {}
 	for w in GameData.weapons:
-		types[w] = GameData.weapons[w].damage_type
+		if w in ["dagger", "greatsword", "longbow", "mace", "scimitar", "shortsword", "shortbow", "battleaxe", "club", "flail", "greataxe", "handaxe",
+				"light_hammer", "longsword", "maul", "quarterstaff", "warhammer"]:   # heroes.json's (0.11.0: the catalogue's join them, test_items.gd)
+			types[w] = GameData.weapons[w].damage_type
 	t.check(types == {"dagger": "piercing", "greatsword": "slashing", "longbow": "piercing", "mace": "bludgeoning", "scimitar": "slashing",
 		"shortsword": "piercing", "shortbow": "piercing", "battleaxe": "slashing", "club": "bludgeoning", "flail": "bludgeoning", "greataxe": "slashing",
 		"handaxe": "slashing", "light_hammer": "bludgeoning", "longsword": "slashing", "maul": "bludgeoning", "quarterstaff": "bludgeoning",

@@ -173,6 +173,19 @@ def i_use_item(p):
     circle(d, 25, 36, 4)
 
 
+def i_use_gear(p):
+    """Use an item or throw it (0.11.0): a flask in flight on an arc."""
+    d = p.layer(PARCH)
+    arc(d, 30, 44, 22, 200, 320, 4)
+    d = p.layer(EMBER)
+    circle(d, 44, 22, 11)
+    poly(d, [(40, 6), (48, 6), (48, 13), (40, 13)])
+    d = p.layer(WOOD)
+    poly(d, [(39, 2), (49, 2), (49, 7), (39, 7)])
+    d = p.layer(CANDLE)
+    circle(d, 14, 48, 6)
+
+
 def i_second_wind(p):
     """Second Wind: a heart with a gust."""
     d = p.layer(BLOOD)

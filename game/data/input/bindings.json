@@ -8,6 +8,7 @@
     "end_turn":    {"label": "End turn",         "bind": ["key:Space", "joy_button:a"]},
     "switch_hero": {"label": "Switch hero",      "bind": ["key:Tab", "joy_button:x"]},
     "use_item":    {"label": "Drink a potion (or give it to a dying ally next to you)", "bind": ["key:Q"], "pad_via": "bar_next"},
+    "use_gear":    {"label": "Use or throw an item (a scroll, a wand, a flask of Alchemist's Fire): aim it, then F or Space to use it; M again while aiming: the next item", "bind": ["key:M"], "pad_via": "bar_next"},
     "rest":        {"label": "Short rest (spend Hit Point Dice; out of a fight, nothing near)", "bind": ["key:Z"], "pad_via": "bar_next"},
     "fire":        {"label": "Shoot or cast at a foe: aim (move keys or Tab pick the foe), press again to let fly, Esc puts it away", "bind": ["key:F", "joy_axis:right_trigger+"]},
     "class_action": {"label": "Class feature: Second Wind (Fighter, a bonus action); Steady Aim (Rogue, level 3); Divine Spark on the most hurt ally in reach (Cleric, level 2)", "bind": ["key:C", "joy_axis:left_trigger+"]},

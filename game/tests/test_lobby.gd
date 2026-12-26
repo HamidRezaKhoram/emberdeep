@@ -297,7 +297,7 @@ static func _test_resume(t: Node) -> void:
 	_fight(25)
 	var ann := _hero_of(2)
 	var eve := _hero_of(3)
-	GameState.players[ann]["inventory"].append("a potion of healing")   # something to take back besides the start's kit
+	Inventory.add(GameState.players[ann], "potion_of_healing", 1)   # something to take back besides the start's kit
 	Net._peer_keys = {2: Net.seat_key({"client": ANN}), 3: Net.seat_key({"client": MAL})}
 	var data := {"state": GameState.to_save(), "extra": {"seats": Net.save_seats()}, "saved_at": "2026-12-26T10:00:00"}
 	var ann_before: Dictionary = GameState.players[ann].duplicate(true)

@@ -325,7 +325,7 @@ func update_light(delta: float = 0.0) -> void:
 		var at = presenter.position_of(id, h["pos"])
 		if at != null:
 			lights[id] = at
-			var ft := Spellcasting.light_feet(h)
+			var ft := maxi(Spellcasting.light_feet(h), ItemEffects.light_feet(h))   # the Light cantrip; 0.11.0 T2: a Driftglobe, Goggles of Night
 			if ft > 0:   # the Light cantrip: its radius, not a torch's
 				glow[id] = float(ft) / float(GameData.heroes.feet_per_square)
 	var was: Dictionary = light.seen

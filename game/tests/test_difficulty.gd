@@ -94,7 +94,7 @@ static func _test_standard_changes_nothing(t: Node) -> void:
 	t.check(GameState.state_hash() == plain, "difficulty: an explicit standard is the same game as no pick at all")
 	t.check(not rec_plain.has("difficulty") and not GameState.to_save().has("difficulty") and not GameState.to_snapshot(false).has("difficulty"),
 		"difficulty: a standard delve's recording, save and snapshot carry no difficulty (they read as before 0.10.0)")
-	t.check(GameState.players["h1"]["inventory"] == Array(GameData.balance.starting_items), "difficulty: standard heroes carry balance.json's starting items")
+	t.check(GameState.potion_count(GameState.players["h1"]) == Array(GameData.balance.starting_items).count(Difficulty.POTION), "difficulty: standard heroes carry balance.json's starting items")
 	t.check(typeof(GameState.players["h1"]["inventory"]) == TYPE_ARRAY and not GameState.players["h1"]["inventory"].is_typed(), "difficulty: an untyped inventory, as before (the hash sees types)")
 	t.check(not GameState.log_entries.any(func(e): return str(e["text"]).begins_with("Difficulty:")), "difficulty: a standard delve logs nothing new")
 	var levels := GameState.party_levels()
@@ -115,10 +115,10 @@ static func _test_story_and_grim(t: Node) -> void:
 	GameState.new_game(809, PARTY, 1, [], "")
 	var story := Difficulty.preset_values("story")
 	t.check(GameState.difficulty["id"] == "story" and GameState.recording["start"]["difficulty"]["id"] == "story", "difficulty: the delve and its recording know it is Story")
-	t.check(GameState.players["h1"]["inventory"].count(Difficulty.POTION) == int(story["starting_potions"]), "difficulty: Story heroes start with %d potions" % int(story["starting_potions"]))
+	t.check(GameState.potion_count(GameState.players["h1"]) == int(story["starting_potions"]), "difficulty: Story heroes start with %d potions" % int(story["starting_potions"]))
 	t.check(GameState.log_entries.any(func(e): return str(e["text"]) == "Difficulty: Story."), "difficulty: the log says so at the start")
 	var id := GameState.add_player("Late", 1, {})
-	t.check(GameState.players[id]["inventory"].count(Difficulty.POTION) == int(story["starting_potions"]), "difficulty: a late joiner gets the same potions")
+	t.check(GameState.potion_count(GameState.players[id]) == int(story["starting_potions"]), "difficulty: a late joiner gets the same potions")
 	t.check(Difficulty.monster_chance(GameState) == story["monster_chance"] and Difficulty.mercy_left(GameState) == int(story["mercy"]),
 		"difficulty: Story's room share and mercy")
 	var lv := GameState.party_levels()
@@ -141,7 +141,7 @@ static func _test_story_and_grim(t: Node) -> void:
 	t.check(xp_after - xp_before == int(round(GameData.monster("goblin").xp * b.xp_multiplier * story["xp_share"])), "difficulty: Story's XP share (%d)" % (xp_after - xp_before))
 	GameState.difficulty_choice = {"id": "custom", "values": {"starting_potions": 0, "long_rest_interrupt": 0.5}}
 	GameState.new_game(809, ["Ann"], 1, [], "")
-	t.check(GameState.players["h1"]["inventory"].count(Difficulty.POTION) == 0 and Difficulty.long_rest_interrupt(GameState) == 0.5,
+	t.check(GameState.potion_count(GameState.players["h1"]) == 0 and Difficulty.long_rest_interrupt(GameState) == 0.5,
 		"difficulty: custom sliders reach the rules (no potions, long rests broken half the time)")
 	t.check(GameState.log_entries.any(func(e): return str(e["text"]).begins_with("Difficulty: Custom (")), "difficulty: the log describes a custom delve")
 

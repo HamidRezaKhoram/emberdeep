@@ -603,14 +603,16 @@ func model(h: Dictionary) -> Dictionary:
 	var inv: Array = h.get("inventory", [])
 	var ally := GameState.dying_ally_next_to(h["pos"])
 	var by_name := {}   # the same thing twice is one line: "A potion of healing  ×2"
+	inv = Inventory.stacks(h)   # 0.11.0 T2: stacks {key, n}
 	for i in inv.size():
-		var item := str(inv[i])
-		if by_name.has(item):
-			by_name[item]["count"] += 1
+		var st: Dictionary = inv[i]
+		var item := str(st["key"])
+		if by_name.has(item) and not Inventory.unique(item):
+			by_name[item]["count"] += int(st.get("n", 1))
 			continue
-		var spec := GameData.consumable_named(item)
-		var entry := {"index": i, "item": item, "count": 1, "name": _cap(GameState.item_display_name(item)), "usable": spec != null, "use_label": "Use", "target": "", "why_not": ""}
-		if spec != null:
+		var heal := str(Inventory.magic(item).get("use", {}).get("kind", "")) == "heal"
+		var entry := {"index": i, "item": item, "count": int(st.get("n", 1)), "name": _cap(Inventory.display_name(GameState, st)), "usable": heal, "use_label": "Use", "target": "", "why_not": ""}
+		if heal:
 			if ally != "":
 				entry["use_label"] = "Give to %s" % GameState.players[ally]["name"]
 				entry["target"] = ally

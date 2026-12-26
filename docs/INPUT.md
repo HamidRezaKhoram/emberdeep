@@ -14,6 +14,7 @@ Defaults live in `game/data/input/bindings.json`.
 | `end_turn` | Space | A |
 | `switch_hero` | Tab | X |
 | `use_item` (drink a potion; next to a dying ally, give it to them) | Q | RB (`right_shoulder`) |
+| `use_gear` (0.11.0: use or throw an item besides the healing potions: a Spell Scroll, a wand, the Circlet of Blasting, a flask of Alchemist's Fire, caltrops. An aimed one opens the cast mode, below: F or Space uses it, J again picks the next item; one used on yourself, a potion of Giant Strength, goes at once. The action bar's button shows only while the hero carries one; dimmed, its tooltip says the rules' reason; M for "magic", as U reads like V in the key pictures) | M | none of its own: the action bar (`pad_via: bar_next`) |
 | `rest` (short rest: spend Hit Point Dice; out of a fight, with no creature near) | Z | LB (`left_shoulder`) |
 | `fire` (aim the ranged weapon or cantrip: the targeting mode, below) | F | right trigger (`joy_axis:right_trigger+`) |
 | `class_action` (the class feature: a Fighter's Second Wind, a bonus action; a Rogue's Steady Aim from level 3; a Cleric's Divine Spark from level 2, on the most hurt ally in reach) | C | left trigger (`joy_axis:left_trigger+`) |

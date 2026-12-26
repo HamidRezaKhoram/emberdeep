@@ -157,7 +157,7 @@ static func _test_every_op(t: Node) -> void:
 	check.call("item", gs.items.any(func(it): return it["name"] == "a potion of healing" and gs.dungeon.room_at(it["pos"]) == 0), "a potion on the floor of the room")
 	var pack: int = gs.players[r]["inventory"].size()
 	_op("give", {"target": r, "item": "a silver key"})
-	check.call("give", gs.players[r]["inventory"].size() == pack + 1 and gs.players[r]["inventory"].back() == "a silver key", "into the Rogue's pack")
+	check.call("give", gs.players[r]["inventory"].size() == pack + 1 and str(Inventory.stacks(gs.players[r]).back().get("name", "")) == "a silver key", "into the Rogue's pack")
 	_op("take", {"target": r, "index": pack})
 	check.call("take", gs.players[r]["inventory"].size() == pack, "out of it again")
 

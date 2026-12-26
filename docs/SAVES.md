@@ -135,6 +135,20 @@ sliders (`Difficulty.resolve()`), and `parley` keeps only those two values. A ne
 it to `new_game()`, so a Story or Grim replay plays at its own difficulty and every older replay at
 Standard.
 
+Format 15 (0.11.0 T2, the items engine; the integrator chains the other 0.11.0 tracks' additions
+onto it). A hero's `inventory` is a list of stacks `{key, n}` (was a list of item names; a stack
+may add `name`, `base`, `spell`, `damage_type`, `charges`, `used`: `scripts/core/inventory.gd`),
+and every hero carries `gold_cp` (copper, never below 0) and `equipped` (`{main_hand?, armor?,
+shield?, ranged?}`: catalogue keys); a hero may carry `attuned`, `attune_pending`,
+`item_abilities`, `item_fx`, `item_speed`, `item_added` and `item_temp` (absent until used). Floor
+items carry `key` and `n` besides `name` (a spread hazard also `hazard`, `cells`, `by`; coins
+`gold_cp`), and a creature may carry `burning` and `oiled`. The `14:` step in `_migrate()` runs
+`Inventory.upgrade_hero()` on every hero (the old names become stacks: "a potion of healing" is
+`potion_of_healing`, any other name `<world>__<words>` keeping its name, the classic dungeon's
+`classic__`; gold 0; the class kit's weapon, armour, shield and ranged weapon put in the pack and
+in hand, so its numbers stay what they were) and `Inventory.upgrade_floor()` on the floor items.
+`GameState.load_save()` runs the same two (a replay from an old save skips `_migrate()`).
+
 Heroic Inspiration (0.8.0 T5) needs no new format: a hero holds `inspiration: true` and
 `inspiration_armed: true` only while it has it (absent otherwise), and the save's
 `inspired_rooms` (the GM's awards, one `"<level>:<room>"` each) is there only once the GM has

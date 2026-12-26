@@ -63,11 +63,15 @@ static func modifier(hero: Dictionary) -> int:
 
 ## SRD 5.2.1 Spells, Attack Rolls: spellcasting ability modifier + Proficiency Bonus.
 static func attack_bonus(hero: Dictionary) -> int:
+	if int(hero.get("item_cast", {}).get("bonus", 0)) > 0:
+		return int(hero["item_cast"]["bonus"])   # 0.11.0 T2: an item's own (a Spell Scroll, the Circlet of Blasting)
 	return modifier(hero) + Rules.proficiency_bonus(int(hero.get("level", 1)))
 
 
 ## SRD 5.2.1 Spells, Saving Throws: 8 + spellcasting ability modifier + Proficiency Bonus.
 static func save_dc(hero: Dictionary) -> int:
+	if int(hero.get("item_cast", {}).get("dc", 0)) > 0:
+		return int(hero["item_cast"]["dc"])   # 0.11.0 T2: an item's own
 	return 8 + attack_bonus(hero)
 
 
@@ -98,7 +102,7 @@ static func lowest_slot(hero: Dictionary, level: int) -> int:
 
 
 static func knows(hero: Dictionary, id: String) -> bool:
-	return id in hero.get("cantrips", []) or id in hero.get("prepared", []) or id in SpeciesTraits.cantrips_of(hero) \
+	return str(hero.get("item_cast", {}).get("spell", "")) == id or id in hero.get("cantrips", []) or id in hero.get("prepared", []) or id in SpeciesTraits.cantrips_of(hero) \
 		or id in SpeciesTraits.legacy_spells(hero)
 
 
@@ -322,7 +326,10 @@ static func plan(gs: Node, hero: Dictionary, intent: Dictionary) -> Dictionary:
 	var slot := 0
 	var free := false   # a Tiefling's legacy spell cast without a slot, once a long rest (0.10.0)
 	var asked = intent.get("level")
-	if sp.level > 0 and not recast and SpeciesTraits.free_left(hero, id) and (typeof(asked) not in [TYPE_INT, TYPE_FLOAT] or int(asked) <= sp.level):
+	var from_item := str(hero.get("item_cast", {}).get("spell", "")) == id   # 0.11.0 T2: cast from an item (ItemEffects.cast_from): no slot
+	if from_item:
+		free = true
+	elif sp.level > 0 and not recast and SpeciesTraits.free_left(hero, id) and (typeof(asked) not in [TYPE_INT, TYPE_FLOAT] or int(asked) <= sp.level):
 		free = true
 	elif sp.level > 0 and not recast:
 		var want = intent.get("level")
@@ -343,7 +350,9 @@ static func plan(gs: Node, hero: Dictionary, intent: Dictionary) -> Dictionary:
 	var out := {"ok": true, "why": "", "spell": sp, "slot": slot, "cost": cost, "targets": [], "point": GameState.NO_TILE, "cells": [], "recast": recast}
 	if free:
 		out["free"] = true
-	var cast_level := slot if slot > 0 else sp.level
+	var cast_level := slot if slot > 0 else (int(hero["item_cast"].get("level", sp.level)) if from_item else sp.level)
+	if from_item:
+		out["item_level"] = cast_level
 	var count := sp.count_at(cast_level)
 	var range_sq := _range_squares(sp, hero)
 	var hp: Vector2i = hero["pos"]
@@ -532,9 +541,9 @@ static func cast(gs: Node, hero: Dictionary, i: Dictionary) -> void:
 		hero["slots"][slot - 1] = int(hero["slots"][slot - 1]) - 1
 		if gs.mode == "combat":
 			hero["slot_turn"] = true
-	if p.get("free", false):
+	if p.get("free", false) and not p.has("item_level"):
 		SpeciesTraits.spend_free(hero, sp.id)
-	var level := slot if slot > 0 else sp.level
+	var level := slot if slot > 0 else int(p.get("item_level", sp.level))
 	if sp.concentration and not p["recast"]:
 		start_concentration(gs, hero, sp, level)
 	var ev := {"actor": hero["id"], "spell": sp.id, "name": sp.name, "level": level, "slot": slot, "slots": hero.get("slots", []).duplicate(),
@@ -549,6 +558,8 @@ static func cast(gs: Node, hero: Dictionary, i: Dictionary) -> void:
 	var how := "" if slot == 0 else " (a %s-level slot; %d left)" % [ORDINALS[slot], slot_left(hero, slot)]
 	if p.get("free", false):
 		how = " (its Fiendish Legacy: no slot, once a long rest)"
+	if p.has("item_level"):
+		how = " (from %s)" % str(hero["item_cast"].get("name", "an item"))
 	if p["recast"]:
 		how = " (moving it, a Bonus Action)"
 	gs.add_log("combat" if gs.mode == "combat" else "system", "%s casts %s%s." % [hero["name"], sp.name, how])

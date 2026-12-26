@@ -207,3 +207,6 @@ static func install() -> void:
 	# 0.9.0 T5 species traits (Gnomish Cunning, Giant Ancestry, Powerful Build, Adrenaline Rush, Relentless Endurance):
 	SpeciesTraits.install()
 	#
+	# 0.11.0 T2 magic items and thrown gear (Cloak of Protection, a +1 weapon, Burning, Oil, attunement on a short rest):
+	ItemEffects.install()
+	#

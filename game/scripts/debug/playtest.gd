@@ -66,6 +66,7 @@ var _no_gather: Dictionary = {}     # followers that couldn't move closer since 
 var _leader := ""                   # who walks to the next door (sensible bot)
 var _seen: Dictionary = {}          # party positions seen since the last door
 var _gather_off := false            # the party went round in circles: no gathering until the next door
+var _gear_dirty := true             # 0.11.0 T2: the party's gear changed since the bot last looked (gear_intent)
 
 
 ## The hero a bot plays: the class's suggested build, with its species from the species
@@ -104,6 +105,7 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 		"escapes": 0, "surprised": 0, "hero_conditions": 0,
 		"spells": 0, "casters": classes.filter(func(c): return GameData.caster(str(c)) != null).size(), "long_rests": 0, "long_rests_broken": 0, "spell_kinds": {}}
 	_fight = {}
+	_gear_dirty = true
 	_last_hit_by = {}
 	_no_gather = {}
 	_leader = ""
@@ -428,6 +430,19 @@ func _explore_naive() -> Dictionary:
 	return {} if d == Vector2i.ZERO else {"type": "move", "dir": d, "actor": id}
 
 
+## 0.11.0 T2: what a bot does with its gear out of a fight: equip the best upgrade it carries
+## (Inventory.best_upgrade: more AC, more damage), else attune to a carried item that wants it.
+static func gear_intent(h: Dictionary) -> Dictionary:
+	var up := Inventory.best_upgrade(GameState, h)
+	if not up.is_empty():
+		return {"type": "equip", "actor": h["id"], "key": up["key"], "slot": up["slot"]}
+	for st in h.get("inventory", []):
+		var key := str(st.get("key", "")) if typeof(st) == TYPE_DICTIONARY else ""
+		if key != "" and Inventory.magic(key).get("attune", false) and Inventory.can_attune(h, key) == "":
+			return {"type": "attune", "actor": h["id"], "key": key}
+	return {}
+
+
 func _explore_sensible() -> Dictionary:
 	var alive := GameState.living_players()
 	if alive.is_empty():
@@ -454,6 +469,13 @@ func _explore_sensible() -> Dictionary:
 		var h: Dictionary = GameState.players[id]
 		if GameState.potion_count(h) > 0 and int(h["hp"]) < int(h["max_hp"]) * potion_below_explore:
 			return {"type": "use_item", "actor": id}
+	# 3a. 0.11.0 T2: better gear the hero carries goes on; an item that wants attunement is chosen (a short rest learns it)
+	if _gear_dirty:
+		for id in alive:
+			var gi := gear_intent(GameState.players[id])
+			if not gi.is_empty():
+				return gi
+		_gear_dirty = false
 	# 3b. spells out of a fight (Mage Armor once a long rest)
 	for id in alive:
 		var cast := SpellBot.explore_cast(GameState, GameState.players[id])
@@ -751,6 +773,8 @@ func _manhattan(a: Vector2i, b: Vector2i) -> int:
 # --- tallies from the event stream ----------------------------------------------------------
 
 func _on_event(ev: Dictionary) -> void:
+	if str(ev.get("type", "")) in ["item_gained", "item_lost", "equipped", "attuned", "level_up", "short_rest"]:
+		_gear_dirty = true   # 0.11.0 T2: look at the gear again
 	match str(ev["type"]):
 		"door_open":
 			_no_gather.clear()

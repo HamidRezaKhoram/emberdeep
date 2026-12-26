@@ -182,6 +182,8 @@ static func can_cast(hero: Dictionary, e: Dictionary, level: int) -> Dictionary:
 
 ## The intent the cast mode sends (the contract above). targets: creature or hero ids.
 static func cast_intent(hero: Dictionary, e: Dictionary, level: int, targets: Array = [], point: Variant = null) -> Dictionary:
+	if e.has("throw_key") or e.has("item_key"):
+		return item_intent(hero, e, level, targets, point)
 	var intent := {"type": "cast", "actor": str(hero["id"]), "spell": str(e["id"]), "level": level}
 	if count_at(e, level) > 1 and not targets.is_empty():
 		intent["targets"] = targets.duplicate()
@@ -189,6 +191,23 @@ static func cast_intent(hero: Dictionary, e: Dictionary, level: int, targets: Ar
 		intent["target"] = str(targets[0])
 	if point != null and (str(e["target"]) == "point" or e.has("area")):
 		intent["point"] = point
+	return intent
+
+
+## 0.11.0 T2: an item aimed with the cast mode (ItemEffects.throw_entry(), item_entry()): the throw
+## intent {actor, key, at} for thrown gear, else use_item {actor, key, target? / point?, level?}.
+static func item_intent(hero: Dictionary, e: Dictionary, level: int, targets: Array = [], point: Variant = null) -> Dictionary:
+	var key := str(e.get("throw_key", e.get("item_key", "")))
+	var intent := {"type": "throw" if e.has("throw_key") else "use_item", "actor": str(hero["id"]), "key": key}
+	if not targets.is_empty():
+		intent["target"] = str(targets[0])
+		var c := _creature(str(targets[0]))
+		if e.has("throw_key") and not c.is_empty():
+			intent["at"] = c["pos"]
+	if point != null:
+		intent["at" if e.has("throw_key") else "point"] = point
+	if e.has("item_key") and level > 0:
+		intent["level"] = level
 	return intent
 
 

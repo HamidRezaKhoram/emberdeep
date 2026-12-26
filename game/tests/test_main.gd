@@ -77,6 +77,7 @@ func _ready() -> void:
 	StoryTests.run(self)   # Heroic Inspiration, the GM's inspire, world lines, STATE, sounds (0.8.0 T5): tests/test_story.gd
 	IntentTests.run(self)   # intent preview and icons, the honesty check (0.9.0 T3): tests/test_intents.gd
 	SpeciesTests.run(self)   # the Gnome, Goliath and Orc, Temporary Hit Points, folk lines, the bots' mix (0.9.0 T5): tests/test_species.gd
+	ItemTests.run(self)   # the items engine: inventory, equip, attune, give, drop, throw, the magic items (0.11.0 T2): tests/test_items.gd
 	await LobbyTests.run(self)   # the lobby, reconnect, saves with friends (0.10.0 T2): tests/test_lobby.gd
 	await LooksTests.run(self)   # looks: data, hello checks, saves, replays, the paper doll, the picker (0.9.0 T5): tests/test_looks.gd
 	DifficultyTests.run(self)   # difficulty presets, the GM's mercy, talking instead of fighting, delve_over (0.10.0 T4): tests/test_difficulty.gd
@@ -343,6 +344,8 @@ func _test_skill_checks() -> void:
 		GameState.dice = Dice.new(96)
 		var twin := Dice.new(96)
 		var expected := twin.d20()
+		hero["equipped"].erase("armor")   # 0.11.0: Chain Mail would give Stealth Disadvantage; the cases are about proficiency
+		Inventory.refresh(hero)
 		var chk := {"type": "ability_check", "ability": "cha", "skill": c["skill"], "dc": 10, "mode": "normal", "reason": "use the right training"}
 		GameState.apply_gm_response({"narration": "", "actions": [chk]}, ev)
 		var emitted: Dictionary = GameState.recent_events.back()
@@ -708,7 +711,8 @@ func _test_potions() -> void:
 	var a: Dictionary = GameState.players[GameState.player_order[0]]
 	var b: Dictionary = GameState.players[GameState.player_order[1]]
 	var starting: Array = Array(GameData.balance.starting_items)
-	check(a["inventory"] == starting and GameState.potion_count(a) == starting.count("a potion of healing") and GameState.potion_count(a) >= 1, "a new hero carries the starting items, potions among them (%s)" % str(a["inventory"]))
+	check(Inventory.count(a, "potion_of_healing") == starting.count("a potion of healing") and GameState.potion_count(a) == starting.count("a potion of healing") and GameState.potion_count(a) >= 1,
+		"a new hero carries the starting items, potions among them, as stacks (0.11.0) (%s)" % str(a["inventory"]))
 	b["inventory"] = ["a potion of healing"]   # one each from here on, whatever the starting items are
 	# heal amount: always 2d4+2 (4..10), checked against a twin of the dice, capped at max HP
 	var seen := {}
@@ -731,7 +735,7 @@ func _test_potions() -> void:
 	a["hp"] = int(a["max_hp"]) - 1
 	a["inventory"] = ["a rusted key", "a potion of healing"]
 	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": 1})
-	check(int(a["hp"]) == int(a["max_hp"]) and a["inventory"] == ["a rusted key"], "healing is capped at max HP; item by inventory index")
+	check(int(a["hp"]) == int(a["max_hp"]) and a["inventory"].size() == 1 and a["inventory"][0].get("name") == "a rusted key", "healing is capped at max HP; item by inventory index")
 	check(int(_last_event("healed")["amount"]) == 1, "the event reports HP actually regained")
 	# no-ops: nothing to drink, not hurt, a flavor item, bad indexes
 	var hash_before := GameState.state_hash()
@@ -742,7 +746,7 @@ func _test_potions() -> void:
 	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": -1})
 	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": 0.5})
 	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": [1]})
-	check(int(a["hp"]) == 3 and a["inventory"] == ["a rusted key"], "no potion: nothing happens (only a log line)")
+	check(int(a["hp"]) == 3 and a["inventory"].size() == 1 and a["inventory"][0].get("name") == "a rusted key", "no potion: nothing happens (only a log line)")
 	check(hash_before != GameState.state_hash(), "a refused use still says why in the log")
 	a["hp"] = int(a["max_hp"])
 	a["inventory"] = ["a potion of healing"]
@@ -1505,7 +1509,7 @@ func _test_input_bindings() -> void:
 	check(errs.is_empty(), "default bindings load without errors %s" % str(errs))
 	for action in ["move_up", "move_down", "move_left", "move_right", "end_turn", "switch_hero", "talk", "cancel", "restart"]:
 		check(InputMap.has_action(action) and InputMap.action_get_events(action).size() >= 2, "%s has keyboard and controller bindings" % action)
-	for action in ["use_item", "rest", "help_action"]:   # 0.9.0: on a pad, the action bar (LB/RB walk it, A presses)
+	for action in ["use_item", "use_gear", "rest", "help_action"]:   # 0.9.0: on a pad, the action bar (LB/RB walk it, A presses)
 		check(InputMap.has_action(action) and InputBindings.pad_via.get(action, "") == "bar_next", "%s has its key and the bar's way on a pad" % action)
 	var w := InputBindings.parse("key:W") as InputEventKey
 	check(w != null and w.physical_keycode == KEY_W and w.keycode == KEY_NONE, "letters bind by physical key")
@@ -2021,7 +2025,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0", "hero": {"class": "fighter", "looks": Looks.default_for("Ann", "human")}}
-	check(Net.PROTOCOL == "emberdeep/9", "protocol is emberdeep/9 (0.10.0: the delve's shape, the run and the threat clock in snapshots (T1); the lobby and reconnect, the hello's client id (T2); chat and pings (T3); the parley intent, difficulty and parley in snapshots (T4))")
+	check(Net.PROTOCOL == "emberdeep/10", "protocol is emberdeep/10 (0.11.0 T2: the items engine's intents, stacks, gold and gear in snapshots; 0.10.0: the delve's shape, the lobby, chat and pings, parley and difficulty)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2347,7 +2351,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 14, "save format 14 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11), spells (12), looks (13) and the delve's shape, difficulty and talking (14)")
+	check(SaveGame.FORMAT == 15, "save format 15 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11), spells (12), looks (13), the delve's shape, difficulty and talking (14) and the items engine (15)")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]
