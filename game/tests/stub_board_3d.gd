@@ -13,8 +13,8 @@ extends BoardView
 ## The hook lines Board3D needs are exactly the ones in _ready() and the delegating methods
 ## below (marked "T4 hook").
 
-const PITCH := 55.0
-const YAW := 0.0
+const PITCH := CameraRig.PITCH_DEG
+const YAW := CameraRig.YAW_DEG
 const DISTANCE := 40.0
 const WALL_COLOR := Color("6b6276")
 

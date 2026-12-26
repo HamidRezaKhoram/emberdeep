@@ -27,8 +27,8 @@ extends Node
 ## The feet: the model's footprint is centred left-right, and its lowest point on screen sits on
 ## the PNG's bottom row, so the token's feet are at the bottom centre (the 2.5D spec).
 
-const DEFAULT_PITCH := 55.0
-const DEFAULT_YAW := 0.0
+const DEFAULT_PITCH := 50.0
+const DEFAULT_YAW := 45.0
 const PX_PER_SQUARE := 32.0
 const DEFAULT_SIZE := Vector2i(32, 48)
 const OUTLINE := Color8(16, 12, 14)

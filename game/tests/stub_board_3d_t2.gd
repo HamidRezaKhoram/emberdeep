@@ -8,8 +8,8 @@ extends BoardView
 ## (Lighting.visible_from), picking by a ray to the floor, and Tokens3D attached with the
 ## same one-line hooks T1's Board3D is asked to make (see the report / tokens_3d.gd's header).
 
-const PITCH := 55.0
-const YAW := 0.0
+const PITCH := CameraRig.PITCH_DEG
+const YAW := CameraRig.YAW_DEG
 const DISTANCE := 40.0
 const WALL_FACE_PX := 48.0
 

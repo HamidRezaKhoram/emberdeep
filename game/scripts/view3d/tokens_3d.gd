@@ -256,7 +256,7 @@ func zoom_px() -> float:
 ## The camera's pitch below the horizon, radians (55 degrees by default; camera_rig.gd's).
 func pitch() -> float:
 	if camera == null:
-		return deg_to_rad(55.0)
+		return CameraRig.pitch()
 	return asin(clampf(camera.global_transform.basis.z.y, -1.0, 1.0))
 
 

@@ -124,8 +124,9 @@ static func _test_rig(t: Node) -> void:
 		"camera rig: a wall stands 1.5 / cos(pitch) (a 48 px face shows 48 px), sprites scale 1 / cos(pitch)")
 	t.check(CameraRig.back_dir().is_normalized() and is_equal_approx(CameraRig.back_dir().y, sin(p)), "camera rig: the camera looks down at the pitch")
 	var b := CameraRig.view_basis()
-	t.check((-b.z).is_equal_approx(-CameraRig.back_dir()) and b.x.is_equal_approx(Vector3.RIGHT) == (CameraRig.YAW_DEG == 0.0),
-		"camera rig: it looks along -back_dir(); at yaw 0 east is right on screen")
+	var right3 := Vector3(CameraRig.screen_right().x, 0.0, CameraRig.screen_right().y)
+	t.check((-b.z).is_equal_approx(-CameraRig.back_dir()) and b.x.is_equal_approx(right3) and b.x.is_equal_approx(Vector3.RIGHT) == (CameraRig.YAW_DEG == 0.0),
+		"camera rig: it looks along -back_dir(); screen_right() is the camera's right (east at yaw 0, yaw now %d)" % CameraRig.YAW_DEG)
 	var pos := Vector3(3.217, 33.1, 21.9)
 	var s := CameraRig.snap(pos, b, 2.0)
 	var step := 1.0 / (BoardView.TILE * 2.0)
@@ -135,8 +136,11 @@ static func _test_rig(t: Node) -> void:
 	r.zoom_shown = 2.0
 	var vp := Vector2(1280, 720)
 	var inside := r.keep_in_view(Vector2(10, 10), Vector2(11, 10.5), vp)
-	var outside := r.keep_in_view(Vector2(10, 10), Vector2(40, 10), vp)
-	t.check(inside == Vector2(10, 10) and outside.x > 10.0 and outside.y == 10.0, "camera rig: another creature's turn moves the view only when it leaves the middle of the map area")
+	var far := Vector2(10, 10) + CameraRig.screen_right() * 30.0   # far to the right on screen
+	var outside := r.keep_in_view(Vector2(10, 10), far, vp)
+	var moved := outside - Vector2(10, 10)
+	t.check(inside == Vector2(10, 10) and moved.dot(CameraRig.screen_right()) > 0.0 and absf(moved.dot(CameraRig.screen_down())) < 1e-4,
+		"camera rig: another creature's turn moves the view only when it leaves the middle of the map area (along the screen's axes)")
 	r.free()
 
 
@@ -159,6 +163,7 @@ static func _test_meshes(t: Node) -> void:
 	var stairs_seen := 0
 	var stairs_ok := true
 	var h := CameraRig.wall_height()
+	var cam_dirs := camera_dirs()
 	for p in d.revealed:
 		var q := m.square_quads(d, p)
 		var n: int = q["flat"].size() + q["face"].size() + q["dressing"].size()
@@ -166,14 +171,15 @@ static func _test_meshes(t: Node) -> void:
 		var tile := d.get_tile(p)
 		if tile in BoardMeshes.STANDING:
 			tops_ok = tops_ok and q["flat"].size() == 1 and is_equal_approx((q["flat"][0][0] as Transform3D).origin.y, h)
-			# a face toward the south (the camera) unless that neighbour stands and is known
-			var s: Vector2i = p + Vector2i(0, 1)
-			var want := 0 if (d.revealed.has(s) and d.get_tile(s) in BoardMeshes.STANDING) else 1
-			faces_ok = faces_ok and q["face"].size() == want
-			if want == 1:
-				var xf: Transform3D = q["face"][0][0]
-				faces_ok = faces_ok and xf.basis.z.normalized().is_equal_approx(Vector3(0, 0, 1)) and is_equal_approx(xf.basis.y.length(), h) \
-					and xf.origin.is_equal_approx(Vector3(p.x, h / 2.0, p.y + 0.5))
+			# a face toward each side the camera sees (south at yaw 0; south and east at 45),
+			# a standing neighbour's side too (a cut-away wall in front leaves no hole)
+			faces_ok = faces_ok and q["face"].size() == cam_dirs.size()
+			for e in q["face"]:
+				var xf: Transform3D = e[0]
+				var nrm := xf.basis.z.normalized()
+				var dir := Vector2i(roundi(nrm.x), roundi(nrm.z))
+				faces_ok = faces_ok and cam_dirs.has(dir) and is_equal_approx(xf.basis.y.length(), h) \
+					and xf.origin.is_equal_approx(Vector3(p.x + dir.x * 0.5, h / 2.0, p.y + dir.y * 0.5))
 		elif tile == T.STAIRS_DOWN:
 			stairs_seen += 1
 			stairs_ok = stairs_ok and q["flat"].size() == 1 and (q["flat"][0][0] as Transform3D).origin.y < 0.0
@@ -193,7 +199,12 @@ static func _test_meshes(t: Node) -> void:
 	sd.tiles[Vector2i(0, -1)] = T.WALL
 	var sq := m.square_quads(sd, Vector2i.ZERO)
 	stairs_ok = stairs_ok and sq["flat"].size() == 1 and is_equal_approx((sq["flat"][0][0] as Transform3D).origin.y, -BoardMeshes.STAIRS_DEPTH) \
-		and sq["face"].size() == 1 and (sq["face"][0][0] as Transform3D).origin.z < 0.0 and (sq["face"][0][0] as Transform3D).basis.z.normalized().is_equal_approx(Vector3(0, 0, 1))
+		and sq["face"].size() == cam_dirs.size()
+	for e in sq["face"]:   # each riser on the pit's far edge, facing back toward the camera
+		var xf: Transform3D = e[0]
+		var nrm := xf.basis.z.normalized()
+		var dir := Vector2i(roundi(nrm.x), roundi(nrm.z))
+		stairs_ok = stairs_ok and cam_dirs.has(dir) and xf.origin.is_equal_approx(Vector3(-dir.x * 0.5, -BoardMeshes.STAIRS_DEPTH / 2.0, -dir.y * 0.5))
 	t.check(stairs_ok, "board meshes: the stairs are a step down (%d on the map), the pit's far side a riser facing the camera" % stairs_seen)
 	# every picture in one atlas: all rectangles inside it, a face 32x48
 	var atlas_ok := true
@@ -214,13 +225,20 @@ static func _test_meshes(t: Node) -> void:
 		"board meshes: a face with no art is drawn (32x48), a door's face shows a door")
 	t.check(m.materials.size() == 3 and m.materials.values().all(func(mt): return mt.get_shader_parameter("albedo_tex") == m.atlas.texture),
 		"board meshes: three materials (flat, face, dressing), all on the atlas")
-	# the camera's angle: at yaw 0 no face looks east, west or north (edge-on or turned away)
-	var any_side := false
+	# the camera's angle: no face turned away or edge-on is built (at yaw 0 only the south
+	# faces; at yaw 45 the south and east ones), and an east face is drawn a shade darker
+	var away := 0
+	var shades_ok := true
 	for p in d.revealed:
 		for e in m.square_quads(d, p)["face"]:
-			if not (e[0] as Transform3D).basis.z.normalized().is_equal_approx(Vector3(0, 0, 1)):
-				any_side = true
-	t.check(not any_side or CameraRig.YAW_DEG != 0.0, "board meshes: at yaw 0 only the faces toward the camera are built")
+			var nrm := (e[0] as Transform3D).basis.z.normalized()
+			var dir := Vector2i(roundi(nrm.x), roundi(nrm.z))
+			if not cam_dirs.has(dir):
+				away += 1
+			var c: Color = e[1]
+			shades_ok = shades_ok and is_equal_approx(c.r, 1.0 if dir.y != 0 else BoardMeshes.SIDE_SHADE)
+	t.check(away == 0 and shades_ok and cam_dirs.size() == (1 if CameraRig.YAW_DEG == 0.0 else 2),
+		"board meshes: only faces toward the camera are built (%s at yaw %d), the sides a shade darker" % [cam_dirs, CameraRig.YAW_DEG])
 	m.set_fog_visible(false)
 	t.check(m.materials.values().all(func(mt): return mt.get_shader_parameter("fog_enabled") == false), "board meshes: the dev panel's fog off reaches every material")
 	m.free()
@@ -290,12 +308,14 @@ static func _test_round_trip(t: Node) -> void:
 			for c in [Vector2.ZERO, Vector2(size.x - 1, 0), Vector2(0, size.y - 1), Vector2(size) - Vector2.ONE]:
 				vis_ok = vis_ok and r.has_point(b.screen_to_tile(c))
 			vis_ok = vis_ok and on_screen > 0
-			# whole pixels: a square TILE * zoom px across, a face 48 * zoom px tall, centres on whole px
+			# whole pixels: a square's width along the screen (one square along the camera's right:
+			# east at yaw 0; at yaw 45 a square is a diamond whose side runs along it) is TILE * zoom
+			# px, a face 48 * zoom px tall, the followed square's centre on whole px
 			var a := b.tile_to_screen(hero_at)
-			var e := b.tile_to_screen(hero_at + Vector2i(1, 0))
+			var e := b.point_to_screen(Vector2(hero_at) + CameraRig.screen_right())
 			var up := b.point_to_screen(Vector2(hero_at), CameraRig.wall_height())
-			if absf(e.x - a.x - BoardView.TILE * z) > 0.01 or absf(a.y - up.y - 48.0 * z) > 0.01 or absf(a.x - roundf(a.x)) > 0.01:
-				pixels_bad.append("x%.0f %s: across %.3f, face %.3f, x %.3f" % [z, size, e.x - a.x, a.y - up.y, a.x])
+			if absf(e.x - a.x - BoardView.TILE * z) > 0.01 or absf(e.y - a.y) > 0.01 or absf(a.y - up.y - 48.0 * z) > 0.01 or absf(a.x - roundf(a.x)) > 0.01 or absf(a.y - roundf(a.y)) > 0.01:
+				pixels_bad.append("x%.0f %s: across %.3f, face %.3f, x %.3f y %.3f" % [z, size, e.x - a.x, a.y - up.y, a.x, a.y])
 			var feet = b.token_anchor(hero_id, "feet")
 			var head = b.token_anchor(hero_id, "head")
 			var mid = b.token_anchor(hero_id, "center")
@@ -440,3 +460,14 @@ static func _test_swap(t: Node) -> void:
 	main._leave_game()
 	main.queue_free()
 	await t._settle()
+
+
+## The sides of a square the camera sees at CameraRig's yaw: the directions whose face it builds.
+static func camera_dirs() -> Array:
+	var out: Array = []
+	var back := CameraRig.back_dir()
+	var flat := Vector2(back.x, back.z).normalized()
+	for dir in BoardMeshes.FACE_DIRS:
+		if Vector2(dir).dot(flat) > 0.01:
+			out.append(dir)
+	return out

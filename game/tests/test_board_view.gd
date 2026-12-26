@@ -347,7 +347,8 @@ static func _test_upper_half_click(t: Node) -> void:
 	var wiz := CombatTests._hero(1)
 	ftr["pos"] = CombatTests.FAR + Vector2i(10, 8)
 	wiz["pos"] = CombatTests.FAR + Vector2i(14, 8)
-	var gob := CombatTests._creature("goblin", Vector2i(10, 7))   # just north of the fighter: behind it on screen
+	# just north of the fighter: behind it on screen (straight up at yaw 0, up and to the right at 45)
+	var gob := CombatTests._creature("goblin", Vector2i(10, 7))
 	var b := _board_3d(t, Vector2i(1280, 720), str(ftr["id"]))
 	b.zoom_level = 2.0
 	b._zoomed_by_hand = true
@@ -362,21 +363,30 @@ static func _test_upper_half_click(t: Node) -> void:
 		var top := head.lerp(feet, 0.2)       # the head
 		var upper := head.lerp(feet, 0.45)    # just above the middle
 		var low := head.lerp(feet, 0.6)       # the lower half, above the square north of the feet
-		var floor_top: Vector2i = b.get("picking").floor_tile(top) if b.get("picking") != null else at
+		var pk: Picking3D = b.get("picking")
+		var floor_top: Vector2i = pk.floor_tile(top) if pk != null else at
 		var front: bool = id != gob or b.screen_to_tile(top) == at   # the fighter's head covers the goblin's feet, not its head
 		var picks := b.screen_to_tile(top) == at and b.screen_to_tile(upper) == at and floor_top != at
 		ok = ok and picks and front
-		lines.append("%s: head %s upper %s (floor there %s)" % [id, b.screen_to_tile(top), b.screen_to_tile(upper), floor_top])
+		var low_ok := true
 		if id == str(wiz["id"]):   # nobody in front of the wizard: its lower half is the floor's
-			ok = ok and b.screen_to_tile(low) == at + Vector2i(0, -1) and b.screen_to_tile(feet) == at
+			low_ok = pk != null and b.screen_to_tile(low) == pk.floor_tile(low) and b.screen_to_tile(feet) == at
+			ok = ok and low_ok
+		lines.append("%s: head %s upper %s (floor there %s)%s" % [id, b.screen_to_tile(top), b.screen_to_tile(upper), floor_top, "" if low_ok else " LOW"])
 	# where the fighter (in front) overlaps the goblin behind it, the fighter wins
 	var f_head: Vector2 = b.token_anchor(str(ftr["id"]), "head")
 	var f_feet: Vector2 = b.token_anchor(str(ftr["id"]), "feet")
 	var g_feet: Vector2 = b.token_anchor(gob, "feet")
 	var g_head: Vector2 = b.token_anchor(gob, "head")
-	var both := Vector2(f_feet.x, f_head.lerp(f_feet, 0.1).y)
-	var overlap := both.y > g_head.y and both.y < g_feet.y
+	# a point both pictures cover: across, the middle of where their rectangles overlap
+	var pk3: Picking3D = b.get("picking")
+	var fr: Rect2 = pk3.figure_rect(str(ftr["id"]))
+	var gr: Rect2 = pk3.figure_rect(gob)
+	var both := Vector2((maxf(fr.position.x, gr.position.x) + minf(fr.end.x, gr.end.x)) / 2.0, f_head.lerp(f_feet, 0.1).y)
+	var overlap := both.y > g_head.y and both.y < g_feet.y and fr.has_point(both) and gr.has_point(both)
 	ok = ok and overlap and b.screen_to_tile(both) == Picking3D.figure_square(str(ftr["id"]))
+	if not overlap or b.screen_to_tile(both) != Picking3D.figure_square(str(ftr["id"])):
+		lines.append("overlap %s picks %s (both %s, fighter %s..%s, goblin %s..%s)" % [overlap, b.screen_to_tile(both), both, f_head, f_feet, g_head, g_feet])
 	# a creature asleep where the party never looked has no picture and picks nothing
 	GameState.monsters[gob]["awake"] = true
 	var unseen := CombatTests._creature("goblin", Vector2i(30, 13))
@@ -386,13 +396,23 @@ static func _test_upper_half_click(t: Node) -> void:
 	await t.get_tree().process_frame
 
 
-## Floor squares just behind a standing square as the camera sees it (its south neighbour
-## stands, at yaw 0), in a stable order: where heroes and the hovered square hide most.
+## Floor squares just behind a standing square as the camera sees it (the neighbour down the
+## screen stands: the south one at yaw 0; at yaw 45 the south-east one, or the south or east one),
+## in a stable order: where heroes and the hovered square hide most.
 static func _behind_walls(d: DungeonGenerator) -> Array:
 	var out: Array = []
+	var down := -screen_up_step()
+	var steps := [down]
+	for dir in Board3DTests.camera_dirs():
+		if not steps.has(dir):
+			steps.append(dir)
 	for p in d.revealed:
-		if d.get_tile(p) == DungeonGenerator.Tile.FLOOR and Occlusion3D.stands(d, p + Vector2i(0, 1)):
-			out.append(p)
+		if d.get_tile(p) != DungeonGenerator.Tile.FLOOR:
+			continue
+		for st in steps:
+			if Occlusion3D.stands(d, p + st):
+				out.append(p)
+				break
 	out.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
 	return out
 
@@ -476,3 +496,9 @@ static func _test_nothing_hides(t: Node) -> void:
 	t.check(covered_off >= 20 and tiles_off >= 5, "nothing hides: with the cut-away and outlines off, the same set-ups cover %d heroes in part (%d wholly) and hide %d hovered squares wholly (the test can fail)" % [covered_off, hidden_off, tiles_off])
 	t.check(outline_missing.is_empty() and outlined > 0, "nothing hides: every drawn figure a wall covers is outlined (%d outlined; missing: %s)" % [outlined, ", ".join(outline_missing)])
 	t.check(usec < 2000, "nothing hides: working out the fades and outlines takes %d µs at most (under 2 ms; only when a figure, the hovered square or the map changes)" % usec)
+
+
+## The grid step nearest straight up the screen at CameraRig's yaw: (0, -1) at yaw 0, (-1, -1) at 45.
+static func screen_up_step() -> Vector2i:
+	var up := -CameraRig.screen_down()
+	return Vector2i(roundi(up.x), roundi(up.y))

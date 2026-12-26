@@ -10,7 +10,7 @@ extends BoardView
 ## Picking and anchors are plain projections; no fog, overlays or cutaway.
 
 const CHUNK := 16
-const PITCH := 55.0
+const PITCH := CameraRig.PITCH_DEG
 const SPIKE_PATH := "res://tools/spike_25d/spike_25d.gd"
 
 var world: Node3D

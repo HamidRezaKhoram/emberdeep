@@ -12,8 +12,8 @@ extends Camera3D
 ## the owner"): change PITCH_DEG / YAW_DEG here and only here; wall heights, sprite scales and
 ## picking all follow from them.
 
-const PITCH_DEG := 55.0
-const YAW_DEG := 0.0
+const PITCH_DEG := 50.0
+const YAW_DEG := 45.0
 ## How far back the camera sits along its view (an orthographic camera's distance changes
 ## nothing on screen; it only has to clear the tallest wall).
 const DISTANCE := 40.0
@@ -144,10 +144,26 @@ func follow(target, is_focus: bool, delta: float, viewport_size: Vector2, zoom_w
 
 ## The focus nearest `from` that keeps board point `target` inside the middle of the map area
 ## (DEADZONE of it left free on each side). Pure arithmetic, for tests.
+## The box is the screen's (across and up), so with the camera turned (YAW_DEG 45) it is a
+## diamond on the board: the offset is measured along screen_right() and screen_down().
 func keep_in_view(from: Vector2, target: Vector2, viewport_size: Vector2) -> Vector2:
 	var half := floor_half_extent(Vector2(maxf(1.0, viewport_size.x - hud_px), viewport_size.y), zoom_shown) * (1.0 - 2.0 * DEADZONE)
 	var d := target - from
-	return from + Vector2(d.x - clampf(d.x, -half.x, half.x), d.y - clampf(d.y, -half.y, half.y))
+	var r := screen_right()
+	var dn := screen_down()
+	var a := d.dot(r)
+	var v := d.dot(dn)
+	return from + r * (a - clampf(a, -half.x, half.x)) + dn * (v - clampf(v, -half.y, half.y))
+
+
+## The board direction (x, y squares, unit) that goes right on the screen: east at yaw 0.
+static func screen_right() -> Vector2:
+	return Vector2(cos(yaw()), -sin(yaw()))
+
+
+## The board direction (unit) that goes down the screen: south at yaw 0, south-east at 45.
+static func screen_down() -> Vector2:
+	return Vector2(sin(yaw()), cos(yaw()))
 
 
 ## Forget the followed point: the next follow() cuts to its target (a new board, a new map).

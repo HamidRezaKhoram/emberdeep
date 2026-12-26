@@ -31,8 +31,8 @@ const STAIRS_DEPTH := 0.4
 const DRESSING_LIFT := 0.003
 ## Floats per instance in a MultiMesh buffer: a 3x4 transform, a colour, the custom region.
 const STRIDE := 20
-## A side face is drawn a shade darker than a front face (light from the camera's side).
-const SIDE_SHADE := 0.78
+## A side face (toward the east or west) is drawn a shade darker than a south face (T5's).
+const SIDE_SHADE := AssetLibrary.SIDE_MODULATE
 const FACE_FALLBACK_FRONT := 0.25   # the wall's colour darkened for a face with no art
 
 const T := DungeonGenerator.Tile
@@ -299,14 +299,12 @@ func _square(d: DungeonGenerator, p: Vector2i, bufs: Array) -> void:
 		_flat(bufs[KIND_FLAT], x, _wall_h, z, Color.WHITE, top)
 		var face := _face_rect(d, p, t, region)
 		for i in 4:
-			var dir: Vector2i = FACE_DIRS[i]
 			var shade: float = _shades[i]
 			if shade <= 0.0:
-				continue
-			var n: Vector2i = p + dir
-			if d.revealed.has(n) and STANDING.has(d.get_tile(n)):
-				continue   # faces toward the unknown stay: the outer walls stand against the dark
-			_upright(bufs[KIND_FACE], x, z, dir, 0.0, _wall_h, Color(shade, shade, shade), face)   # a face turned away is never seen
+				continue   # a face turned away (or edge-on) is never seen
+			# every face toward the camera, a standing neighbour's side too: when T4's cut-away
+			# sinks the wall in front, the wall behind shows its face, not a hole
+			_upright(bufs[KIND_FACE], x, z, FACE_DIRS[i], 0.0, _wall_h, Color(shade, shade, shade), face)
 		return
 	if t == T.STAIRS_DOWN:
 		_flat(bufs[KIND_FLAT], x, -STAIRS_DEPTH, z, Color.WHITE, _flat_rect(d, p, t, region))
@@ -328,16 +326,17 @@ func _square(d: DungeonGenerator, p: Vector2i, bufs: Array) -> void:
 
 ## How bright a face turned toward `dir` (the square it faces) is drawn, 0 when the camera
 ## can't see it: turned away, or edge-on (at yaw 0 the east and west faces are lines seen
-## from the orthographic camera, so they cost quads for nothing). The front full, a face seen
-## at an angle (the owner's 45 degree yaw) a shade darker.
+## from the orthographic camera, so they cost quads for nothing). Follows CameraRig.YAW_DEG:
+## at yaw 0 only the south faces show; at the owner's yaw 45 the south and east ones. The
+## south face is drawn full, a face toward the east or west a shade darker
+## (AssetLibrary.SIDE_MODULATE), so the two sides of a corner read apart (light from the
+## camera's left, as Hades-like views draw it).
 func _face_shade(dir: Vector2i) -> float:
 	var flat_back := Vector3(_back.x, 0, _back.z).normalized()
 	var k := Vector3(dir.x, 0, dir.y).dot(flat_back)
 	if k <= 0.01:
 		return 0.0
-	if k > 0.9:
-		return 1.0
-	return lerpf(SIDE_SHADE, 1.0, k)
+	return 1.0 if dir.y != 0 else SIDE_SHADE
 
 
 ## A flat quad (PlaneMesh, facing up) centred on (x, y, z).
@@ -390,7 +389,9 @@ func _rects(region: String, t: int, face: bool) -> Array:
 		return per[key]
 	var out: Array = []
 	if face:
-		for tex in _art(region, BoardView.TILE_NAMES[t] + "_face"):
+		# T5's faces (AssetLibrary.face_textures: the biome's files, then the shared ones, else
+		# its square tile stretched or a face drawn in the wall's colour)
+		for tex in art.face_textures(t, region):
 			out.append(atlas.whole(tex))
 		if out.is_empty():
 			var wall := _wall_color(region)
@@ -427,9 +428,9 @@ func _face_rect(d: DungeonGenerator, p: Vector2i, t: int, region: String) -> Rec
 
 ## The stairs' riser: tiles/stairs_down_face, else drawn in the floor's colour.
 func _stairs_rect(region: String) -> Rect2:
-	var variants := _art(region, "stairs_down_face")
-	if not variants.is_empty():
-		return atlas.whole(variants[0])
+	var riser := art.stair_face(region)   # T5's: the file, else the stairs tile stretched
+	if riser != null:
+		return atlas.whole(riser)
 	return atlas.image("face%d" % T.STAIRS_DOWN, func(): return fallback_face(T.STAIRS_DOWN, MapViewScript.COLORS[T.WALL]))
 
 

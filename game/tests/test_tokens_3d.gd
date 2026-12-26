@@ -12,6 +12,10 @@ extends RefCounted
 ## Run from test_main.gd: await Tokens3DTests.run(self).
 
 const STUB := "res://tests/stub_board_3d_t2.gd"
+## The board the tests run on: T1's Board3D with every part in its slot once it exists, else the STUB.
+static func board_path() -> String:
+	return ViewSetting.BOARD_3D_PATH if ResourceLoader.exists(ViewSetting.BOARD_3D_PATH) else STUB
+
 const SIZE := Vector2i(1280, 720)
 
 
@@ -28,9 +32,10 @@ static func _board(t: Node, zoom: float = 2.0) -> Array:
 	sv.size = SIZE
 	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	t.add_child(sv)
-	var b: BoardView = load(STUB).new()
+	var b: BoardView = load(board_path()).new()
 	b.reduce_motion = true
 	b.zoom_level = zoom
+	b._zoomed_by_hand = true   # a real Board3D fits the window otherwise
 	b.focus_id = GameState.player_order[0]
 	sv.add_child(b)
 	b.refresh()
@@ -52,10 +57,10 @@ static func _test_sprites_and_anchors(t: Node) -> void:
 	var sv: SubViewport = made[0]
 	var b: BoardView = made[1]
 	var tk: Tokens3D = b.tokens
-	t.check(BoardView.conformance(b).is_empty(), "2.5D tokens: the STUB board is a whole BoardView (%s)" % ", ".join(BoardView.conformance(b)))
+	t.check(BoardView.conformance(b).is_empty(), "2.5D tokens: the board is a whole BoardView (%s)" % ", ".join(BoardView.conformance(b)))
 	t.check(tk.get_parent() == b.world and tk.marks.get_parent() == b.overlay and tk.effects.get_parent() == b.overlay,
 		"2.5D tokens: attach() puts the sprites in the 3D world and the marks and effects on the screen-space overlay")
-	var cosp := cos(deg_to_rad(55.0))
+	var cosp := cos(CameraRig.pitch())
 	var rules_ok := true
 	var place_ok := true
 	var whole_ok := true
@@ -70,10 +75,10 @@ static func _test_sprites_and_anchors(t: Node) -> void:
 			and absf(s.scale.y - 1.0 / cosp) < 1e-4 and is_equal_approx(s.scale.x, 1.0)
 		var at: Vector2i = GameState.players[id]["pos"]
 		var px := 1.0 / (32.0 * 2.0)   # a screen pixel at zoom 2, in squares
-		place_ok = place_ok and absf(s.position.x - at.x) <= px and absf(s.position.z - at.y) <= px / sin(deg_to_rad(55.0)) and s.position.y == 0.0
+		place_ok = place_ok and absf(s.position.x - at.x) <= px / sin(CameraRig.pitch()) and absf(s.position.z - at.y) <= px / sin(CameraRig.pitch()) and s.position.y == 0.0
 		var feet = b.token_anchor(id, "feet")
 		whole_ok = whole_ok and feet != null and absf(feet.x - roundf(feet.x)) < 0.02 and absf(feet.y - roundf(feet.y)) < 0.02
-	t.check(rules_ok, "2.5D tokens: every hero is a Y-billboard Sprite3D, pixel_size 1/32, nearest, alpha cut, feet on the origin, scale.y = 1/cos(55)")
+	t.check(rules_ok, "2.5D tokens: every hero is a Y-billboard Sprite3D, pixel_size 1/32, nearest, alpha cut, feet on the origin, scale.y = 1/cos(pitch %d)" % CameraRig.PITCH_DEG)
 	t.check(place_ok, "2.5D tokens: every hero stands at its square's centre, on the floor (within a screen pixel)")
 	t.check(whole_ok, "2.5D tokens: a token at rest stands on whole screen pixels (snapped to the camera's pixel lattice)")
 	var ns: Sprite3D = tk._sprites.get(near)
@@ -213,6 +218,23 @@ static func _test_presenter_moves_the_nodes(t: Node) -> void:
 	tk._apply_shake(pr)
 	var calm := absf(cam.h_offset - h0) < 1e-6
 	pr.shake = 0.0
+	if not tk.shake_camera and b.get("rig") is CameraRig:
+		# on Board3D the camera rig shakes the camera (Tokens3D.shake_camera off): the tokens
+		# leave the offsets alone, the rig's follow() wobbles with the shake and comes back
+		var rig: CameraRig = b.get("rig")
+		var vp := Vector2(SIZE)
+		var focus_at := rig.focus
+		rig.follow(focus_at, true, 0.016, vp, rig.zoom_shown, false, 0.0, 0.0)
+		var still := rig.position
+		rig._clock = 0.37
+		rig.follow(focus_at, true, 0.016, vp, rig.zoom_shown, false, 0.0, 0.1)
+		var shaken := rig.position
+		rig.follow(focus_at, true, 0.016, vp, rig.zoom_shown, false, 0.0, 0.0)
+		var calm_back := rig.position.is_equal_approx(still)
+		rig.follow(focus_at, true, 0.016, vp, rig.zoom_shown, true, 0.0, 0.1)
+		moved = 1.0 if not shaken.is_equal_approx(still) and absf(cam.h_offset - h0) < 1e-6 else 0.0
+		back = calm_back
+		calm = rig.position.is_equal_approx(still)
 	t.check(moved > 0.0 and back and calm, "2.5D tokens: a crit shakes the camera and stops; none with reduce motion")
 	sv.queue_free()
 	await t.get_tree().process_frame

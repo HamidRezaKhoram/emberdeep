@@ -8,7 +8,7 @@ extends BoardView
 ## Lives under tests/, so the board seam's scan of scripts/ never sees it.
 
 const CHUNK := 16
-const PITCH := 55.0
+const PITCH := CameraRig.PITCH_DEG
 const WALL_COLOR := Color("6b6276")
 const SHADER := preload("res://tests/light_stub_board.gdshader")
 

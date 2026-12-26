@@ -70,6 +70,17 @@ var light_3d = null
 var overlays_3d = null
 var picking = null
 var occlusion = null
+## The names T2-T4's tests and parts read (tests/test_board_view.gd, test_targeting.gd,
+## Occlusion3D.wall_height()): the same parts under their tracks' own names.
+var overlays:
+	get: return overlays_3d
+var tokens:
+	get: return tokens_3d
+var light:
+	get: return light_3d
+## How tall a standing square is (world units): CameraRig.wall_height().
+var wall_h: float:
+	get: return CameraRig.wall_height()
 
 var _seen: Dictionary = {}
 var _eyes_key: Array = []
@@ -117,7 +128,11 @@ func _init() -> void:
 ##   occlusion = Occlusion3D.new()         (T4, scripts/view3d/occlusion.gd)
 ## (each track's class name as its file declares it).
 func _make_parts() -> void:
-	pass
+	tokens_3d = Tokens3D.new()
+	light_3d = BoardLight3D.new()
+	overlays_3d = Overlays3D.new()
+	picking = Picking3D.new()
+	occlusion = Occlusion3D.new()
 
 
 func _ready() -> void:
@@ -475,7 +490,8 @@ func _update_map() -> void:
 		_drawn_dungeon = d
 		level_biome = BiomeLook.level_biome(d, GameState.setting_id)
 		meshes.level_biome = level_biome
-		environment.background_color = BACKGROUND
+		if light_3d == null:   # T3's part sets the environment's background and ambient itself
+			environment.background_color = BACKGROUND
 		rig.reset()
 		for l in _torches:
 			l.light_color = BiomeLook.torch_color(level_biome, GameState.setting_id)

@@ -450,7 +450,7 @@ func _set_params(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("cut_origin", Vector2(_rect.position))
 	m.set_shader_parameter("cut_size", Vector2(_rect.size))
 	m.set_shader_parameter("cut_stub_h", STUB_H)
-	m.set_shader_parameter("cut_wall_h", wall_height() if camera != null else 1.5 / cos(deg_to_rad(55.0)))
+	m.set_shader_parameter("cut_wall_h", wall_height() if camera != null else CameraRig.wall_height())
 
 
 # --- outlines ----------------------------------------------------------------------------------
