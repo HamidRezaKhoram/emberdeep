@@ -33,6 +33,7 @@ static func run(t: Node) -> void:
 	_test_area_items(t)
 	_test_thrown_gear(t)
 	_test_healers_kit_and_periapt(t)
+	_test_action_bar(t)
 	_test_bots(t)
 	_test_replay(t)
 	_test_old_save(t)
@@ -1004,6 +1005,44 @@ static func _test_healers_kit_and_periapt(t: Node) -> void:
 
 # --- bots ------------------------------------------------------------------------------------
 
+static func _test_action_bar(t: Node) -> void:
+	_arena(["fighter", "wizard"])
+	var f := _hero(0)
+	var w := _hero(1)
+	t.check(ActionBar.entry(GameState, f, "use_gear").is_empty(), "action bar: no Use or throw button without an item to use")
+	t.check(not ActionBar.entry(GameState, f, "use_item").is_empty(), "action bar: the potion button is still there")
+	Inventory.add(f, "alchemists_fire")
+	var e := ActionBar.entry(GameState, f, "use_gear")
+	t.check(e["ok"] and "Alchemist" in str(e["name"]), "action bar: Use or throw: Alchemist's Fire (%s)" % str(e))
+	Inventory.add(w, "spell_scroll_level_1", 1, {"spell": "cure_wounds"})
+	var we := ActionBar.entry(GameState, w, "use_gear")
+	t.check(not we["ok"] and "not a spell of" in str(we["why"]), "action bar: a Wizard's Cure Wounds scroll: dimmed, not on its list (%s)" % str(we.get("why")))
+	CombatTests._fight(w["id"])
+	e = ActionBar.entry(GameState, f, "use_gear")
+	t.check(not e["ok"] and "not your turn" in str(e["why"]), "action bar: in a fight, not your turn")
+	CombatTests._fight(f["id"])
+	f["has_action"] = false
+	f["attacks_left"] = 0
+	e = ActionBar.entry(GameState, f, "use_gear")
+	t.check(not e["ok"] and "no attack left" in str(e["why"]), "action bar: a throw takes an attack: none left (%s)" % str(e.get("why")))
+	GameState.mode = "explore"
+	var gear := ItemEffects.gear_entries(GameState, f)
+	var m := _foe("ogre", Vector2i(5, 12))
+	var intent := SpellUi.cast_intent(f, gear[0], 0, [m])
+	t.check(intent.get("type") == "throw" and intent.get("key") == "alchemists_fire" and intent.get("at") == GameState.monsters[m]["pos"],
+		"cast mode: aiming a flask sends the throw intent at the creature's square (%s)" % str(intent))
+	GameState.handle_intent(1, intent)
+	t.check(Inventory.count(f, "alchemists_fire") == 0, "cast mode: and the rules throw it")
+	GameState.mode = "explore"
+	Inventory.add(w, "wand_of_magic_missiles")
+	var wand: Dictionary = ItemEffects.gear_entries(GameState, w).filter(func(x): return x.get("item_key") == "wand_of_magic_missiles")[0]
+	var wi := SpellUi.cast_intent(w, wand, 1, [m])
+	t.check(wi.get("type") == "use_item" and wi.get("key") == "wand_of_magic_missiles" and wi.get("target") == m and int(wand["uses_left"]) == 7,
+		"cast mode: a wand's entry (7 charges) sends use_item at the creature (%s)" % str(wi))
+	InputBindings.apply(null)
+	t.check(InputMap.has_action("use_gear") and InputBindings.pad_via.get("use_gear", "") == "bar_next", "use_gear: its key (M) and the bar's way on a pad")
+
+
 static func _test_bots(t: Node) -> void:
 	_arena(["fighter", "wizard"])
 	var f := _hero(0)
@@ -1016,6 +1055,11 @@ static func _test_bots(t: Node) -> void:
 	var w := _hero(1)
 	Inventory.add(w, "plate_armor")
 	t.check(Inventory.best_upgrade(GameState, w).is_empty(), "bots: never armour the class isn't trained in")
+	var gi := Playtest.gear_intent(f)
+	t.check(gi.get("type") == "equip" and gi.get("key") == Inventory.best_upgrade(GameState, f).get("key"), "bots: the playtest bot equips the upgrade (%s)" % str(gi))
+	Inventory.add(f, "cloak_of_protection")
+	f["inventory"] = (f["inventory"] as Array).filter(func(st): return not str(st["key"]) in ["weapon_plus_2", "armor_plus_1"])
+	t.check(Playtest.gear_intent(f).get("type") == "attune", "bots: and attunes to a cloak it carries")
 
 
 # --- replays and saves -------------------------------------------------------------------------

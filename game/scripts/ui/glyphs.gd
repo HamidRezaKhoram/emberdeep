@@ -600,6 +600,8 @@ static func help_line(ctx: Dictionary) -> String:
 	if all or int(ctx.get("heroes", 1)) > 1:
 		add.call(tag("switch_hero"), "hero")
 	add.call(tag("use_item"), "potion")
+	if all or ctx.get("gear", false):
+		add.call(tag("use_gear"), "use/throw")   # 0.11.0 T2
 	if all or not combat:
 		add.call(tag("rest"), "short rest")
 		add.call(tag("search"), "search")

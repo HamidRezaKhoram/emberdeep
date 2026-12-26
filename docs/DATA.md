@@ -803,6 +803,30 @@ A room's group of one kind shares one attitude, rolled by `weights` on the dunge
 room and kind (never the dice: the same on every peer and in every replay). Tune how often talking
 works with the weights; a kind left out of `creatures` never talks.
 
+## Items (0.11.0 T2, `data/rules/items.json`)
+
+The items engine (`scripts/core/inventory.gd`, `scripts/core/item_effects.gd`) reads the catalogue
+(`GameData.item(key)`: `data/srd/equipment.json`, `magic_items.json`) for names, categories,
+weapons' damage, properties and mastery, armour's `ac_base`, `dex_cap`, `str_req`,
+`stealth_disadvantage` and `kind`; what the items do in play is this file's:
+
+| Key | What it says |
+|---|---|
+| `attunement_max` | 3 (SRD 5.2.1 Attunement) |
+| `coins` | copper per coin (cp 1, sp 10, ep 50, gp 100, pp 1000): a coin item gained is added to `gold_cp` |
+| `legacy_names` | the item names inventories held before 0.11.0 and their keys ("a potion of healing": `potion_of_healing`) |
+| `kit_keys` | heroes.json armour ids the catalogue keys differently (`leather`: `leather_armor`) |
+| `martial_weapons`, `training` | SRD 5.2.1 Weapon Proficiencies and Armor Training per class (`martial_light_finesse`: the Rogue's); equipping what a class isn't trained in is refused |
+| `str_penalty_ft`, `throw_range_ft` | Speed lost below an armour's Strength (10 ft); a flask's reach (20 ft) |
+| `thrown` | thrown gear: `save`, `dc` (`"dex_pb"`: 8 + Dex + PB), `damage`, `damage_type`, `only_types`, `burning`, `oiled`, or `spread` (a hazard on the floor: `area`, `save`, `dc`, `damage`, `prone`, `speed_zero`) |
+| `healers_kit` | `uses` (10) |
+| `magic` | per key, what it does: `slot` (main_hand, armor, shield, worn, carried), `attune`, `base`/`default_base`/`bases` (a magic weapon's or armour's kind), passive effects (`ac`, `saves`, `checks`, `attack`, `damage`, `extra`, `ranged_damage`, `proficient`, `spell_attack`, `set`, `speed_min_ft`, `no_str_req`, `no_stealth_dis`, `no_crit`, `resist`, `resist_type`, `condition_immune`, `advantage`, `bonus`, `passive_advantage`, `light_ft`, `stabilise`, `hit_dice_double`, `ammo`), `use` (`kind`: heal, scroll, cast, breath, area_save, bolt, temp, cure, slot, with its numbers) and `charges` (`max`, `regain` dice, `on: long_rest`, `break_on_last`); every entry has `_srd` |
+| `resistance_types`, `scroll_spells` | what a Potion or Ring of Resistance and an unnamed Spell Scroll get when found (picked from the hero and the stack, no dice) |
+
+A new playable item is an entry under `magic` (or `thrown`) made of these keys, and a case in
+`tests/test_items.gd` (the test fails for a played key without one). A new kind of effect is a key
+read in `ItemEffects.summarise()` and a few lines in a provider.
+
 ## Fingerprint
 
 `GameData.fingerprint` is a SHA-256 of all data files, the settings included (their words are

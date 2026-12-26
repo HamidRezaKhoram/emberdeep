@@ -36,7 +36,10 @@ const RULES_PATH := "res://data/rules/items.json"
 const GOLD_KEY := "gold"        # a floor item of coins: {key: "gold", gold_cp}
 
 static var _rules: Dictionary = {}
+static var _magic: Dictionary = {}
+static var _thrown: Dictionary = {}
 static var _synced := -1         # GameData.weapons.size() after sync(): -1 not yet
+const _NONE := {}                # read-only: no entry
 
 
 # --- the rules' data ----------------------------------------------------------------------------
@@ -47,17 +50,23 @@ static func rules() -> Dictionary:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(RULES_PATH))
 		_rules = d if typeof(d) == TYPE_DICTIONARY else {"magic": {}, "thrown": {}}
 		_rules.make_read_only()
+		_magic = _rules.get("magic", {})
+		_thrown = _rules.get("thrown", {})
 	return _rules
 
 
-## What the engine plays of magic item `key` (items.json magic), or {}.
+## What the engine plays of magic item `key` (items.json magic), or {} (read-only).
 static func magic(key: String) -> Dictionary:
-	return rules().get("magic", {}).get(key, {})
+	if _rules.is_empty():
+		rules()
+	return _magic.get(key, _NONE)
 
 
-## Thrown gear `key` (items.json thrown), or {}.
+## Thrown gear `key` (items.json thrown), or {} (read-only).
 static func thrown(key: String) -> Dictionary:
-	return rules().get("thrown", {}).get(key, {})
+	if _rules.is_empty():
+		rules()
+	return _thrown.get(key, _NONE)
 
 
 ## Whether the engine plays item `key` (it does something in play): the keys T1's `played` flags follow.
@@ -92,6 +101,8 @@ static func attunement_max() -> int:
 ## Weapon Mastery tables (heroes.json's keep theirs), so Character's rules (kit_of, armor_class_for,
 ## attack_mod_for, mastery_of, min_damage_die) work with any of them. Again after GameData reloads.
 static func sync() -> void:
+	if _synced >= 0 and _synced == GameData.weapons.size():
+		return
 	GameData.ensure_loaded()
 	if _synced == GameData.weapons.size() and _synced >= 0:
 		return
@@ -387,8 +398,13 @@ static func base_of(st: Dictionary) -> String:
 
 ## The base key of what the hero has in `slot` ("" for nothing).
 static func base_of_slot(hero: Dictionary, slot: String) -> String:
-	var key := str(hero.get("equipped", {}).get(slot, ""))
-	return base_of(stack_of(hero, key)) if key != "" else ""
+	var eq = hero.get("equipped")
+	if typeof(eq) != TYPE_DICTIONARY or not eq.has(slot):
+		return ""
+	var key := str(eq[slot])
+	if not magic(key).has("base"):
+		return key   # mundane gear is its own base: no need to look in the pack
+	return base_of(stack_of(hero, key))
 
 
 ## How an item is shown: the world's potion name for the Potion of Healing, a stack's own name,
@@ -553,17 +569,23 @@ static func proficient(hero: Dictionary, base: String) -> bool:
 ## holds and wears in its place (main hand, armour, shield; the ranged slot, else the kit's spell).
 static func kit_for(hero: Dictionary, k: GameData.Kit) -> GameData.Kit:
 	sync()
-	var eq: Dictionary = hero.get("equipped", {})
+	var eq: Dictionary = hero["equipped"]
+	var w := base_of_slot(hero, "main_hand")
+	w = w if GameData.weapons.has(w) else k.weapon
+	var a := base_of_slot(hero, "armor")
+	a = a if GameData.armor.has(a) else ""
+	var sh: bool = eq.has("shield")
+	var r := base_of_slot(hero, "ranged")
+	r = r if GameData.weapons.has(r) else (k.ranged if not GameData.weapons.has(k.ranged) else "")
+	if w == k.weapon and sh == k.shield and r == k.ranged and (a == k.armor or a == str(_rules.get("kit_keys", _NONE).get(k.armor, k.armor))):
+		return k   # the class kit in hand (most heroes): the same numbers, no new Kit
 	var out := GameData.Kit.new()
 	out.id = k.id
 	out.name = k.name
-	var w := base_of_slot(hero, "main_hand")
-	out.weapon = w if GameData.weapons.has(w) else k.weapon
-	var a := base_of_slot(hero, "armor")
-	out.armor = a if GameData.armor.has(a) else ""
-	out.shield = eq.has("shield")
-	var r := base_of_slot(hero, "ranged")
-	out.ranged = r if GameData.weapons.has(r) else (k.ranged if not GameData.weapons.has(k.ranged) else "")
+	out.weapon = w
+	out.armor = a
+	out.shield = sh
+	out.ranged = r
 	return out
 
 

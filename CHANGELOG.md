@@ -5,6 +5,33 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### The items engine (0.11.0 T2)
+- **Inventory** (`scripts/core/inventory.gd`): a hero carries stacks `{key, n}` of the catalogue's
+  items, `gold_cp` (never below 0) and `equipped` (main hand, armour, shield, ranged); a new hero's
+  class kit is in its pack and in hand with the numbers it was built with. Intents `equip`,
+  `unequip`, `attune` (three at most, learned on a short rest), `use_item` (0.10.0's potion,
+  generalised), `give` (only to an ally within 5 feet; coins too), `drop`, `pick_up`, `throw`.
+- **Gear changes the numbers** through Character's rules: SRD 5.2.1 armour AC and Dex caps,
+  Strength requirements (-10 ft), Stealth Disadvantage, class training, a two-handed weapon and a
+  shield, the weapon's damage, properties and Weapon Mastery.
+- **51 playable magic items** through the 0.8.0 hook points (`scripts/core/item_effects.gd`, one
+  `Hooks.install()` line; `data/rules/items.json` magic): the four potions of healing, Spell
+  Scrolls (cantrip to level 3, with the Arcana check), +1 Ammunition, Weapon and Armor +1/+2/+3,
+  Adamantine and Mithral Armor, Sentinel Shield, Cloak and Ring of Protection, Stone of Good Luck,
+  Bracers of Archery, Brooch of Shielding, Circlet of Blasting, Boots of Striding and Springing,
+  Boots and Cloak of Elvenkind, Eyes of the Eagle, Gloves of Thievery, Gauntlets of Ogre Power,
+  Headband of Intellect, Amulet of Health, Belt of Hill Giant Strength, Goggles of Night, a
+  Driftglobe, Periapt of Wound Closure, Wands of Magic Missiles and of the War Mage, Pearl of
+  Power, Javelin of Lightning, Flame Tongue, Rings of Free Action and of Resistance, Bag of
+  Holding, Dust of Sneezing and Choking, Potions of Fire Breath, Giant Strength (Hill),
+  Resistance and Heroism, Elixir of Health, Necklace of Fireballs; and thrown gear (Alchemist's
+  Fire with Burning, Holy Water, Acid, Oil, Caltrops and Ball Bearings as hazards on the floor)
+  and the Healer's Kit.
+- **Use or throw** (M, the action bar; pad: the bar): aim an item with 0.8.0's cast mode and its
+  area preview; the potion key (Q) works as before. The playtest bot equips better gear it holds.
+- Save FORMAT 15 and PROTOCOL emberdeep/10; 0.10.0 saves load (old item names become stacks).
+  A STUB catalogue (`scripts/core/item_catalogue_stub.gd`) stands in for T1's until the merge.
+
 ## [0.10.0] - 2026-12-26 - A delve with an ending
 
 0.10.0, a delve with an ending, and friends who stay (docs/ROADMAP.md 0.10.0), in four tracks:

@@ -30,7 +30,7 @@ const ICON_DIR := "res://art/ui/actions/"
 ## after "fire" in the first group (the SpellBar), End turn is its own control.
 const GROUPS := [
 	["attack", ["fire", "spells", "spell_menu"]],
-	["turn", ["use_item", "class_action", "class_action_2", "class_action_3", "disengage", "help_action", "shove", "parley", "search", "rest", "inspiration"]],
+	["turn", ["use_item", "use_gear", "class_action", "class_action_2", "class_action_3", "disengage", "help_action", "shove", "parley", "search", "rest", "inspiration"]],
 	["look", ["examine", "sheet", "switch_hero", "ping", "talk"]],
 ]
 ## Every action in bindings.json that has no button of its own, and why (tests/test_hud.gd
@@ -185,6 +185,22 @@ static func entry(gs: Node, h: Dictionary, action: String, ctx: Dictionary = {})
 				return _no(e, "not hurt")
 			if combat and not h.get("has_bonus_action", true):
 				return _no(e, "bonus action used")
+		"use_gear":
+			# 0.11.0 T2: a scroll, a wand, a flask to throw (ItemEffects.gear_entries); no button without one
+			var gear: Array = ItemEffects.gear_entries(gs, h)
+			if gear.is_empty():
+				return {}
+			var first: Dictionary = gear[0]
+			for g in gear:
+				if str(g.get("why", "")) == "":
+					first = g
+					break
+			e["name"] = "Use or throw: %s" % str(first["name"])
+			e["does"] = "Aim an item and use it (%d to choose from; the key again picks the next)." % gear.size()
+			if base != "" or turn != "":
+				return _no(e, base if base != "" else turn)
+			if str(first.get("why", "")) != "":
+				return _no(e, str(first["why"]))
 		"class_action":
 			var it: Dictionary = gs.class_action_intent(h, 1)
 			var kind := str(it["type"])

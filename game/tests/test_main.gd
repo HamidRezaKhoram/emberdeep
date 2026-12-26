@@ -1508,7 +1508,7 @@ func _test_input_bindings() -> void:
 	check(errs.is_empty(), "default bindings load without errors %s" % str(errs))
 	for action in ["move_up", "move_down", "move_left", "move_right", "end_turn", "switch_hero", "talk", "cancel", "restart"]:
 		check(InputMap.has_action(action) and InputMap.action_get_events(action).size() >= 2, "%s has keyboard and controller bindings" % action)
-	for action in ["use_item", "rest", "help_action"]:   # 0.9.0: on a pad, the action bar (LB/RB walk it, A presses)
+	for action in ["use_item", "use_gear", "rest", "help_action"]:   # 0.9.0: on a pad, the action bar (LB/RB walk it, A presses)
 		check(InputMap.has_action(action) and InputBindings.pad_via.get(action, "") == "bar_next", "%s has its key and the bar's way on a pad" % action)
 	var w := InputBindings.parse("key:W") as InputEventKey
 	check(w != null and w.physical_keycode == KEY_W and w.keycode == KEY_NONE, "letters bind by physical key")

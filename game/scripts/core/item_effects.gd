@@ -1038,3 +1038,107 @@ static func stepped_on(gs: Node, m: Dictionary, p: Vector2i) -> bool:
 			gs._monster_fell_check(m)
 		return stop
 	return false
+
+
+# --- the action bar's Use item / Throw (docs/INPUT.md, "Adding an action") -----------------------
+
+## What the hero can use or throw now besides the healing potions (the potion button's): one
+## spell-UI-contract entry per item, in pack order. A thrown or aimed one has `throw_key` or
+## `item_key` and is aimed with the cast mode (SpellUi.cast_intent() sends its intent); one used on
+## yourself has `self_use` and its `intent`. `why`: the rules' reason it can't be used now ("" if it can).
+static func gear_entries(gs: Node, hero: Dictionary) -> Array:
+	var out: Array = []
+	var seen := {}
+	for st in Inventory.stacks(hero):
+		var key := str(st["key"])
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var e := {}
+		if not Inventory.thrown(key).is_empty():
+			e = throw_entry(hero, key)
+		elif key == "healers_kit":
+			e = {"id": "item:" + key, "item_key": key, "self_use": true, "name": "Healer's Kit", "level": 0, "target": "self", "range_tiles": 1, "time": "action",
+				"summary": "Stabilize the dying ally next to you (%d uses)." % int(st.get("charges", 0)),
+				"intent": {"type": "use_item", "actor": hero["id"], "key": key}}
+		else:
+			var use: Dictionary = Inventory.magic(key).get("use", {})
+			match str(use.get("kind", "")):
+				"cast", "scroll":
+					e = _spell_entry(hero, st, use)
+				"breath", "bolt":
+					var ft := GameData.heroes.feet_per_square
+					e = {"id": "item:" + key, "item_key": key, "name": Inventory.display_name(gs, st), "level": 0, "target": "creature",
+						"range_tiles": int(use.get("range_ft", 30)) / ft, "save": str(use.get("save", "dex")), "dc": int(use.get("dc", 13)),
+						"damage": str(use.get("damage", "")), "damage_type": str(use.get("damage_type", "")), "half_on_save": true,
+						"time": "bonus" if str(use["kind"]) == "breath" else "attack", "summary": str(Inventory.magic(key).get("_srd", ""))}
+				"temp", "cure", "slot", "area_save":
+					e = {"id": "item:" + key, "item_key": key, "self_use": true, "name": Inventory.display_name(gs, st), "level": 0, "target": "self",
+						"range_tiles": 0, "time": "action" if str(use["kind"]) in ["slot", "area_save"] else "bonus",
+						"summary": str(Inventory.magic(key).get("_srd", "")), "intent": {"type": "use_item", "actor": hero["id"], "key": key}}
+					if str(use["kind"]) == "area_save":
+						e["area"] = {"shape": "emanation", "size_tiles": int(use["area"]["size"]) / GameData.heroes.feet_per_square}
+		if e.is_empty():
+			continue
+		e["why"] = _gear_why(gs, hero, e, st)
+		out.append(e)
+	return out
+
+
+static func _spell_entry(hero: Dictionary, st: Dictionary, use: Dictionary) -> Dictionary:
+	var spell := str(st.get("spell", use.get("spell", "")))
+	var sp := GameData.spell(spell)
+	if sp == null:
+		return {}
+	var key := str(st["key"])
+	var ft := GameData.heroes.feet_per_square
+	var level := int(use.get("level", sp.level))
+	var e := {"id": "item:" + key, "item_key": key, "name": "%s (%s)" % [sp.name, Inventory.display_name(null, st)], "level": level, "free": true,
+		"range_tiles": Spellcasting._range_squares(sp, hero),
+		"target": "creature" if sp.target in ["foe", "ally", "dying", "dead"] else ("point" if sp.target in ["point", "space"] else "self"),
+		"count": sp.count_at(level), "time": sp.casting if sp.casting != "minutes" else "action", "dc": int(use.get("dc", 13)), "bonus": int(use.get("bonus", 5)),
+		"summary": Spellcasting.ui_summary(sp)}
+	if sp.target in ["ally", "dying", "dead"]:
+		e["ally"] = true
+	if not sp.area.is_empty():
+		e["area"] = {"shape": str(sp.area["shape"]), "size_tiles": maxi(1, int(sp.area["size"]) / ft)}
+	if sp.kind == "save":
+		e["save"] = sp.save
+	if sp.kind == "attack":
+		e["attack"] = true
+	if sp.damage != "":
+		e["damage"] = Spellcasting._damage_dice(hero, sp, level)
+		e["damage_type"] = sp.damage_type
+		e["half_on_save"] = sp.half
+	if st.has("charges"):
+		e["uses_left"] = int(st["charges"])
+	return e
+
+
+static func _gear_why(gs: Node, hero: Dictionary, e: Dictionary, st: Dictionary) -> String:
+	if int(hero.get("hp", 0)) <= 0:
+		return "%s is down" % hero.get("name", "")
+	if st.has("charges") and int(st["charges"]) <= 0:
+		return "no charge left (a long rest)"
+	var key := str(st["key"])
+	var use: Dictionary = Inventory.magic(key).get("use", {})
+	if str(use.get("kind", "")) == "scroll":
+		var sp := GameData.spell(str(st.get("spell", "")))
+		if sp == null or not sp.id in Spellcasting.class_list(str(hero.get("class_id", "")), sp.level == 0):
+			return "not a spell of %s's list" % hero.get("name", "")
+	if str(use.get("kind", "")) == "slot" and not Spellcasting.is_caster(hero):
+		return "only a spellcaster can draw on it"
+	if gs.mode == "combat":
+		if gs.current_actor() != str(hero.get("id", "")):
+			return "not your turn"
+		match str(e.get("time", "action")):
+			"bonus":
+				if not hero.get("has_bonus_action", true):
+					return "bonus action used"
+			"action":
+				if not hero.get("has_action", true):
+					return "action already used"
+			"attack":
+				if not gs.can_attack(hero):
+					return "no attack left this turn"
+	return ""

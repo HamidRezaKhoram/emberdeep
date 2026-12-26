@@ -269,6 +269,73 @@ every class, levels 1-5); `run-tests.sh` replays each to the same state hash, th
 stream and the same log text ([TESTING.md](TESTING.md#rules-regression-fixtures)). A change that is
 meant to change games records them again, on purpose.
 
+## Items (0.11.0 T2)
+
+`Inventory` (`scripts/core/inventory.gd`) is what a hero carries and wears; `ItemEffects`
+(`scripts/core/item_effects.gd`, one `Hooks.install()` line) is what the items do in play. The
+numbers are `data/rules/items.json`'s ([DATA.md](DATA.md#items-0110-t2-datarulesitemsjson)); the
+items are the catalogue's (`GameData.item(key)`, `GameData.items_by(filter)`; until T1's catalogue
+is merged, a STUB: `scripts/core/item_catalogue_stub.gd`).
+
+```gdscript
+# a hero: inventory [{key, n, name?, base?, spell?, damage_type?, charges?}], gold_cp, equipped
+# {main_hand?, armor?, shield?, ranged?}, attuned [key] (3 at most), attune_pending
+Inventory.add(hero, key, n := 1, extra := {}) -> Array   # stacks added; coins go to gold_cp; a unique item a stack each
+Inventory.remove(hero, key, n := 1) -> bool               # false: fewer carried, or the last weapon in hand
+Inventory.count(hero, key) -> int        Inventory.has(hero, key)       Inventory.stack_of(hero, key) -> Dictionary
+Inventory.gold(hero) -> int              Inventory.add_gold(hero, cp) -> int (the change; never below 0)
+Inventory.gold_text(cp, coins := false)  # "12 gp" / "12 gp 3 sp 4 cp"
+Inventory.can_attune(hero, key) -> String   # "" or why not
+Inventory.display_name(gs, key_or_stack) -> String   # the world's potion name, "Longsword +1", "Spell Scroll (Level 1): Magic Missile"
+Inventory.slot_for(key)  Inventory.equip_problem(gs, hero, key, slot) -> String  Inventory.proficient(hero, base)
+Inventory.base_of(stack)  Inventory.base_of_slot(hero, slot)   # the catalogue weapon or armour a magic one is
+Inventory.kit_for(hero, kit) -> GameData.Kit   # Character.kit_of() for a hero with `equipped`
+Inventory.outfit(hero)  Inventory.upgrade_hero(h, world)  Inventory.upgrade_floor(items, world)
+Inventory.refresh(hero)                  # after abilities changed outside the engine (a level's ASI)
+Inventory.floor_item(gs, key, n, pos, extra) -> Dictionary   Inventory.items_at(gs, pos)   Inventory.walk_over(gs, hero)
+Inventory.best_upgrade(gs, hero) -> {key, slot} or {}   # for bots
+Inventory.played_keys() -> Array        # what the engine plays (T1's `played` flags)
+ItemEffects.use(gs, hero, intent)  ItemEffects.throw(gs, hero, intent)  ItemEffects.plan_throw(gs, hero, key, at)
+ItemEffects.gear_entries(gs, hero) -> Array   # the Use or throw button's: spell-UI entries with throw_key / item_key
+ItemEffects.throw_entry(hero, key)  ItemEffects.light_feet(hero)  ItemEffects.passive_advantage(hero, skill)
+ItemEffects.stepped_on(gs, creature, pos) -> bool   # caltrops, ball bearings (GameState's chase walk)
+```
+
+**Intents** (one `handle_intent` arm, `Inventory.intent()`): `equip {actor, key, slot?}`, `unequip
+{actor, slot | key}`, `attune {actor, key, off?}` (out of a fight; learned on the next short rest,
+the "short_rest" provider), `use_item {actor, key?, item?, target?, targets?, at? / point?, level?}`
+(0.10.0's `item`, an index, id or name, still read; no key: the first healing potion), `give
+{actor, key, n?, to}` or `{actor, gold_cp, to}` (an ally within 5 feet), `drop {actor, key, n?}`,
+`pick_up {actor, at?}` (the hero's square or one next to it), `throw {actor, key, at}`. In a fight
+only on the hero's turn: a potion is a Bonus Action, a spell from an item its spell's time, a throw
+one attack of the Attack action, armour not at all, a shield the action, a weapon swap free.
+
+**The gear's numbers.** `Character.kit_of()` follows `equipped`, so AC (`armor_class_for`: the SRD
+5.2.1 Armor table, Defense), the melee weapon's attack and damage (`attack_mod_for`), Weapon
+Mastery, Great Weapon Fighting and Sneak Attack are the worn gear's; the catalogue's weapons and
+armour join `GameData.weapons` / `armor` (`Inventory.sync()`). Every change of gear goes through
+`Inventory._regear(hero, before)`, which changes `ac`, `attack_bonus`, `damage`, `max_hp` (a
+Constitution an item sets) by the difference, as `Character.level_up()` does, and keeps `speed`
+(Strength requirements, Boots of Striding) against `item_speed`, ability scores an item sets
+against `item_abilities` (the hero's own score is never lost), resistances and condition
+immunities against `item_added`, and the passive effects in `item_fx` (`ItemEffects.summarise()`).
+
+**Hooks** (`ItemEffects.install()`, id `items`): `d20` (gated on `item_fx`: saves, checks,
+Advantage, Initiative, a magic weapon's, +1 Ammunition's and a spell attack's bonus, Bless from a
+Potion of Heroism, Stealth Disadvantage in armour, `no_crit` on an attack against Adamantine Armor:
+`Resolve.roll_attack()` turns that Critical Hit into a hit), `attack_hit` (a magic weapon's damage,
+Flame Tongue's fire, Bracers of Archery, +1 Ammunition), `attack_after` (a piece of ammunition
+used), `healing` (the Periapt doubles Hit Point Dice), `damage_in` / `damaged` (Oil),
+`turn_start` / `turn_end` / `combat_end` (Burning), `short_rest` (attunements learned, potions end),
+`long_rest` (charges back). Two direct asks: `Resolve.death_save()` asks
+`ItemEffects.wound_closure()` first (the Periapt), `GameState.passive_perception()` asks
+`passive_advantage()`.
+
+**Spells from items** (a Spell Scroll, a wand, the Circlet of Blasting, a Necklace of Fireballs):
+`ItemEffects.cast_from()` sets `item_cast` {spell, level, dc, bonus, name} on the hero for one
+`Spellcasting.cast()`: `knows()`, `plan()` (no slot, the item's level), `attack_bonus()` and
+`save_dc()` read it.
+
 ## Spell UI contract
 
 What the spell bar, the pad's spell wheel and the cast mode (0.8.0 T4) read, and the one intent they

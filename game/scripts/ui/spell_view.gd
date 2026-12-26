@@ -17,6 +17,8 @@ var send: Callable
 var note_action: Callable
 ## The aim's creature (main.gd aim_target), for the examine input while aiming.
 var aim_target: Callable
+## 0.11.0 T2: main.gd's Use or throw, for its key pressed while an item is aimed (the next item).
+var next_item: Callable
 var _axis_down: Dictionary = {}
 
 
@@ -78,6 +80,19 @@ func start(i: int) -> bool:
 		return false
 	if note_action.is_valid():
 		note_action.call("spell_%d" % (i + 1))
+	refresh()
+	return true
+
+
+## 0.11.0 T2: the cast mode aims an item (ItemEffects.gear_entries(): a throw, a scroll, a wand);
+## the cast key casts it as for a spell, SpellUi.cast_intent() sends its intent.
+func start_item(e: Dictionary) -> bool:
+	var id: String = acting.call()
+	if not GameState.players.has(id):
+		return false
+	hud.radial.visible = false
+	if not cast.begin(id, e, -1):
+		return false
 	refresh()
 	return true
 
@@ -161,6 +176,8 @@ func _cast_input(event: InputEvent) -> void:
 		_end_cast()
 	elif _just(event, "fire") or _just(event, "end_turn") or _just(event, "talk"):
 		_confirm(cast.confirm())
+	elif _just(event, "use_gear") and next_item.is_valid():
+		next_item.call()   # 0.11.0 T2: the next item to use or throw (main.gd _use_gear)
 	elif _just(event, "switch_hero"):
 		cast.step(1)
 		refresh()

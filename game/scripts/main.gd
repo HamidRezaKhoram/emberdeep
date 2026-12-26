@@ -139,6 +139,7 @@ func _ready() -> void:
 	spells.setup(hud, map_view, _acting_id, func(intent: Dictionary): Net.send_intent(intent))
 	spells.note_action = _note_action
 	spells.aim_target = aim_target
+	spells.next_item = _use_gear   # 0.11.0 T2: M while an item is aimed
 	table = TableView.new()   # 0.10.0 T3: chat, pings, spectate
 	add_child(table)
 	table.setup(self)
@@ -994,7 +995,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## The keys' actions in the order a press is read (the first that applies wins: a shared pad
 ## button, like Start for Shove and a new delve, goes to the one whose moment it is).
 const KEY_ACTIONS := ["fire", "sheet", "class_action", "class_action_2", "disengage", "class_action_3", "help_action", "shove", "parley",
-	"pause", "end_turn", "switch_hero", "use_item", "rest", "inspiration", "search", "talk", "restart", "quick_save", "quick_load", "save_replay"]
+	"pause", "end_turn", "switch_hero", "use_item", "use_gear", "rest", "inspiration", "search", "talk", "restart", "quick_save", "quick_load", "save_replay"]
 
 
 ## The parley intent (0.10.0): the creature under the mouse when it talks, else "" (the host
@@ -1057,6 +1058,8 @@ func _do_action(action: String) -> void:
 				_cycle_hero()
 		"use_item":
 			_use_potion()
+		"use_gear":
+			_use_gear()   # 0.11.0 T2: aim a scroll, a wand, a flask (the cast mode); the key again: the next one
 		"rest":
 			Net.send_intent({"type": "rest", "actor": _acting_id()})
 		"inspiration":
@@ -1323,6 +1326,35 @@ func aim_text(hero: Dictionary, target: String) -> String:
 	return "%s at the %s, %d ft  ·  %s%s\n%s" % [opt["name"], m["name"], ft, odds, busy, keys]
 
 
+## 0.11.0 T2, Use or throw (M, the bar): the hero's usable gear (ItemEffects.gear_entries) one at a
+## time: an aimed one opens the cast mode (its own key again picks the next item), one used on
+## yourself goes at once. Nothing usable: the rules' reason in the log.
+func _use_gear() -> void:
+	var id := _acting_id()
+	if not GameState.players.has(id):
+		return
+	var gear: Array = ItemEffects.gear_entries(GameState, GameState.players[id])
+	if gear.is_empty():
+		GameState.add_log("system", "%s has nothing to use or throw." % GameState.players[id]["name"])
+		return
+	var at := 0
+	if spells.casting():
+		var cur := str(spells.cast.entry.get("id", ""))
+		for i in gear.size():
+			if str(gear[i]["id"]) == cur:
+				at = (i + 1) % gear.size()
+	var e: Dictionary = gear[at]
+	_note_action("use_gear")
+	if str(e.get("why", "")) != "":
+		GameState.add_log("system", "%s: %s." % [e["name"], e["why"]])
+		return
+	if e.get("self_use", false):
+		spells.clear()
+		Net.send_intent(e["intent"])
+		return
+	spells.start_item(e)
+
+
 ## Drink the first potion, or give it to a dying ally standing next to the hero.
 func _use_potion() -> void:
 	var id := _acting_id()
@@ -1533,7 +1565,7 @@ func _refresh_mouse() -> void:
 	if spells.casting():   # the cast mode: what is there, and what a click does
 		map_view.path_preview = {}
 		var first := mouse.describe(id, mouse.hover).get_slice("\n", 0) if mouse.visible_monster_at(mouse.hover) != "" else ""
-		text = (first + "\n" if first != "" else "") + "Click: cast %s here  ·  right-click: put it away" % spells.cast.entry.get("name", "")
+		text = (first + "\n" if first != "" else "") + "Click: %s here  ·  right-click: put it away" % ((("use " if spells.cast.entry.has("item_key") else "") if spells.cast.entry.has("item_key") or spells.cast.entry.has("throw_key") else "cast ") + str(spells.cast.entry.get("name", "")))
 		tooltip.area_right = get_viewport().get_visible_rect().size.x - hud.side_width
 		tooltip.avoid = map_view.tile_to_screen(GameState.players[id]["pos"])
 		tooltip.show_at(_mouse_screen, text)

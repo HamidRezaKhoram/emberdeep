@@ -433,6 +433,7 @@ static func _test_bar_covers_bindings(t: Node) -> void:
 		LevelTests._raise(_hero(i), 3)
 	SpellShots.make_caster(_hero(3))
 	Inspiration.grant(GameState, _hero(1), "gm", "a test")
+	Inventory.add(_hero(0), "alchemists_fire")   # 0.11.0: the Use or throw button shows with an item to use
 	for mode in ["explore", "combat"]:
 		if mode == "combat":
 			CombatTests._creature("goblin", Vector2i(6, 6))
