@@ -40,7 +40,7 @@ Tone for every step: **cozy, old, mystic, fun, but grim at times** ([DESIGN_NOTE
 - **0.8.1, The gauges** (released): a dev performance overlay: FPS and a frame-time graph, memory (RAM),
   draw calls and nodes, network bytes, ping and snapshot sizes, the game master's response time;
   a "Show FPS" setting and a CSV log.
-- **0.9.0, A clear table:** the UI redesign: the map fills the screen, party portraits
+- **0.9.0, A clear table** (released): the UI redesign: the map fills the screen, party portraits
   bottom-left, an action bar with icons and keys, the story on a page that folds away, bigger
   numbers and fewer words, foes showing what they'll do, keyword tooltips, a more readable font,
   menus in steps and sections; and heroes with their own look: Gnome, Goliath and Orc join the

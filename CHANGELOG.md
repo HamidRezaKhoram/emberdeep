@@ -5,7 +5,47 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
-### Added (0.9.0 T1, type and colour)
+## [0.9.0] - 2026-12-26 - A clear table
+
+The UI redesign and heroes with their own look (docs/ROADMAP.md 0.9.0), in five tracks: type and
+colour (T1), the HUD (T2), tooltips, keywords and foe intents (T3), menus (T4), species and looks
+(T5). Save FORMAT 13 (heroes carry looks), PROTOCOL emberdeep/8 (a friend's hero must carry valid
+looks). 5416 tests pass.
+
+### 0.9.0 T2: the HUD at the edges
+- The map fills the screen. **Party frames** bottom-left: the hero's portrait, badge, name, an HP
+  bar with numbers that turns dark red and cracked at Bloodied, temporary HP, death saves,
+  condition icons, Concentration and Inspiration marks; a click opens the sheet.
+- **The action bar** bottom-centre: every play action as an icon button with its key or pad
+  button, spells as slots of the same bar, End turn set apart; a button that can't be used is
+  dimmed and says the rules' own reason. Under it the turn's resources as pips. LB/RB walk it on
+  a pad. 42 original icons (`scripts/make-action-icons.py`).
+- **The turn bar** with 40 px chips, a letter for each duplicate creature ("Goblin A", also on its
+  token) and an HP bar under each; a short banner ("Your turn · Mara"); where you are top-left.
+- **The story page:** the log on a narrow right panel that folds to a tab with a dot for new
+  words, a chapter heading per room, the GM's words in the serif italic, a Story-only filter, the
+  talk box under it. Hints are callouts above the button they teach.
+- A fight screen shows 13 words outside the story page and tooltips (was 96); the HUD covers
+  21 % of a 1280x720 window with the story page open and 13 % folded.
+
+### 0.9.0 T5: species and looks
+- **Gnome, Goliath and Orc** from the SRD 5.2.1: Gnomish Cunning; Speed 35, Powerful Build and
+  three Giant Ancestries (Stone's Endurance, Fire's Burn, Hill's Tumble); Adrenaline Rush and
+  Relentless Endurance. Temporary Hit Points in the engine. Traits not played are listed as such.
+  Each world has a line for every species; the bots play all seven (survival over 8 rooms
+  86 / 98 / 100 % for 2 / 3 / 4 heroes, 0.8.0: 88 / 99 / 100 %).
+- **Looks**, cosmetic only: skin from a 12-tone ramp plus greys for Goliaths and greens for Orcs,
+  hair colour and style, beard, a mark, cloak colour, height; Randomise; remembered with the hero,
+  sent to friends and checked by the host (`net-scenarios.sh looks`). A paper-doll token from
+  layers (`art/tokens/layers/`), on the map, the party frames, the sheet and the creator.
+
+### Fixed
+- The host rebuilt the whole HUD once per intent; with the new HUD a friend flooding intents could
+  stall the host long enough to drop packets. A frame's changes now fold into one refresh
+  (`net-scenarios.sh --repeat=20 spam`: 20 of 20).
+
+
+### 0.9.0 T1: type and colour
 - **A hyperlegible UI font:** Atkinson Hyperlegible (Braille Institute, SIL OFL 1.1) for all
   interface text, Open Sans (SIL OFL 1.1) as the other choice in Settings > Display > UI font
   (`[ui] font`). IM FELL stays for titles, headings of 28 px or more and the GM's voice.
