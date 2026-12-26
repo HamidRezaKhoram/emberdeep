@@ -68,6 +68,7 @@ func _ready() -> void:
 	LevelTests.run(self)   # XP, levels 1-5 and the class features of levels 2-5: tests/test_levels.gd
 	DoorTests.run(self)    # locked, trapped and secret doors, searching, stairs and levels: tests/test_doors.gd
 	RunTests.run(self)     # the delve's shape: run lengths, the lair, the end screen's numbers, the chronicle (0.10.0 T1): tests/test_run.gd
+	CatalogueTests.run(self)   # the item catalogue: SRD 5.2.1 equipment and magic items, GameData.item/items_by (0.11.0 T1): tests/test_catalogue.gd
 	ReplayFixtures.run(self)   # rules regression: recorded bot games replay to the same state, events and log: tests/replay_fixtures.gd
 	ResolveTests.run(self)   # the rules' resolution and its hook points (0.8.0 T0): tests/test_resolve.gd
 	ConditionTests.run(self)   # conditions, saving-throw proficiencies, damage types (0.8.0 T1): tests/test_conditions.gd

@@ -171,6 +171,40 @@ The action bar's icons (`game/art/ui/actions/`, 0.9.0 T2, drawn by
 (party frames bottom-left, an action bar with key pictures, a folding story page) follows common
 practice in tactics games (design ideas only, no art or text of anyone's).
 
+### The item catalogue (0.11.0)
+
+`game/data/srd/equipment.json` and `game/data/srd/magic_items.json` hold material from the System
+Reference Document 5.2.1: the Equipment chapter's coins, every weapon of the Weapons table with its
+damage, properties, mastery and range, every armour of the Armor table and the Shield, the tools,
+the Adventuring Gear table (with the Ammunition table and the equipment packs' contents), with
+their names, prices and weights; and every magic item of the Magic Items chapter under its SRD
+name, with its category, rarity and attunement, and its value from the Magic Item Rarities and
+Values table. Each entry's `_srd` gives its SRD 5.2.1 page. The attribution the SRD 5.2.1 asks
+for, which applies to these files as to the rest of the rules data, is:
+
+> This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by
+> Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is
+> licensed under the Creative Commons Attribution 4.0 International License, available at
+> https://creativecommons.org/licenses/by/4.0/legalcode.
+
+It is shown in the Credits screen and the README (above), and each file's `_note` names its source
+and licence. Every `text` (one line per item) is our own summary, not SRD wording; the numbers the
+engine reads (`bonus`, `heal`, `charges`, `sets_score`, save DCs) are the SRD's. The files hold
+nothing outside the SRD 5.2.1: two items the ROADMAP named, Gloves of Thievery and a Potion of Fire
+Breath, are in other books and not in the SRD, so they were left out.
+
+How it was checked (December 2026): the lists, names, rarities and attunement were compared
+entry by entry with the **5e-bits/5e-database** dataset's SRD 5.2 files
+(github.com/5e-bits/5e-database, archived; commit a6212be; `src/2024/en/5e-SRD-Magic-Items.json`
+and `5e-SRD-Equipment.json`), whose licence file is the **MIT License** (Copyright (c) 2018-2020
+Adrian Padua, Christopher Ward), the SRD content in it being the SRD's own CC-BY-4.0 material.
+Nothing of that dataset's text was copied; it served as a checklist. Where it disagreed with the
+SRD 5.2.1 as we know it (several weapon and gear prices, the Sling's damage type, the Trident's die,
+Hide Armor's kind), the SRD 5.2.1 value is used and the entry is marked `_check: true` where we were
+unsure. The page numbers are estimated from each chapter's order, because the SRD PDF could not be
+opened from the machine that wrote the files (its host was not reachable). Recheck the `_check`
+entries and the pages against the PDF before any release.
+
 ## Settings and design references
 
 `game/data/settings/*.json` and `docs/settings/` are original text written for Emberdeep. They
