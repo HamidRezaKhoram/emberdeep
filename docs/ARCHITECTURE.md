@@ -273,9 +273,10 @@ meant to change games records them again, on purpose.
 
 `Inventory` (`scripts/core/inventory.gd`) is what a hero carries and wears; `ItemEffects`
 (`scripts/core/item_effects.gd`, one `Hooks.install()` line) is what the items do in play. The
-numbers are `data/rules/items.json`'s ([DATA.md](DATA.md#items-0110-t2-datarulesitemsjson)); the
-items are the catalogue's (`GameData.item(key)`, `GameData.items_by(filter)`; until T1's catalogue
-is merged, a STUB: `scripts/core/item_catalogue_stub.gd`).
+numbers are `data/rules/items.json`'s ([DATA.md](DATA.md#item-effects-0110-t2-datarulesitemsjson)); the
+items are T1's catalogue's (`GameData.item(key)`, `GameData.items_by(filter)`), the worlds' curios
+and magic items included (registered by `Loot.register_catalogue()` while the data loads).
+`Inventory.problem(gs, hero, intent)` gives the refusal the host would log, for the panels.
 
 ```gdscript
 # a hero: inventory [{key, n, name?, base?, spell?, damage_type?, charges?}], gold_cp, equipped

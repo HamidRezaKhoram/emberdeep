@@ -153,8 +153,8 @@ answers; the event is recorded with the reply, so a replay clears the same porte
 
 The engine owns every item, coin and price; the GM may describe them and give only plain things.
 `GMItems` (`scripts/gm/gm_items.gd`) reads the catalogue and the inventory through `ItemLookup`
-(`scripts/gm/item_lookup.gd`: `GameData.item()` / `items_by()` and T2's `Inventory` when they are
-merged, a small STUB catalogue until then), so the GM's side works whichever tracks are in.
+(`scripts/gm/item_lookup.gd`: T1's `GameData.item()` / `items_by()` and T2's `Inventory`), one
+place for the GM's side to ask.
 
 - **STATE**: each hero's `gold` and notable `items`, `give_item` (above).
 - **Treasure found**: the inventory track's `item_gained` or `item_picked_up` becomes an `item_found`
