@@ -21,6 +21,7 @@ import zlib
 from pathlib import Path
 
 import audio_levels
+import biome_sounds
 
 GAME = Path(__file__).resolve().parent.parent / "game"
 S = 32          # tile size, px
@@ -1146,7 +1147,9 @@ def audio():
     files["music/defeat"] = seq(*[tone(semitone(n), 0.9, 0.25) for n in (0, -2, -4, -5)],
                                 tone(semitone(-12), 2.5, 0.25))
     files.update({"ambience/" + k: ambience(k, i) for i, k in enumerate(kinds)})
-    return {"audio/%s.wav" % k: wav(v) for k, v in files.items()}
+    out = {"audio/%s.wav" % k: wav(v) for k, v in files.items()}
+    out.update(biome_sounds.ambience_files())   # 0.12.0 T4: a bed per biome (scripts/biome_sounds.py)
+    return out
 
 
 SOUND_EXTS = (".wav", ".ogg")

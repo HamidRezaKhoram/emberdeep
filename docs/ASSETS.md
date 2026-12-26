@@ -51,6 +51,10 @@ game/audio/
   ambience/<room kind>.ogg                      spaces as _ ("well_room.ogg")
   music/<setting>/explore.ogg  ambience/<setting>/<room kind>.ogg   a world's own, found first
                                                 (setting ids: game/data/settings/; e.g. hollow_hill)
+  ambience/<biome>.ogg                          0.12.0: a biome's ambience bed, under the room's ("mines.ogg")
+  ambience/<setting>/<biome>.ogg                a world's own bed for a biome, found first
+  music/<setting>/<biome>/explore.ogg           0.12.0: a biome's own music (also combat, defeat),
+  music/<biome>/explore.ogg                     found before the world's and the plain tracks (below)
 ```
 
 - **Size:** tiles and tokens are **32×32 px** PNGs. Bigger images use their top-left 32×32
@@ -63,6 +67,58 @@ game/audio/
 
 Music and ambience can be `.ogg` or `.wav` (`.wav` is looked up first). They loop, except
 `defeat`, which plays once.
+
+### Biome sound (0.12.0)
+
+Each dungeon level is a biome (`Biomes.of(world, level, seed)`; the ids are in
+`data/rules/biomes.json` and each world's `biomes`), and each biome names its `music` and its
+`ambience` (by default its own id). The game looks for the most specific file first:
+
+| What | Looked for, in order |
+|---|---|
+| music (explore, combat, defeat) | `music/<world>/<biome>/<track>`, `music/<world>/<track>`, `music/<biome>/<track>`, `music/<track>` |
+| the biome's ambience bed | `ambience/<world>/<biome>`, `ambience/<biome>` |
+
+The classic dungeon has no world, so its chain is `music/<biome>/<track>`, then `music/<track>`.
+A shared biome inside a world (the overgrown level or the mines at a world's level 4) finds the
+world's own music before the shared biome's. The bed plays for the whole level on the Ambience
+bus, 3 dB under the room's ambience (`ambience/<room kind>`, as before), and a room whose ambience
+is the bed's own file (a crypt room in the crypt) stays quiet. On the stairs (`biome_changed`, or
+`descend`) and when a game starts or loads mid-level, the bed and the music **crossfade over 2 s**
+(`AudioDirector.BIOME_CROSSFADE`); a biome with no music of its own keeps the track playing.
+
+**Drop-in paths for the owner.** Save your bed as `game/audio/ambience/<biome>.ogg` (delete the
+generated `<biome>.wav`: `.wav` is looked up first), or as `game/audio/ambience/<world>/<biome>.ogg`
+for one world only; your music as `game/audio/music/<world>/<biome>/explore.ogg` (or
+`music/<biome>/explore.ogg` for every world). Then run `scripts/make-placeholders.py` (it records
+yours as `owner`). Make a bed a seamless loop of a few seconds to a minute, quieter than the
+room ambiences (about -27 dB RMS; they are about -26), with sparse events over a soft bed.
+
+**The stand-ins** (`scripts/biome_sounds.py`, called by `make-placeholders.py`; generated, status
+`generated` in the manifest, 8 s seamless loops, 11 025 Hz mono, about 170 KB each):
+
+| Biome | Bed |
+|---|---|
+| `cellars` | a low room rumble, old wood creaking, rats squeaking and scurrying, a drip |
+| `overgrown` | wind in leaves, gusting; small birds; a drip |
+| `mines` | dripping water with echoes, distant picks on stone, trickling grit, a deep rumble |
+| `crypt` | the crypt room's own low hum and drips (`ambience/crypt.wav`, shared with the room kind) |
+| `fungal_deep` | a wet low drone, bubbling, soft puffs of spores |
+| `root_hollows` (Hollow Hill) | soil trickling, roots creaking, one far fair-folk chime |
+| `barrows` (Hollow Hill) | a moaning wind over the barrow mouths, a far stone knock |
+| `under_court` (Hollow Hill) | a warm low chord, far bells of the Fair Court |
+| `howes` (Hearthmere) | cold wind over the mounds, a crow far off |
+| `sea_caves` (Hearthmere) | two slow waves washing the cave mouth, drips |
+| `drowned_hall` (Hearthmere) | everything muffled under water, bubbles, a huge slow groan |
+| `ice_graves` (Saltmill) | a thin high wind, ice settling with sharp ticks |
+| `black_river` (Saltmill) | dark water running, gurgling |
+| `mill_deeps` (Saltmill) | the great stone grinding, the wheel's four beats a loop, creaks |
+| `old_workings` (Spindlefell) | dust and grit trickling, drips, one far pick |
+| `warrens` (Spindlefell) | scurrying and chittering in the walls, drips |
+| `sump` (Spindlefell) | muffled still water, bubbles, drips |
+
+No biome has stand-in music: each plays its world's (or the plain) tracks through the chain until
+the owner adds some.
 
 
 ### Hero layers (0.9.0, the paper doll)
@@ -401,6 +457,12 @@ Variants work here too (`wall_autotile_2.png`). Draw doors as whole tiles: they 
 - `AudioDirector` loads sounds through its own `AssetLibrary` rooted at `res://audio/`.
   `sound_names()` lists every name it can play (sorted), `sound_patterns()` the templated ones
   (`monster_hit_<key>`, `launch_<with>` …), `OPTIONAL` the names that may have no file;
+  0.12.0: `music_stems(world, track, biome)` and `bed_stems(world, biome)` give the chains above,
+  `resolve_biome(world, biome, "ambience"|track)` the file that would play (or ""), `set_biome(id)`
+  crossfades to a biome (idempotent; a running fade is replaced, so rapid changes never stack
+  more than a pair's two players), `on_game_event()` (connected to `GameState.game_event`)
+  follows a new or loaded game, `crossfade_scale` (1.0; 0 cuts) scales every fade. The biome is
+  read from the rules' state (`biome_of_state()`), never saved: the sound changes no state.
   `played` keeps the last 64 names played (tests, the dev gallery). Buses: Music, SFX, Ambience
   and UI, made at start if the project has none (`ensure_buses()`).
 - `DiceRoller` looks for `ui/die_d20` and `ui/die_heal` under `res://art/`.

@@ -115,6 +115,7 @@ func _ready() -> void:
 	await DevTests.run(self)   # the dev mode: every dev op, its replay, the gallery, the panel: tests/test_dev.gd
 	await ReadyTests.run(self)   # credits, long-session caps, soak: tests/test_ready.gd
 	await SoundTests.run(self)   # sound names, the manifest, levels, credits, menu sounds, buses: tests/test_sound.gd
+	await BiomeSoundTests.run(self)   # the biomes' music and ambience chain, the crossfade on the stairs, the beds (0.12.0 T4): tests/test_biome_sound.gd
 	await ReadabilityTests.run(self)   # hit chance, odds, turn bar, Bloodied, enemy speed, risky moves: tests/test_readability.gd
 	await KeywordTests.run(self)   # keywords, the glossary, the two tooltip sizes (0.9.0 T3): tests/test_keywords.gd
 	await TargetingTests.run(self)   # areas, cover, the spell bar and radial, cast mode, examine, status icons (0.8.0 T4): tests/test_targeting.gd

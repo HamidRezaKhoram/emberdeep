@@ -10,6 +10,11 @@ extends Node
 ##   audio/ambience/<room kind>.ogg   follows the room the focused hero is in
 ##   A world ("setting") may have its own: music/<setting>/explore.ogg,
 ##   ambience/<setting>/<room kind>.ogg; missing files fall back to the plain ones.
+##   0.12.0: each level is a biome (Biomes.of()). Music looks for music/<world>/<biome>/<track>,
+##   then music/<world>/<track>, then music/<biome>/<track>, then music/<track> (music_stems());
+##   a biome's ambience bed, ambience/<world>/<biome> then ambience/<biome> (bed_stems()), plays
+##   under the room's ambience for the whole level. Both crossfade over BIOME_CROSSFADE on the
+##   stairs (`biome_changed`, `descend`) and when a game starts or loads mid-level (on_game_event).
 ##   audio/sfx/ui_*.wav|ogg           menu sounds, played by a UiSounds child on the "UI" bus
 ##
 ## Which file is the owner's, a stand-in or generated: audio/STANDINS.json, read through
@@ -20,6 +25,8 @@ extends Node
 const AUDIO_DIR := "res://audio/"
 const VOICES := 8                 # sound effects that can overlap
 const CROSSFADE := 1.0            # seconds
+const BIOME_CROSSFADE := 2.0      # seconds: a new biome's music and ambience bed (the stairs, a load)
+const BED_DB := -3.0              # the biome's ambience bed, under the room's ambience (0 dB)
 const BUSES := ["Music", "SFX", "Ambience", "UI"]
 ## Settings [audio] key -> bus, and the default volume (Settings.DEFAULTS has the same).
 const VOLUME_KEYS := {"master": "Master", "music": "Music", "sfx": "SFX", "ambience": "Ambience", "ui": "UI"}
@@ -47,6 +54,14 @@ var _music_track := ""
 var _music_key := ""              # track and world: a new world's delve restarts the music
 var _ambience: Array[AudioStreamPlayer] = []
 var _ambience_track := ""
+var _bed: Array[AudioStreamPlayer] = []   # 0.12.0: the biome's ambience bed, two players for crossfades
+var _bed_track := ""              # the bed's file stem playing ("" = none)
+## The biome the sound is set for ("" before a game). View-only: read from GameState, never saved.
+var biome_id := ""
+## Scales every crossfade: 1.0 as designed, 0.0 cuts at once (for a future "no crossfade" setting
+## and fast tests; no setting has one yet).
+var crossfade_scale := 1.0
+var _fades: Dictionary = {}       # first player's instance id -> its pair's running Tween
 var _rng := RandomNumberGenerator.new()   # picks variants and jitter; view-only, never the game's dice
 var ui: UiSounds                  # menu sounds for every control in the tree
 ## The last sound names played (newest last, capped), for tests and the dev gallery.
@@ -62,6 +77,7 @@ func _ready() -> void:
 	for i in 2:
 		_music.append(_player("Music"))
 		_ambience.append(_player("Ambience"))
+		_bed.append(_player("Ambience"))
 	_rng.randomize()
 
 
@@ -90,8 +106,13 @@ func on_played(ev: Dictionary) -> void:
 		names.push_front("your_turn")   # a hero whose hands are on these controls (hot-seat: all)
 	play_sfx(names)
 	match ev.get("type"):
-		"reset", "combat_end", "descend":
+		"reset", "combat_end":
 			_play_music("explore")
+		"descend":
+			set_biome(biome_of_state())   # also covers a level whose biome_changed never comes
+			_play_music("explore")
+		"biome_changed":   # 0.12.0 T1's event on the stairs {from, to, level}
+			set_biome(str(ev.get("to", "")))
 		"combat_start":
 			_play_music("combat")
 		"party_fallen":
@@ -99,6 +120,45 @@ func on_played(ev: Dictionary) -> void:
 		"moved", "spawned":
 			if ev.get("actor") == focus_id:
 				_update_ambience()
+
+
+## 0.12.0: connect to GameState.game_event. A "reset" (a new game, a load, a joined friend's
+## snapshot) never reaches the Presenter's queue, so the sound learns of it here and, once the
+## state is all set (deferred), starts the level's music and biome bed: a game that loads
+## mid-level hears its biome, faded in.
+func on_game_event(ev: Dictionary) -> void:
+	if str(ev.get("type", "")) == "reset":
+		_sync_to_state.call_deferred()
+
+
+func _sync_to_state() -> void:
+	set_biome(biome_of_state())
+	_play_music(_music_track if _music_track != "" and _music_track != "defeat" else "explore")
+
+
+## The biome of the level the party is on, from the rules' state (pure reads; Biomes.of()).
+static func biome_of_state() -> String:
+	if GameState.dungeon == null:
+		return ""
+	return Biomes.of(GameState.setting_id, GameState.dungeon_level + 1, GameState.world_seed)
+
+
+## Sets the sound for a biome: its ambience bed and its music crossfade over BIOME_CROSSFADE.
+## Idempotent (the same biome again changes nothing) and a fade in progress is replaced, not
+## stacked, so a burst of changes leaves at most the two players of each pair playing.
+func set_biome(id: String) -> void:
+	if id == biome_id:
+		return
+	biome_id = id
+	var stems := bed_stems(GameState.setting_id, id) if id != "" else ([] as Array[String])
+	var found := _first_found(stems)
+	var stem := str(found[0]) if not found.is_empty() else ""
+	if stem != _bed_track:
+		_bed_track = stem
+		_crossfade(_bed, found.slice(1), BIOME_CROSSFADE, BED_DB)
+	if _music_track != "" and _music_track != "defeat":
+		_play_music(_music_track, BIOME_CROSSFADE)
+	_update_ambience()   # a room ambience that is the bed's own file falls quiet (crypt)
 
 
 ## Connect to Presenter.began: the dice clatter as a hero's roll starts tumbling, and a
@@ -347,23 +407,70 @@ static func sound_patterns() -> Array[String]:
 	return out
 
 
-func _play_music(track: String) -> void:
-	var stems := music_stems(GameState.setting_id, track)
-	var key := track + "|" + GameState.setting_id
+func _play_music(track: String, secs: float = CROSSFADE) -> void:
+	var found := _first_found(music_stems(GameState.setting_id, track, biome_id))
+	# the file that would play: a new biome with no music of its own keeps the track going
+	var key := "%s|%s|%s" % [track, GameState.setting_id, str(found[0]) if not found.is_empty() else ""]
 	if key == _music_key:
 		return
 	_music_track = track
 	_music_key = key
-	_crossfade(_music, _first_sounds(stems))
+	_crossfade(_music, found.slice(1), secs, 0.0, track != "defeat")
 
 
-## Music files for a track, most specific first: the world's own, then the plain one.
-static func music_stems(setting_id: String, track: String) -> Array[String]:
+## Music files for a track, most specific first: the world's biome's, the world's own, the
+## shared biome's (the classic dungeon's, or a shared biome inside a world), then the plain one.
+## `biome`: a biome id; its `music` name (Biomes.info()) is looked for, then the id itself.
+static func music_stems(setting_id: String, track: String, biome: String = "") -> Array[String]:
 	var out: Array[String] = []
+	var names := biome_names(biome, "music", setting_id)
 	if setting_id != "":
+		for n in names:
+			out.append("music/%s/%s/%s" % [setting_id, n, track])
 		out.append("music/%s/%s" % [setting_id, track])
+	for n in names:
+		out.append("music/%s/%s" % [n, track])
 	out.append("music/" + track)
 	return out
+
+
+## A biome's ambience bed, most specific first: the world's own, then the shared one
+## (ambience/<world>/<name>, ambience/<name>), for its `ambience` name, then its id.
+static func bed_stems(setting_id: String, biome: String) -> Array[String]:
+	var out: Array[String] = []
+	for n in biome_names(biome, "ambience", setting_id):
+		if setting_id != "":
+			out.append("ambience/%s/%s" % [setting_id, n])
+		out.append("ambience/" + n)
+	return out
+
+
+## The names a biome's music or ambience goes by: Biomes.info(id, world)[field] (a name, a stem or a
+## path: "res://audio/", the folder and the extension are dropped), then the id. [] for "".
+static func biome_names(biome: String, field: String, setting_id: String = "") -> Array[String]:
+	if biome == "":
+		return [] as Array[String]
+	return names_from(str(Biomes.info(biome, setting_id).get(field, "")), biome, field)
+
+
+## The names for a raw `music` / `ambience` value: the value as a stem, then the id. Pure, tested.
+static func names_from(raw: String, biome: String, field: String) -> Array[String]:
+	var out: Array[String] = []
+	raw = raw.trim_prefix(AUDIO_DIR).trim_prefix(field + "/")
+	if raw.get_extension() in AssetLibrary.SOUND_EXTENSIONS:
+		raw = raw.get_basename()
+	for n in [raw, biome]:
+		if n != "" and not n in out:
+			out.append(n)
+	return out
+
+
+## Which file a biome's music track or ambience bed plays: the first stem with a file, "" if
+## none (silence). Pure but for the file lookup; for tests and the dev gallery.
+func resolve_biome(setting_id: String, biome: String, what: String) -> String:
+	var stems := bed_stems(setting_id, biome) if what == "ambience" else music_stems(setting_id, what, biome)
+	var found := _first_found(stems)
+	return str(found[0]) if not found.is_empty() else ""
 
 
 ## Ambience files for a room kind ("well room" -> well_room), most specific first.
@@ -376,11 +483,12 @@ static func ambience_stems(setting_id: String, kind: String) -> Array[String]:
 	return out
 
 
-func _first_sounds(stems: Array[String]) -> Array:
+## [stem, stream, stream …] for the first of `stems` with a file, [] if none.
+func _first_found(stems: Array[String]) -> Array:
 	for st in stems:
 		var found := assets.sounds(st)
 		if not found.is_empty():
-			return found
+			return [st] + found
 	return []
 
 
@@ -391,10 +499,14 @@ func _update_ambience() -> void:
 	if rid < 0:
 		return   # corridors keep the last room's ambience
 	var stems := ambience_stems(GameState.setting_id, str(GameState.dungeon.rooms[rid]["kind"]))
-	if stems[0] == _ambience_track:
+	var found := _first_found(stems)
+	if not found.is_empty() and str(found[0]) == _bed_track:
+		found = []   # the bed already plays this file (a crypt room in the crypt biome)
+	var key := stems[0] + ("|bed" if found.is_empty() else "")
+	if key == _ambience_track:
 		return
-	_ambience_track = stems[0]
-	_crossfade(_ambience, _first_sounds(stems))
+	_ambience_track = key
+	_crossfade(_ambience, found.slice(1))
 
 
 ## Music and ambience repeat; a file's own loop setting is overridden.
@@ -408,22 +520,71 @@ static func set_looping(stream: AudioStream, looping: bool) -> void:
 		w.loop_end = roundi(w.get_length() * w.mix_rate) if looping else 0
 
 
-## Fades the playing one of a pair out and the other in with `streams` (or to silence).
-func _crossfade(pair: Array[AudioStreamPlayer], streams: Array) -> void:
-	var out := pair[0] if pair[0].playing else pair[1]
+## Fades the playing one of a pair out and the other in with `streams` (or to silence), over
+## `secs` (times crossfade_scale; 0 cuts), the new one to `target_db`. A pair's fade still
+## running is stopped first: the louder player fades out from where it is, the quieter one is
+## cut, so rapid changes never stack more than the pair's two players.
+func _crossfade(pair: Array[AudioStreamPlayer], streams: Array, secs: float = CROSSFADE, target_db: float = 0.0, looping: bool = true) -> void:
+	var id := pair[0].get_instance_id()
+	var old: Tween = _fades.get(id)
+	if old != null and old.is_valid():
+		old.kill()
+	_fades.erase(id)
+	var out: AudioStreamPlayer = null
+	if pair[0].playing and pair[1].playing:
+		out = pair[0] if pair[0].volume_db >= pair[1].volume_db else pair[1]
+		(pair[1] if out == pair[0] else pair[0]).stop()
+	elif pair[0].playing:
+		out = pair[0]
+	elif pair[1].playing:
+		out = pair[1]
 	var into := pair[1] if out == pair[0] else pair[0]
-	if not out.playing and streams.is_empty():
+	if out == null and streams.is_empty():
 		return   # silence to silence: nothing to fade
-	var tw := create_tween().set_parallel(true)
-	if out.playing:
-		tw.tween_property(out, "volume_db", -60.0, CROSSFADE)
-		tw.chain().tween_callback(out.stop)
 	if not streams.is_empty():
 		into.stream = streams[_rng.randi() % streams.size()]
-		set_looping(into.stream, pair != _music or _music_track != "defeat")
+		set_looping(into.stream, looping)
+	var s := maxf(0.0, secs * crossfade_scale)
+	if s <= 0.0:
+		if out != null:
+			out.stop()
+		if not streams.is_empty():
+			into.volume_db = target_db
+			into.play()
+		return
+	var tw := create_tween().set_parallel(true)
+	_fades[id] = tw
+	if out != null:
+		tw.tween_property(out, "volume_db", -60.0, s)
+	if not streams.is_empty():
 		into.volume_db = -60.0
 		into.play()
-		tw.tween_property(into, "volume_db", 0.0, CROSSFADE)
+		tw.tween_property(into, "volume_db", target_db, s)
+	if out != null:
+		tw.chain().tween_callback(out.stop)
+
+
+## Players of a pair now playing (tests: a burst of biome changes never stacks more than two).
+func playing_count(which: String) -> int:
+	var pair: Array[AudioStreamPlayer] = {"music": _music, "ambience": _ambience, "bed": _bed}[which]
+	return pair.filter(func(p: AudioStreamPlayer): return p.playing).size()
+
+
+## The pair's loudest playing player, or null (tests, the dev gallery).
+func loudest(which: String) -> AudioStreamPlayer:
+	var pair: Array[AudioStreamPlayer] = {"music": _music, "ambience": _ambience, "bed": _bed}[which]
+	var best: AudioStreamPlayer = null
+	for p in pair:
+		if p.playing and (best == null or p.volume_db > best.volume_db):
+			best = p
+	return best
+
+
+## Whether the pair is mid-fade (tests: the crossfade starts on biome_changed).
+func fading(which: String) -> bool:
+	var pair: Array[AudioStreamPlayer] = {"music": _music, "ambience": _ambience, "bed": _bed}[which]
+	var tw: Tween = _fades.get(pair[0].get_instance_id())
+	return tw != null and tw.is_valid() and tw.is_running()
 
 
 func _player(bus: String) -> AudioStreamPlayer:
