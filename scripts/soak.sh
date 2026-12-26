@@ -382,6 +382,9 @@ for n in $ALL; do
 done
 
 finish_report
+# --stay: the save the soak made (in the game's own saves folder) goes when it's done
+sv_file="$(field "$(grep -h '^NETSAVE ' "$DIR"/host*.log 2>/dev/null | tail -n 1)" file)"
+if [[ -n "$sv_file" && "$sv_file" == *"/soak-$PORT.sav" ]]; then rm -f "$sv_file"; fi
 # Memory must level off: after the first fifth of the checkpoints (warm-up: caches, the log
 # filling up to its cap), the mean of the last fifth may be at most 10% + 4 MB above the mean of
 # the second fifth. The least-squares slope after the warm-up is printed too. Judged on runs of
