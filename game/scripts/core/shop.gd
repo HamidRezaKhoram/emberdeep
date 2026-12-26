@@ -345,8 +345,7 @@ static func _buy(gs: Node, hero: Dictionary, key: String) -> void:
 	var n := maxi(1, int(GameData.item(key).get("quantity", 1)))
 	Inventory.add_gold(hero, -price)
 	Inventory.add(hero, key, n)
-	var name := item_name(gs, key)
-	gs.add_log("system", "%s buys %s from %s for %s." % [hero["name"], name, peddler(gs)["name"], gold_text(price)])
+	gs.add_log("system", "%s buys %s from %s for %s." % [hero["name"], _log_name(gs, key), peddler(gs)["name"], gold_text(price)])
 	gs._emit("gold", {"actor": hero["id"], "cp": -price, "from": "peddler"})
 	gs._emit("item_gained", {"actor": hero["id"], "key": key, "n": n, "from": "peddler"})
 	gs._emit("shop_buy", {"actor": hero["id"], "key": key, "price_cp": price, "level": int(gs.dungeon_level) + 1})
@@ -361,7 +360,7 @@ static func _sell(gs: Node, hero: Dictionary, key: String) -> void:
 	if not Inventory.remove(hero, key, 1):
 		return
 	Inventory.add_gold(hero, price)
-	gs.add_log("system", "%s sells %s to %s for %s." % [hero["name"], item_name(gs, key), peddler(gs)["name"], gold_text(price)])
+	gs.add_log("system", "%s sells %s to %s for %s." % [hero["name"], _log_name(gs, key), peddler(gs)["name"], gold_text(price)])
 	gs._emit("item_lost", {"actor": hero["id"], "key": key, "n": 1, "to": "peddler"})
 	gs._emit("gold", {"actor": hero["id"], "cp": price, "from": "peddler"})
 	gs._emit("shop_sell", {"actor": hero["id"], "key": key, "price_cp": price, "level": int(gs.dungeon_level) + 1})
@@ -429,6 +428,15 @@ static func stacks(hero: Dictionary) -> Array:
 			at[merge_key] = out.size()
 		out.append(st)
 	return out
+
+
+## An item's name inside a log sentence: a potion in the world's words as they stand ("a flask
+## of the old woman's nettle tonic"), else the catalogue's name ("Light Crossbow").
+static func _log_name(gs: Node, key: String) -> String:
+	var spec: GameData.ConsumableSpec = GameData.consumables.get(key)
+	if spec != null and gs.has_method("item_display_name"):
+		return str(gs.item_display_name(spec.name))
+	return str(GameData.item(key).get("name", key))
 
 
 ## How an item is called in this delve: a healing potion by the world's word for it, else the
