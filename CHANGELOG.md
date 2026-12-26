@@ -5,6 +5,85 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+0.12.0, The deep changes: the deeper you go, the more the world changes (docs/ROADMAP.md 0.12.0;
+the owner's "as we delve deeper into the world it should change, like maybe a green biome, and a
+mines biome"), in five tracks: the biome rules (T1), the worlds' words (T2), the look (T3), the
+sound (T4), the creatures (T5), integrated on `integrate12`. One save FORMAT 16 and one PROTOCOL
+emberdeep/11 for all five; 0.11.0 saves load (their v2 maps rebuilt as v3); 0.11.0 replays report
+the intended generator mismatch. 7235 tests pass.
+
+### Biomes by level
+- **Every dungeon level is a biome** of its world, a pure function of the world, the level and
+  the seed (`Biomes.of()`, `scripts/world/biomes.gd`): the classic dungeon goes down through **The
+  Cellars, The Overgrown Halls** (the green level), **The Old Mines**, The Crypt and The Fungal
+  Deep; each world has its own three (the Hollow Hill's Root Hollows, Barrows and Under-Court;
+  Hearthmere's Howes, Sea-Caves and Drowned Hall; the Saltmill's Ice Graves, Black River and Mill
+  Deeps; Spindlefell's Old Workings, Goblin Warrens and Sump), then the overgrown level or the
+  mines by the seed (in the world's own words: "The Wildwood", "The Iron Seams"), then the
+  fungal deep. Every room carries its biome as its `region`. A Standard run shows three biomes.
+- **One source of truth:** `data/rules/biomes.json` (the shared five: rules, palette, dressing,
+  music, ambience and the classic dungeon's words) and each world file's `biomes.<id>` (`rules`
+  beside the words). `Biomes.info(id, world)` merges them; the loader reports a weight for a room
+  kind, trap or creature that doesn't exist.
+- **Rooms, creatures, traps, doors and loot by biome:** room kinds weighted (storerooms in the
+  cellars, kennels and caverns in the overgrown level, barracks in the mines, crypts in the
+  crypt), encounter weights by creature (still spent from the SRD 5.2.1 XP budget and the CR cap:
+  fights are no harder, only different), trap weights (the Collapsing Roof in the mines, pits in
+  the overgrown level), the depth's locked and trapped odds shared out by biome, each band's
+  biome gear in the loot (as generous as 0.11.0). Generator v3: the same tiles as v2.
+- **`biome_changed {from, to, level}`** after the stairs onto a new biome (the crossfade and the
+  narration follow it); the dev panel's Jump tab goes to any world's biome.
+
+### The worlds' words
+- Each biome's name, line, room names and lines per kind, and offline `biome_enter` and room lines,
+  in each world's voice (the Mabinogion, Beowulf and Grettir, the Kalevala, The Princess and the
+  Goblin; every line ours). The map's door titles and the log name rooms the biome's way ("Bramble
+  Den", "Rail Junction").
+- The GM's STATE has `location.biome {id, name, line}` (with `from` on the stairs); the story page
+  opens each level with "Level 2 · The Overgrown Halls", the map shows it above the landing, the
+  stairs' narration names the change (offline too) before the peddler's greeting, and where you
+  are names the biome. Three GM-eval fixtures with a `biom` column.
+
+### The look
+- **Biome tiles** at `art/regions/<biome>/tiles/` (the map's override): 221 stand-ins recoloured
+  from the grey set by a gradient map (`scripts/recolour-biome.py`, Dead Cells' method); dark
+  floors and light walls, every two biomes of a world at a mean CIEDE2000 of 15.9 or more.
+- A torch colour and a remembered-square tint per biome; **floor dressing** drawn from the seed,
+  view only (roots, vines, rails as a track, coal, bones, puddles, mushrooms, ice, kelp, webs,
+  salt, gold; 34 sprites in `art/dressing/`), under the tokens.
+- **The contrast ladder:** tokens, items, rings and numbers keep 3:1 over every biome's lit floor
+  (a thin rim on a creature or item too dark there). The gallery's Biomes page; `--dev-shots`
+  takes `biome-<world>-<id>` for all 17.
+
+### The sound
+- Music by biome (`music/<world>/<biome>/`, then the world's, then `music/<biome>/`, then the
+  shared track) and an **ambience bed per biome** under the rooms' own (16 generated stand-ins,
+  `scripts/biome_sounds.py`; the crypt's is the crypt room's); a **2-second crossfade** on the
+  stairs and when a game loads; explore music now starts with a new game.
+
+### The creatures
+- **Ten SRD 5.2.1 creatures**, met only where a biome's weights name them (`biome_only`): Violet
+  Fungus, Swarms of Bats, Rats and Insects, the Rust Monster, the Specter, the Giant Crab, the
+  Sahuagin Warrior, the Ice and Steam Mephits, with their saves, defenses and traits (swarms
+  weaker once Bloodied and never healed, the Rust Monster's rust on nonmagical metal gear through
+  the 0.11.0 Inventory, the Specter's Life Drain until a long rest, Blood Frenzy, Blurred Form,
+  Death Burst, breath weapons), tokens, instincts and every world's names for them.
+- `scripts/playtest.sh` prints one per-biome table (fights, rounds median and p90, 2-4 and 2-6
+  rounds, downs, wipes, deaths by creature, creatures met most); `--new-creatures` puts the ten in
+  every mix.
+
+### Fixed and changed at the integration
+- A hero who gets up (stabilised, healed, the GM's mercy) on a tile another hero stood on while
+  they were down steps to the nearest free floor tile.
+- A floating title on the map is as wide as its text.
+- The intent icons' honesty check plays 150 fights (was 60) so its 95 % bar measures the preview,
+  not the seeds (96.4 % on 887 creature turns).
+
+### Numbers (bots)
+- Survival, seeds 1-25: 84 / 97 / 100 % for 2 / 3 / 4 heroes (0.11.0: 86 / 98 / 100).
+- Standard runs, seeds 1-50, 3 / 4 heroes: Story 78 / 86 %, Standard 33 / 54 % (0.11.0: 31 / 56),
+  Grim 12 / 37 %. Median fight 3-4 rounds in every biome.
+
 ## [0.11.0] - 2026-12-26 - Treasure
 
 0.11.0, Treasure: items, loot, gold and the peddler (docs/ROADMAP.md 0.11.0), in five tracks: the

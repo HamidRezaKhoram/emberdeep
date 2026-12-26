@@ -1320,6 +1320,26 @@ worlds with a choice at a level, the seed (`DungeonGenerator.rng_for("biome")`),
 replays and every peer agree with no new state sent; changing biomes bumps `generator_version`
 once.
 
+**What 0.12.0 measured (the integration, `integrate12`).** Bots, `scripts/playtest.sh`, data as
+shipped:
+
+- Survival, seeds 1-25, 12 rooms, classic dungeon: 84 / 97 / 100 % of 2 / 3 / 4-hero parties
+  survive 8 rooms (0.11.0: 86 / 98 / 100). The first merge gave 82 / 97 / 100: the swarms (they
+  resist weapons and can't be healed, Bloodied halves their bites) made the longest fights and
+  the most deaths in the cellars, so their **biome weights** came down (the cellars' Swarm of Rats
+  5 -> 2, the overgrown level's Swarm of Insects 4 -> 2); Standard's presets are untouched.
+- Whole Standard runs, seeds 1-50, 3 and 4 heroes, the worlds: Story wins 78 / 86 % (82 % all),
+  Standard 33 / 54 % (44 %; 0.11.0: 31 / 56), Grim 12 / 37 % (24 %). Long runs (5 levels, seeds
+  1-25): the worlds 7 / 27 %, the classic dungeon 8 / 20 %.
+- Fights per biome: the median is 3 or 4 rounds in every one of the 17 (Standard runs for the
+  worlds' own, Long runs for their level 4 and 5 and for the classic crypt and fungal deep, the
+  survival run for the cellars and the overgrown level); p90 6-9 rounds.
+- What is left as it is: from party level 4 the encounter roll's minimum spend leaves few kinds
+  that fill the budget, so the Ogre (the one CR 2 most biomes allow) is the creature met most in
+  the mines, the worlds' overgrown level and the fungal deep, and the mines are the classic Long
+  run's deadliest level (52 wipes in 200 runs); the weights only choose among what the SRD budget
+  allows, and the loot stays as generous as 0.11.0 (the owner's word).
+
 ### 9.7 The dev performance overlay
 
 0.7.0's F1 overlay shows version, FPS, frame time, static memory and game counts. The owner asked

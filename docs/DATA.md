@@ -1047,8 +1047,8 @@ the new level's biome differs (docs/EVENTS.md).
 | `world_choice.between` | the shared biomes a world's level after its own (level 4) chooses between by the seed |
 | `deep` | the biome below that (fungal_deep) |
 | `unlisted_weight` | `{rooms, monsters, traps}`: what a kind, key or trap a biome doesn't list weighs (1, 0.35, 1) |
-| `candidates` | the creatures 0.12.0 T5 may add: a weight for one of these that isn't in monsters.json yet is a warning (skipped), any other unknown key an error |
-| `biomes.<id>` | `{name, line, palette, room_weights, monster_weights, trap_weights, door_weights, music, ambience, dressing, unlisted_weight?}` |
+| `candidates` | creatures a biome may weigh before they are in monsters.json (a warning, skipped; any other unknown key is an error). Empty since the 0.12.0 integration: every weighted creature exists |
+| `biomes.<id>` | `{name, line, palette, room_weights, monster_weights, trap_weights, door_weights, music, ambience, dressing, unlisted_weight?, rooms?, offline?}` |
 
 A biome's fields: `name` and `line` (the GM's words and the chapter heading; T2), `palette`
 `{floor, wall, accent, torch, remembered}` (hex; the stand-in recolour, the torch tint and the
@@ -1056,8 +1056,12 @@ remembered-tile tint; T3), `room_weights` {room kind: weight} (dungeon.json `roo
 `monster_weights` {monster key: weight}, `trap_weights` {trap id: weight} (traps.json, among the
 traps allowed at the depth), `door_weights` `{locked, trapped}`, `music` and `ambience` (names
 AudioDirector resolves: `music/<world>/<biome>/`, then `music/<world>/`, then the default;
-`ambience/<name>`; T4), `dressing` (view-only floor dressing ids from the contract's list: roots,
-rails, bones, puddles, mushrooms, ice, kelp, webs; T3).
+`ambience/<name>`; T4), `dressing` (view-only floor dressing ids, art/dressing/<id>.png: roots,
+vines, rails, coal, bones, puddles, mushrooms, ice, kelp, webs, salt, gold; T3), and the classic
+dungeon's room words `rooms` {kind: {name, lines}} and `offline` {biome_enter, room} (T2,
+BiomeWords). The palette and the dressing here (and in a world's `rules`) are the one source the
+game's look (`BiomeLook`) and `scripts/recolour-biome.py` both read: dark floors (luminance 0.04
+or less) so tokens stand 3:1 over them.
 
 Each world's file holds its own three under `biomes`: `{<id>: {rules: {level, palette,
 room_weights, monster_weights, trap_weights, door_weights, music, ambience, dressing}, name?,
