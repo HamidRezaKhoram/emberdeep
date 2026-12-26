@@ -44,5 +44,46 @@
     "trait": ["{name} has a trick or two. That was one of them.", "So that is what {name} can do. Worth remembering."],
     "inspired": ["{name} wakes with a good feeling about today."],
     "inspiration_used": ["{name} grits their teeth and tries again.", "Not yet, says {name}, and the dice roll again."]
+  },
+  "_items_note": "0.11.0 T5: items and the game master. gm_items: the limits on the GM's give_item action (GMItems, scripts/gm/gm_items.gd; docs/AI_GAME_MASTER.md): only these rarities ('mundane' is the SRD's equipment), never coins, a world's own items only in that world, at most max_value_cp each, count clamped to max_count (1 for weapons, armour and shields), per_room and per_delve gifts, only in reply to the events listed, refused when the player's own words ask for it. found_*: which pickups become an item_found GM event. item_lines: the offline storyteller's lines per world id (classic: the classic dungeon) for treasure found ({name} the hero, {item}), the peddler met ({peddler}) and a grant refused ({name}).",
+  "gm_items": {
+    "rarities": ["mundane", "common"],
+    "max_value_cp": 5000,
+    "max_count": 3,
+    "single": ["weapon", "armor", "shield"],
+    "per_room": 1,
+    "per_delve": 6,
+    "events": ["player_action", "check_result"],
+    "refuse_when_asked": ["give me", "gimme", "grant me", "i want a", "i wish for", "hand me", "spawn", "+1", "+2", "+3", "magic sword", "legendary", "artifact"],
+    "found_min_rarity": "common",
+    "found_min_value_cp": 2500,
+    "found_from": ["loot", "floor", "pickup", "search", "hoard", "lair", "chest"]
+  },
+  "item_lines": {
+    "classic": {
+      "treasure": ["{name} turns {item} over in the lamplight. Someone down here meant to come back for it.", "Dust slides off {item} in {name}'s hands, and under it the old work still shines."],
+      "peddler": ["On the landing a cart waits with its lamp turned low: {peddler}, who sells to anyone who comes down, at the prices chalked on the boards.", "{peddler} looks up from a ledger and taps the price board. Coin for goods, half back for what you sell; that is the stair's law."],
+      "grant_refused": ["The dungeon gives nothing because it is asked. What it keeps, you will have to find.", "No voice answers. Treasure down here is found, not wished for."]
+    },
+    "hollow_hill": {
+      "treasure": ["{name} lifts {item} from its place, and somewhere a small bell rings once, as if the hill noted the guest who took it.", "{item} is warm in {name}'s hand, like something just set down by a host who stepped out."],
+      "peddler": ["{peddler} has laid a cloth on the landing, set with things for sale, and bows: fair coin for fair goods, and half the coin back for what you leave.", "A lantern on a hook, a cloth on the step, and {peddler} beside it, smiling with very good manners. The prices are written in a neat hand and do not bend."],
+      "grant_refused": ["The hill is polite, and it does not give gifts because a guest demands them. Ask again, and it may ask something of you.", "Somewhere a door closes very softly. In the hill, what is asked for is never what is given."]
+    },
+    "merehall": {
+      "treasure": ["{name} pulls {item} from the barrow's keeping. The dead were greedy; now it is yours to be famous with.", "{item}, and good work at that. Hrapp will want to hear how {name} came by it."],
+      "peddler": ["On the landing {peddler} sits on a sea-chest with goods spread on a hide. Silver for goods, half the silver back for loot; a trader's word is iron.", "{peddler} weighs your coin in a horn scale and names the price once. It is the price; men have died arguing less."],
+      "grant_refused": ["The howe gives nothing to a boast. Fame and treasure are both taken, never handed over.", "Only the wind in the barrow answers. A gift unearned is no gift in Hearthmere."]
+    },
+    "saltmill": {
+      "treasure": ["{name} finds {item}, and finds it twice: once in the hand, once in the old song that tells where it came from.", "Here lies {item}, here it lay long, and now it goes with {name}, as the old song goes."],
+      "peddler": ["By the stair sits {peddler}, salt in the creases of their hands, goods laid on bark. The price is the price, the song says; half back for what you bring.", "{peddler} sings out what each thing costs, and the prices rhyme, and the rhymes do not change."],
+      "grant_refused": ["Words have power here, but not that power: no song makes a thing from nothing.", "The mill grinds on. What is asked for out of no tale has no tale, and so it does not come."]
+    },
+    "spindlefell": {
+      "treasure": ["{name} picks up {item}. The goblins will be furious they missed it, which makes it better.", "Wrapped in an old sock, of all things: {item}. {name} decides not to ask."],
+      "peddler": ["{peddler} has a barrow on the landing, a lamp, and a slate of prices that the night shift swears by. Pay what it says; sell for half; no haggling, it gives the goblins ideas.", "On the landing {peddler} is packing and unpacking a barrow of useful things. The prices are chalked on the slate, and the slate is never wrong."],
+      "grant_refused": ["Somewhere below, a goblin laughs. Nothing in the deep comes free for the asking, least of all a goblin's gold.", "The mountain creaks, unimpressed. Treasure is dug for, not asked for."]
+    }
   }
 }

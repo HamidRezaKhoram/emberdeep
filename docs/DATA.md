@@ -723,6 +723,17 @@ the class and background ids in `heroes.json`; a trap's skills against `skills.j
 - `classic_lines`: the classic dungeon's lines, the same keys as a world's `event_lines`
   ([settings/README.md](settings/README.md)).
 
+- `gm_items` (0.11.0 T5; `GMItems`, docs/AI_GAME_MASTER.md "Items, gold and the peddler"): the
+  limits on the GM's `give_item`: `rarities` (`mundane`, `common`), `max_value_cp` (5000: 50 gp),
+  `max_count` (3), `single` (the categories given one at a time: weapon, armor, shield),
+  `per_room` (1), `per_delve` (6), `events` (`player_action`, `check_result`), `refuse_when_asked`
+  (refused when the player's own words contain one: "give me", "+3", "magic sword"...); and which
+  pickups the GM hears of as `item_found`: `found_min_rarity` (common), `found_min_value_cp` (2500),
+  `found_from` (the `from` values that count: loot, floor, pickup, search, hoard, lair, chest).
+- `item_lines`: the offline storyteller's item lines per world id (`classic`: the classic
+  dungeon): `treasure` (`{name}` the hero, `{item}`), `peddler` (`{peddler}`, `{name}`),
+  `grant_refused` (`{name}`); checked like the event lines (family, placeholders, 300 characters).
+
 The loader checks every entry (ids, chances in 0-1, placeholders in notes) and every line
 (known family, one lowercase refinement such as `cast.fireball`, only `{name}` and the family's
 refine fields as placeholders, at most 300 characters); a bad line is dropped and reported.

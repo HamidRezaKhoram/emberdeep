@@ -25,8 +25,6 @@ extends RefCounted
 ## from afar (not in a peddler's room), in a fight, unconscious, short of gold.
 ## Events: shop_buy / shop_sell {actor, key, price_cp, level}, with the contract's
 ## item_gained / item_lost {actor, key, n, from | to: "peddler"} and gold {actor, cp, from}.
-##
-## STUB note: GameData.item()/items_by() (T1) and Inventory (T2) are stubs in this branch.
 
 const INTENTS := ["buy", "sell"]
 ## The order wares are listed in (then by price).

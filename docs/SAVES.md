@@ -119,13 +119,6 @@ Format 14 (0.10.0) also carries the Dragonborn's `breath_used` and the Tiefling'
 (the legacy spells cast without a slot since its long rest; absent when none): new keys of new
 species, nothing to migrate.
 
-Format 15 (0.11.0 T4, loot and starting items) adds only optional keys: floor items (`items`) may
-carry `key` and `n` (a catalogue or world item) or `gold_cp` (coins) beside their `name`; heroes
-carry `rolled` (`[{key, n}]`: the trinket and gear rolled for them) and, once they pick up coins,
-`gold_cp`; `run_state` may carry `hoard` (the lair's finds with their floor ids); a choice may
-carry `kit_roll` (the hero creator's roll). The `14:` step in `_migrate()` adds nothing: a 0.10.0
-delve goes on with its named floor items and heroes with nothing rolled.
-
 Format 14 (0.10.0) is one format for two tracks. The delve's shape (T1) adds to `state`
 `run_length` (`"short"`, `"standard"`, `"long"`, or `""` for a delve with no goal), `run_state`
 (`{boss, felled, won, spoke, room}` once the lair is built) and `run_stats` (the end screen's
@@ -142,8 +135,9 @@ sliders (`Difficulty.resolve()`), and `parley` keeps only those two values. A ne
 it to `new_game()`, so a Story or Grim replay plays at its own difficulty and every older replay at
 Standard.
 
-Format 15 (0.11.0 T2, the items engine; the integrator chains the other 0.11.0 tracks' additions
-onto it). A hero's `inventory` is a list of stacks `{key, n}` (was a list of item names; a stack
+Format 15 (0.11.0 "Treasure") is one format for all five tracks, with one `14:` step.
+
+**T2, the items engine.** A hero's `inventory` is a list of stacks `{key, n}` (was a list of item names; a stack
 may add `name`, `base`, `spell`, `damage_type`, `charges`, `used`: `scripts/core/inventory.gd`),
 and every hero carries `gold_cp` (copper, never below 0) and `equipped` (`{main_hand?, armor?,
 shield?, ranged?}`: catalogue keys); a hero may carry `attuned`, `attune_pending`,
@@ -151,10 +145,24 @@ shield?, ranged?}`: catalogue keys); a hero may carry `attuned`, `attune_pending
 items carry `key` and `n` besides `name` (a spread hazard also `hazard`, `cells`, `by`; coins
 `gold_cp`), and a creature may carry `burning` and `oiled`. The `14:` step in `_migrate()` runs
 `Inventory.upgrade_hero()` on every hero (the old names become stacks: "a potion of healing" is
-`potion_of_healing`, any other name `<world>__<words>` keeping its name, the classic dungeon's
+`potion_of_healing`, a world's flavor item the key of the curio of that name in its d20 table (T4), any other name `<world>__<words>` keeping its name, the classic dungeon's
 `classic__`; gold 0; the class kit's weapon, armour, shield and ranged weapon put in the pack and
 in hand, so its numbers stay what they were) and `Inventory.upgrade_floor()` on the floor items.
 `GameState.load_save()` runs the same two (a replay from an old save skips `_migrate()`).
+
+**T3, the peddler,** saves nothing: the stock is drawn from the seed and the level, the purse is
+T2's `gold_cp`.
+
+**T4, loot and starting items,** adds only optional keys: loot lies as T2's floor items (`{key, n}`,
+coins `{key: "gold", gold_cp}`); heroes may carry `rolled` (`[{key, n}]`: the trinket and gear rolled
+for them); `run_state` may carry `hoard` (the lair's finds with their floor ids); a choice may carry
+`kit_roll` (the hero creator's roll). A 0.10.0 hero rolled nothing and an older lair has no hoard.
+
+**T5, the GM's items:** a hero may carry `gm_gifts`, the rooms (`"<level>:<room>"`) where the GM's
+`give_item` gave them something, so the limits (one a room, six a delve) hold across a save; absent
+on every older hero (none given).
+
+`tests/test_items.gd` loads a 0.10.0 (format 14) save through the step.
 
 Heroic Inspiration (0.8.0 T5) needs no new format: a hero holds `inspiration: true` and
 `inspiration_armed: true` only while it has it (absent otherwise), and the save's

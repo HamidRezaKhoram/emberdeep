@@ -43,6 +43,15 @@ var awake_check: CheckBox
 var item_pick: OptionButton
 var door_pick: OptionButton
 var feature_pick: OptionButton
+# Spawn: items (0.11.0 T5)
+var rarity_pick: OptionButton
+var category_pick: OptionButton
+var catalogue_pick: OptionButton
+var item_count_spin: SpinBox
+var item_to_pick: OptionButton
+var gold_spin: SpinBox
+var items_info: Label
+var _item_to_chosen := false   # the player picked where items go; until then, their own hero's pack
 # Heroes
 var hero_pick: OptionButton
 var hero_info: Label
@@ -432,7 +441,8 @@ func _build_spawn(p: VBoxContainer) -> void:
 	r = _row(p)
 	_btn(r, "Heal party (F3)", func(): send("heal"))
 	_btn(r, "End fight (F4)", func(): send("clear"))
-	_section(p, "An item on the floor")
+	_build_spawn_items(p)
+	_section(p, "A flavour item on the floor")
 	r = _row(p)
 	item_pick = _pick(r, [])
 	_btn(r, "Drop", func(): send("item", {"item": item_pick.get_item_text(item_pick.selected)}))
@@ -448,6 +458,85 @@ func _build_spawn(p: VBoxContainer) -> void:
 	_btn(r, "Stairs here", func(): send("stairs"))
 	_btn(r, "Every door look", func(): send("doors"))
 	note(p, "A secret door or stairs made here: a save made after it won't load (the map no longer rebuilds). Locks and traps are fine.")
+
+
+## Items (0.11.0 T5): every catalogue item (ItemLookup.items_by(): GameData.items_by() once the
+## catalogue is merged), filtered by rarity and category, into a hero's pack or on the floor
+## (op spawn_item), and gold for a hero (op gold). Both are recorded debug intents.
+func _build_spawn_items(p: VBoxContainer) -> void:
+	_section(p, "Items")
+	var r := _row(p)
+	rarity_pick = _pick(r, ["any rarity"] + Array(ItemLookup.RARITIES).map(func(x): return str(x).replace("_", " ")))
+	category_pick = _pick(r, ["any category"] + item_categories())
+	rarity_pick.item_selected.connect(func(_i): fill_catalogue())
+	category_pick.item_selected.connect(func(_i): fill_catalogue())
+	catalogue_pick = _pick(p, [])
+	r = _row(p)
+	item_count_spin = _spin(r, 1, 20, 1)
+	item_to_pick = _pick(r, ["the floor"])
+	item_to_pick.set_item_metadata(0, "")
+	item_to_pick.item_selected.connect(func(_i): _item_to_chosen = true)
+	_btn(r, "Spawn item", spawn_selected_item)
+	r = _row(p)
+	label(r, "Gold (gp)")
+	gold_spin = _spin(r, -10000, 10000, 100)
+	_btn(r, "Give gold", func():
+		var to := _item_target()
+		send("gold", {"cp": int(gold_spin.value) * 100, "target": to if to != "" else actor_id()}))
+	items_info = note(p, "")
+	fill_catalogue()
+
+
+## The catalogue's categories, in the order they first appear.
+static func item_categories() -> Array:
+	var out: Array = []
+	for it in ItemLookup.items_by({}):
+		var c := str(it.get("category", ""))
+		if c != "" and not c in out:
+			out.append(c)
+	return out
+
+
+## The items the two filters leave, rarest last, by name; the list's metadata are the keys.
+func fill_catalogue() -> void:
+	var filter := {}
+	if rarity_pick.selected > 0:
+		filter["rarity"] = ItemLookup.RARITIES[rarity_pick.selected - 1]
+	if category_pick.selected > 0:
+		filter["category"] = category_pick.get_item_text(category_pick.selected)
+	var found: Array = ItemLookup.items_by(filter)
+	found.sort_custom(func(a, b):
+		var ra := ItemLookup.rarity_rank(str(a.get("rarity", "")))
+		var rb := ItemLookup.rarity_rank(str(b.get("rarity", "")))
+		return ra < rb or (ra == rb and str(a.get("name", "")).to_lower() < str(b.get("name", "")).to_lower()))
+	catalogue_pick.clear()
+	for it in found:
+		catalogue_pick.add_icon_item(ItemIcons.texture(str(it["key"])), "%s · %s %s%s" % [str(it.get("name", "")), str(it.get("rarity", "")).replace("_", " "), str(it.get("category", "")),
+			"" if it.get("played", false) else " (not played)"])
+		catalogue_pick.set_item_metadata(catalogue_pick.item_count - 1, str(it["key"]))
+	if catalogue_pick.item_count == 0:
+		catalogue_pick.add_item("(no item of that rarity and category)")
+	if items_info != null:
+		items_info.text = "%d of %d items." % [found.size(), ItemLookup.items_by({}).size()]
+
+
+func _item_target() -> String:
+	var i := item_to_pick.selected
+	return str(item_to_pick.get_item_metadata(i)) if i >= 0 and item_to_pick.get_item_metadata(i) != null else ""
+
+
+func spawn_selected_item() -> void:
+	var i := catalogue_pick.selected
+	if i < 0 or catalogue_pick.get_item_metadata(i) == null:
+		status_label.text = "Pick an item first."
+		return
+	var extra := {"key": str(catalogue_pick.get_item_metadata(i)), "n": int(item_count_spin.value)}
+	var to := _item_target()
+	if to == "":
+		extra["floor"] = true
+	else:
+		extra["target"] = to
+	send("spawn_item", extra)
 
 
 static func _cr(cr: float) -> String:
@@ -895,6 +984,16 @@ func _fill_lists(has_game: bool, rid: int, sel: String) -> void:
 		for n in items:
 			o.add_item(gs.item_display_name(n) if has_game else n)
 		o.select(clampi(keep, 0, o.item_count - 1))
+	# where a spawned item goes: the floor or a hero's pack
+	var keep_to := _item_target()
+	item_to_pick.clear()
+	item_to_pick.add_item("the floor")
+	item_to_pick.set_item_metadata(0, "")
+	for id in gs.player_order:
+		item_to_pick.add_item("%s's pack" % gs.players[id]["name"])
+		item_to_pick.set_item_metadata(item_to_pick.item_count - 1, id)
+		if (_item_to_chosen and id == keep_to) or (not _item_to_chosen and id == actor_id()):
+			item_to_pick.select(item_to_pick.item_count - 1)
 	# the hero list
 	hero_pick.clear()
 	who_pick.clear()

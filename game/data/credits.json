@@ -31,6 +31,13 @@
       ]
     },
     {
+      "heading": "Items",
+      "text": [
+        "The item icons are original pixel-art stand-ins drawn for Emberdeep by scripts/make-item-icons.py, to be replaced by the owner's own; no icon pack is used.",
+        "The item sounds (a pick-up, coins, the peddler's buy and sell, attuning, equipping) are generated stand-ins from scripts/make-placeholders.py."
+      ]
+    },
+    {
       "heading": "Heroes' looks",
       "text": [
         "The paper-doll heroes are original stand-ins drawn for the game. Their skin ramp takes its ten tones from:"

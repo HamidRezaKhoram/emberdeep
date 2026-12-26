@@ -104,7 +104,12 @@ static func _narrate(event: Dictionary, world: WorldSetting, gen: DungeonGenerat
 		"parley":
 			var talked := str(event.get("result", "")) == "talked"
 			return pick(_lines("parley_talked" if talked else "parley_failed", world), _event_rng(gen, kind, text, salt))
+		"item_found", "peddler_met":
+			return item_line(kind, text, world, gen, salt)
 		_:
+			if kind == "player_action" and GMItems.asks_for_it(text):   # 0.11.0 T5: treasure is found, not asked for
+				var who := text.get_slice(" says/does: ", 0) if " says/does: " in text else "you"
+				return pick(GMItems.lines_for("grant_refused", world), _event_rng(gen, "grant_refused", text, salt)).replace("{name}", who) + " " + HINT
 			var idle := _lines("idle", world)
 			if idle.is_empty():
 				return HINT
@@ -125,6 +130,18 @@ static func delve_over_line(text: String, world: WorldSetting, gen: DungeonGener
 		var joined: String = str(names[0]) if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + str(names[-1])
 		line += " " + pick(_lines("delve_mourn", world), _event_rng(gen, "delve_mourn", text, salt)).replace("{names}", joined)
 	return line
+
+
+## 0.11.0 T5: a notable find (`item_found`: the world's `treasure` line with the hero and the
+## item) or the peddler met (`peddler_met`: the world's `peddler` line with their name), from
+## data/rules/storyteller.json `item_lines` (GMItems.lines_for), first letter capitalized.
+static func item_line(kind: String, text: String, world: WorldSetting, gen: DungeonGenerator, salt: int) -> String:
+	var facts := GMItems.facts_of(text)
+	var family := "treasure" if kind == "item_found" else "peddler"
+	var line := pick(GMItems.lines_for(family, world), _event_rng(gen, family, text, salt))
+	line = line.replace("{name}", str(facts.get("hero", "you"))).replace("{item}", str(facts.get("item", "something")))
+	line = line.replace("{peddler}", str(facts.get("name", "the peddler")))
+	return line.left(1).to_upper() + line.substr(1) if line != "" else "You find something worth keeping."
 
 
 ## The room's description: the setting's lines for its kind (one picked by the room's

@@ -483,7 +483,7 @@ static func place(gs: Node, room: Dictionary, finds: Array, rng: RandomNumberGen
 			continue
 		var it: Dictionary   # T2's floor items (Inventory.floor_item): coins are {key: "gold", gold_cp}
 		if f.has("gold_cp"):
-			it = Inventory.floor_item(gs, Inventory.GOLD_KEY, 1, p, {"gold_cp": int(f["gold_cp"])})
+			it = Inventory.floor_item(gs, Inventory.GOLD_KEY, 1, p, {"gold_cp": int(f["gold_cp"]), "name": "coins (%s)" % coin_text(int(f["gold_cp"]))})
 		else:
 			it = Inventory.floor_item(gs, str(f["key"]), int(f.get("n", 1)), p, {"name": item_words(str(f["key"]), int(f.get("n", 1))).left(WorldSetting.MAX_ITEM)})
 		var id := str(it["id"])

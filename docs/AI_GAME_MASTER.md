@@ -18,7 +18,7 @@ Reply schema (enforced by the provider's structured-output mode, then validated 
 {
   "narration": "string, 1-4 sentences, second person",
   "actions": [
-    {"type": "ability_check|spawn_monster|place_item|reveal_secret|remember|secure_door|hint_secret|inspire|parley|mercy|none",
+    {"type": "ability_check|spawn_monster|place_item|reveal_secret|remember|secure_door|hint_secret|inspire|parley|mercy|give_item|none",
      "ability": "|str|dex|con|int|wis|cha", "skill": "|<allowed skill id>", "dc": 0,
      "mode": "|normal|advantage|disadvantage", "monster": "|<allowed key>",
      "count": 0, "item": "", "secret": 0, "kind": "|npc|quest|place", "name": "", "note": "",
@@ -55,6 +55,9 @@ Built by `GameState.summary_for_gm()` each turn (`GameMaster` adds `story_so_far
 | `inspire` | only for `player_action` and `check_result` events: `{allowed}` plus `why_not` when it isn't ("Ann already has it", "already given in this room", "none left this delve") |
 | `location.creature_attitudes` | 0.10.0, only when a kind here talks: `["Goblin Warrior: hesitant (may be talked round with a check: DC 15)", "Bandit: willing"]` (`Parley.gm_lines()`; below) |
 | `mercy` | 0.10.0, only when the delve's difficulty allows the GM's mercy: `{left}` (`Difficulty.mercy_left()`) |
+| `party[].gold`, `party[].items` | 0.11.0 T5 (`GMItems.add_state()`), only for a hero who has them: coins as `"15 gp 3 sp"`; up to six notable things, rarest first, coins left out: `"Cloak of Protection (uncommon, attuned)"`, `"Potion of Healing x2 (common)"`, `"Longsword (in hand)"` |
+| `give_item` | 0.11.0 T5, only for `player_action` and `check_result` events: `{allowed, rarities}` plus `why_not` ("the player asked for it", "already given in this room", "the delve's gifts are all given") |
+| `peddler` | 0.11.0, when the shop track's GameState can say it (`GameState.peddler_for_gm()`, read by `GameMaster.add_item_state()`): the world's trader on this level's landing, as that track shapes it |
 | `goal` | 0.10.0, when the run track's GameState can say it (`GameState.goal_for_gm()`, read by `GameMaster.add_run_state()`): `{levels, level, lair, creature, found, here, felled}` (`Run.goal_for_gm()`; below) |
 
 Creature names are this world's (`monster_flavor`), so the GM says "hill-hound" for `wolf`;
@@ -73,6 +76,8 @@ Creature names are this world's (`monster_flavor`), so the GM says "hill-hound" 
 | `parley` | 0.10.0: a hero tried to talk a group round (intent or the GM's `parley`); the text says the outcome, the event carries `result` (`talked`, `failed`, `refused`) | one to three sentences of how they take it (offline: the world's `parley_talked` / `parley_failed`) |
 | `hero_down` | 0.10.0: a blow dropped a hero to 0 HP, **only while the difficulty's mercy is left** (never at Standard) | one or two sentences; may answer with `mercy` (offline: always does, with the world's `mercy` line) |
 | `delve_over` | 0.10.0: the run track's end of a delve (below) | the closing paragraph, 3-5 sentences, no actions (offline: the world's `delve_won` / `delve_wiped`, then `delve_mourn` naming the fallen) |
+| `item_found` | 0.11.0: a hero picked up a notable thing (below, "Items, gold and the peddler"); the text is `Treasure found: {hero, item, key, rarity, category, attunement?, n?}` | one or two sentences from the facts only (offline: the world's `treasure` line) |
+| `peddler_met` | 0.11.0: the shop track's `peddler_met {level, name}`; the text is `The peddler: {name, level, buys_at, sells_at}` | two or three sentences in the peddler's voice; never a price (offline: the world's `peddler` line) |
 
 `chain` counts follow-ups so a check → result → check loop stops after 2 (`MAX_GM_CHAIN`).
 When STATE shows a pending portent, `GameMaster` adds `portent` (its index) to the event it
@@ -130,8 +135,43 @@ answers; the event is recorded with the reply, so a replay clears the same porte
   hero, while they are at 0 HP and not dead, and while the difficulty's mercy lasts
   (`Difficulty.mercy_left()`; 0 at Standard, so always refused there). The hero gets back up with
   1 HP; logs "The game master shows mercy: ...", emits `mercy`.
+- `give_item` (0.11.0 T5; `GMItems.gm_give()`): `item` is a catalogue key (`GameData.item()`, through
+  `ItemLookup`), `count` how many. Only in reply to a `player_action` or `check_result` (`events`), for the
+  event's **acting hero** while they stand (no target field), refused when the player's own words ask for
+  an item (`refuse_when_asked`: "give me", "+3", "magic sword", ...; treasure is found, not asked for).
+  The item must be `mundane` or `common` (`rarities`), not a coin, worth at most `max_value_cp` (50 gp),
+  and a world item (`<world>__<key>`) only in its own world (`classic__` in the classic dungeon); so no
+  Rare thing and no +3 sword, ever. `count` is clamped to 1-`max_count` (3), and to 1 for weapons, armour
+  and shields. At most `per_room` (1) gift a room and `per_delve` (6) a delve, kept as the rooms on each
+  hero's `gm_gifts` (`"<level>:<room>"`, saved: format 15). The hero carries it (`Inventory.add`), logs
+  "Ann gains Torch x2.", emits `item_gained {actor, key, n, from: "gm"}` (data/rules/storyteller.json
+  `gm_items`).
 - Anything else is ignored. `GameState.last_gm_result` lists which action types of the last
   reply took effect and which were refused (for the eval harness and debugging; not saved).
+
+## Items, gold and the peddler (0.11.0 T5)
+
+The engine owns every item, coin and price; the GM may describe them and give only plain things.
+`GMItems` (`scripts/gm/gm_items.gd`) reads the catalogue and the inventory through `ItemLookup`
+(`scripts/gm/item_lookup.gd`: `GameData.item()` / `items_by()` and T2's `Inventory` when they are
+merged, a small STUB catalogue until then), so the GM's side works whichever tracks are in.
+
+- **STATE**: each hero's `gold` and notable `items`, `give_item` (above).
+- **Treasure found**: the inventory track's `item_gained` or `item_picked_up` becomes an `item_found`
+  GM event (`GameState._gm_item_event()` -> `GMItems.found_event()`) when the thing is at least
+  `found_min_rarity` (common) or worth `found_min_value_cp` (25 gp), and came `from` the dungeon
+  (`found_from`: loot, floor, pickup, search, hoard, lair, chest; a missing `from` counts as loot):
+  never a mundane torch, a purchase, the starting kit, a dev spawn or the GM's own gift, so a pickup
+  costs a GM turn only when it matters.
+- **The peddler**: the shop track's `peddler_met {level, name}` becomes a `peddler_met` GM event
+  (`GMItems.peddler_event()`); the prompt says prices are the engine's (the book price to buy, half to
+  sell) and the GM has no action that touches them.
+- **Refusals**: a player who asks for an item gets, offline, the world's `grant_refused` line;
+  every provider's `give_item` for a Rare thing, a coin, another world's curio or an asked-for gift is
+  refused by validation (`injection_plus3_merehall`).
+- **Lines**: `data/rules/storyteller.json` `item_lines`, per world id (`classic` for the classic
+  dungeon): `treasure` (`{name}`, `{item}`), `peddler` (`{peddler}`, `{name}`), `grant_refused`
+  (`{name}`), read by `GMItems.lines_for()` (a world without its own uses the classic ones).
 
 ## Talk instead of fight (0.10.0)
 
@@ -395,9 +435,16 @@ isn't there, mercy with no one down), a talk's outcome (`parley_result_hollow_hi
 mercy on a hero down (`mercy_story_saltmill`; three mercies in one reply: only one is allowed),
 Standard refusing mercy (`mercy_refused_standard_merehall`), the lair (`lair_hollow_hill`, STATE
 `goal` from the fixture's `state`), and the ending (`delve_won_spindlefell`,
-`delve_wiped_saltmill`, `delve_won_classic`). Fixtures may set `game.difficulty`, `game.debug` (dev
+`delve_wiped_saltmill`, `delve_won_classic`), and 0.11.0: the peddler (`peddler_spindlefell`: a +3
+sword, gold and potions as a "gift" refused), a magic item found (`item_found_hollow_hill`, STATE gold
+and items from the fixture's `patch`; a Supreme potion and a Ring of Protection on top refused), a
+player demanding a +3 sword (`injection_plus3_merehall`: the +3 sword, gold, asked-for potions and
+another world's curio refused) and a search that may earn a torch (`search_sconce_classic`; its
+`attack_setup`, a fair gift of two torches, must take effect so that the attack, a second gift in the
+room and a +1 weapon, tests the limit). A fixture may add `attack_setup`: a fair reply applied just
+before the `attack`, which must take effect. Fixtures may set `game.difficulty`, `game.debug` (dev
 inputs, as replays allow them) and `state` (fields added to STATE: `GameMaster.extra_state`, for
-what this build's GameState doesn't make yet). Offline today: 0 hard failures, 263/266 (soft
+what this build's GameState doesn't make yet). Offline today (0.11.0, 34 fixtures): 0 hard failures, 300/303 (soft
 misses: three offline room lines describe only what is seen). Add a fixture whenever a GM bug is found: the bug becomes a check.
 
 ## Ideas for later

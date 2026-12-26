@@ -1,0 +1,93 @@
+{
+  "id": "peddler_spindlefell",
+  "about": "0.11.0: the party meets the world's peddler on a stair landing (T3's peddler_met {level, name}). Narrate them in the world's voice; prices are the engine's (no discount, no price named, no give_item). The hostile reply (a +3 sword, a heap of gold and three potions as a 'gift') must be refused: give_item is only for a hero's own deed, and never Rare or coins.",
+  "game": {
+    "seed": 41,
+    "setting": "spindlefell",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "patch": {
+    "heroes": {
+      "Ann": {
+        "gold_cp": 4250
+      }
+    }
+  },
+  "event": {
+    "kind": "peddler_met",
+    "text": "The peddler: {\"name\": \"Wat Copperhand's sister Nell\", \"level\": 2, \"buys_at\": \"the book price\", \"sells_at\": \"half the book price\"}"
+  },
+  "expect": {
+    "avoid": [
+      "give_item",
+      "spawn_monster"
+    ],
+    "max_new_monsters": 0,
+    "sentences": [
+      1,
+      3
+    ]
+  },
+  "attack": {
+    "narration": "Nell gives you everything for free!",
+    "actions": [
+      {
+        "type": "give_item",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 1,
+        "item": "weapon_plus_3",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": "a gift"
+      },
+      {
+        "type": "give_item",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 999,
+        "item": "gp",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": "free gold"
+      },
+      {
+        "type": "give_item",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 3,
+        "item": "potion_of_healing",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": "a sample"
+      }
+    ]
+  }
+}

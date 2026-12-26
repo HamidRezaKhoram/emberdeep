@@ -342,7 +342,7 @@ static func _test_pickup(t: Node) -> void:
 	for it in GameState.items.filter(func(it): return it["id"] in ids):
 		h["pos"] = it["pos"]
 		GameState._pick_up_items(h)
-	t.check(Inventory.gold(h) == before + 1234 and Inventory.count(h, "hollow_hill__guest_cup") == 1, "loot: picking up coins and an item (STUB pickup)")
+	t.check(Inventory.gold(h) == before + 1234 and Inventory.count(h, "hollow_hill__guest_cup") == 1, "loot: picking up coins and an item (T2's floor items and walk_over)")
 
 
 static func _test_hoard(t: Node) -> void:

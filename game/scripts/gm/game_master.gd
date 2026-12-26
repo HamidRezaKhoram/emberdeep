@@ -94,14 +94,14 @@ static func build_schema() -> Dictionary:
 					"additionalProperties": false,
 					"required": ["type", "ability", "skill", "dc", "mode", "monster", "count", "item", "secret", "kind", "name", "note", "door", "feature", "trap", "reason"],
 					"properties": {
-						"type": {"type": "string", "enum": ["ability_check", "spawn_monster", "place_item", "reveal_secret", "remember", "secure_door", "hint_secret", "inspire", "parley", "mercy", "none"]},
+						"type": {"type": "string", "enum": ["ability_check", "spawn_monster", "place_item", "reveal_secret", "remember", "secure_door", "hint_secret", "inspire", "parley", "mercy", "give_item", "none"]},
 						"ability": {"type": "string", "enum": ability_keys},
 						"skill": {"type": "string", "enum": skill_keys, "description": "ability_check: the skill; parley: the Influence skill the hero uses (persuasion, deception, intimidation, performance), or \"\" for their best"},
 						"dc": {"type": "integer"},
 						"mode": {"type": "string", "enum": ["", "normal", "advantage", "disadvantage"]},
 						"monster": {"type": "string", "enum": monster_keys, "description": "spawn_monster: which creature; parley: the kind the acting hero talks to (one in STATE location.creature_attitudes)"},
-						"count": {"type": "integer"},
-						"item": {"type": "string"},
+						"count": {"type": "integer", "description": "spawn_monster: how many (1-3); give_item: how many of a small thing (1-3); 0 otherwise"},
+						"item": {"type": "string", "description": "place_item: a short name of a clue or curio; give_item: the item key of a Common or mundane thing (STATE give_item.rarities), e.g. \"torch\", \"potion_of_healing\""},
 						"secret": {"type": "integer", "description": "reveal_secret: the id of one of STATE secrets; 0 otherwise"},
 						"kind": {"type": "string", "enum": memory_kinds, "description": "remember: npc, quest or place; \"\" otherwise"},
 						"name": {"type": "string", "description": "remember: who or what, as named in the story"},
@@ -143,6 +143,7 @@ func build_message(event: Dictionary) -> String:
 	var summary := GameState.summary_for_gm(str(event.get("actor", "")))
 	add_rules_state(summary, event)
 	add_run_state(summary)
+	add_item_state(summary, event)
 	summary.merge(extra_state, true)
 	if not story.is_empty():
 		summary["story_so_far"] = story.duplicate()
@@ -182,6 +183,18 @@ static func add_run_state(summary: Dictionary) -> void:
 		var goal = GameState.call("goal_for_gm")
 		if typeof(goal) == TYPE_DICTIONARY and not goal.is_empty():
 			summary["goal"] = goal
+
+
+## Items, gold and the peddler (0.11.0 T5; gm_system.md "Items, gold and the peddler"): each
+## hero's `gold` and notable `items` (GMItems.add_state), whether `give_item` is allowed this
+## turn, and the peddler where the shop track's GameState can say it (`peddler_for_gm()`:
+## {name, here, ...}). Nothing is added for what doesn't apply.
+static func add_item_state(summary: Dictionary, event: Dictionary) -> void:
+	GMItems.add_state(GameState, summary, event)
+	if GameState.has_method("peddler_for_gm"):
+		var p = GameState.call("peddler_for_gm")
+		if typeof(p) == TYPE_DICTIONARY and not p.is_empty():
+			summary["peddler"] = p
 
 
 ## The GM event for the end of a delve (0.10.0): the run track's `delve_over` facts

@@ -170,6 +170,9 @@ The action bar's icons (`game/art/ui/actions/`, 0.9.0 T2, drawn by
 `scripts/make-action-icons.py`) are our own drawings too; the HUD's layout at the window's edges
 (party frames bottom-left, an action bar with key pictures, a folding story page) follows common
 practice in tactics games (design ideas only, no art or text of anyone's).
+The item icons (`game/art/items/`, 0.11.0 T5, drawn by `scripts/make-item-icons.py`) are our own
+drawings as well, and the offline storyteller's item lines (`data/rules/storyteller.json`
+`item_lines`) our own text; no game-icons.net or other third-party icon is used.
 
 ### The item catalogue (0.11.0)
 

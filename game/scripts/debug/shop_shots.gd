@@ -6,7 +6,7 @@ extends RefCounted
 ## Ann can sell, a ware's card), `inventory` (Ann's pack after shopping, a weapon's card with
 ## Equip, Give to Bob, Drop) and `item-card` (a potion's card: its dimmed Use with the
 ## reason under the buttons, as the pad reads it). Everything through the dev ops and the buy intents, as a
-## player would; STUB catalogue entries until T1's merge.
+## player would.
 
 static func run(main: Node, shot: Callable) -> void:
 	var tree: SceneTree = main.get_tree()

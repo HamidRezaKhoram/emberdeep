@@ -893,10 +893,37 @@ def ambience(kind, index):
     return out
 
 
+def item_sfx():
+    """0.11.0 T5: items, coins and the peddler (AudioDirector.item_sounds): a soft pick-up, a
+    clink of coins, the peddler's buy and sell, a hum for attunement, a buckle for equipping."""
+    def notes(freqs, secs=0.11, shape="sine", vol=0.3):
+        return seq(*[tone(f, secs, vol, shape=shape) for f in freqs])
+
+    def clinks(seed, n, vol=0.16):
+        rng = random.Random(seed)
+        parts = []
+        for i in range(n):
+            gap = [0.0] * int(rng.uniform(0.02, 0.06) * RATE)
+            f = rng.choice([2349, 2637, 2960, 3136, 3520])
+            parts.append(gap)
+            parts.append(mix(tone(f, 0.07, vol, 0.98), tone(f * 1.5, 0.05, vol * 0.4)))
+        return seq(*parts)
+
+    return {
+        "item_pickup": mix(noise("cloth", 0.12, 0.25, 0.6), notes([880, 1175], 0.06, vol=0.2)),
+        "coins": clinks("coins", 5),
+        "coins_2": clinks("coins2", 4),
+        "shop_buy": seq(clinks("buy", 3, 0.14), notes([784, 1047], 0.08, vol=0.2)),
+        "shop_sell": seq(notes([1047, 784], 0.08, vol=0.2), clinks("sell", 3, 0.14)),
+        "attune": mix(tone(220, 0.7, 0.16, 1.02), tone(330, 0.7, 0.1, 1.01), seq([0.0] * int(0.2 * RATE), tone(660, 0.5, 0.08, 1.0))),
+        "equip": mix(noise("buckle", 0.09, 0.45, 0.35), tone(330, 0.09, 0.2, 0.8, "square")),
+    }
+
+
 def audio():
     kinds = ["entrance_hall", "chamber", "hall", "shrine", "crypt", "storeroom", "cavern",
              "library", "barracks", "well_room", "kennel"]
-    files = {"sfx/" + k: audio_levels.level(v, RATE, k) for k, v in {**sfx(), **spell_sfx()}.items()}
+    files = {"sfx/" + k: audio_levels.level(v, RATE, k) for k, v in {**sfx(), **spell_sfx(), **item_sfx()}.items()}
     files["music/explore"] = explore()
     files["music/combat"] = combat()
     files["music/defeat"] = seq(*[tone(semitone(n), 0.9, 0.25) for n in (0, -2, -4, -5)],

@@ -8,9 +8,7 @@ extends RefCounted
 ## intents recorded and a replay of buying reproducing; peddler_met at the stairs and the
 ## landing; the panels at 1280x720 and the usual sizes and scales. Run from test_main.gd:
 ## await ShopTests.run(self).
-##
-## STUB note: GameData.item()/items_by() and Inventory are stubs in this branch (T1 and T2 own
-## them); these tests ask only the contract's functions, so they run on the real ones too.
+
 
 const SIZES := [Vector2(1280, 720), Vector2(1280, 800), Vector2(1600, 900), Vector2(1920, 1080)]
 const SCALES := [0.75, 1.0, 1.25, 1.5, 2.0]

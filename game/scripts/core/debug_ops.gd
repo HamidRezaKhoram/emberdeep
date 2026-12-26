@@ -24,6 +24,8 @@ const OPS := {
 	"arena": "the dev arena: the room next to the entrance opened and emptied, the party gathered at the entrance",
 	# Spawn
 	"item": "an item on the floor of your room",
+	"spawn_item": "an item by catalogue key (0.11.0): into a hero's pack (target, n 1-20), or on your room's floor (floor: true)",
+	"gold": "coins for a hero, in copper (cp; negative takes, never below 0)",
 	"door": "a lock, a trap or a secret on one of your room's doors (index into its doors; secret breaks saves)",
 	"stairs": "stairs down in your room if the level has none (breaks saves)",
 	# Heroes
@@ -34,7 +36,6 @@ const OPS := {
 	"set_xp": "a hero's XP; out of a fight the levels it reaches follow",
 	"give": "an item into a hero's pack",
 	"take": "an item out of a hero's pack (by index)",
-	"gold": "coins into a hero's purse (cp, copper; negative takes; never below 0) (0.11.0 T3)",
 	"down": "a hero drops to 0 HP, dying",
 	"kill": "a hero dies",
 	"revive": "a hero back on their feet at full HP (also after a wipe)",
@@ -104,6 +105,10 @@ static func run(hero: Dictionary, intent: Dictionary) -> void:
 			_arena(hero)
 		"item":
 			_item(hero, str(intent.get("item", "")))
+		"spawn_item":
+			_spawn_item(hero, target, intent)
+		"gold":
+			_gold(target, intent)
 		"door":
 			_door(hero, intent)
 		"stairs":
@@ -127,11 +132,6 @@ static func run(hero: Dictionary, intent: Dictionary) -> void:
 				Inventory.add(target, str(st["key"]), 1, {"name": st["name"]} if st.has("name") else {})
 				gs.add_log("system", "[debug] %s gets %s" % [target["name"], gs.item_display_name(item_name)])
 				gs._emit("pickup", {"actor": target["id"], "item": item_name, "pos": target["pos"]})
-		"gold":
-			var cp := clampi(int(intent.get("cp", 0)), -100000000, 100000000)
-			Inventory.add_gold(target, cp)
-			gs.add_log("system", "[debug] %s's purse: %s" % [target["name"], Shop.gold_text(Inventory.gold(target))])
-			gs._emit("gold", {"actor": target["id"], "cp": cp, "from": "debug"})
 		"take":
 			var i := int(intent.get("index", -1))
 			if i >= 0 and i < target["inventory"].size():
@@ -542,6 +542,48 @@ static func _item(hero: Dictionary, item_name: String) -> void:
 	var before: int = gs.items.size()
 	gs._place_item(item_name, gs.dungeon.rooms[rid], gs.dungeon.rng_for("debug-item:%d" % gs._debug_ops))
 	gs.add_log("system", "[debug] %s %s" % [gs.item_display_name(item_name), "lies on the floor" if gs.items.size() > before else "found no free floor"])
+
+
+## Op "spawn_item" (0.11.0 T5): {key, n?, floor?, target?}: any catalogue item (ItemLookup:
+## GameData.item() once T1 is merged), into the target hero's pack through the inventory
+## (item_gained from "dev"), or with floor: true on a free tile of the actor's room, as a floor
+## item carrying its key and count.
+static func _spawn_item(hero: Dictionary, target: Dictionary, intent: Dictionary) -> void:
+	var gs := GameState
+	var key := str(intent.get("key", "")).strip_edges().left(64)
+	var it := ItemLookup.item(key)
+	if it.is_empty():
+		gs.add_log("system", "[debug] no item '%s' in the catalogue" % key)
+		return
+	var v = intent.get("n", 1)
+	var n := clampi(int(v) if typeof(v) in [TYPE_INT, TYPE_FLOAT] else 1, 1, 20)
+	var label := "%s%s" % [str(it["name"]), " x%d" % n if n > 1 else ""]
+	if intent.get("floor", false) == true:
+		var rid: int = gs.dungeon.room_at(hero["pos"])
+		if rid < 0:
+			gs.add_log("system", "[debug] stand in a room to drop an item")
+			return
+		var before: int = gs.items.size()
+		var p: Vector2i = gs._random_free_tile(gs.dungeon.rooms[rid], gs.dungeon.rng_for("debug-item:%d" % gs._debug_ops))
+		if p != GameState.NO_TILE:
+			gs.items.append(Inventory.floor_item(gs, key, n, p))   # T2's floor item: key, n, its name
+		gs.add_log("system", "[debug] %s %s" % [label, "lies on the floor" if gs.items.size() > before else "found no free floor"])
+		return
+	ItemLookup.add(target, key, n)
+	gs.add_log("system", "[debug] %s gets %s" % [target["name"], label])
+	gs._emit("item_gained", {"actor": target["id"], "key": key, "n": n, "from": "dev"})
+
+
+## Op "gold" (0.11.0 T5): {cp, target?}: coins in copper (negative takes; never below 0).
+static func _gold(target: Dictionary, intent: Dictionary) -> void:
+	var gs := GameState
+	var v = intent.get("cp", 0)
+	var cp := clampi(int(v) if typeof(v) in [TYPE_INT, TYPE_FLOAT] else 0, -100000000, 100000000)
+	var before := ItemLookup.gold(target)
+	ItemLookup.add_gold(target, cp)
+	var after := ItemLookup.gold(target)
+	gs.add_log("system", "[debug] %s has %s" % [target["name"], ItemLookup.gold_text(after)])
+	gs._emit("gold", {"actor": target["id"], "cp": after - before, "from": "dev"})
 
 
 ## {door: index into the room's doors (hidden ones too), feature: lock | trap | secret |
