@@ -926,6 +926,9 @@ func apply_view(v: String) -> String:
 ## no pictures (they would only repeat the top-down ones): it says so and quits 0. Returns the
 ## arguments the rest of _ready() reads (none when it quits).
 func _apply_view_args(args: PackedStringArray) -> PackedStringArray:
+	for a in args:   # debug builds: another 2.5D board, e.g. the harness's STUB (res://tests/stub_board_3d_t6.gd)
+		if a.begins_with("--board3d=") and OS.is_debug_build():
+			ViewSetting.board_3d_path = a.trim_prefix("--board3d=")
 	var asked := ViewSetting.from_args(args)
 	var v := asked
 	if v == "":

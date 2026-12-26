@@ -7,6 +7,10 @@
 # runs print `VIEWSHOTS skipped` and take no pictures.
 #
 #   scripts/view-shots.sh OUT [--view=top_down|2.5d] [--ui-only|--dev-only] [--before=DIR]
+#                             [--board3d=res://tests/stub_board_3d_t6.gd]
+#
+# --board3d= (debug builds) takes the 2.5D pictures through another board, e.g. the bench's
+# STUB, to try the picture runs before the 2.5D board is merged.
 #
 # --before=DIR compares OUT/top_down with DIR/ui and DIR/dev (or DIR/top_down/{ui,dev}) using
 # scripts/compare-shots.py and the noise files in scripts/shots-noise/: the top-down pictures
@@ -21,8 +25,10 @@ OUT=""
 views=(top_down 2.5d)
 kinds=(ui dev)
 before=""
+extra=()
 for a in "$@"; do
   case "$a" in
+    --board3d=*) extra+=("$a") ;;
     --view=*) views=("${a#--view=}") ;;
     --ui-only) kinds=(ui) ;;
     --dev-only) kinds=(dev) ;;
@@ -31,7 +37,7 @@ for a in "$@"; do
     *) OUT="$a" ;;
   esac
 done
-[[ -n "$OUT" ]] || { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ -n "$OUT" ]] || { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2; }
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 WINDOW=()
@@ -51,7 +57,7 @@ for v in "${views[@]}"; do
     fi
     set +e
     XDG_DATA_HOME="$OUT/$v/xdg-$k" timeout 1800 ${WINDOW[@]+"${WINDOW[@]}"} "$GODOT" --path "$ROOT/game" --resolution 1280x720 --fixed-fps 60 \
-      -- --view="$v" "${args[@]}" > "$OUT/$v/$k.log" 2>&1
+      -- --view="$v" ${extra[@]+"${extra[@]}"} "${args[@]}" > "$OUT/$v/$k.log" 2>&1
     s=$?
     set -e
     n="$(find "$dir" -name '*.png' | wc -l | tr -d ' ')"
