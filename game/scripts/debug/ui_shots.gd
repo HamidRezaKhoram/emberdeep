@@ -3,7 +3,9 @@ extends RefCounted
 ## `-- --ui-shots=DIR [--ui-scale=S]` (debug builds, needs a window): opens every screen
 ## in turn and saves a picture of each to DIR, then quits. For judging the layout at a
 ## window size (Godot's own `--resolution 1920x1080`) and UI scale without clicking
-## through by hand. Nothing is saved to settings. docs/DEBUG.md.
+## through by hand. Nothing is saved to settings. docs/DEBUG.md. In either view: `--view=top_down|2.5d`
+## (0.13.0; scripts/view-shots.sh takes both, and a 2.5D run in a build without the 2.5D board
+## takes none: main.gd prints `VIEWSHOTS skipped`).
 ##   title, play, host, join, creator (hand-picked hero: point buy), creator-bottom,
 ##   play-custom (the hero card after Done), settings, settings-display (sound, display and hints),
 ##   settings-bottom, credits, credits-bottom (the engine's components), game (hint showing),
@@ -45,6 +47,7 @@ extends RefCounted
 static func run(main: Node, dir: String, scale: float) -> void:
 	main.save_choices = false
 	DirAccess.make_dir_recursive_absolute(dir)
+	print("UISHOTS view=%s" % ViewSetting.view_of(main.board))   # 0.13.0 T6: --view=top_down|2.5d picks the board (scripts/view-shots.sh)
 	for arg in OS.get_cmdline_user_args():   # --ui-font=atkinson|opensans: the shots in that UI font (0.9.0 T1)
 		if arg.begins_with("--ui-font="):
 			main.cfg.set_value("ui", "font", arg.trim_prefix("--ui-font="))   # in memory only: nothing is saved
@@ -358,6 +361,7 @@ static func far_floor(hero_id: String, steps: int) -> Vector2i:
 static func run_dev(dev: DevMode, dir: String) -> void:
 	var main: Node = dev.main
 	DirAccess.make_dir_recursive_absolute(dir)
+	print("DEVSHOTS view=%s" % ViewSetting.view_of(main.board))   # 0.13.0 T6: --view= (scripts/view-shots.sh)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ui-scale="):
 			main.ui_scale = clampf(a.trim_prefix("--ui-scale=").to_float(), 0.75, 2.0)

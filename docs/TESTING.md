@@ -46,6 +46,20 @@ All of them run in CI (`.github/workflows/ci.yml`); net-soak runs in its own job
 long soak, on manual runs only (Actions > CI > Run workflow, `soak_minutes`, default 10). The test
 job runs a one-minute soak.
 
+## View only (`scripts/check-view-only.sh`, 0.13.0)
+
+0.13.0 changes how the game looks and nothing about what happens in it. `scripts/check-view-only.sh`
+(a CI step) fails when anything changed since 0.12.0 under `game/scripts/core/`,
+`game/scripts/net/`, `game/scripts/gm/` or `game/data/`, in the generator's and rules' files of
+`game/scripts/world/` (`dungeon_generator.gd`, `biomes.gd`, `pathfinder.gd`) or in the recorded
+replays (`game/tests/replay_fixtures/`). Two files of `data/` hold no rules and may change:
+`data/dev/generated.json` (the gallery's hashes of the stand-ins) and `data/credits.json`. It
+compares with `BASE` (or `--base=`), else the `v0.12.0` tag, else commit `4484554` (what the tag
+points at; the tag may be only on the owner's machine), and with the working tree, untracked
+files too (`--committed`: HEAD only, as CI runs it; CI checks out the whole history,
+`fetch-depth: 0`). With it, `run-tests.sh`, the playtest table, `net-test.sh`,
+`net-scenarios.sh` and every replay must give the results 0.12.0 gave.
+
 ## Intent icons (`scripts/intent-check.sh`)
 
 The pass criterion (ROADMAP 0.9.0): in 200 seeded bot fights, the intent icon shown before a

@@ -502,6 +502,43 @@ every colour set (`[ui] colours` changes only the heroes'). Damage numbers (`Pre
 also holds the picture for `Presenter.HIT_STOP_SECONDS` (60 ms) and shakes the camera a little,
 both off with reduce motion and both view only (the presenter only reads events).
 
+## The two views and the View setting (0.13.0 T6)
+
+The dungeon is drawn by one of two boards, both `BoardView`s ([above](#the-board-0130-t0-boardview)):
+
+| View | `[ui] view` | Board | What it is |
+|---|---|---|---|
+| 2.5D | `"2.5d"` | `Board3D` (`game/scripts/view3d/board_3d.gd`, 0.13.0 T1-T4) | an orthographic `Camera3D` pitched about 55° down over floor and wall quads in 16x16 MultiMesh chunks, billboard figures, torch `OmniLight3D`s, the fog texture; its 2D overlay (floaters, pings) in screen space |
+| Top-down | `"top_down"` | `MapView` (`game/scripts/world/map_view.gd`) | the flat map of 0.1-0.12: a `TileMapLayer`, drawn tokens, a `Camera2D`; kept through 0.13.0 as the fallback and the reference |
+
+- **The setting:** Settings > Display > **View** (the first row of Display, with its one line),
+  built by `ViewSetting` (`game/scripts/ui/view_setting.gd`, two calls from `settings_screen.gd`
+  as `FightSettings` is). The value is the ConfigFile key `[ui] view`, `"2.5d"` or
+  `"top_down"`, read straight from the file (`ViewSetting.from_cfg()`; no accessor in core
+  `settings.gd`, which 0.13.0 doesn't touch); a file without it gets `ViewSetting.DEFAULT`
+  (`"top_down"` until the 2.5D board is merged and passes, then `"2.5d"`: one constant). A build
+  without `board_3d.gd` shows the 2.5D item disabled and says so in the line.
+- **Live:** a pick calls `main.gd`'s `apply_view(v)`, which builds the other board
+  (`ViewSetting.new_board()`) and hands it to `set_board()` (the new board adopts the old one's
+  Presenter, art and every `BoardView.CARRIED` setting; the fight, spells and debug glue, the
+  mouse's lambdas and the pings follow; the old board is freed). In a game, on the title screen,
+  hosting or as a friend: the same squares, the same keys and clicks, nothing else changes.
+  `tests/test_view_setting.gd` switches a running game both ways twice through the Settings
+  screen and checks the node count comes back to the same number, with no new orphan nodes.
+- **Local only:** the view is never an intent, never recorded (`GameState.recording`), never in
+  the state hash, a snapshot, a save or a hello; friends at one table each use their own
+  (the same test checks every one of these).
+- **On the command line:** `--view=top_down|2.5d` picks it for that run only and is never
+  written to `settings.cfg`: for `--ui-shots`, `--dev-shots` (`scripts/view-shots.sh` takes both
+  views), the smoke bot and the bots, and tests. A `--view=2.5d` picture run in a build without
+  the 2.5D board prints `VIEWSHOTS skipped view=2.5d` and quits 0; any other run falls back to
+  top-down with a `VIEW` line. A test scene's `main` starts top-down whatever the player's
+  `settings.cfg` says, so the suite never depends on it.
+- **Checks:** `scripts/check-view-only.sh` (CI) fails on any change since 0.12.0 under
+  `scripts/core/`, `scripts/net/`, `scripts/gm/`, `data/`, the generator's files or the recorded
+  replays; `scripts/bench.sh --view=2.5d` measures the 2.5D board's budgets in a window
+  ([PERFORMANCE.md](PERFORMANCE.md#the-25d-views-budgets-0130-t0s-spike)).
+
 ## Files
 
 | Path | Role |
@@ -532,6 +569,7 @@ both off with reduce motion and both view only (the presenter only reads events)
 | `game/scripts/input/mouse_controller.gd` | `MouseController`: mouse play. `plan()` says what a click on a square would do (walk, open a door, work a lock or a found trap, take the stairs, attack, aim, help, the sheet) from what the party knows only (explored squares, found doors, creatures the map shows), read from one bounded flood per state change; `click()` sends the intent or starts a walk that `tick()` paces on the game clock, one `move` per step, stopping when the state changes; `describe()` is the tooltip; `draw_preview()` is drawn by the map's effects layer. Sends intents only, through the `send` callable (`Net.send_intent` in the game). See [INPUT.md](INPUT.md#mouse). |
 | `game/scripts/world/pathfinder.gd` | `Pathfinder`: A* on the tile grid with a cap on tiles expanded, so cost doesn't grow with the map. Deterministic tie-breaking. |
 | `game/scripts/view/board_view.gd` | `BoardView` (0.13.0 T0): the board's interface, what every view of the dungeon shares and must implement ([above](#the-board-0130-t0-boardview)). |
+| `game/scripts/ui/view_setting.gd` | `ViewSetting` (0.13.0 T6): Settings > Display > View (`[ui] view`: `"2.5d"` / `"top_down"`), `--view=`, which views this build has, a new board for a view; `main.gd`'s `apply_view()` switches live ([above](#the-two-views-and-the-view-setting-0130-t6)). |
 | `game/scripts/world/map_view.gd` | The top-down board (`extends BoardView`). Wheel zoom (`zoom_by()`, 0.75x-2x), `screen_to_tile()` / `tile_to_screen()` for the mouse, the path preview (`path_preview`) and the targeting overlay on the effects layer. Two layers: tiles in a `TileMapLayer` (only tiles a door opening changed are repainted, autotiled walls, art by file name) and tokens (sprites or shapes, animated, culled to the camera). Frame-rate-independent camera. See [ASSETS.md](ASSETS.md). |
 | `game/scripts/debug/debug_tools.gd` | `DebugTools` (debug builds only): F1 (the performance overlay's next step), spawn/heal/clear as recorded debug intents, slow motion, data hot reload, `/commands`. See [DEBUG.md](DEBUG.md). |
 | `game/scripts/debug/perf_overlay.gd` | `PerfOverlay` (every build, view only): the performance overlay, off / compact / full, reading the `PerfCounters` autoload four times a second; the compact readout is Settings > Display > Show FPS and keeps clear of the HUD's blocks; the full step only in debug builds. See [DEBUG.md](DEBUG.md). |
