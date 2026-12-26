@@ -63,6 +63,9 @@ input → GameState (rules, instant) ──game_event──► Presenter (timing
   | `turn_undead`, `preserve_life` | a wide ring of light and the feature's name over the Cleric; the `save`s (or `healed`s) follow | `turn_undead`, `preserve_life` |
   | `escape` | "free!" or "held" over the hero | `escape` |
   | `surprised` | "surprised!" over the creature | |
+  | `lair_woke` (0.10.0) | a red ring and the dread creature's name over it, held like a room's | |
+  | `lair_felled` | a gold ring and "<name> falls!" where it fell | |
+  | `haven` | a green ring and "a haven" over the hero who opened it | |
   | `rider_save` | the dice roller, as a `save` | `<with>_success` / `<with>_fail` → `check_success` / `check_fail` |
   | any roll (`attack`, `ranged_attack`, `save`, `rider_save`, `death_save`, `check_*` with `natural`, `healed`, `search`, `trap_triggered` with a save) | the dice roller (below) | `dice_roll` as a hero's die starts (creatures roll quietly) |
 
@@ -96,7 +99,7 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `reset` | | a new game starts |
 | `spawned` | `actor, pos, key?` | a hero joins, or a monster is placed |
 | `moved` | `actor, from, to, pushed?` | one step by a hero or monster; `pushed: true`: Thunderwave pushed it 10 feet away from the caster (0.8.0 T2) |
-| `door_open` | `actor, pos, room, kind, name` | an unexplored door opens onto a new room; `name` is the room's name in this delve's world ("Feasting Hall"), or its kind in the classic dungeon |
+| `door_open` | `actor, pos, room, kind, name, lair?` | an unexplored door opens onto a new room (`lair: true`, 0.10.0: the delve's heart); `name` is the room's name in this delve's world ("Feasting Hall"), or its kind in the classic dungeon |
 | `door_blocked` | `actor, pos` | the door turns out to be rubble |
 | `door_locked` | `actor, pos, method?, by?` | a try at a locked door failed (`method` `pick` or `force`; a `check_fail` with `door` and `method` came first), or the GM locked it (`by: gm`, `actor` "") |
 | `lock_picked` / `door_forced` | `actor, pos` | the lock gave way (a `check_success` with `door` and `method` came first); the door opens next (`door_open`) |
@@ -153,6 +156,12 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `remembered` | `actor, kind, name` | the GM noted a person, promise or place in the world memory (`remember`; kind `npc`, `quest` or `place`); nothing on screen yet (a journal later) |
 | `threat` | `clock, of, why, portent, text` | the threat clock (worlds only) filled a step (`why`: doors, a long fight, a natural 1); on a portent step `portent` is the index of the world's portent and `text` its words, else -1 and "" |
 | `party_fallen` | | no hero is conscious |
+| `lair_woke` | `actor, name, key` | 0.10.0 T1: the dread creature (`actor`, `key` its stat block) first saw the party; its words (the world's `lair.words`) are in the log as a GM line |
+| `lair_felled` | `actor, key, name, pos` | the dread creature fell (after its `monster_die`); `GameState.run_state.felled` |
+| `delve_won` | `name, key` | the dread creature has fallen and no fight goes on: the delve is won, `game_over` with `run_state.won` (a `delve_over` follows) |
+| `delve_over` | `won, world, world_name, seed, run_length, levels_total, level, lair, heroes, stats, closing` | a run with a goal ended (a win, or `party_fallen` first): `heroes` [{id, name, class, species, level, alive, standing, title, earned}] (`earned` the lair's title for those who lived through a win), `stats` RunStats' numbers counted from every event since `reset` (scripts/core/run_stats.gd: rooms, levels, fights, rounds, felled by kind, dealt / taken / crits / ones / downs / potions / spells per hero, revives [[by, whom]], the threat clock and its portents, secrets, the fallen), `closing` the world's offline closing paragraph. The end screen shows it on every peer; the GM's `delve_over` turn gets the facts |
+| `delve_closing` | `text, won` | the GM's answer to the `delve_over` turn (`GameState.apply_gm_response()`): the closing paragraph the end screen shows in place of `closing` (the offline storyteller's idle turn, ending with its hint, is ignored) |
+| `haven` | `actor, room, name` | in a run with a goal, a door opened onto a haven (the world's `havens.kinds`): a long rest is safest there; the world's warm line is in the log |
 | `condition_on` | `actor, condition, source, until` | `actor` (hero or creature) now has `condition` (an id in `data/rules/conditions.json`) from `source` (an actor id, "dying" for a hero at 0 HP, "debug", ""); `until` the duration's kind (`Conditions.UNTIL`). Only when it didn't have it already (a second source adds no event) |
 | `condition_off` | `actor, condition, source, stood?` | `actor` no longer has `condition` (its last entry ended: a duration, a save, a fight's end, the source gone, healing for Unconscious); `stood: true` when a Prone creature got up (half its Speed in a fight) |
 | `condition_save` | `actor, condition, ability, dc, natural, modifier, total, success, mode?, rolls?, auto_fail?` | at the end of its turn a creature saves against a condition whose duration has a save; a success ends it (`condition_off` follows); `mode`, `rolls`, `auto_fail` as for `save` |

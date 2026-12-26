@@ -99,12 +99,43 @@ level ([section 3](#stairs-and-levels)).
   and build; nothing carries over (a roguelite run). The seed box decides the map: blank gives a
   new map, a typed seed gives the same one again.
 
-### What ends a run today
+### What ends a run (0.10.0)
 
-**Only a wipe, or quitting.** There is no final level, no boss, no goal room and no win screen.
-Levels keep coming for as long as you find stairs; the heroes stop growing at level 5 and the
-creatures stop growing at Challenge Rating 2 (around depth 20, or when the party is level 5). The
-balance bot plays for 12 rooms (see the numbers in [section 6](#how-hard-it-is-today)).
+**A run has a length and a goal.** Short is 2 levels, Standard 3, Long 5 (`dungeon.json`
+`goal.run_lengths`; Settings' `[game] run_length`, the lobby, or `--run-length=`). The last level
+has no stairs down: deep on it (at least 5 doors from its landing; for certain once it has 12
+rooms) one door opens onto **the lair**, the delve's heart, named by the world ("The Court
+Kitchen", "Howe of the Seated King", "Heart of the Mill", "The Goblin King's Cave"; "lair" in the
+classic dungeon). In it waits the world's **dread creature**, an SRD 5.2.1 stat block of CR 3
+met nowhere else, with an escort of up to four creatures of one kind from the party's High budget
+(less the dread creature's own XP; by the time the party gets there it is usually level 5):
+
+| World | Dread creature (SRD) | Called | Escort | Survivors' title |
+|---|---|---|---|---|
+| The Hollow Hill | Green Hag | Housekeeper of the Hill | Court sentinels, empty champions, hobs of the hill | Hag-Bane |
+| Hearthmere | Wight | Seated King | drowned thanes, howe-dwellers, corpse-eaters, oath-mail | Howe-Breaker |
+| The Saltmill | Winter Wolf | White Wolf of the North | Northwife's wolves, birch-lurkers | Mill-Bringer |
+| Spindlefell | Hobgoblin Captain | Goblin King | goblins, goblin guardsmen, burrow-brutes | Rhyme-Singer |
+| Classic dungeon | Owlbear | Owlbear | darkmantles, giant spiders, giant bats | Lair-Breaker |
+
+It speaks its world's words when it first sees you. **The delve is won** when it has fallen and
+the fight is over; **it is lost** when no hero is conscious. Either way the **end screen** shows
+the world, seed, run length and how deep you came; the closing paragraph (the GM's, or the
+world's own line); rooms, fights, rounds, creatures felled, the threat clock and the secrets
+known; per hero the damage dealt and taken, critical hits, natural 1s, downs, potions and
+spells; the creatures felled by kind, who got whom back up, the omens and the fallen. Every
+number is counted from the game's events. **New delve** starts again with the same party (those
+who lived through a win carry the lair's title, a name only: everyone is level 1 again), **Change
+heroes** goes back to the play page, **Title** to the title screen. R still starts a new delve.
+
+**The chronicle** (`user://chronicle/`): each ended delve is kept as a text page and a line in
+`chronicle.json`. The next delve's world memory carries one line of those who went before ("Ann
+the Hag-Bane, Bob and Cy went down into The Hollow Hill and felled the Housekeeper of the Hill."),
+and a hero whose name lived through a win starts with its title.
+
+A game started with no run length (saves and replays from before 0.10.0) has no goal: its levels
+go on until a wipe, as they did. The balance bot plays whole runs with `--runs=standard`
+([TESTING.md](TESTING.md#whole-runs-0100)).
 
 ---
 
@@ -162,8 +193,10 @@ Worlds only (the classic dungeon has none). Data: `balance.json` `gm`.
 - At steps **2, 4 and 6** the world's next portent is handed to the GM to work into the story
   ("The candles begin, for the first time in a century, to drip."). The offline storyteller tells
   it as written.
-- When the clock is full nothing more happens yet: no extra creatures, no other stakes, and no
-  on-screen clock (the dev panel shows it).
+- When the clock is full nothing more happens yet: no extra creatures, no other stakes.
+- **The omens line** (0.10.0): under the banner, "Omens", the clock as six pips with "4/6", and the
+  newest portent in the world's words; its tooltip lists every omen so far and how the clock
+  moves. Hidden in the classic dungeon and until the clock first moves.
 
 ### Secrets
 
@@ -283,6 +316,15 @@ a hidden door or trap: if it reaches the DC, the hero notices it without rolling
 - Heroes keep their HP, Hit Point Dice, items, XP and levels. Creatures and items left on the
   level above are gone. There are no stairs back up and no limit on how deep you go.
 - In the bot playtests (300 games of 12 rooms), 142 games took the stairs at least once.
+
+### Havens (0.10.0)
+
+In a run with a goal, some room kinds of each world are **havens**: the Hollow Hill's Guest Bower
+and Wonder Mound, Hearthmere's Hearth of Oaths and Firelit Pool, the Saltmill's Sauna House and
+Bear-Skull Shrine, Spindlefell's Last Lamp and Pasty and Powder Store (the classic dungeon has
+none). When one opens, a warm line from the world comes into the story, and the GM's room facts
+say `haven`. A long rest may be taken in a haven as well as at the landing or by the stairs, and
+there it is broken only one time in twenty (5 %) instead of one in five.
 
 ### Rests
 

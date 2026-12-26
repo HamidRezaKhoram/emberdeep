@@ -491,8 +491,9 @@
       "Her keys ring on the stone. Somewhere above, the feast's long music stops, and the hill lets out a breath it has held for a hundred years."
     ],
     "escort": [
-      "goblin",
-      "wolf"
+      "hobgoblin_warrior",
+      "animated_armor",
+      "goblin"
     ],
     "won": [
       "The feast is cold at last, and the candles burn down. Lowmoss will tell of you for a hundred years, and leave a bowl of milk on the step for you every Midsummer.",

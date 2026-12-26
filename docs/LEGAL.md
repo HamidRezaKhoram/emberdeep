@@ -93,6 +93,13 @@ attacks, Opportunity Attacks, Disengage, Bonus Actions, Reactions, spell attack 
 read in the same conversion of the SRD 5.2.1 (Playing the Game, Rules Glossary, Spells, Classes,
 Equipment); recheck against the SRD 5.2.1 PDF before release, like the monsters.
 
+0.10.0 adds five SRD 5.2.1 stat blocks of CR 3 for the lairs (`lair: true`): Owlbear, Green Hag,
+Wight, Winter Wolf and Hobgoblin Captain, read in December 2026 at rules.omnisgm.com (the SRD 5.2.1
+conversion, CC-BY-4.0), under their SRD names; the worlds' names for them ("Housekeeper of the
+Hill", "Seated King", "White Wolf of the North", "Goblin King") and every line they speak are
+original text. Their `_srd` page numbers are estimated from the A-Z order, and the numbers too
+must be rechecked against the SRD 5.2.1 PDF before release.
+
 `game/data/rules/balance.json` (`encounters`) holds two SRD 5.2.1 tables as numbers: *XP Budget
 per Character* (Gameplay Toolbox, Combat Encounter Difficulty, Step 2: levels 1-20, Low /
 Moderate / High) as `xp_budget_per_character`, and *Experience Points by Challenge Rating*

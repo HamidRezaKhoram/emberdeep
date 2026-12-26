@@ -115,7 +115,8 @@ static func lair_of(gs: Node) -> Dictionary:
 ## and its escort. Budget: each living hero's XP Budget per Character at goal.escort_difficulty,
 ## summed, times goal.escort_share, less the creature's XP; one kind (the lair's escort kinds
 ## within the depth's CR cap, else any weaker kind) bought as GameState's rooms are, at most
-## goal.escort_max. Draws from the room's own RNG only.
+## goal.escort_max, among the kinds whose group spends at least goal.escort_min_spend of it
+## when any can (as rooms do). Draws from the room's own RNG only.
 static func fill_lair(gs: Node, room: Dictionary, rng: RandomNumberGenerator) -> void:
 	var lair := lair_of(gs)
 	var key := str(lair["creature"])
@@ -156,8 +157,8 @@ static func escort(gs: Node, depth: int, key: String, kinds: Array, rng: RandomN
 		options = GameData.monsters.keys().filter(func(k): return fits.call(str(k)))
 	if options.is_empty() or budget <= 0.0:
 		return {}
-	var most := mini(g.escort_max, b.max_group - 1)
-	var pick := str(gs._pick_kind(rng, options, budget, most, 0.0))
+	var most := g.escort_max   # the lair's own cap (not balance.json max_group: the delve's heart is no ordinary room)
+	var pick := str(gs._pick_kind(rng, options, budget, most, g.escort_min_spend))
 	var xp: int = GameData.monster(pick).xp
 	return {"key": pick, "count": clampi(int(floor(budget / xp + 0.0001)), 1, most), "budget": budget}
 

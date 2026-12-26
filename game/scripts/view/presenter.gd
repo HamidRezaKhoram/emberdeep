@@ -70,6 +70,9 @@ const DURATIONS := {
 	"escape": 0.12,
 	"rider_save": 0.25,
 	"surprised": 0.1,
+	"lair_woke": 0.35,      # 0.10.0 T1: the dread creature sees the party, falls; a haven opens
+	"lair_felled": 0.35,
+	"haven": 0.15,
 }
 const CATCH_UP_AFTER := 6
 ## Damage numbers (0.9.0 T1): 20 px bold with a dark outline (UiTheme's "damage" style, drawn
@@ -501,6 +504,17 @@ func _finish(ev: Dictionary) -> void:
 		"surprised":
 			if visual.has(ev["actor"]):
 				_float({"pos": visual[ev["actor"]], "text": "surprised!", "color": Color("ffe066"), "t": FLOATER_SECONDS})
+		"lair_woke":   # 0.10.0 T1: the dread creature's name, held like a room's
+			if visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], TRAP_COLOR, 0.2, 2.6, 2.5)
+				_float({"pos": visual[ev["actor"]], "text": str(ev.get("name", "")), "color": TRAP_COLOR, "t": TITLE_SECONDS, "size": 18})
+		"lair_felled":
+			_ring(Vector2(ev["pos"]), RADIANT_COLOR, 0.2, 3.2, 3.0)
+			_float({"pos": Vector2(ev["pos"]), "text": "%s falls!" % ev.get("name", ""), "color": RADIANT_COLOR, "t": TITLE_SECONDS, "size": 18})
+		"haven":
+			if visual.has(ev["actor"]):
+				_ring(visual[ev["actor"]], HEAL_COLOR, 0.9, 0.5, 2.0)
+				_float({"pos": visual[ev["actor"]], "text": "a haven", "color": HEAL_COLOR, "t": FLOATER_SECONDS})
 		"attack":
 			offsets.erase(ev["attacker"])
 			offsets.erase(ev["target"])

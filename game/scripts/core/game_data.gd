@@ -814,6 +814,7 @@ class DungeonRules:
 	var escort_difficulty: String
 	var escort_share: float
 	var escort_max: int
+	var escort_min_spend: float
 	var haven_interrupt_chance: float
 
 	## The door odds for a door on a room at `depth`: {from_depth, locked, trapped, secret}.
@@ -895,6 +896,7 @@ class DungeonRules:
 			escort_difficulty = "high"
 		escort_share = g.float_("escort_share", 1.0, 0.0, 10.0)
 		escort_max = g.int_("escort_max", 4, 0, 20)
+		escort_min_spend = g.float_("escort_min_spend", 0.0, 0.0, 1.0)
 		haven_interrupt_chance = g.float_("haven_interrupt_chance", 0.05, 0.0, 1.0)
 
 

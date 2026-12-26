@@ -141,6 +141,14 @@ static func event_samples() -> Array:
 	add.call("Life and death", "Hit Point Dice (healed)", {"type": "healed", "actor": "@hero", "by": "@hero", "item": "", "item_id": "hit_dice", "amount": 8, "rolled": 8, "hp": 15, "dice": 1, "rolls": [6], "con": 2, "hit_dice": 0},
 		[{"type": "short_rest", "actor": "@hero"}])
 	add.call("Life and death", "The party has fallen (party_fallen)", {"type": "party_fallen"})
+	# the delve's end (0.10.0 T1): the lair, the win, the end screen's event, havens
+	add.call("The delve's end", "The dread creature sees you (lair_woke)", {"type": "lair_woke", "actor": "@foe", "name": "Housekeeper of the Hill", "key": "green_hag"})
+	add.call("The delve's end", "The dread creature falls (lair_felled)", {"type": "lair_felled", "actor": "@foe", "key": "green_hag", "name": "Housekeeper of the Hill", "pos": "@f"})
+	add.call("The delve's end", "The delve is won (delve_won)", {"type": "delve_won", "name": "Housekeeper of the Hill", "key": "green_hag"})
+	add.call("The delve's end", "The delve is over (delve_over)", {"type": "delve_over", "won": true, "world": "hollow_hill", "world_name": "The Hollow Hill", "seed": 7,
+		"run_length": "standard", "levels_total": 3, "level": 3, "lair": "Housekeeper of the Hill", "heroes": [], "stats": RunStats.new().to_dict(), "closing": ""})
+	add.call("The delve's end", "The GM's closing words (delve_closing)", {"type": "delve_closing", "text": "The feast is cold at last.", "won": true})
+	add.call("The delve's end", "A haven (haven)", {"type": "haven", "actor": "@hero", "room": 0, "name": "Guest Bower"})
 	# checks and the story
 	add.call("Checks and story", "A check succeeds (check_success)", {"type": "check_success", "actor": "@hero", "ability": "wis", "skill": "perception", "modifier": 3, "proficient": true, "natural": 15, "rolls": [15], "dc": 12, "total": 18})
 	add.call("Checks and story", "A natural 1 on a check (check_fail)", {"type": "check_fail", "actor": "@hero", "ability": "str", "skill": "athletics", "modifier": 4, "natural": 1, "rolls": [1], "dc": 10, "total": 5})

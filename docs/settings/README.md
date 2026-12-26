@@ -50,13 +50,15 @@ File: `game/data/settings/<id>.json`. `<id>` is lowercase with underscores and m
 | `offline` | object | `{check_result: [], combat_over: [], short_rest: [], idle: []}` lines for the offline storyteller (each list non-empty) |
 | `door_lines` | object, optional | `{locked: [], trapped: [], secret: [], stairs: []}`: lines the engine adds to the log when a lock gives way, a trap goes off, a hidden door is found and stairs are found (one per door, picked by its position); a missing kind adds nothing. The shipped worlds have two of each |
 | `folk` | object, optional | 0.9.0: how this world sees each species: `{species id: one line}` (ids of `data/rules/heroes.json`, at most 300 characters), for the GM's STATE (`party[].folk`) and the creator. The shipped worlds have a line for every species (`tests/test_species.gd`) |
+| `lair` | object, optional | 0.10.0: the delve's heart on its last level (`scripts/core/run.gd`): `{creature, name, title, words, felled, escort, won, lost}`. `creature` a `monsters.json` key with `lair: true` (an SRD 5.2.1 stat block of CR 3-4); `name` what the world calls it (no article; its `monster_flavor` name too); `title` (at most 24 characters) what a hero who lived through its fall is called next time (cosmetic); `words` what it says when the party first sees it; `felled` a line when it falls; `escort` monster keys its escort is drawn from (when they fit the depth's CR cap); `won` and `lost` the offline closing paragraphs of the end screen. Every list non-empty. The shipped worlds: the Green Hag (Hollow Hill), the Wight (Hearthmere), the Winter Wolf (the Saltmill), the Hobgoblin Captain (Spindlefell); the classic dungeon's is `dungeon.json` `goal.classic_lair` (the Owlbear) |
+| `havens` | object, optional | 0.10.0: `{kinds: [room kinds], lines: [..]}`: in a run with a goal, a room of these kinds is a haven (a long rest may be taken there, and is broken less often: `dungeon.json` `goal.haven_interrupt_chance`); when one opens, one of `lines` warms the story and the GM's room facts say `haven`. Not the lair or a kind the engine lacks |
 | `event_lines` | object, optional | 0.8.0: the storyteller's lines for conditions, spells, concentration, creature traits and Heroic Inspiration, keyed by a line family of `data/rules/storyteller.json` (`condition_on`, `condition_off`, `cast`, `concentration_broken`, `trait`, `inspired`, `inspiration_used`) or a family refined by one id (`condition_on.paralyzed`, `cast.evocation`, `cast.fireball`, `trait.pack_tactics`): lists of lines, the most specific key with lines wins. Placeholders: `{name}` (a hero's name, or "the" and a creature's name), and the family's own (`{condition}`, `{spell}`, `{trait}`) shown as words. Told now and then (each event's `chance`), never numbers. The shipped worlds have every family, the six common conditions and five schools |
 
 Rules for the data:
 
-- `room_kinds[].kind` must be one of `dungeon.json` `room_kinds`, `"entrance hall"` or
-  `"stair landing"` (the start room below the first level, `dungeon.json` `levels.landing_kind`).
-  Each setting covers all twelve, so it can replace `OfflineProvider.ROOM_LINES` completely.
+- `room_kinds[].kind` must be one of `dungeon.json` `room_kinds`, `"entrance hall"`,
+  `"stair landing"` (the start room below the first level, `dungeon.json` `levels.landing_kind`)
+  or `"lair"` (0.10.0: the delve's heart, `goal.lair_kind`). Each setting covers all thirteen, so it can replace `OfflineProvider.ROOM_LINES` completely.
   `name` is the setting's name for the room; `lines` are 2+ one- or two-sentence descriptions,
   second person, present tense, no creatures (the engine adds those).
 - `monster_flavor` keys must exist in `monsters.json`. The flavor changes words, never numbers.

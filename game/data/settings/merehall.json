@@ -492,7 +492,9 @@
     ],
     "escort": [
       "skeleton",
-      "zombie"
+      "zombie",
+      "ghoul",
+      "animated_armor"
     ],
     "won": [
       "You climb the Mere-Stair into the grey morning with the dead king's gold on your backs. Tonight Hearthmere will feast, and Old Hrapp will make a new song, and this one has your names in it.",

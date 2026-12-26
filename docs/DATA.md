@@ -24,6 +24,12 @@ Keys starting with `_` (like `_note`) are comments and are ignored.
 
 ## Monsters
 
+0.10.0 adds five SRD 5.2.1 stat blocks of CR 3 for the lairs (`lair: true`): the Owlbear (the
+classic dungeon), Green Hag, Wight, Winter Wolf and Hobgoblin Captain, each read at
+rules.omnisgm.com (the SRD 5.2.1 conversion; its `_srd` says what is not modelled: the Green
+Hag's spells, the Wight's Life Drain, the Winter Wolf's Cold Breath, the Captain's Aura of
+Authority). Their `_srd` page numbers are estimated from the A-Z order.
+
 `data/srd/monsters.json` holds 23 creatures of CR 1/8 to 2 from the SRD 5.2.1 (CC-BY-4.0,
 [LEGAL.md](LEGAL.md)). Each entry has these fields, and `_srd` says where it came from:
 
@@ -643,6 +649,25 @@ torn free with a Strength (Athletics) check, without difficult terrain or obscur
 `stairs`: `min_depth` (depth on the level), `chance`, `guarantee_after_rooms`. `levels`:
 `depth_per_level` (a level's start depth is its index times this), `landing_kind` (the start
 room's kind below the first level; every setting names it).
+
+### The delve's goal (0.10.0)
+
+`dungeon.json` `goal` (`scripts/core/run.gd`, read by `GameData.DungeonRules`):
+
+| key | meaning |
+|---|---|
+| `run_lengths` | `{short: 2, standard: 3, long: 5}`: levels in a run; the last holds the lair and no stairs down |
+| `default_length` | the length when none is chosen (`standard`) |
+| `lair_kind` | the lair room's kind (`lair`; every setting names it) |
+| `lair_min_depth`, `lair_chance`, `lair_guarantee_after_rooms` | where the lair goes on the last level, as the stairs' rule: at least this many doors from the level's start, by chance per room (RNG `lair:<room id>`), for certain once the level has this many rooms |
+| `classic_lair` | `{creature, escort}` for the classic dungeon (a world's own is its file's `lair`) |
+| `escort_difficulty`, `escort_share`, `escort_max` | the escort: the party's XP budget at this difficulty (SRD 5.2.1 Combat Encounter Difficulty, summed per living hero) times the share, less the dread creature's own XP, buys up to `escort_max` creatures of one kind (the lair's `escort` kinds within the depth's CR cap, else any kind of lower CR) |
+| `haven_interrupt_chance` | a long rest taken with the whole standing party in a haven is broken at this chance instead of `balance.json` `long_rest.interrupt_chance` |
+
+A monster with `lair: true` in `monsters.json` (CR 3 and 4 are allowed for these alone; checked
+by `tests/test_main.gd`) never fills an ordinary room, a long rest's interruption or the GM's
+`spawn_monster`: it is met only in its lair. A lair's `creature` must be such a monster, its
+`escort` ordinary ones (`GameData._check_goal()`).
 
 `data/srd/traps.json` `traps`: one entry per trap, each from the SRD 5.2.1 Gameplay Toolbox:
 `severity`, `min_depth` (the shallowest room whose doors may carry it), `on_lock` (it sits in a

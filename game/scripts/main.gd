@@ -169,6 +169,8 @@ func _ready() -> void:
 			Net.version_override = a.trim_prefix("--fake-version=")
 	_apply_choice_args(args)
 	_apply_run_args(args)
+	if get_tree().current_scene != self:
+		chronicle_enabled = false   # a test scene's main: the player's own chronicle stays out of it
 	for a in args:   # the bots play through keys and clicks: they never get the risky-move question
 		if a in ["--smoke", "--bot", "--bot-mouse"] or a.begins_with("--bot=") or a.begins_with("--replay="):
 			fight.guard.enabled = false

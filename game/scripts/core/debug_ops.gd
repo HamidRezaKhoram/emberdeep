@@ -20,7 +20,7 @@ const OPS := {
 	# Jump
 	"new_delve": "a new delve for this party (seed, world; 0 = a seed from this game), same classes and levels",
 	"goto_level": "go to level N of the deep (1-20), built from the seed like the stairs",
-	"find_room": "open doors breadth-first until a room of a kind appears (or 'stairs', 'secret'), then go there",
+	"find_room": "open doors breadth-first until a room of a kind appears (or 'stairs', 'secret', 'lair' on a run's last level), then go there",
 	"arena": "the dev arena: the room next to the entrance opened and emptied, the party gathered at the entrance",
 	# Spawn
 	"item": "an item on the floor of your room",
@@ -55,7 +55,7 @@ const OPS := {
 ## so older replays reproduce. Every newer op also works after the party has fallen.
 const LEGACY := ["spawn", "heal", "clear", "doors"]
 ## Room kinds find_room knows besides the data's room kinds.
-const SPECIAL_ROOMS := ["stairs", "secret"]
+const SPECIAL_ROOMS := ["stairs", "secret", "lair"]   # lair (0.10.0): the last level's heart (goto_level there first)
 ## Sample GM events for the Story tab: kind -> text (as the rules send them).
 const GM_SAMPLES := {
 	"room_revealed": "",   # filled from the hero's room
@@ -299,6 +299,8 @@ static func _new_delve(intent: Dictionary) -> void:
 		levels.append(int(gs.players[id].get("level", 1)))
 	var party: Array = gs.party_for_restart(owners)
 	var flags: Dictionary = gs.dev.duplicate()
+	if gs.run_length != "":
+		gs.run_options = {"run_length": gs.run_length}   # 0.10.0: the same run length (recorded in the new start)
 	gs.new_game_with_party(seed_value, party, world)
 	if gs.player_order.is_empty():
 		return
@@ -349,6 +351,8 @@ static func _room_is(room: Dictionary, kind: String) -> bool:
 			return room.has("stairs")
 		"secret":
 			return room.get("secret", false)
+		"lair":
+			return room.get("lair", false)
 	return str(room.get("kind", "")) == kind
 
 

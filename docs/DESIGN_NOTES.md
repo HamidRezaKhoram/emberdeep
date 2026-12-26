@@ -484,6 +484,48 @@ dying or badly hurt ally in reach before attacking), Steady Aims 5.8 (the Rogue 
 can shoot or strike from where it stands), Uncanny Dodges 0.2 (few Rogues reach level 5). The bot
 doesn't Dash or take Cunning Action's Disengage (it never steps away from a foe).
 
+### Whole runs (0.10.0)
+
+0.10.0 gives a delve a length and an end ([HOW_IT_WORKS.md](HOW_IT_WORKS.md#what-ends-a-run-0100)):
+Short 2, Standard 3, Long 5 levels, the last one holding the lair. Pass criteria (ROADMAP 0.10.0),
+judged with `scripts/playtest.sh --runs=standard --seeds=50 --sizes=3,4` (400 runs, every class
+mix, the world picked from the seed, the sensible bot also resting in havens):
+
+| Party | Runs | Won | Lair reached | Rooms, all runs (median, 25-40) | Rooms, won runs (median, 25-40) | Lair fight rounds (median, 3-8) |
+|---|---|---|---|---|---|---|
+| 3 heroes | 200 | 37 % | 44 % | 30 (60 %) | 32 (92 %) | 5 (85 %) |
+| 4 heroes | 200 | 54 % | 59 % | 35 (68 %) | 35 (91 %) | 6 (78 %) |
+| all | 400 | 46 % | 51 % | 33 (64 %) | 34 (91 %) | 6 (81 %) |
+
+By dread creature (lair fights won / fought): Green Hag 31/41, Wight 63/68, Winter Wolf 44/48,
+Hobgoblin Captain 45/48. Most runs that are lost end on the way down (the lair is reached in 51 %
+and won in 89 % of those), so a win is earned over the whole delve; the lair is its climax, not
+its gate. The rooms of all runs include the early wipes (as few as 3); a run that reaches the end
+opens 25-40 rooms nine times in ten.
+
+Tuning (dungeon.json `goal`, every row 400 runs on seeds 1-50):
+
+| Escort | Won | Lair won | Lair rounds (median, 3-8) |
+|---|---|---|---|
+| any kind the lair names (weak ones: goblins, skeletons, wolves), at most `max_group` - 1 = 3, budget High x 1.0-2.0 | 49 % | 93 % | 5 (89 %) |
+| stronger kinds named (CR 1/2-1), the strongest picked, at most 4 | 46 % | 88 % | 7 (67 %) |
+| the same, at most 5 | 44 % | 88 % | 8 (56 %) |
+| the same, at most 3 | 48 % | 91 % | 6 (76 %) |
+| **stronger kinds named, picked evenly, at most 4, High x 1.0 (shipped)** | **46 %** | **89 %** | **6 (81 %)** |
+
+The budget hardly matters: by the lair the party is level 5 (the XP multiplier of 12), whose High
+budget buys far more than four creatures, so `escort_max` and the kinds decide. A bigger escort
+makes the lair fight longer before it makes it deadlier. Short runs (seeds 1-50, 400 runs): won
+58 % (3 heroes 48 %, 4 heroes 68 %), 24 rooms, lair fights 7 rounds; their lair comes at party
+level 3-4. Long runs (seeds 1-10, 80 runs): won 22 %, 42 rooms, the lair always won: five levels
+of the deep wear a party down more than any lair. Left for the owner and T4's difficulty presets:
+whether Long should be easier on the way down.
+
+Not modelled yet in the lair creatures (their `_srd` says so): the Green Hag's spells
+(Invisibility, Ray of Sickness), the Wight's Life Drain, the Winter Wolf's Cold Breath and the
+Hobgoblin Captain's Aura of Authority. The Winter Wolf without its breath is the weakest of the
+four, which its pack's Pack Tactics makes up for in part.
+
 ---
 
 ## 2. GM principles, and how each maps to Emberdeep
