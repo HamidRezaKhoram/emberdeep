@@ -6,6 +6,7 @@ extends RefCounted
 ## the spell UI contract (SpellUi), the cast mode (keys, pad, mouse; area previews hit exactly
 ## the squares the rules hit), the spell bar and the pad radial, the examine panel, the
 ## status icons, and the layouts at every window size and UI scale.
+## 0.13.0 T4: the floor overlay's squares equal Rules.area()'s and the path's in both views.
 ## Run from test_main.gd: await TargetingTests.run(self).
 
 const FAR := CombatTests.FAR
@@ -21,6 +22,7 @@ static func run(t: Node) -> void:
 	_test_cover_in_play(t)
 	_test_spell_ui_contract(t)
 	_test_preview_matches_rules(t)
+	await _test_overlays_both_views(t)
 	_test_cast_mode(t)
 	_test_status_icons(t)
 	_test_examine_model(t)
@@ -396,6 +398,98 @@ static func _test_preview_matches_rules(t: Node) -> void:
 	var o: Dictionary = (cm.preview()["odds"] as Array)[0]
 	t.check(o.has("fail") and float(o["fail"]) > 0.0 and float(o["expected"]) > 0.0, "preview: each foe inside has its chance to fail and its expected damage")
 	SpellShots.off()
+
+
+## 0.13.0 T4: both boards mark the rules' own squares. The top-down board (overlay_squares(),
+## what its layers draw) and the 2.5D board's floor overlay (Overlays3D.drawn, what its canvas
+## draws) give, for every area spell and aim, exactly Rules.spell_area() on the map and who is
+## inside; for the mouse's path, MouseController.plan()'s; for the targeting mode,
+## BoardView.targeting_squares() on what the party sees (the same in both views).
+static func _test_overlays_both_views(t: Node) -> void:
+	CombatTests._arena(["wizard", "fighter"])
+	var wiz := CombatTests._hero(0)
+	var ftr := CombatTests._hero(1)
+	wiz["pos"] = FAR + Vector2i(16, 5)
+	ftr["pos"] = FAR + Vector2i(18, 5)
+	var g1 := CombatTests._creature("goblin", Vector2i(19, 5))
+	CombatTests._creature("goblin", Vector2i(23, 5))
+	for q in GameState.dungeon.tiles:   # the arena, explored (what the party sees and the path need it)
+		GameState.dungeon.revealed[q] = true   # behind the wall at x = 20
+	CombatTests._creature("goblin", Vector2i(17, 2))
+	SpellShots.use_fixtures()
+	var boards: Array = []
+	for path in ["res://scripts/world/map_view.gd", BoardViewTests.board_3d_path()]:
+		var sv := SubViewport.new()
+		sv.size = Vector2i(1280, 720)
+		sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		t.add_child(sv)
+		var b: BoardView = load(path).new()
+		b.reduce_motion = true
+		b.focus_id = str(wiz["id"])
+		sv.add_child(b)
+		b.refresh()
+		b.update_light(0.016)
+		boards.append(b)
+	await t.get_tree().process_frame
+	var b2: BoardView = boards[0]
+	var b3: BoardView = boards[1]
+	var ov: Overlays3D = b3.get("overlays")
+	var bad: Array = []
+	var cm := CastMode.new()
+	var areas := 0
+	for e in SpellShots.FIXTURES:
+		if not e.has("area"):
+			continue
+		for aim in [Vector2i(19, 5), Vector2i(17, 2), Vector2i(16, 9), Vector2i(12, 5), Vector2i(19, 8)]:
+			cm.begin(wiz["id"], e)
+			cm.point = FAR + aim
+			var o := cm.overlay()
+			var want := Rules.spell_area(cm.entry, wiz["pos"], FAR + aim, GameState.dungeon)
+			for b in boards:
+				b.casting = o
+			var top := b2.overlay_squares()
+			var floor3: Dictionary = ov.drawn
+			areas += 1
+			if top["area"] != want or floor3["area"] != want:
+				bad.append("%s at %s: area" % [e["id"], aim])
+			if floor3["foes_in_area"] != top["foes_in_area"] or floor3["allies_in_area"] != top["allies_in_area"] or floor3["area_range"] != top["area_range"]:
+				bad.append("%s at %s: who is inside, the range" % [e["id"], aim])
+			for p in floor3["foes_in_area"]:
+				if not want.has(p):
+					bad.append("%s at %s: a foe outside the area" % [e["id"], aim])
+	for b in boards:
+		b.casting = {}
+	t.check(areas >= 20 and bad.is_empty(), "overlays: both views mark exactly Rules.spell_area()'s squares and who is inside (%d areas; 2.5D: %s) %s" % [areas, BoardViewTests.board_3d_path().get_file(), str(bad)])
+	# the mouse's path
+	var mouse := MouseController.new(Callable(), b3.shows_creature)
+	var paths_ok := true
+	var steps := 0
+	for goal in [FAR + Vector2i(10, 12), FAR + Vector2i(25, 3), FAR + Vector2i(18, 6), g1]:
+		var at: Vector2i = goal if goal is Vector2i else GameState.monsters[goal]["pos"]
+		var plan := mouse.plan(str(wiz["id"]), at)
+		for b in boards:
+			b.path_preview = plan
+		steps += (plan.get("path", []) as Array).size()
+		paths_ok = paths_ok and b2.overlay_squares()["path"] == plan["path"] and ov.drawn["path"] == plan["path"] and ov.drawn["path_reach"] == int(plan.get("reach", 0))
+	for b in boards:
+		b.path_preview = {}
+	t.check(paths_ok and steps > 10 and (ov.drawn["path"] as Array).is_empty(), "overlays: both views mark exactly the path MouseController.plan() walks (%d steps)" % steps)
+	# the targeting mode: the squares in reach by range, the targets, the chosen one and its cover
+	var tgt := {"actor": str(wiz["id"]), "origin": wiz["pos"], "normal": 4, "long": 8, "targets": [GameState.monsters[g1]["pos"]],
+		"selected": GameState.monsters[g1]["pos"], "kind": "weapon", "cover": 2}
+	for b in boards:
+		b.targeting = tgt
+	var same_seen := b2.seen_tiles().size() == b3.seen_tiles().size() and b2.seen_tiles().keys().all(func(p): return b3.seen_tiles().has(p))
+	var reach := BoardView.targeting_squares(tgt, b3.seen_tiles())
+	var top := b2.overlay_squares()
+	var tgt_ok: bool = ov.drawn["reach_near"] == reach[0] and ov.drawn["reach_far"] == reach[1] and top["reach_near"] == reach[0] and top["reach_far"] == reach[1] \
+		and ov.drawn["targets"] == tgt["targets"] and ov.drawn["selected"] == tgt["selected"] and ov.drawn["cover"] == 2
+	t.check(same_seen and tgt_ok and not reach[0].is_empty(), "overlays: both views mark the targeting mode's squares in reach (%d near, %d far), its target and its cover from the same seen squares" % [reach[0].size(), reach[1].size()])
+	for b in boards:
+		b.targeting = {}
+		b.get_parent().queue_free()
+	SpellShots.off()
+	await t.get_tree().process_frame
 
 
 ## The cast mode by its own functions: aim, step, levels, the ally question, picks, why not.

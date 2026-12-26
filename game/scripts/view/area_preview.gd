@@ -5,7 +5,8 @@ extends RefCounted
 ## gives it (the rules use the same squares), the foes inside bracketed, allies inside hatched
 ## with a "!" over them, the aim's point or direction, the creatures a creature spell may pick
 ## and the ones picked. Colour is never the only cue (Palette.SECOND_CUE: "area", "area_ally").
-## Also the cover mark for the targeting mode (a small shield with +2 or +5).
+## Also the targeting mode (draw_targeting, both boards since 0.13.0) and its cover mark (a
+## small shield with +2 or +5).
 
 ## One overlay (CastMode.overlay()) onto canvas `ci` with squares `tile` px wide. seen: the
 ## squares the party sees now (the light), for the range shading; drawn_origin: where the
@@ -92,6 +93,48 @@ static func draw(ci: CanvasItem, o: Dictionary, tile: int, seen: Dictionary, dra
 		ci.draw_line(a + dir * t * 0.45, tip, Palette.TARGET, 3.0, true)
 		ci.draw_line(tip, tip - dir * t * 0.25 + dir.orthogonal() * t * 0.18, Palette.TARGET, 3.0, true)
 		ci.draw_line(tip, tip - dir * t * 0.25 - dir.orthogonal() * t * 0.18, Palette.TARGET, 3.0, true)
+
+
+## The targeting mode (BoardView.targeting) onto canvas `ci` with squares `tile` px wide: the
+## squares in reach and sight (`reach`: [near, far], BoardView.targeting_squares), the foes in
+## reach ringed, the line from `drawn_origin` (where the shooter is drawn, in squares) to the
+## chosen target, brackets on it, its cover mark. Both boards draw it: the top-down board on its
+## effects layer, the 2.5D board on its floor overlay (0.13.0 T4: scripts/view3d/overlays_3d.gd).
+static func draw_targeting(ci: CanvasItem, t: Dictionary, reach: Array, drawn_origin: Vector2, tile: int) -> void:
+	var half := Vector2(tile, tile) / 2
+	for p in reach[0]:
+		var cell := Rect2(Vector2(p) * tile, Vector2(tile, tile)).grow(-2)
+		ci.draw_rect(cell, Color(1.0, 0.85, 0.45, 0.12))
+		ci.draw_rect(cell, Color(1.0, 0.85, 0.45, 0.35), false, 1.0)
+	for p in reach[1]:
+		ci.draw_rect(Rect2(Vector2(p) * tile, Vector2(tile, tile)).grow(-2), Color(0.85, 0.6, 0.35, 0.18), false, 1.0)
+	for p in t.get("targets", []):   # foes in reach: a square ring (foes' shape, Palette)
+		ci.draw_rect(Rect2(Vector2(p) * tile, Vector2(tile, tile)).grow(-1), Color(Palette.TARGET, 0.55), false, 1.5)
+	if t.has("selected"):
+		var sel: Vector2i = t["selected"]
+		# from where the hero is drawn (its walk may still be playing), not only where it stands
+		var a: Vector2 = drawn_origin * tile + half
+		var b := Vector2(sel) * tile + half
+		var disadv := int(t.get("mode", 0)) < 0
+		var col := Palette.TARGET_DISADV if disadv else Palette.TARGET
+		if disadv:   # Disadvantage: a dotted line and a hatched square, not only a colour
+			ci.draw_dashed_line(a, b, Color(col, 0.85), 2.0, 2.5, true)
+			var cell := Rect2(Vector2(sel) * tile, Vector2(tile, tile))
+			for k in range(-tile, tile, 6):
+				var p0 := cell.position + Vector2(maxf(0, k), maxf(0, -k))
+				var p1 := cell.position + Vector2(minf(tile, k + tile), minf(tile, tile - k))
+				ci.draw_line(p0, p1, Color(col, 0.45), 1.5)
+		else:
+			ci.draw_dashed_line(a, b, Color(col, 0.8), 2.0, 6.0, true)
+		if int(t.get("cover", 0)) > 0:   # behind cover: a shield with its +2 or +5 (Palette "cover")
+			draw_cover_mark(ci, Rect2(Vector2(sel) * tile, Vector2(tile, tile)), int(t["cover"]), tile)
+		var rc := Rect2(Vector2(sel) * tile, Vector2(tile, tile)).grow(3)
+		var arm := 9.0
+		for corner in [rc.position, Vector2(rc.end.x, rc.position.y), rc.end, Vector2(rc.position.x, rc.end.y)]:
+			var sx := 1.0 if corner.x == rc.position.x else -1.0
+			var sy := 1.0 if corner.y == rc.position.y else -1.0
+			ci.draw_line(corner, corner + Vector2(arm * sx, 0), col, 3.0)
+			ci.draw_line(corner, corner + Vector2(0, arm * sy), col, 3.0)
 
 
 ## A shield on the top-left of square `cell` with the AC bonus (+2 or +5): the target is behind

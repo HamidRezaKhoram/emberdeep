@@ -16,12 +16,24 @@ extends RefCounted
 const WINDOWS := [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(1024, 600)]
 ## Zoom steps: the limits, the wheel's steps between them (BoardView.zoom_by: x1.15) and fit_zoom's.
 const ZOOMS := [BoardView.ZOOM_MIN, 1.0, 1.15, 1.5, 2.0, 2.25, 3.0, BoardView.ZOOM_MAX]
+## The 2.5D board's zoom steps: whole numbers, so sprites keep whole pixels (view-contract.md 4).
+const ZOOMS_3D := [1.0, 2.0, 3.0, 4.0]
+## The 2.5D board the tests run: T1's Board3D once it exists, else T4's stub (tests/stub_board_3d.gd).
+const BOARD_3D := "res://scripts/view3d/board_3d.gd"
+const STUB_3D := "res://tests/stub_board_3d.gd"
+## "Nothing hides" (0.13.0 T4): ten recorded map set-ups [seed, doors opened in order]; the
+## heroes and the hovered square are put where walls hide most (the squares just behind a wall
+## as the camera sees it), see _test_nothing_hides.
+const HIDE_SETUPS := [[321, 6], [4242, 8], [7, 4], [99, 10], [2024, 6], [555, 12], [1, 3], [8080, 9], [31337, 7], [600, 5]]
 
 
 static func run(t: Node) -> void:
 	_test_contract(t)
 	_test_callers_use_the_contract(t)
 	await _test_round_trip(t)
+	await _test_round_trip_25d(t)
+	await _test_upper_half_click(t)
+	await _test_nothing_hides(t)
 	await _test_swap(t)
 
 
@@ -215,3 +227,252 @@ static func _test_swap(t: Node) -> void:
 	main._leave_game()
 	main.queue_free()
 	await t._settle()
+
+
+# --- 0.13.0 T4: the 2.5D board's picking and "nothing hides" --------------------------------
+
+static func board_3d_path() -> String:
+	return BOARD_3D if ResourceLoader.exists(BOARD_3D) else STUB_3D
+
+
+## A 2.5D board in a SubViewport of `size`, following hero `focus`, the camera cut (reduce motion).
+static func _board_3d(t: Node, size: Vector2i, focus: String) -> BoardView:
+	var sv := SubViewport.new()
+	sv.size = size
+	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	t.add_child(sv)
+	var b: BoardView = load(board_3d_path()).new()
+	b.reduce_motion = true
+	b.hud_width = 0
+	b.focus_id = focus
+	sv.add_child(b)
+	b.refresh()
+	return b
+
+
+## The figures drawn now: [{id, feet, head, half}] (half: half a square's width on screen).
+static func _figures(b: BoardView) -> Array:
+	var out: Array = []
+	var sq := (b.point_to_screen(Vector2(1, 0)) - b.point_to_screen(Vector2.ZERO)).length()
+	for id in Picking3D.figure_ids():
+		var feet = b.token_anchor(str(id), "feet")
+		var head = b.token_anchor(str(id), "head")
+		if feet != null and head != null:
+			out.append({"id": str(id), "feet": feet, "head": head, "half": sq / 2.0})
+	return out
+
+
+## The figure whose drawn rectangle holds screen point s, or {}.
+static func _figure_over(figs: Array, s: Vector2) -> Dictionary:
+	for f in figs:
+		if absf(s.x - f["feet"].x) <= f["half"] and s.y >= f["head"].y - 1.0 and s.y <= f["feet"].y + 1.0:
+			return f
+	return {}
+
+
+## The 2.5D board: every visible square maps back to itself at every zoom step and four window
+## sizes, except where a standing figure's picture covers the square's centre (then a point on
+## the figure's upper half picks the figure's square, by design: counted and checked apart).
+static func _test_round_trip_25d(t: Node) -> void:
+	GameState.new_game(321, ["Ann", "Bob"], 1)
+	var d: DungeonGenerator = GameState.dungeon
+	for k in 6:
+		if d.doors.is_empty():
+			break
+		var keys: Array = d.doors.keys()
+		keys.sort()
+		d.open_door(keys[0])
+	var hero_id: String = GameState.player_order[0]
+	var hero_at: Vector2i = GameState.players[hero_id]["pos"]
+	var checked := 0
+	var under := 0
+	var bad: PackedStringArray = []
+	var anchors_ok := true
+	var focus_ok := true
+	for size in WINDOWS:
+		var b := _board_3d(t, size, hero_id)
+		for z in ZOOMS_3D:
+			b.zoom_level = z
+			b._zoomed_by_hand = true
+			for i in 3:
+				await t.get_tree().process_frame
+			var figs := _figures(b)
+			var area := Rect2(Vector2.ZERO, Vector2(size))
+			var r := b.visible_tiles()
+			for x in range(r.position.x, r.end.x):
+				for y in range(r.position.y, r.end.y):
+					var p := Vector2i(x, y)
+					var s := b.tile_to_screen(p)
+					if not area.has_point(s):
+						continue
+					var f := _figure_over(figs, s)
+					if not f.is_empty():
+						under += 1
+						var k: float = (s.y - f["head"].y) / maxf(1.0, f["feet"].y - f["head"].y)
+						if absf(s.x - f["feet"].x) < f["half"] * 0.6 and k < 0.45 and b.screen_to_tile(s) != Picking3D.figure_square(f["id"]) and bad.size() < 5:
+							bad.append("%s under %s's head at x%d %s" % [p, f["id"], z, size])
+						continue
+					checked += 1
+					if b.screen_to_tile(s) != p or not b.point_to_screen(Vector2(p)).is_equal_approx(s) \
+							or not b.local_to_point(b.point_to_local(Vector2(p) + Vector2(0.25, -0.25))).is_equal_approx(Vector2(p) + Vector2(0.25, -0.25)):
+						if bad.size() < 5:
+							bad.append("%s at x%d %s" % [p, z, size])
+					for c in [Vector2(-0.49, -0.49), Vector2(0.49, 0.49)]:
+						var cs := b.point_to_screen(Vector2(p) + c)
+						if _figure_over(figs, cs).is_empty() and b.screen_to_tile(cs) != p and bad.size() < 5:
+							bad.append("corner %s of %s at x%d %s" % [c, p, z, size])
+			var feet = b.token_anchor(hero_id, "feet")
+			var head = b.token_anchor(hero_id, "head")
+			var mid = b.token_anchor(hero_id, "center")
+			anchors_ok = anchors_ok and feet != null and head != null and mid != null and head.y < mid.y and mid.y < feet.y \
+				and b.screen_to_tile(feet) == hero_at and b.token_anchor("nobody") == null
+		for i in 30:
+			await t.get_tree().process_frame
+		focus_ok = focus_ok and b.camera_focus().distance_to(Vector2(hero_at)) < 0.05
+		b.get_parent().queue_free()
+		await t.get_tree().process_frame
+	t.check(checked > 1000 and bad.is_empty(), "board seam: 2.5D (%s), screen_to_tile(tile_to_screen(t)) == t for every visible square, 4 zoom steps, 4 window sizes (%d squares; %d under a figure's picture, its upper half picking the figure; wrong: %s)" % [board_3d_path().get_file(), checked, under, ", ".join(bad)])
+	t.check(anchors_ok, "board seam: 2.5D, a figure's head is above its middle, its middle above its feet, its feet on its square; an unknown id has no anchor")
+	t.check(focus_ok, "board seam: 2.5D, camera_focus() is the followed hero's square")
+
+
+## A click on a standing figure's upper half picks the figure's square, the front one where two
+## overlap; its lower half keeps the floor's square, so the square behind it stays reachable.
+static func _test_upper_half_click(t: Node) -> void:
+	CombatTests._arena(["fighter", "wizard"])
+
+	for q in GameState.dungeon.tiles:   # the arena, explored (what the party sees and the path need it)
+		GameState.dungeon.revealed[q] = true
+	var ftr := CombatTests._hero(0)
+	var wiz := CombatTests._hero(1)
+	ftr["pos"] = CombatTests.FAR + Vector2i(10, 8)
+	wiz["pos"] = CombatTests.FAR + Vector2i(14, 8)
+	var gob := CombatTests._creature("goblin", Vector2i(10, 7))   # just north of the fighter: behind it on screen
+	var b := _board_3d(t, Vector2i(1280, 720), str(ftr["id"]))
+	b.zoom_level = 2.0
+	b._zoomed_by_hand = true
+	for i in 4:
+		await t.get_tree().process_frame
+	var lines: PackedStringArray = []
+	var ok := true
+	for id in [str(ftr["id"]), str(wiz["id"]), gob]:
+		var feet: Vector2 = b.token_anchor(id, "feet")
+		var head: Vector2 = b.token_anchor(id, "head")
+		var at := Picking3D.figure_square(id)
+		var top := head.lerp(feet, 0.2)       # the head
+		var upper := head.lerp(feet, 0.45)    # just above the middle
+		var low := head.lerp(feet, 0.6)       # the lower half, above the square north of the feet
+		var floor_top: Vector2i = b.get("picking").floor_tile(top) if b.get("picking") != null else at
+		var front: bool = id != gob or b.screen_to_tile(top) == at   # the fighter's head covers the goblin's feet, not its head
+		var picks := b.screen_to_tile(top) == at and b.screen_to_tile(upper) == at and floor_top != at
+		ok = ok and picks and front
+		lines.append("%s: head %s upper %s (floor there %s)" % [id, b.screen_to_tile(top), b.screen_to_tile(upper), floor_top])
+		if id == str(wiz["id"]):   # nobody in front of the wizard: its lower half is the floor's
+			ok = ok and b.screen_to_tile(low) == at + Vector2i(0, -1) and b.screen_to_tile(feet) == at
+	# where the fighter (in front) overlaps the goblin behind it, the fighter wins
+	var f_head: Vector2 = b.token_anchor(str(ftr["id"]), "head")
+	var f_feet: Vector2 = b.token_anchor(str(ftr["id"]), "feet")
+	var g_feet: Vector2 = b.token_anchor(gob, "feet")
+	var g_head: Vector2 = b.token_anchor(gob, "head")
+	var both := Vector2(f_feet.x, f_head.lerp(f_feet, 0.1).y)
+	var overlap := both.y > g_head.y and both.y < g_feet.y
+	ok = ok and overlap and b.screen_to_tile(both) == Picking3D.figure_square(str(ftr["id"]))
+	# a creature asleep where the party never looked has no picture and picks nothing
+	GameState.monsters[gob]["awake"] = true
+	var unseen := CombatTests._creature("goblin", Vector2i(30, 13))
+	var far_ok: bool = b.token_anchor(unseen, "head") == null or b.seen_tiles().has(GameState.monsters[unseen]["pos"])
+	t.check(ok and far_ok, "picking: a click on a figure's upper half picks its square, the front figure where two overlap, the lower half the floor's (%s)" % "; ".join(lines))
+	b.get_parent().queue_free()
+	await t.get_tree().process_frame
+
+
+## Floor squares just behind a standing square as the camera sees it (its south neighbour
+## stands, at yaw 0), in a stable order: where heroes and the hovered square hide most.
+static func _behind_walls(d: DungeonGenerator) -> Array:
+	var out: Array = []
+	for p in d.revealed:
+		if d.get_tile(p) == DungeonGenerator.Tile.FLOOR and Occlusion3D.stands(d, p + Vector2i(0, 1)):
+			out.append(p)
+	out.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+	return out
+
+
+## Ten recorded map set-ups: no hero and no hovered square is fully hidden (the fade or the
+## outline shows), reading the occlusion function the picture uses (Occlusion3D.figure_state,
+## tile_state); with the cut-away off the same set-ups do hide them (the test can fail); every
+## drawn figure a wall covers is outlined.
+static func _test_nothing_hides(t: Node) -> void:
+	var hidden: PackedStringArray = []
+	var heroes := 0
+	var tiles := 0
+	var covered_off := 0
+	var hidden_off := 0
+	var tiles_off := 0
+	var outlined := 0
+	var outline_missing: PackedStringArray = []
+	var faded := 0
+	var usec := 0
+	for setup in HIDE_SETUPS:
+		GameState.new_game(int(setup[0]), ["Ann", "Bob", "Cat", "Dan"], 1)
+		var d: DungeonGenerator = GameState.dungeon
+		for k in int(setup[1]):
+			if d.doors.is_empty():
+				break
+			var keys: Array = d.doors.keys()
+			keys.sort()
+			d.open_door(keys[0])
+		d.take_changes([] as Array[Vector2i])
+		var spots := _behind_walls(d)
+		if spots.size() < 6:
+			hidden.append("set-up %s: only %d squares behind walls" % [setup[0], spots.size()])
+			continue
+		var step := spots.size() / 6
+		for i in GameState.player_order.size():
+			GameState.players[GameState.player_order[i]]["pos"] = spots[i * step]
+		var hover: Vector2i = spots[4 * step]
+		var b := _board_3d(t, Vector2i(1280, 720), GameState.player_order[0])
+		var occ: Occlusion3D = b.get("occlusion")
+		occ.follow_mouse = false
+		occ.hovered = hover
+		for i in 3:
+			await t.get_tree().process_frame
+		b.update_light()
+		occ.settle()
+		usec = maxi(usec, occ.spent_usec)
+		faded += occ.wanted.size()
+		for id in GameState.player_order:
+			heroes += 1
+			var st := occ.figure_state(id)
+			if st["hidden"] or st["samples"] == 0:
+				hidden.append("%s %s at %s" % [setup[0], id, GameState.players[id]["pos"]])
+		tiles += 1
+		if occ.tile_state(hover)["hidden"]:
+			hidden.append("%s hovered %s" % [setup[0], hover])
+		for id in Picking3D.figure_ids():
+			if occ.figure_samples(str(id)).is_empty():
+				continue
+			if occ.outlined.has(id):
+				outlined += 1
+			# covered at full height (a wall stands in front): it must be outlined
+			occ.enabled = false
+			var full := occ.figure_state(str(id))
+			occ.enabled = true
+			if full["covered"] > 0 and not occ.outlined.has(id):
+				outline_missing.append("%s %s" % [setup[0], id])
+		# the control: the cut-away and outlines off
+		occ.enabled = false
+		occ.settle()
+		for id in GameState.player_order:
+			var st := occ.figure_state(id)
+			if st["covered"] > 0:
+				covered_off += 1
+			if st["hidden"]:
+				hidden_off += 1
+		if occ.tile_state(hover)["hidden"]:
+			tiles_off += 1
+		b.get_parent().queue_free()
+		await t.get_tree().process_frame
+	t.check(hidden.is_empty() and heroes == 40 and tiles == 10, "nothing hides: in ten recorded map set-ups, no hero (%d) and no hovered square (%d) is fully hidden: the walls in front fade (%d squares) or the outline shows (%s)" % [heroes, tiles, faded, ", ".join(hidden)])
+	t.check(covered_off >= 20 and tiles_off >= 5, "nothing hides: with the cut-away and outlines off, the same set-ups cover %d heroes in part (%d wholly) and hide %d hovered squares wholly (the test can fail)" % [covered_off, hidden_off, tiles_off])
+	t.check(outline_missing.is_empty() and outlined > 0, "nothing hides: every drawn figure a wall covers is outlined (%d outlined; missing: %s)" % [outlined, ", ".join(outline_missing)])
+	t.check(usec < 2000, "nothing hides: working out the fades and outlines takes %d µs at most (under 2 ms; only when a figure, the hovered square or the map changes)" % usec)
