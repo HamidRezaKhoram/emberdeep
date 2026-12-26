@@ -516,7 +516,7 @@ static func _test_mouse_in_the_game(t: Node) -> void:
 	t.check(leaked.is_empty(), "clicks on the HUD never move a hero %s" % str(leaked))
 	# a click on the map walks there, along the preview
 	var goal := UiShots.far_floor(id, 4)
-	var at: Vector2 = main.map_view.tile_to_screen(goal)
+	var at: Vector2 = main.board.tile_to_screen(goal)
 	await _click_at(t, at)
 	t.check(main.mouse.hover == goal, "the pointer's square is the square drawn under it (%s vs %s)" % [main.mouse.hover, goal])
 	for f in 60:
@@ -525,28 +525,28 @@ static func _test_mouse_in_the_game(t: Node) -> void:
 			break
 	t.check(GameState.players[id]["pos"] == goal, "a click on the map walks the hero there (%s, goal %s, stop %s)" % [GameState.players[id]["pos"], goal, main.mouse.last_stop])
 	# hovering shows the path preview; the HUD drops it
-	await _click_at(t, main.map_view.tile_to_screen(start), MOUSE_BUTTON_RIGHT)
+	await _click_at(t, main.board.tile_to_screen(start), MOUSE_BUTTON_RIGHT)
 	var hover := InputEventMouseMotion.new()
-	hover.position = main.map_view.tile_to_screen(start)
+	hover.position = main.board.tile_to_screen(start)
 	t.get_viewport().push_input(hover, true)
 	await t._settle()
-	t.check(not main.map_view.path_preview.is_empty() and main.tooltip.visible, "hovering the floor draws the path and the tooltip")
+	t.check(not main.board.path_preview.is_empty() and main.tooltip.visible, "hovering the floor draws the path and the tooltip")
 	hover = InputEventMouseMotion.new()
 	hover.position = hud.log_label.get_global_rect().get_center()
 	t.get_viewport().push_input(hover, true)
 	await t._settle()
-	t.check(main.map_view.path_preview.is_empty() and not main.tooltip.visible, "over the HUD the preview and the tooltip go away")
+	t.check(main.board.path_preview.is_empty() and not main.tooltip.visible, "over the HUD the preview and the tooltip go away")
 	# the wheel zooms the camera within limits
-	var wheel_at: Vector2 = main.map_view.tile_to_screen(start)
+	var wheel_at: Vector2 = main.board.tile_to_screen(start)
 	for i in 12:
 		await _click_at(t, wheel_at, MOUSE_BUTTON_WHEEL_UP)
-	t.check(is_equal_approx(main.map_view.zoom_level, MapViewScriptRef.ZOOM_MAX), "the wheel zooms in, up to the limit (%.2f)" % main.map_view.zoom_level)
+	t.check(is_equal_approx(main.board.zoom_level, BoardView.ZOOM_MAX), "the wheel zooms in, up to the limit (%.2f)" % main.board.zoom_level)
 	for i in 30:
 		await _click_at(t, wheel_at, MOUSE_BUTTON_WHEEL_DOWN)
-	t.check(is_equal_approx(main.map_view.zoom_level, MapViewScriptRef.ZOOM_MIN), "and out, down to the limit (%.2f)" % main.map_view.zoom_level)
-	main.map_view.zoom_level = 1.0
+	t.check(is_equal_approx(main.board.zoom_level, BoardView.ZOOM_MIN), "and out, down to the limit (%.2f)" % main.board.zoom_level)
+	main.board.zoom_level = 1.0
 	await _click_at(t, hud.log_label.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_UP)
-	t.check(is_equal_approx(main.map_view.zoom_level, 1.0), "the wheel over the log scrolls the log, not the map")
+	t.check(is_equal_approx(main.board.zoom_level, 1.0), "the wheel over the log scrolls the log, not the map")
 	# hot-seat: in a fight the click acts as whoever's turn it is; online only your own hero
 	var other: String = GameState.player_order[1]
 	GameState.players[other]["owner"] = 7   # a friend's hero, played on their machine
@@ -561,7 +561,7 @@ static func _test_mouse_in_the_game(t: Node) -> void:
 	var friend_at: Vector2i = GameState.players[other]["pos"]
 	var mine_at: Vector2i = GameState.players[id]["pos"]
 	moves = _moves_so_far()
-	await _click_at(t, main.map_view.tile_to_screen(mine_at + Vector2i(1, 0)))
+	await _click_at(t, main.board.tile_to_screen(mine_at + Vector2i(1, 0)))
 	for f in 6:
 		await t.get_tree().process_frame
 	t.check(_moves_so_far() == moves and GameState.players[other]["pos"] == friend_at and GameState.players[id]["pos"] == mine_at, "on a friend's turn a click moves nobody (theirs is theirs to move)")
@@ -578,9 +578,9 @@ static func _test_mouse_in_the_game(t: Node) -> void:
 		await t.get_tree().process_frame   # the light sees the goblin
 	var reachable: bool = foe in GameState.ranged_targets(GameState.players[other])
 	t.check(reachable, "(set-up: a goblin in the Rogue's sight and reach)")
-	await _click_at(t, main.map_view.tile_to_screen(spot))
+	await _click_at(t, main.board.tile_to_screen(spot))
 	t.check(not reachable or (not main._aim.is_empty() and main.aim_target() == foe), "a click on a foe in reach opens the targeting mode on it")
-	await _click_at(t, main.map_view.tile_to_screen(spot))
+	await _click_at(t, main.board.tile_to_screen(spot))
 	t.check(not reachable or (main._aim.is_empty() and not GameState.players[other]["has_action"]), "a second click lets fly (the action is spent)")
 	GameState.monsters.erase(foe)
 	GameState._rebuild_indexes()
@@ -607,7 +607,7 @@ static func _test_mouse_in_the_game(t: Node) -> void:
 	await t._press(KEY_S)
 	t.check(GameState.players[main._acting_id()]["pos"] != keys_before, "game keys work again after the sheet")
 	# a click on your own hero opens the sheet; a key stops a walk
-	await _click_at(t, main.map_view.tile_to_screen(GameState.players[main._acting_id()]["pos"]))
+	await _click_at(t, main.board.tile_to_screen(GameState.players[main._acting_id()]["pos"]))
 	await t._settle()
 	t.check(main.sheet.visible, "a click on your own hero opens the sheet")
 	main.sheet.close()
@@ -616,4 +616,3 @@ static func _test_mouse_in_the_game(t: Node) -> void:
 	await t._settle()
 
 
-const MapViewScriptRef := preload("res://scripts/world/map_view.gd")

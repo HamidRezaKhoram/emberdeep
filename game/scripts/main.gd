@@ -24,7 +24,9 @@ const PROVIDERS := ["offline", "local", "claude"]
 
 var cfg: ConfigFile
 var gm: GameMaster
-var map_view: Node2D
+## The board (BoardView, 0.13.0 T0): the top-down MapView today; every call goes through
+## BoardView's interface so the 2.5D board can stand in.
+var board: BoardView
 var in_game := false
 var controlled_id := ""
 var repeater: MoveRepeater
@@ -110,36 +112,36 @@ func _ready() -> void:
 	_new_repeater()
 	ui_scale = Settings.ui_scale(cfg)
 	hints = Hints.new(cfg)
-	map_view = MapViewScript.new()
-	map_view.visible = false
-	add_child(map_view)
-	mouse = MouseController.new(func(intent: Dictionary): Net.send_intent(intent), map_view.shows_creature)
+	board = MapViewScript.new()
+	board.visible = false
+	add_child(board)
+	mouse = MouseController.new(func(intent: Dictionary): Net.send_intent(intent), func(p: Vector2i, awake: bool) -> bool: return board.shows_creature(p, awake))   # whichever board draws
 	mouse.click_to_move = bool(cfg.get_value("controls", "click_to_move", true))
 	mouse.interval = repeater.interval
 	audio = AudioDirector.new()
 	add_child(audio)
 	audio.apply_volumes(cfg)
-	map_view.presenter.played.connect(audio.on_played)
-	map_view.presenter.began.connect(audio.on_began)
-	map_view.reduce_motion = Settings.reduce_motion(cfg)
+	board.presenter.played.connect(audio.on_played)
+	board.presenter.began.connect(audio.on_began)
+	board.reduce_motion = Settings.reduce_motion(cfg)
 	GameState.log_added.connect(audio.on_log)
 	GameState.game_event.connect(audio.on_game_event)   # 0.12.0 T4: a new or loaded game's biome and music
 	var ui := CanvasLayer.new()
 	add_child(ui)
 	_build_menu(ui)
 	_build_hud(ui)
-	dice_roller = DiceRoller.create(ui, map_view.presenter, cfg)   # over the map, under the menus
+	dice_roller = DiceRoller.create(ui, board.presenter, cfg)   # over the map, under the menus
 	dice_roller.visible = false   # in a game only (_show_game)
 	hud.attach_dice(dice_roller)   # bottom-right, above the action bar (and the hint, when it shares the corner)
 	_build_overlays(ui)
 	fight = FightView.new()
 	add_child(fight)
-	fight.setup(hud, map_view, cfg, _acting_id)
+	fight.setup(hud, board, cfg, _acting_id)
 	fight.dice = dice_roller
 	fight.never_changed.connect(_save_cfg)
 	spells = SpellView.new()
 	add_child(spells)
-	spells.setup(hud, map_view, _acting_id, func(intent: Dictionary): Net.send_intent(intent))
+	spells.setup(hud, board, _acting_id, func(intent: Dictionary): Net.send_intent(intent))
 	spells.note_action = _note_action
 	spells.aim_target = aim_target
 	spells.next_item = _use_gear   # 0.11.0 T2: M while an item is aimed
@@ -165,11 +167,11 @@ func _ready() -> void:
 	Net.start_discovery()
 	if OS.is_debug_build():
 		debug = DebugTools.new()
-		debug.map_view = map_view
+		debug.board = board
 		debug.acting_id = _acting_id
 		debug.perf = perf
 		debug.reload_assets = func():
-			map_view.reload_art()
+			board.reload_art()
 			audio.reload_sounds()
 		add_child(debug)
 	var args := OS.get_cmdline_user_args()
@@ -399,7 +401,7 @@ func _on_setting_changed(section: String, key: String) -> void:
 				perf.apply_settings(cfg)
 			elif key == "colours":
 				Palette.apply(cfg)
-				map_view.queue_redraw()
+				board.redraw()
 				if in_game:
 					_on_state_changed()
 			else:
@@ -749,7 +751,7 @@ func _return_to_menu(reason: String) -> void:
 	input_line.release_focus()
 	hud.visible = false
 	hud.show_hint("", "")
-	map_view.visible = false
+	board.visible = false
 	dice_roller.clear()   # the last game's roll must not show over the title
 	dice_roller.visible = false
 	pause_menu.close()
@@ -762,7 +764,7 @@ func _return_to_menu(reason: String) -> void:
 	controlled_id = ""
 	spells.clear()
 	_aim = {}
-	map_view.targeting = {}
+	board.targeting = {}
 	mouse.stop("left")
 	sheet.close()
 	_set_hover(MouseController.NO_TILE)
@@ -829,7 +831,7 @@ func _build_hud(ui: CanvasLayer) -> void:
 			_open_sheet(id))
 	tooltip = MapTooltip.new()
 	ui.add_child(tooltip)
-	hud.side_width_changed.connect(func(w: float): map_view.hud_width = roundi(w))
+	hud.side_width_changed.connect(func(w: float): board.hud_width = roundi(w))
 	hud.hint_dismissed.connect(func():
 		hints.mark_done(hud.hint_id())
 		_save_cfg()
@@ -853,21 +855,21 @@ func _apply_ui_scale() -> void:
 		if screen:
 			screen.theme = theme
 			screen.set_ui_scale(ui_scale)
-	map_view.hud_width = roundi(hud.side_width)
+	board.hud_width = roundi(hud.side_width)
 	if dice_roller:
 		dice_roller.set_ui_scale(ui_scale)
 	if perf:
 		perf.set_ui_scale(ui_scale)
 	if table:
 		table.set_ui_scale(ui_scale)
-	map_view.queue_redraw()
+	board.redraw()
 
 
 ## Reduce motion (settings: ui.reduce_motion), live: the map (shake, nudges, torch
 ## flicker), the dice (land at once) and the narration (appears whole).
 func _apply_reduce_motion() -> void:
 	var on := Settings.reduce_motion(cfg)
-	map_view.reduce_motion = on
+	board.reduce_motion = on
 	hud.reduce_motion = on
 	log_label.reduce_motion = on
 	if on:
@@ -878,6 +880,29 @@ func _apply_reduce_motion() -> void:
 		table.set_reduce_motion(on)
 
 
+## 0.13.0 T0: puts board `b` in place of the current one, live (Settings > Display > View: T6
+## calls it with a new MapView or 2.5D board): `b` adopts the old board's Presenter, art and
+## settings, takes its place in the tree and its overlays (the pings), and every caller is
+## pointed at it. View only.
+func set_board(b: BoardView) -> void:
+	var old := board
+	b.adopt(old)
+	b.visible = old.visible
+	add_child(b)
+	move_child(b, old.get_index())
+	board = b
+	fight.set_board(b)
+	spells.board = b
+	if debug:
+		debug.board = b
+	if table and table.pings and table.pings.get_parent() == old:
+		old.remove_child(table.pings)
+		b.attach_overlay(table.pings)
+	remove_child(old)
+	old.queue_free()
+	b.refresh()
+
+
 func _show_game() -> void:
 	in_game = true
 	title.visible = false
@@ -886,10 +911,10 @@ func _show_game() -> void:
 	credits_screen.visible = false
 	pause_menu.close()
 	hud.visible = true
-	map_view.visible = true
+	board.visible = true
 	dice_roller.clear()
 	dice_roller.visible = true
-	map_view.reset_zoom()
+	board.reset_zoom()
 	get_viewport().gui_release_focus()   # no menu button may keep focus: game keys must reach the game
 	controlled_id = ""
 	_hint_steps = 0
@@ -1265,7 +1290,7 @@ func _aim_fire() -> void:
 
 func _end_aim() -> void:
 	_aim = {}
-	map_view.targeting = {}
+	board.targeting = {}
 	_on_state_changed()
 
 
@@ -1292,7 +1317,7 @@ func _update_aim() -> void:
 	var id := str(_aim.get("actor", ""))
 	if not GameState.players.has(id) or int(GameState.players[id]["hp"]) <= 0 or id != _acting_id() or GameState.game_over:
 		_aim = {}
-		map_view.targeting = {}
+		board.targeting = {}
 		return
 	var hero: Dictionary = GameState.players[id]
 	var keep := aim_target()
@@ -1308,7 +1333,7 @@ func _update_aim() -> void:
 		t["mode"] = int(GameState.ranged_check(hero, sel)["mode"])
 		if str(opt.get("kind", "")) != "save":   # Sacred Flame ignores cover
 			t["cover"] = int(Cover.between(GameState, hero["pos"], GameState.monsters[sel]["pos"])["bonus"])
-	map_view.targeting = t
+	board.targeting = t
 	hud.show_banner(aim_text(hero, sel), GameState.mode == "combat")
 
 
@@ -1429,9 +1454,9 @@ func _on_state_changed() -> void:
 		sheet.refresh()
 	_refresh_treasure()
 	var acting := _acting_id()
-	map_view.focus_id = acting
-	audio.focus_id = map_view.focus_id
-	map_view.refresh()
+	board.focus_id = acting
+	audio.focus_id = board.focus_id
+	board.refresh()
 	var lines: Array = []
 	var party: Array = []
 	var potion_name := _potion_display_name()
@@ -1445,7 +1470,7 @@ func _on_state_changed() -> void:
 			"second_wind": int(h.get("second_wind", 0)) if Character.second_wind_max(h) > 0 else -1, "second_wind_max": Character.second_wind_max(h),
 			"level": int(h.get("level", 1)), "xp": int(h.get("xp", 0)), "xp_next": Character.next_level_xp(h), "uses": _feature_uses(h),
 			"cond": cond, "acting": id == acting, "color": int(h.get("color", 0)), "statuses": StatusIcons.of(h),
-			"mine": int(h["owner"]) == Net.local_peer_id(), "token": map_view.hero_token(h),   # 0.9.0: the paper doll
+			"mine": int(h["owner"]) == Net.local_peer_id(), "token": board.hero_token(h),   # 0.9.0: the paper doll
 			"id": id, "temp_hp": int(h.get("temp_hp", 0)), "inspiration": Inspiration.has(h), "inspiration_armed": Inspiration.armed(h),
 			"gold_cp": Inventory.gold(h),   # 0.11.0 T3: the purse on the party frames
 			"concentrating": StatusIcons.concentrating(h.get("concentration", null)), "dead": h.get("dead", false),
@@ -1490,7 +1515,7 @@ func _mouse_input(event: InputEventMouse) -> void:
 		_set_hover(MouseController.NO_TILE)
 		return
 	_mouse_screen = event.position
-	var tile: Vector2i = map_view.screen_to_tile(event.position)
+	var tile: Vector2i = board.screen_to_tile(event.position)
 	if table.on_mouse(event, tile):   # 0.10.0 T3: the ping mode points with the mouse
 		return
 	if _aim.is_empty() and spells.on_mouse(event, tile):   # casting: aim and cast; a right-click examines
@@ -1508,9 +1533,9 @@ func _mouse_input(event: InputEventMouse) -> void:
 		return
 	match mb.button_index:
 		MOUSE_BUTTON_WHEEL_UP:
-			map_view.zoom_by(1.0)
+			board.zoom_by(1.0)
 		MOUSE_BUTTON_WHEEL_DOWN:
-			map_view.zoom_by(-1.0)
+			board.zoom_by(-1.0)
 		MOUSE_BUTTON_RIGHT:
 			mouse.stop("cancel")
 			if not _aim.is_empty():
@@ -1565,32 +1590,32 @@ func _refresh_mouse() -> void:
 		return
 	var menus := pause_menu.visible or settings_screen.visible or credits_screen.visible or sheet.visible or _treasure_open()
 	if not in_game or mouse.hover == MouseController.NO_TILE or menus or GameState.dungeon == null or mouse.walking():
-		map_view.path_preview = {}
+		board.path_preview = {}
 		tooltip.visible = false
 		_set_cursor("")
 		return
 	var id := _acting_id()
 	if not GameState.players.has(id):
-		map_view.path_preview = {}
+		board.path_preview = {}
 		tooltip.visible = false
 		return
 	var p := mouse.plan(id, mouse.hover)
 	var text := ""
 	if spells.casting():   # the cast mode: what is there, and what a click does
-		map_view.path_preview = {}
+		board.path_preview = {}
 		var first := mouse.describe(id, mouse.hover).get_slice("\n", 0) if mouse.visible_monster_at(mouse.hover) != "" else ""
 		text = (first + "\n" if first != "" else "") + "Click: %s here  ·  right-click: put it away" % ((("use " if spells.cast.entry.has("item_key") else "") if spells.cast.entry.has("item_key") or spells.cast.entry.has("throw_key") else "cast ") + str(spells.cast.entry.get("name", "")))
 		tooltip.area_right = get_viewport().get_visible_rect().size.x - hud.side_width
-		tooltip.avoid = map_view.tile_to_screen(GameState.players[id]["pos"])
+		tooltip.avoid = board.tile_to_screen(GameState.players[id]["pos"])
 		tooltip.show_at(_mouse_screen, text)
 		_set_cursor("aim")
 		return
 	if _aim.is_empty():
-		map_view.path_preview = p if not str(p["kind"]) in ["none", "self"] and not mouse.walking() else {}
+		board.path_preview = p if not str(p["kind"]) in ["none", "self"] and not mouse.walking() else {}
 		# two sizes (0.9.0 T3): short on hover, long while tooltip_more is held
 		text = MapTooltip.long_text(mouse, id, mouse.hover) if _tooltip_more else MapTooltip.short_text(mouse, id, mouse.hover)
 	else:
-		map_view.path_preview = {}
+		board.path_preview = {}
 		var mid := mouse.visible_monster_at(mouse.hover)
 		var lines: PackedStringArray = []
 		if mid != "":
@@ -1601,7 +1626,7 @@ func _refresh_mouse() -> void:
 			lines.append("Click or right-click: put the aim away")
 		text = "\n".join(lines)
 	tooltip.area_right = get_viewport().get_visible_rect().size.x - hud.side_width
-	tooltip.avoid = map_view.tile_to_screen(GameState.players[id]["pos"])
+	tooltip.avoid = board.tile_to_screen(GameState.players[id]["pos"])
 	tooltip.show_at(_mouse_screen, text)
 	if hud.examine.visible:
 		tooltip.visible = false   # the examine panel says it all (and more), never under a note
@@ -2546,7 +2571,7 @@ func _print_netbot(round_no: int) -> void:
 
 
 func _bot_back_in_menu(reason: String) -> void:
-	print("NETMENU in_game=%s menu=%s hud=%s map=%s reason=%s" % [in_game, menu.visible, hud.visible, map_view.visible, reason])
+	print("NETMENU in_game=%s menu=%s hud=%s map=%s reason=%s" % [in_game, menu.visible, hud.visible, board.visible, reason])
 	for l in PerfCounters.netbytes_lines():   # payload bytes from the host (scripts/net-test.sh)
 		print(l)
 	get_tree().quit(0)
@@ -2641,12 +2666,12 @@ func _run_smoke() -> void:
 			# --mouse: walk to the next door by clicking it, and strike foes by clicking them
 			# like a player, look before clicking: let the camera settle on the hero first
 			var settle_until := Time.get_ticks_msec() + 800
-			var last_cam: Vector2 = map_view.camera.position
+			var last_cam: Vector2 = board.camera_focus()
 			while Time.get_ticks_msec() < settle_until:
 				await get_tree().process_frame
-				if map_view.camera.position.distance_to(last_cam) < 0.25:
+				if board.camera_focus().distance_to(last_cam) < 0.25 / BoardView.TILE:   # a quarter pixel
 					break
-				last_cam = map_view.camera.position
+				last_cam = board.camera_focus()
 			var target := _smoke_mouse_target()
 			if target != MouseController.NO_TILE:
 				var at_start: Vector2i = GameState.players[_acting_id()]["pos"]
@@ -2726,7 +2751,7 @@ func _run_smoke() -> void:
 ## A real left click (motion, press, release) at the centre of map square p.
 func _smoke_click(p: Vector2i) -> void:
 	# a real event comes in window pixels: undo the window's stretch (content scale)
-	var at: Vector2 = get_tree().root.get_final_transform() * map_view.tile_to_screen(p)
+	var at: Vector2 = get_tree().root.get_final_transform() * board.tile_to_screen(p)
 	var move := InputEventMouseMotion.new()
 	move.position = at
 	move.global_position = at
@@ -2759,7 +2784,7 @@ func _smoke_mouse_target(on_screen: bool = true) -> Vector2i:
 	view.size.x -= hud.side_width
 	var best := MouseController.NO_TILE
 	for door in GameState.dungeon.doors:
-		var at: Vector2 = map_view.tile_to_screen(door)
+		var at: Vector2 = board.tile_to_screen(door)
 		if GameState.dungeon.revealed.has(door) and (not on_screen or (view.grow(-24).has_point(at) and not hud.covers(at))):
 			var path := mouse.find_path(hero["pos"], door, id)
 			if not path.is_empty() and (best == MouseController.NO_TILE or path.size() < mouse.find_path(hero["pos"], best, id).size()):

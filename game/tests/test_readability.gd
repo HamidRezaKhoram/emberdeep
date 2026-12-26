@@ -537,14 +537,14 @@ static func _test_in_the_game(t: Node) -> void:
 	main.heroes_spin.value = 2
 	main._start_local()
 	await t._settle()
-	var mv: Node2D = main.map_view
+	var mv: BoardView = main.board
 	t.check(is_equal_approx(mv.zoom_level, mv.fit_zoom()) and mv.fit_zoom() >= 1.0, "a new game starts at the window's default zoom (%.2f)" % mv.zoom_level)
 	_arena(["fighter", "rogue"])
 	var hero := _hero(0)
 	var gob := _creature("goblin", hero["pos"] + Vector2i(1, 0))
 	_fight(str(hero["id"]))
 	main.fight.guard.enabled = true
-	main.map_view.presenter.clear()
+	main.board.presenter.clear()
 	main.controlled_id = ""
 	main._on_state_changed()
 	for i in 6:

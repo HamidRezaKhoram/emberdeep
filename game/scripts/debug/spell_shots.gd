@@ -135,8 +135,8 @@ static func run(main: Node, shot: Callable) -> void:
 	Conditions.apply(GameState, GameState.monsters[str(foes[Vector2i(8, 5)])], "restrained", {"id": iso, "name": "Web", "spell": "web"}, {"until": "concentration", "owner": iso})
 	Conditions.apply(GameState, GameState.players[tobin], "poisoned", {"id": gob, "name": "Goblin"}, {"until": "rounds", "rounds": 10})
 	Conditions.apply(GameState, GameState.players[str(GameState.player_order[2])], "unconscious", Conditions.DYING, {"until": "permanent"})   # Wren at 0 HP
-	main.map_view.presenter.clear()   # the conditions' rings and floaters: the picture is of the state after them
-	main.map_view.refresh()
+	main.board.presenter.clear()   # the conditions' rings and floaters: the picture is of the state after them
+	main.board.refresh()
 	main._on_state_changed()
 	main.fight.refresh()
 	UiShots.hover(main, GameState.monsters[gob]["pos"])

@@ -643,10 +643,10 @@ static func _test_in_the_game(t: Node) -> void:
 	var shown_name := str(bar.entries[0].get("name", "")) if not bar.entries.is_empty() else ""
 	t.check(hud.banner_text == "Your turn  ·  Tobin" and main._acting_id() == tobin and shown_name.to_lower() == "shortbow", "hot-seat: the bar is the acting hero's (%s, %s)" % [hud.banner_text, shown_name])
 	# the camera keeps the hero between the top band and the bar, left of the story page
-	t.check(main.map_view.hud_width == roundi(hud.side_width) and hud.side_width > 0.0, "the map keeps the hero clear of the story page (%d)" % main.map_view.hud_width)
+	t.check(main.board.hud_width == roundi(hud.side_width) and hud.side_width > 0.0, "the map keeps the hero clear of the story page (%d)" % main.board.hud_width)
 	hud.story_page.set_folded(true)
 	await t._settle()
-	t.check(main.map_view.hud_width == 0, "folded, the map is the whole screen")
+	t.check(main.board.hud_width == 0, "folded, the map is the whole screen")
 	hud.story_page.set_folded(false)
 	main._leave_game()
 	await t._settle()

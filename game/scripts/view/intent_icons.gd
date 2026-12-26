@@ -70,7 +70,7 @@ func _draw() -> void:
 	if shown.is_empty() or view == null:
 		return
 	var pr: Presenter = view.presenter
-	var tile := 32.0   # MapView.TILE
+	var tile := 32.0   # BoardView.TILE
 	for id in shown:
 		if not GameState.monsters.has(id) or (pr.busy() and pr.shown_actor == id):
 			continue

@@ -40,7 +40,7 @@ const NO_TILE := Vector2i(-99999, -99999)
 
 ## (intent: Dictionary) -> void. Net.send_intent in the game.
 var send: Callable
-## (p: Vector2i, awake: bool) -> bool: the map draws a creature on p (map_view.shows_creature).
+## (p: Vector2i, awake: bool) -> bool: the map draws a creature on p (BoardView.shows_creature).
 var shows_creature: Callable
 ## Seconds between steps of a walk (the held-move repeat interval, settings [controls]).
 var interval := 0.11

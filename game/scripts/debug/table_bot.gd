@@ -214,7 +214,7 @@ func _print() -> void:
 		var me := _me()
 		print("NETSPECTATE role=friend dead=%s spectating=%s watching=%s focus=%s intents_out_after=%d snapshots_after=%d cheats=%d pinged=%s" % [
 			GameState.players.has(me) and GameState.players[me].get("dead", false), main.table.spectating, main.table.watch_id if main.table.watch_id != "" else "-",
-			main.map_view.focus_id if main.map_view.focus_id != "" else "-",
+			main.board.focus_id if main.board.focus_id != "" else "-",
 			int(t1.get("intents_out", 0)) - int(t0.get("intents_out", 0)), int(t1.get("snapshots", 0)) - int(t0.get("snapshots", 0)),
 			int(get_meta("cheats", 0)), get_meta("pinged", false)])
 

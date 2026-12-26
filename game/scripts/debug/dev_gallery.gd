@@ -24,7 +24,6 @@ const FOE_OFFSET := Vector2i(2, 0)
 const DOOR_OFFSET := Vector2i(1, -2)
 const GENERATED_PATH := "res://data/dev/generated.json"
 const CVD := ["protanopia", "deuteranopia", "tritanopia"]
-const MapViewScript := preload("res://scripts/world/map_view.gd")
 
 static var _generated: Dictionary = {}
 static var _standins: Dictionary = {}   # root -> {path: entry}
@@ -433,7 +432,7 @@ static func forget() -> void:
 ## Every picture the map can draw: [{stem, group}] (tiles, tokens, creatures, items).
 static func art_stems() -> Array:
 	var out: Array = []
-	for t in MapViewScript.TILE_NAMES.values():
+	for t in BoardView.TILE_NAMES.values():
 		out.append({"stem": "tiles/" + str(t), "group": "Tiles"})
 	out.append({"stem": "tiles/wall_autotile", "group": "Tiles"})
 	out.append({"stem": "tokens/hero", "group": "Tokens"})

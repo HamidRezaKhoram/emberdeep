@@ -20,7 +20,7 @@ static func run(main: Node, shot: Callable) -> void:
 	Parley.creatures["goblin"]["weights"] = {"willing": 0, "hesitant": 1, "unwilling": 0}
 	main._on_state_changed()
 	await main.get_tree().create_timer(0.8).timeout   # the camera and the light settle on the new board
-	main.map_view.update_light()
+	main.board.update_light()
 	UiShots.hover(main, GameState.monsters[calm]["pos"])
 	await main.get_tree().process_frame
 	await shot.call("parley-tooltip")

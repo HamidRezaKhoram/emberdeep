@@ -65,7 +65,7 @@ static func run(main: Node, shot: Callable) -> void:
 	var door := FightShots.AT + Vector2i(-1, 4)
 	GameState.dungeon.tiles[door] = DungeonGenerator.Tile.DOOR_UNEXPLORED
 	GameState.dungeon._changed[door] = true
-	main.map_view.refresh()
+	main.board.refresh()
 	t.pings.open(door, t.context_kind(door))
 	main.table.refresh(main._acting_id())
 	main.hud.log_label.finish()

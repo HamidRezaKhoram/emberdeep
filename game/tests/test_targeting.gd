@@ -629,7 +629,7 @@ static func _test_spells_in_the_game(t: Node) -> void:
 	t.check(main.hud.spell_bar.visible and main.hud.spell_bar.entries.size() == 9, "in the game: the spell bar shows the acting hero's spells")
 	# keyboard: 2 picks Burning Hands, = upcasts, an arrow turns it, F casts
 	await _key(t, KEY_2)
-	t.check(main.spells.casting() and main.spells.cast.entry["id"] == "burning_hands" and not main.map_view.casting.is_empty() and main.hud.spell_bar.selected == 1,
+	t.check(main.spells.casting() and main.spells.cast.entry["id"] == "burning_hands" and not main.board.casting.is_empty() and main.hud.spell_bar.selected == 1,
 		"keys: 2 opens the cast mode on spell 2, the area on the map, its slot lit")
 	t.check("Burning Hands" in main.hud.banner_text, "keys: the banner says what is being cast (%s)" % main.hud.banner_text.get_slice("\n", 0))
 	await _key(t, KEY_EQUAL)
@@ -646,7 +646,7 @@ static func _test_spells_in_the_game(t: Node) -> void:
 	t.check(GameState.players[id]["pos"] == pos, "keys: the arrow in the cast mode moved nobody")
 	await _key(t, KEY_8)
 	await _key(t, KEY_ESCAPE)
-	t.check(not main.spells.casting() and not main.pause_menu.visible and main.map_view.casting.is_empty(), "keys: Esc puts the cast away (and opens no menu)")
+	t.check(not main.spells.casting() and not main.pause_menu.visible and main.board.casting.is_empty(), "keys: Esc puts the cast away (and opens no menu)")
 	# the pad: right stick left opens the wheel, the D-pad steps, A picks, A casts
 	Glyphs._set_device("xbox", "xbox")
 	await _stick(t, JOY_AXIS_RIGHT_X, -1.0)
@@ -674,20 +674,20 @@ static func _test_spells_in_the_game(t: Node) -> void:
 	t.check(main.spells.casting() and main.spells.cast.entry["id"] == "fireball", "mouse: a click on the bar's slot opens the cast mode")
 	var spot := UiShots.far_floor(id, 3)
 	var move := InputEventMouseMotion.new()
-	move.position = main.map_view.tile_to_screen(spot)
+	move.position = main.board.tile_to_screen(spot)
 	move.global_position = move.position
 	t.get_viewport().push_input(move, true)
 	await t._settle()
 	t.check(main.spells.cast.point == spot and main.tooltip.visible and "Click: cast Fireball" in main.tooltip.text_label.text, "mouse: the pointer puts the point there, the tooltip says what a click does")
-	await MouseTests._click_at(t, main.map_view.tile_to_screen(spot))
+	await MouseTests._click_at(t, main.board.tile_to_screen(spot))
 	t.check(sent.size() == 2 and main.spells.casting() and "you" in main.hud.banner_text, "mouse: a Fireball on your own head asks first")
-	await MouseTests._click_at(t, main.map_view.tile_to_screen(spot))
+	await MouseTests._click_at(t, main.board.tile_to_screen(spot))
 	t.check(sent.size() == 3 and sent[2]["spell"] == "fireball" and sent[2]["point"] == spot, "mouse: the second click casts")
 	await MouseTests._click_at(t, slot.get_global_rect().get_center())
-	await MouseTests._click_at(t, main.map_view.tile_to_screen(spot), MOUSE_BUTTON_RIGHT)
+	await MouseTests._click_at(t, main.board.tile_to_screen(spot), MOUSE_BUTTON_RIGHT)
 	t.check(not main.spells.casting(), "mouse: a right click puts it away")
 	# examine: a right-click on the hero, L, Esc
-	await MouseTests._click_at(t, main.map_view.tile_to_screen(GameState.players[id]["pos"]), MOUSE_BUTTON_RIGHT)
+	await MouseTests._click_at(t, main.board.tile_to_screen(GameState.players[id]["pos"]), MOUSE_BUTTON_RIGHT)
 	t.check(main.hud.examine.visible and main.hud.examine.subject == id, "examine: a right-click on a hero looks closer")
 	await _key(t, KEY_ESCAPE)
 	t.check(not main.hud.examine.visible and not main.pause_menu.visible, "examine: Esc closes it (and opens no menu)")

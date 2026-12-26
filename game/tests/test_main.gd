@@ -104,6 +104,7 @@ func _ready() -> void:
 	await _test_keyboard_only()
 	await MouseTests.run(self)   # mouse play and the character sheet: tests/test_mouse.gd
 	await ControlsTests.run(self)   # palette, button pictures, rebinding: tests/test_controls.gd
+	await BoardViewTests.run(self)   # the board seam: the BoardView contract, callers through it, picking round trips (0.13.0 T0): tests/test_board_view.gd
 	BiomeLookTests.run(self)   # how biomes look: palettes, stand-in tiles, the floors told apart, the contrast ladder, dressing, tints (0.12.0 T3): tests/test_biome_look.gd
 	ThemeTests.run(self)   # type scale, fonts, contrast, state colours, damage numbers, hit stop (0.9.0 T1): tests/test_theme.gd
 	_test_lighting_classification()
@@ -2772,10 +2773,10 @@ func _test_keyboard_only() -> void:
 	var was: bool = Settings.reduce_motion(main.cfg)
 	main.cfg.set_value("ui", "reduce_motion", true)
 	main._on_setting_changed("ui", "reduce_motion")
-	check(main.map_view.reduce_motion and main.log_label.reduce_motion and main.dice_roller.reduce_motion and not main.log_label.typing(), "reduce motion reaches the map, the narration and the dice at once")
+	check(main.board.reduce_motion and main.log_label.reduce_motion and main.dice_roller.reduce_motion and not main.log_label.typing(), "reduce motion reaches the map, the narration and the dice at once")
 	main.cfg.set_value("ui", "reduce_motion", was)
 	main._on_setting_changed("ui", "reduce_motion")
-	check(main.map_view.reduce_motion == was and main.dice_roller.reduce_motion == was, "and turns back off")
+	check(main.board.reduce_motion == was and main.dice_roller.reduce_motion == was, "and turns back off")
 	# 0.9.0 T4: the worlds are cards above the table card (Random, Classic and every world)
 	check(main.title.world_cards.size() == GameData.settings.size() + 2 and main.title.world_card.get_parent() == main.title.table_column
 		and main.title.world_card.get_index() < main.title.game_card.get_index() and main.title.world_cards.has("random") and main.title.world_cards.has(""),

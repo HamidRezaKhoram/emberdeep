@@ -27,9 +27,9 @@ var pings_sent := 0            # this session (tests, the bots)
 func setup(m: Node) -> void:
 	main = m
 	pings = Pings.new()
-	pings.tile = main.map_view.TILE
+	pings.tile = BoardView.TILE
 	pings.is_seen = func(p: Vector2i) -> bool: return GameState.dungeon != null and GameState.dungeon.revealed.has(p)
-	main.map_view.add_child(pings)
+	main.board.attach_overlay(pings)
 	Chatter.pinged.connect(_on_pinged)
 
 
@@ -193,7 +193,7 @@ func on_mouse(event: InputEventMouse, tile: Vector2i) -> bool:
 # --- spectating and the refresh ----------------------------------------------------------
 
 func refresh(_acting: String) -> void:
-	pings.hud_right = float(main.map_view.hud_width)
+	pings.hud_right = float(main.board.hud_width)
 	pings.reserve_top = main.hud.top_reserve() + 8.0
 	pings.reserve_bottom = main.hud.bottom_band() + 8.0
 	var was := spectating
@@ -201,7 +201,7 @@ func refresh(_acting: String) -> void:
 	if spectating:
 		if not was or not GameState.players.has(watch_id) or int(GameState.players[watch_id]["hp"]) <= 0:
 			watch_id = Spectate.next_watch(GameState, watch_id, 0)
-		main.map_view.focus_id = watch_id
+		main.board.focus_id = watch_id
 		if main.audio:
 			main.audio.focus_id = watch_id
 	else:

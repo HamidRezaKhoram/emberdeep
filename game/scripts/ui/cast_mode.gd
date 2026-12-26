@@ -26,7 +26,7 @@ var index := 0
 var picks: Array = []         # chosen so far (count > 1)
 ## The warning shown by the last press (an ally inside): the next press with the same aim casts.
 var armed := ""
-## (pos: Vector2i, awake: bool) -> bool: the creatures the party sees (MapView.shows_creature).
+## (pos: Vector2i, awake: bool) -> bool: the creatures the party sees (BoardView.shows_creature).
 var shows: Callable
 ## The bar slot (0-8) the spell came from, for the bar's highlight.
 var slot := -1

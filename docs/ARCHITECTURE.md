@@ -14,7 +14,7 @@
  │          (validates every action)  │                 actions}  │      │                  │
  │                                    ▼                           │      │                  │
  │                        changed ──► Net._process ──snapshot─────┼─────►│ apply_snapshot   │
- │                           └──► main.gd HUD + map_view redraw   │      │  └► HUD + map    │
+ │                           └──► main.gd HUD + board redraw      │      │  └► HUD + map    │
  └──────────────────────────────────────────────────────────────┘      └──────────────────┘
 ```
 
@@ -269,6 +269,40 @@ every class, levels 1-5); `run-tests.sh` replays each to the same state hash, th
 stream and the same log text ([TESTING.md](TESTING.md#rules-regression-fixtures)). A change that is
 meant to change games records them again, on purpose.
 
+## The board (0.13.0 T0): `BoardView`
+
+Everything that draws the dungeon sits behind one interface, `BoardView`
+(`game/scripts/view/board_view.gd`, a base class that extends `Node2D`), so the top-down
+`MapView` (`game/scripts/world/map_view.gd`, `extends BoardView`) and the 2.5D board of 0.13.0
+(`game/scripts/view3d/`, T1-T4) stand in for each other. `main.gd` holds the board as `board`
+(never `map_view`); `FightView`, `SpellView`, `TableView`, `DebugTools`, the dev mode, the shot
+runners and the tests call `board.<name>` with the contract's names only
+(`tests/test_board_view.gd` greps the sources for it and checks every script that extends
+`BoardView` against `BoardView.CONTRACT`).
+
+- **Shared (in `BoardView`):** the state callers set (`focus_id`, `hud_width`, `top_reserve`,
+  `reduce_motion`, `targeting`, `casting`, `path_preview`, `highlight_id`, `follow_turns`,
+  `peek_id`, `zoom_level`, `fog_visible`, `level_biome`), the `Presenter` and the art, who the
+  camera follows (`camera_subject()`, `peek()`), `shows_creature()`, the zoom steps
+  (`zoom_by()`, `fit_zoom()`, `reset_zoom()`), the pictures (`hero_token()`, `hero_texture()`,
+  `monster_texture()`, `floor_item_texture()`, `item_texture()`), `floor_color_at()` and the
+  overlays' squares (`overlay_squares()`, `targeting_squares()`).
+- **Each board implements:** `refresh()`, `reload_art()`, `redraw()`, `redraw_tokens()`,
+  `refresh_intents(force)`, `update_light(delta)`, `tile_to_screen()`, `screen_to_tile()`,
+  `point_to_screen(at, height)`, `point_to_local()`, `local_to_point()`, `token_anchor(id, part)`,
+  `visible_tiles()`, `camera_focus()`, `seen_tiles()`, `attach_overlay(node)` and
+  `_fog_visible_changed()`; the base pushes an error (and records the name in
+  `BoardView.unimplemented`) for any it doesn't.
+- **Coordinates:** a square is the rules' `Vector2i(x, y)`; a board point is a `Vector2` whose
+  whole numbers are square centres (the Presenter's sliding positions are board points); a
+  height is in squares above the floor; screen points are the root viewport's. The top-down
+  board draws point `p` at world pixel `(p + 0.5) * BoardView.TILE`; the 2.5D board at 3D
+  `(p.x, height, p.y)`.
+- **Proof of no change:** `scripts/compare-shots.py` compares `--ui-shots` and `--dev-shots`
+  taken with Godot's `--fixed-fps 60` before and after, byte for byte (`--learn` / `--known`
+  for the few pictures that vary run to run on the same code: the rolling die's face, dates,
+  the performance overlay's numbers).
+
 ## Items (0.11.0 T2)
 
 `Inventory` (`scripts/core/inventory.gd`) is what a hero carries and wears; `ItemEffects`
@@ -497,7 +531,8 @@ both off with reduce motion and both view only (the presenter only reads events)
 | `game/scripts/world/biomes.gd` | `Biomes` (0.12.0 T1), pure: which biome a level is (`of(world, level, seed)`), every biome's merged entry (`info()`: name, line, palette, room / monster / trap / door weights, music, ambience, dressing), `all_for()`, `level_of()`, the one-draw weighted `pick()`, `door_odds()`; loads `data/rules/biomes.json` and the worlds' `biomes` (after the monsters, traps and settings). |
 | `game/scripts/input/mouse_controller.gd` | `MouseController`: mouse play. `plan()` says what a click on a square would do (walk, open a door, work a lock or a found trap, take the stairs, attack, aim, help, the sheet) from what the party knows only (explored squares, found doors, creatures the map shows), read from one bounded flood per state change; `click()` sends the intent or starts a walk that `tick()` paces on the game clock, one `move` per step, stopping when the state changes; `describe()` is the tooltip; `draw_preview()` is drawn by the map's effects layer. Sends intents only, through the `send` callable (`Net.send_intent` in the game). See [INPUT.md](INPUT.md#mouse). |
 | `game/scripts/world/pathfinder.gd` | `Pathfinder`: A* on the tile grid with a cap on tiles expanded, so cost doesn't grow with the map. Deterministic tie-breaking. |
-| `game/scripts/world/map_view.gd` | Wheel zoom (`zoom_by()`, 0.75x-2x), `screen_to_tile()` / `tile_to_screen()` for the mouse, the path preview (`path_preview`) and the targeting overlay on the effects layer. Two layers: tiles in a `TileMapLayer` (only tiles a door opening changed are repainted, autotiled walls, art by file name) and tokens (sprites or shapes, animated, culled to the camera). Frame-rate-independent camera. See [ASSETS.md](ASSETS.md). |
+| `game/scripts/view/board_view.gd` | `BoardView` (0.13.0 T0): the board's interface, what every view of the dungeon shares and must implement ([above](#the-board-0130-t0-boardview)). |
+| `game/scripts/world/map_view.gd` | The top-down board (`extends BoardView`). Wheel zoom (`zoom_by()`, 0.75x-2x), `screen_to_tile()` / `tile_to_screen()` for the mouse, the path preview (`path_preview`) and the targeting overlay on the effects layer. Two layers: tiles in a `TileMapLayer` (only tiles a door opening changed are repainted, autotiled walls, art by file name) and tokens (sprites or shapes, animated, culled to the camera). Frame-rate-independent camera. See [ASSETS.md](ASSETS.md). |
 | `game/scripts/debug/debug_tools.gd` | `DebugTools` (debug builds only): F1 (the performance overlay's next step), spawn/heal/clear as recorded debug intents, slow motion, data hot reload, `/commands`. See [DEBUG.md](DEBUG.md). |
 | `game/scripts/debug/perf_overlay.gd` | `PerfOverlay` (every build, view only): the performance overlay, off / compact / full, reading the `PerfCounters` autoload four times a second; the compact readout is Settings > Display > Show FPS and keeps clear of the HUD's blocks; the full step only in debug builds. See [DEBUG.md](DEBUG.md). |
 | `game/scripts/core/debug_ops.gd` | `DebugOps`: every dev op (jumps, spawns, heroes, map, story) run by `GameState._intent_debug()` for a recorded `debug` intent from peer 1 with `debug_enabled`. See [DEBUG.md](DEBUG.md#dev-mode-see-every-feature-without-playing). |

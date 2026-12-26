@@ -665,7 +665,7 @@ func _ring(at: Vector2, color: Color, from: float, to: float, width: float) -> v
 
 const FLOAT_RISE := 18.0   # pixels a floating label rises per second
 const FLOAT_GAP := 14.0    # pixels between stacked labels (a big label takes two)
-const TILE_PX := 32.0      # MapView.TILE: a label from the tile below starts this much lower
+const TILE_PX := 32.0      # BoardView.TILE: a label from the tile below starts this much lower
 
 
 ## Adds a floating label; it starts above any label still rising from the same tile or

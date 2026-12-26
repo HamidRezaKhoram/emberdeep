@@ -151,8 +151,8 @@ func start_sandbox(a: Dictionary) -> void:
 		GameState.world().name if GameState.world() else "the classic dungeon", int(a.get("level", 1))])
 	# the set-up's own flourishes (a "Level N!" per hero and level) would crowd the first
 	# look: the view starts clean (view only; the events are in the log and the recording)
-	main.map_view.presenter.clear()
-	main.map_view.refresh()
+	main.board.presenter.clear()
+	main.board.refresh()
 	if main.dice_roller:
 		main.dice_roller.clear()
 	apply_ui_scale()
@@ -191,12 +191,12 @@ func _process(delta: float) -> void:
 		panel.open()
 	# the map's centre moves right of the open panel (view only), as it sits left of the HUD
 	var want: float = main.hud.side_width - (panel.window_rect().end.x if panel.visible else 0.0)
-	if absf(main.map_view.hud_width - want) > 0.5:
-		main.map_view.hud_width = roundi(want)
+	if absf(main.board.hud_width - want) > 0.5:
+		main.board.hud_width = roundi(want)
 	# fog off (view only)
 	var fog_off: bool = panel.fog_off
-	if main.map_view.light.visible == fog_off:
-		main.map_view.light.visible = not fog_off
+	if main.board.fog_visible == fog_off:
+		main.board.fog_visible = not fog_off
 	overlay.visible = panel.room_labels and main.in_game
 	if overlay.visible:
 		overlay.queue_redraw()
@@ -299,7 +299,7 @@ func play_sample(s: Dictionary) -> void:
 		if other != id:
 			ally = other
 			break
-	var pr: Presenter = main.map_view.presenter
+	var pr: Presenter = main.board.presenter
 	pr.floaters.clear()   # the last sample's words and rings go, so this one reads alone
 	pr.rings.clear()
 	for ev in DevGallery.stage_events(s, id, at, ally):
@@ -313,22 +313,22 @@ func _hold_stage(delta: float) -> void:
 	if _hold <= 0.0:
 		return
 	_hold -= delta
-	var pr: Presenter = main.map_view.presenter
+	var pr: Presenter = main.board.presenter
 	if _hold > 0.0:
 		if not pr.ghosts.has(DevGallery.FOE):
 			pr.ghosts[DevGallery.FOE] = {"pos": _hold_pos, "name": "stage goblin", "key": DevGallery.FOE_KEY, "alpha": 1.0}
-			main.map_view._tokens.queue_redraw()
+			main.board.redraw_tokens()
 	else:
 		pr.ghosts.erase(DevGallery.FOE)
 		pr.visual.erase(DevGallery.FOE)
-		main.map_view._tokens.queue_redraw()
+		main.board.redraw_tokens()
 
 
 func _tick_play_all(delta: float) -> void:
 	if _play_all.is_empty():
 		return
 	_play_all_clock -= delta
-	if _play_all_clock <= 0.0 and not main.map_view.presenter.busy():
+	if _play_all_clock <= 0.0 and not main.board.presenter.busy():
 		play_sample(_play_all.pop_front())
 		_play_all_clock = 0.9
 
@@ -363,10 +363,10 @@ func _autoplay(delta: float) -> void:
 	var on: bool = panel.autoplay and main.in_game
 	if on != _was_autoplay:
 		_was_autoplay = on
-		main.map_view.presenter.time_scale = float(panel.speed) if on else 1.0
+		main.board.presenter.time_scale = float(panel.speed) if on else 1.0
 	if not on:
 		return
-	main.map_view.presenter.time_scale = float(panel.speed)
+	main.board.presenter.time_scale = float(panel.speed)
 	if GameState.game_over:
 		panel.autoplay_check.button_pressed = false
 		GameState.add_log("system", "[debug] autoplay stopped: the party has fallen")
@@ -413,7 +413,7 @@ class _RoomLabels:
 		var size := UiTheme.size("secondary", dev.main.ui_scale)
 		for r in GameState.dungeon.rooms:
 			var rect: Rect2i = r["rect"]
-			var at: Vector2 = dev.main.map_view.tile_to_screen(Vector2i(r["center"].x, rect.position.y))   # the room's top row
+			var at: Vector2 = dev.main.board.tile_to_screen(Vector2i(r["center"].x, rect.position.y))   # the room's top row
 			var text := "%d  %s" % [int(r["id"]), str(r["kind"]) if GameState.world() == null else "%s (%s)" % [GameState.room_name(r), r["kind"]]]
 			var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			draw_rect(Rect2(at - Vector2(w / 2 + 4, size), Vector2(w + 8, size + 6)), Color(0, 0, 0, 0.65))

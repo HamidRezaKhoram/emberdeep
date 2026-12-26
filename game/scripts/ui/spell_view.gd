@@ -7,7 +7,7 @@ extends Node
 ## input). View only: the one thing it sends is the cast intent, through `send`.
 
 var hud: Hud
-var map_view: Node2D
+var board: BoardView
 var cast := CastMode.new()
 ## () -> String: the hero this player acts as now (main.gd _acting_id).
 var acting: Callable
@@ -22,13 +22,13 @@ var next_item: Callable
 var _axis_down: Dictionary = {}
 
 
-func setup(the_hud: Hud, the_map: Node2D, acting_id: Callable, sender: Callable) -> void:
+func setup(the_hud: Hud, the_map: BoardView, acting_id: Callable, sender: Callable) -> void:
 	hud = the_hud
-	map_view = the_map
+	board = the_map
 	acting = acting_id
 	send = sender
-	cast.shows = map_view.shows_creature
-	hud.examine.shows = map_view.shows_creature
+	cast.shows = func(p: Vector2i, awake: bool) -> bool: return board.shows_creature(p, awake)   # whichever board draws (main.set_board)
+	hud.examine.shows = cast.shows
 	hud.spell_bar.picked.connect(func(i: int): start(i))
 	hud.radial.picked.connect(_on_wheel_pick)
 	GameState.game_event.connect(hud.examine.note_event)
@@ -41,7 +41,7 @@ func casting() -> bool:
 ## Everything put away (leaving a game, a menu opening over it).
 func clear() -> void:
 	cast.end()
-	map_view.casting = {}
+	board.casting = {}
 	hud.hold_hint(false)
 	hud.radial.visible = false
 	hud.examine.close()
@@ -58,10 +58,10 @@ func refresh() -> void:
 	hud.show_spells(hero, cast.slot if cast.active() else -1)
 	hud.hold_hint(cast.active())
 	if cast.active():
-		map_view.casting = cast.overlay()
+		board.casting = cast.overlay()
 		hud.show_banner(cast.banner(), GameState.mode == "combat")
-	elif not map_view.casting.is_empty():
-		map_view.casting = {}
+	elif not board.casting.is_empty():
+		board.casting = {}
 	if hud.examine.visible:
 		hud.examine.refresh()
 
@@ -232,7 +232,7 @@ func on_mouse(event: InputEventMouse, tile: Vector2i) -> bool:
 	var b := event as InputEventMouseButton
 	if b != null and b.pressed and b.button_index == MOUSE_BUTTON_RIGHT:
 		var mid := GameState.monster_at(tile)
-		if mid != "" and map_view.shows_creature(tile, GameState.monsters[mid].get("awake", true)):
+		if mid != "" and board.shows_creature(tile, GameState.monsters[mid].get("awake", true)):
 			hud.show_examine(mid)
 			if note_action.is_valid():
 				note_action.call("examine")
@@ -285,7 +285,7 @@ func _confirm(r: Dictionary) -> void:
 
 func _end_cast() -> void:
 	cast.end()
-	map_view.casting = {}
+	board.casting = {}
 	hud.spell_bar.set_selected(-1)
 	hud.hold_hint(false)
 

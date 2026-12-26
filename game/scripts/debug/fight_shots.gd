@@ -55,7 +55,7 @@ static func run(main: Node, shot: Callable) -> void:
 		UiShots.hover(main, GameState.monsters[bloodied]["pos"])
 		await shot.call("bloodied")
 	# damage numbers (0.9.0 T1): a hit, a critical hit, a heal and a miss over the party, held still
-	var pr: Presenter = main.map_view.presenter
+	var pr: Presenter = main.board.presenter
 	var hero_at := Vector2(GameState.players[fighter]["pos"])
 	var away := InputEventMouseMotion.new()   # no tooltip over the numbers
 	away.position = Vector2(4, 4)
@@ -127,10 +127,10 @@ static func stage(main: Node) -> String:
 	mara["has_reaction"] = true
 	mara["disengaged"] = false
 	GameState._rebuild_indexes()
-	main.map_view.presenter.clear()
+	main.board.presenter.clear()
 	main.dice_roller.clear()
 	main.controlled_id = ""
-	main.map_view.refresh()
+	main.board.refresh()
 	main._on_state_changed()
 	return str(GameState.player_order[0])
 

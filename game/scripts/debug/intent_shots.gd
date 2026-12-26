@@ -15,8 +15,8 @@ static func run(main: Node, shot: Callable) -> void:
 	var near: String = foes[Vector2i(6, 7)]   # the goblin beside the Fighter
 	main._on_state_changed()
 	await main.get_tree().create_timer(0.8).timeout   # the camera and the light settle on the new board
-	main.map_view.update_light()
-	main.map_view.intents.refresh(true)
+	main.board.update_light()
+	main.board.refresh_intents(true)
 	UiShots.hover(main, GameState.monsters[near]["pos"])
 	await main.get_tree().process_frame
 	await shot.call("intents")

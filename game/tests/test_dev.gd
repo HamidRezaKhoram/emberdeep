@@ -642,10 +642,10 @@ static func _test_sandbox_and_bots(t: Node) -> void:
 		await t.get_tree().process_frame
 	var moves: int = gs.recording["inputs"].slice(before).filter(func(op): return op[0] == "intent" and op[2].get("type") != "debug").size()
 	t.check(moves >= 5, "dev bots: autoplay plays the game through real inputs (%d in 90 frames)" % moves)
-	t.check(is_equal_approx(main.map_view.presenter.time_scale, 8.0), "dev bots: autoplay x8 plays the animation 8 times as fast")
+	t.check(is_equal_approx(main.board.presenter.time_scale, 8.0), "dev bots: autoplay x8 plays the animation 8 times as fast")
 	dm.panel.autoplay = false
 	await t._settle()
-	t.check(is_equal_approx(main.map_view.presenter.time_scale, 1.0), "dev bots: autoplay off, the animation at its own speed again")
+	t.check(is_equal_approx(main.board.presenter.time_scale, 1.0), "dev bots: autoplay off, the animation at its own speed again")
 	# the balance bot, in a second process
 	dm.panel.playtest_seeds.value = 1
 	dm.panel.playtest_sizes.select(1)   # parties of 2

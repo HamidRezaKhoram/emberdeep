@@ -58,7 +58,7 @@ static func run(main: Node, shot: Callable) -> void:
 	main._start_local()
 	await tree.create_timer(0.4).timeout
 	stage(main)
-	main.map_view.zoom_level = 3.0
+	main.board.zoom_level = 3.0
 	await tree.create_timer(0.4).timeout
 	await shot.call("party-looks")
 	# looks-gallery: every species, two looks each, big
@@ -94,9 +94,9 @@ static func stage(main: Node) -> void:
 	for i in GameState.player_order.size():
 		GameState.players[GameState.player_order[i]]["pos"] = AT + Vector2i(3 + 2 * (i % 3), 3 + 2 * (i / 3))
 	GameState._rebuild_indexes()
-	main.map_view.presenter.clear()
+	main.board.presenter.clear()
 	main.controlled_id = ""
-	main.map_view.refresh()
+	main.board.refresh()
 	main._on_state_changed()
 
 

@@ -30,7 +30,7 @@ var col: VBoxContainer
 var max_size := Vector2(360, 400)
 ## Creature kind (monster key) -> {traits: {id: true}, adjust: {"type": word}}.
 var known: Dictionary = {}
-## (pos, awake) -> bool: what the party sees (MapView.shows_creature); unseen creatures aren't shown.
+## (pos, awake) -> bool: what the party sees (BoardView.shows_creature); unseen creatures aren't shown.
 var shows: Callable
 
 

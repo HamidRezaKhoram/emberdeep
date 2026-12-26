@@ -4,7 +4,7 @@ extends CanvasLayer
 ## builds). Commands that change the game go through GameState.handle_intent as
 ## "debug" intents, so they are recorded and replays still reproduce. See docs/DEBUG.md.
 
-var map_view: Node            # for the Presenter (queue length, slow motion)
+var board: BoardView          # for the Presenter (queue length, slow motion)
 var acting_id: Callable       # -> String, the hero commands apply to
 var reload_assets: Callable   # forgets loaded art and sound so edited files show up
 var perf: PerfOverlay         # F1: off -> compact -> full -> off (scripts/debug/perf_overlay.gd)
@@ -62,7 +62,7 @@ func run(text: String) -> bool:
 		"doors":
 			Net.send_intent({"type": "debug", "op": "doors", "actor": actor})
 		"slowmo":
-			var pr: Presenter = map_view.presenter
+			var pr: Presenter = board.presenter
 			pr.time_scale = 0.25 if pr.time_scale == 1.0 else 1.0
 			GameState.add_log("system", "[debug] animation speed x%.2f" % pr.time_scale)
 		"reload":

@@ -325,7 +325,7 @@ class FakeNet extends RefCounted:
 ## Moves the pointer over map square p, as a real mouse would.
 static func hover(main: Node, p: Vector2i) -> void:
 	var ev := InputEventMouseMotion.new()
-	ev.position = main.map_view.tile_to_screen(p)
+	ev.position = main.board.tile_to_screen(p)
 	ev.global_position = ev.position
 	main.get_viewport().push_input(ev, true)   # viewport coordinates, whatever the window's stretch
 
@@ -397,7 +397,7 @@ static func run_dev(dev: DevMode, dir: String) -> void:
 	for i in samples.size():
 		var s: Dictionary = samples[i]
 		var until := Time.get_ticks_msec() + 3000
-		while main.map_view.presenter.busy() and Time.get_ticks_msec() < until:
+		while main.board.presenter.busy() and Time.get_ticks_msec() < until:
 			await tree.process_frame
 		dev.play_sample(s)
 		var slug := str(s["name"]).to_lower().split("(")[0].strip_edges().replace(" ", "-").replace(":", "").replace(",", "")
@@ -422,7 +422,7 @@ static func biome_shots(dev: DevMode, shot: Callable) -> void:
 				p.send("goto_level", {"level": i + 1})
 				await main.get_tree().create_timer(0.3).timeout
 			p.send("reveal", {"rooms": 3})
-			main.map_view.reset_zoom()
+			main.board.reset_zoom()
 			await shot.call("biome-%s-%s" % ["classic" if w == "" else w, own[i]], 0.9)
 			if w == "" and own[i] in ["overgrown", "crypt"]:
 				# the contrast ladder at work: dark creatures (rimmed) and dark items on the lit floor
@@ -491,11 +491,11 @@ static func game_glyph_shots(main: Node, shot: Callable) -> void:
 	await shot.call("glyphs-pad")
 	Glyphs._set_device("keyboard", "playstation")
 	Palette.set_mode("deuteranopia")
-	main.map_view.queue_redraw()
+	main.board.redraw()
 	main._on_state_changed()
 	await shot.call("palette-cb")
 	Palette.apply(main.cfg)
-	main.map_view.queue_redraw()
+	main.board.redraw()
 	main._on_state_changed()
 
 

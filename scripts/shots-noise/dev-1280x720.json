@@ -1,0 +1,200 @@
+{
+ "*": [
+  930,
+  470,
+  965,
+  516
+ ],
+ "fx-11-still-locked.png": [
+  935,
+  486,
+  960,
+  512
+ ],
+ "fx-118-a-resisted-blow.png": [
+  935,
+  486,
+  960,
+  512
+ ],
+ "fx-119-a-vulnerable-foe-a-mace-on-bone.png": [
+  941,
+  496,
+  959,
+  512
+ ],
+ "fx-12-a-lock-picked.png": [
+  935,
+  486,
+  958,
+  511
+ ],
+ "fx-120-hurt-while-down.png": [
+  935,
+  486,
+  960,
+  512
+ ],
+ "fx-15-a-trap-goes-off.png": [
+  935,
+  486,
+  960,
+  512
+ ],
+ "fx-21-a-search-nothing.png": [
+  941,
+  495,
+  960,
+  513
+ ],
+ "fx-22-a-search-with-advantage-a-find.png": [
+  935,
+  486,
+  960,
+  512
+ ],
+ "fx-26-a-hit.png": [
+  935,
+  486,
+  960,
+  512
+ ],
+ "fx-27-a-miss.png": [
+  933,
+  484,
+  960,
+  512
+ ],
+ "fx-28-a-natural-20-critical-hit.png": [
+  935,
+  486,
+  960,
+  512
+ ],
+ "fx-29-a-natural-1-fumble.png": [
+  941,
+  495,
+  959,
+  513
+ ],
+ "fx-30-advantage-dice-steady-aim.png": [
+  935,
+  488,
+  960,
+  511
+ ],
+ "fx-32-halfling-luck-rerolls-a-1.png": [
+  941,
+  496,
+  960,
+  512
+ ],
+ "fx-33-a-creature-hits-you.png": [
+  941,
+  494,
+  960,
+  513
+ ],
+ "fx-34-a-creature-misses.png": [
+  937,
+  489,
+  956,
+  506
+ ],
+ "fx-36-a-shot.png": [
+  936,
+  491,
+  960,
+  507
+ ],
+ "fx-37-fire-bolt.png": [
+  936,
+  492,
+  947,
+  507
+ ],
+ "fx-38-disadvantage-dice-beyond-range.png": [
+  936,
+  491,
+  960,
+  507
+ ],
+ "fx-39-a-creature-shoots.png": [
+  942,
+  492,
+  955,
+  507
+ ],
+ "fx-40-sacred-flame-the-column-of-light.png": [
+  935,
+  491,
+  960,
+  507
+ ],
+ "fx-41-sacred-flame-saved.png": [
+  935,
+  492,
+  948,
+  507
+ ],
+ "fx-51-a-save-against-a-rider.png": [
+  935,
+  486,
+  959,
+  513
+ ],
+ "fx-57-turn-undead.png": [
+  935,
+  486,
+  960,
+  512
+ ],
+ "fx-69-a-concentration-save-lost.png": [
+  935,
+  486,
+  960,
+  512
+ ],
+ "fx-79-a-death-save-a-success.png": [
+  941,
+  495,
+  960,
+  512
+ ],
+ "fx-80-a-death-save-a-natural-1.png": [
+  933,
+  484,
+  959,
+  512
+ ],
+ "fx-84-a-potion.png": [
+  945,
+  500,
+  962,
+  515
+ ],
+ "fx-86-hit-point-dice.png": [
+  941,
+  494,
+  960,
+  512
+ ],
+ "fx-94-a-check-succeeds.png": [
+  935,
+  486,
+  959,
+  512
+ ],
+ "fx-95-a-natural-1-on-a-check.png": [
+  933,
+  484,
+  960,
+  512
+ ],
+ "fx-96-a-check-with-advantage.png": [
+  938,
+  488,
+  956,
+  506
+ ]
+}

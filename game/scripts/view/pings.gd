@@ -14,7 +14,8 @@ extends Node2D
 ## points it, Tab (pad X) or 1-5 pick another kind, P / Enter / Space (pad A) or a click pings,
 ## Esc (pad B) or a right click puts it away. View only: a ping changes nothing in the game.
 ##
-## Child of the map view (world coordinates, one map square = MapView.TILE), unlit.
+## Child of the board (BoardView.attach_overlay: its point_to_local space; on the top-down
+## board world coordinates, one map square = BoardView.TILE), unlit.
 
 signal sent(kind: String, pos: Vector2i)
 
@@ -145,7 +146,7 @@ func _zoom() -> float:
 
 ## The part of the screen the map shows (left of the story page, under the turn bar, above
 ## the action bar), in world coordinates: markers outside it get an arrow at its edge.
-var hud_right := 0.0     # the HUD's width at the right (main.gd: map_view.hud_width)
+var hud_right := 0.0     # the HUD's width at the right (main.gd: board.hud_width)
 var reserve_top := 64.0
 var reserve_bottom := 96.0
 

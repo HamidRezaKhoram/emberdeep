@@ -367,8 +367,8 @@ static func _test_in_game(t: Node) -> void:
 	a["dead"] = true
 	b["owner"] = 5   # Bob belongs to someone else
 	main._on_state_changed()
-	t.check(table.spectating and table.watch_id == str(b["id"]) and main.map_view.focus_id == str(b["id"]),
-		"spectate: the camera follows the living hero (%s, focus %s)" % [table.watch_id, main.map_view.focus_id])
+	t.check(table.spectating and table.watch_id == str(b["id"]) and main.board.focus_id == str(b["id"]),
+		"spectate: the camera follows the living hero (%s, focus %s)" % [table.watch_id, main.board.focus_id])
 	t.check(main.hud.banner_text.begins_with("Your heroes are down. Watching %s" % b["name"]), "spectate: the banner says whom you watch: %s" % main.hud.banner_text)
 	var pos: Vector2i = a["pos"]
 	var sent: int = GameState.recording["inputs"].size()
