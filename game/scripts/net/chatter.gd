@@ -278,12 +278,12 @@ func _recipients() -> Array:
 func _name(id: int) -> String:
 	if name_of.is_valid():
 		return str(name_of.call(id)).left(24)
+	var seat := Net.lobby_name_of(id)   # 0.10.0: while the lobby is open, the seat's name (not an older game's hero)
+	if seat != "":
+		return seat.left(24)
 	for hid in GameState.player_order:
 		if int(GameState.players[hid]["owner"]) == id:
 			return str(GameState.players[hid]["name"])
-	var seat := Net.lobby_name_of(id)   # 0.10.0: in the lobby, the seat's name
-	if seat != "":
-		return seat.left(24)
 	return "Host" if id == 1 else "Friend %d" % id
 
 
@@ -291,6 +291,8 @@ func _name(id: int) -> String:
 func _color(id: int) -> int:
 	if color_of.is_valid():
 		return int(color_of.call(id))
+	if Net.lobby_name_of(id) != "":
+		return -1   # in the lobby nobody has a hero colour yet
 	for hid in GameState.player_order:
 		if int(GameState.players[hid]["owner"]) == id:
 			return int(GameState.players[hid].get("color", -1))

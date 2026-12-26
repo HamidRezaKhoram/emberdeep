@@ -2212,6 +2212,8 @@ func _bot_play(steps: int) -> void:
 		_bot_steps_left = steps - i
 		if not in_game:
 			return
+		if GameState.game_over and end_screen != null and end_screen.visible:
+			return   # 0.10.0 integration: the delve is over and its end screen is up; keys would press its buttons (a friend's Title leaves the table)
 		# `--await-drop` (host): until a friend has left, a friend's turn in a fight spends
 		# none of the bot's steps. The friend may be gone (a crash is noticed only after
 		# ENet's timeout, up to Net.PEER_TIMEOUT_MS) and key presses out of turn do nothing,
