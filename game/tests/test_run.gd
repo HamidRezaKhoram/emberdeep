@@ -410,7 +410,7 @@ static func _test_end_screen(t: Node) -> void:
 		"closing": "The mere closes over the stair.", "heroes": [{"id": "h1", "name": "Ann", "class": "Fighter", "species": "dwarf", "level": 4, "alive": false, "title": "", "earned": ""},
 			{"id": "h2", "name": "Bob", "class": "Wizard", "species": "elf", "level": 4, "alive": true, "title": "Hag-Bane", "earned": ""}],
 		"stats": {"rooms": 31, "fights": 12, "rounds": 40, "felled": {"wolf": 3}, "felled_names": {"wolf": "mere-wolf"}, "felled_total": 3,
-			"dealt": {"h1": 120, "h2": 80}, "taken": {"h1": 90}, "crits": {"h2": 2}, "ones": {}, "downs": {"h1": 3}, "revives": [["h2", "h1"]],
+			"dealt": {"h1": 120, "h2": 80}, "taken": {"h1": 90}, "crits": {"h2": 2}, "ones": {}, "downs": {"h1": 3}, "revives": [["h2", "h1"], ["h1", "h1"], ["h1", "h1"]],
 			"potions": {"h2": 1}, "spells": {"h2": 9}, "spell_kinds": {"Magic Missile": 9}, "threat": 4, "threat_of": 6, "portents": ["The harp falls silent."],
 			"secrets": 2, "secrets_of": 6, "fallen": ["h1"], "lair_felled": false}}
 	var es := EndScreen.new()
@@ -419,7 +419,7 @@ static func _test_end_screen(t: Node) -> void:
 	t.check(es.heading.text == "The party has fallen" and "Hearthmere" in es.where_line.text and "level 3 of 5" in es.where_line.text and "Long run" in es.where_line.text,
 		"end screen: a wipe's heading and where it ended")
 	t.check(es.tiles["rooms"].text == "31" and es.tiles["threat"].text == "4 / 6" and es.tiles["secrets"].text == "2 / 6", "end screen: the tiles")
-	t.check("mere-wolf x3" in txt and "Bob got Ann up" in txt and "The harp falls silent." in txt and "The fallen:  Ann" in txt, "end screen: felled by kind, who got whom up, omens, the fallen (%s)" % txt)
+	t.check("mere-wolf x3" in txt and "Bob got Ann up" in txt and "Ann got up on their own (2 times)" in txt and "The harp falls silent." in txt and "The fallen:  Ann" in txt, "end screen: felled by kind, who got whom up, omens, the fallen (%s)" % txt)
 	t.check(es.new_button.disabled and es.host_note.visible, "end screen: a friend waits for the host's New delve")
 	es.set_closing("Some idle line. " + OfflineProvider.HINT)
 	t.check(es.closing == "The mere closes over the stair." and not es.gm_closing, "end screen: the offline idle turn is no closing paragraph")

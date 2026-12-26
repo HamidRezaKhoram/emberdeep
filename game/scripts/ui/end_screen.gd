@@ -41,6 +41,7 @@ var event: Dictionary = {}   # the delve_over event shown
 var closing := ""            # the closing paragraph shown
 var gm_closing := false      # true once the GM's own paragraph replaced the offline line
 var _scroll: ScrollContainer
+var _panel: PanelContainer
 
 
 func _init() -> void:
@@ -55,6 +56,7 @@ func _init() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	center.add_child(panel)
+	_panel = panel
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 8)
 	sized(outer, Vector2(820, 0))
@@ -65,7 +67,8 @@ func _init() -> void:
 	where_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.custom_minimum_size = Vector2(0, 400)   # _fit(): the window's height less the rest
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL   # _fit(): the card is the window's height, the numbers take the rest
+	_scroll.custom_minimum_size = Vector2(0, 120)
 	outer.add_child(_scroll)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -129,6 +132,8 @@ func _init() -> void:
 	host_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	saved_label = label(outer, "", "Caption")
 	saved_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	saved_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # never wider than the card
+	saved_label.mouse_filter = Control.MOUSE_FILTER_PASS   # its tooltip: the whole path
 	visible = false
 
 
@@ -147,7 +152,8 @@ func _fit() -> void:
 	if _scroll == null:
 		return
 	var h := size.y if size.y > 0 else 720.0
-	_scroll.custom_minimum_size.y = clampf(h - 310.0 * ui_scale, 160.0 * ui_scale, 760.0 * ui_scale)
+	_panel.custom_minimum_size.y = maxf(0.0, h - 40.0 * ui_scale)
+	_scroll.custom_minimum_size.y = 120.0 * ui_scale
 
 
 ## Shows the delve_over event `ev`. `authority`: this machine may start the next delve (the
@@ -201,7 +207,8 @@ func _set_closing_text(t: String, by_gm: bool) -> void:
 
 
 func set_saved(path: String) -> void:
-	saved_label.text = ("The chronicle keeps this delve: %s" % ProjectSettings.globalize_path(path)) if path != "" else ""
+	saved_label.text = ("Kept in the chronicle: %s" % path.get_file()) if path != "" else ""
+	saved_label.tooltip_text = ProjectSettings.globalize_path(path) if path != "" else ""
 
 
 func _fill_heroes(ev: Dictionary, st: Dictionary) -> void:
@@ -253,10 +260,16 @@ func _fill_lines(ev: Dictionary, st: Dictionary) -> void:
 		felled.append("%s x%d" % [str(st.get("felled_names", {}).get(k, k)), int(st["felled"][k])])
 	_line("Felled", ", ".join(felled) if not felled.is_empty() else "nothing")
 	var ups: Array = []
+	var times := {}   # "by>whom" -> how many times, in the order first seen
 	for pair in st.get("revives", []):
-		var by := str(names.get(str(pair[0]), pair[0]))
-		var who := str(names.get(str(pair[1]), pair[1]))
-		ups.append("%s by themselves" % who if str(pair[0]) == str(pair[1]) else "%s got %s up" % [by, who])
+		var k := "%s>%s" % [pair[0], pair[1]]
+		times[k] = int(times.get(k, 0)) + 1
+	for k in times:
+		var ids: PackedStringArray = str(k).split(">")
+		var by := str(names.get(ids[0], ids[0]))
+		var who := str(names.get(ids[1], ids[1]))
+		var line := ("%s got up on their own" % who) if ids[0] == ids[1] else ("%s got %s up" % [by, who])
+		ups.append(line + (" (%d times)" % times[k] if int(times[k]) > 1 else ""))
 	if not ups.is_empty():
 		_line("Back on their feet", "; ".join(ups))
 	var spells: Array = []
