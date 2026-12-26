@@ -1261,11 +1261,14 @@ and buys at half. Every number in data; a fingerprint change like any other data
 |---|---|---|---|---|---|---|
 | main (0.10.0 + S2) | 30 % / 56 % / 42 % | 32 | - | - | - | - |
 | first tables (45-55 % of rooms, coins in silver) | 26 % / 58 % / 42 % | 33 | 0.4 | 0.5 | 13 gp | 0 |
-| **shipped (50-60 %, an Uncommon in 1 room in 10 near the top, 1 in 4 deep; coins in gold)** | **28 % / 58 % / 43 %** | **32** | **1.2** | **1.3** | **23 gp** | **0** |
+| shipped by T4 (50-60 %, an Uncommon in 1 room in 10 near the top, 1 in 4 deep; coins in gold) | 28 % / 58 % / 43 % | 32 | 1.2 | 1.3 | 23 gp | 0 |
+| **0.11.0 integrated (T2's item effects playing, the kit and rolled gear in the pack, bots equipping)** | **31 % / 56 % / 44 %** | **32** | **1.2** | **1.4** | **24 gp** | **0** |
 
-Survival stays within 3 points of main (the magic items found do nothing in play until T2's item
-effects are merged, so this measures only the potions and the bots' walks to pick things up;
-potions come up as often as before: about one room in twenty). The bots never pick up the lair's
+Survival stays within 3 points of main, at T4's branch (where the magic items found did nothing
+yet) and integrated (where T2's effects play and the bots equip what they find): no re-tuning was
+needed. Integrated, Story wins 78 % (74 % / 82 % for 3 / 4 heroes) and Grim 24 % (14 % / 35 %) of 400 runs each,
+inside their targets (Story at least 75 %, Grim at most 25 %). Potions come up as often as before:
+about one room in twenty. The bots never pick up the lair's
 hoard (the delve ends when its creature falls), so the measure leaves it out; a party that
 stays gets three more finds (a Rare thing in about half the hoards) and about 40 gp and 10 pp. Left
 for the owner: how generous loot should be (the roadmap asks for 1-3 Uncommon per hero; gold
