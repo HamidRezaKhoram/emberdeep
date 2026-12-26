@@ -895,8 +895,8 @@ func set_board(b: BoardView) -> void:
 	spells.board = b
 	if debug:
 		debug.board = b
-	if table and table.pings and table.pings.get_parent() == old:
-		old.remove_child(table.pings)
+	if table and table.pings and old.is_ancestor_of(table.pings):   # 0.13.0 T6: a board may keep its overlays in a child (Board3D's overlay)
+		table.pings.get_parent().remove_child(table.pings)
 		b.attach_overlay(table.pings)
 	remove_child(old)
 	old.queue_free()

@@ -300,6 +300,8 @@ func _ready() -> void:
 	report("perf_overlay_ms.full", po["full"], "the full overlay: text 4 times a second, the graph, a busy HUD")
 	report("perf_overlay_ms.compact", po["compact"], "the compact readout (Show FPS): text 4 times a second, its place every frame")
 
+	await _board3d()   # 0.13.0 T1: the 2.5D board's build, a door, its nodes and draw calls
+
 	print("\nbench: %d over budget" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -318,3 +320,67 @@ func report(key: String, value: float, note: String) -> void:
 
 func _ms(start_usec: int) -> float:
 	return (Time.get_ticks_usec() - start_usec) / 1000.0
+
+
+## 0.13.0 T1: the 2.5D board (scripts/view3d/board_3d.gd) on the 300-room level, headless: a
+## new level's build (in the tree and its first refresh: every chunk), a door's refresh (only
+## its chunks; the generation and the room's creatures not timed), the board's nodes, and its
+## draw calls in a 1280x720 view at zoom 2: one per mesh node and sprite in the camera's view
+## (the Compatibility renderer without shadows; the HUD's own are not counted). T6's
+## scripts/bench.sh --view=2.5d measures the renderer's real numbers in a window.
+func _board3d() -> void:
+	GameState.new_game(4242, ["Ann", "Bob", "Cy", "Di", "Ed", "Flo"], 1)
+	var d: DungeonGenerator = GameState.dungeon
+	while d.rooms.size() < int(budgets["rooms"]) and not d.doors.is_empty():
+		var keys: Array = d.doors.keys()
+		keys.sort()
+		var room := d.open_door(keys[0])
+		if not room.is_empty():
+			GameState._populate_room(room)
+	var spot: Vector2i = d.rooms[d.rooms.size() / 2]["center"]
+	var k := 0
+	for id in GameState.player_order:
+		GameState.players[id]["pos"] = spot + Vector2i(k % 3 - 1, k / 3)
+		k += 1
+	var sv := SubViewport.new()
+	sv.size = Vector2i(1280, 720)
+	sv.own_world_3d = true
+	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(sv)
+	var b := Board3D.new()
+	b.focus_id = GameState.player_order[0]
+	b.reduce_motion = true
+	var t := Time.get_ticks_usec()
+	sv.add_child(b)
+	b.refresh()
+	report("board3d_build_ms", _ms(t), "%d squares, %d quads in %d chunks (add_child + the first refresh)" % [d.revealed.size(), b.meshes.quad_count(), b.meshes.chunks.size()])
+	for i in 4:
+		await get_tree().process_frame
+	var nodes := b.find_children("*", "", true, false).size() + 1
+	report("board3d_nodes", nodes, "every node of the board (%d mesh chunks' nodes, its lights and sprites, the overlay)" % b.meshes.mesh_nodes().size())
+	var v := b.drawn_in_view()
+	report("board3d_draw_calls", v["meshes"] + v["sprites"], "estimated headless: %d mesh nodes and %d sprites in a 1280x720 view at zoom %.0f, six heroes (the HUD not counted)" % [v["meshes"], v["sprites"], b.zoom_level])
+	var times: Array = []
+	var chunks := 0
+	for n in 20:
+		if d.doors.is_empty():
+			break
+		var keys: Array = d.doors.keys()
+		keys.sort()
+		var room := d.open_door(keys[0])
+		if not room.is_empty():
+			GameState._populate_room(room)
+		t = Time.get_ticks_usec()
+		b.refresh()
+		times.append(_ms(t))
+		chunks += b.meshes.last_rebuilt
+	times.sort()
+	var sum := 0.0
+	for x in times:
+		sum += x
+	report("board3d_door_ms", sum / maxi(times.size(), 1), "the board's refresh after a door, average of %d (median %.2f, max %.2f; %.1f chunks rebuilt each)" % [
+		times.size(), times[times.size() / 2], times[-1], float(chunks) / maxi(times.size(), 1)])
+	if GameState.game_event.is_connected(b.presenter.push):
+		GameState.game_event.disconnect(b.presenter.push)
+	sv.queue_free()
+	await get_tree().process_frame
