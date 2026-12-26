@@ -108,7 +108,7 @@ static func _test_data(t: Node) -> void:
 		for id in curated[cls]:
 			var sp := GameData.spell(id)
 			t.check(sp != null and cls in sp.classes, "spells: %s is on the %s list" % [id, cls])
-	t.check(GameData.spells.size() == 34, "spells: the curated list holds 34 spells, none cut (%d)" % GameData.spells.size())
+	t.check(GameData.spells.size() == 36, "spells: the curated list holds 36 spells, none cut (0.10.0: Poison Spray and Chill Touch for the Tiefling; %d)" % GameData.spells.size())
 	# SRD 5.2.1 Cleric and Wizard Features tables, levels 1-5
 	for cls in ["cleric", "wizard"]:
 		var c := GameData.caster(cls)

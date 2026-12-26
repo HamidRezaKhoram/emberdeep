@@ -158,8 +158,9 @@ game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, 
 - Each party size plays every class mix: each class leads once and the others follow in file
   order, as hot-seat companions do (Fighter+Rogue, Rogue+Cleric, Cleric+Wizard, Wizard+Fighter for 2).
 - **The species mix** (0.9.0): each hero has its class's suggested build, and its species rotates
-  over all seven (`Playtest.bot_choice()`: hero *i* of seed *s* is species (*s* + *i*) in file order),
-  so the Gnome, Goliath and Orc play every class across the seeds; `--species=suggested` gives each
+  over all nine (`Playtest.bot_choice()`: hero *i* of seed *s* is species (*s* + *i*) in file order),
+  so the Gnome, Goliath, Orc, Dragonborn and Tiefling play every class across the seeds (a
+  Dragonborn bot breathes: `SpellBot.breath_intent()`); `--species=suggested` gives each
   class its own species, as 0.8.0's bots did. "Species (0.9.0)" under the table counts the heroes by
   species and the traits at work (`species_trait` events). Seeds 1-25, parties of 2-4, survive 8
   rooms: 0.8.0's species 88 / 99 / 100 %, the 0.9.0 mix 86 / 98 / 100 % (within 3 points).

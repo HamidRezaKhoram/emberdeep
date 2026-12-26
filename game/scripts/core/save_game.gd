@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 14   # 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none)
+const FORMAT := 14   # 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none); S2 (the Dragonborn and the Tiefling) heroes may carry breath_used (a Dragonborn's Breath Weapon uses) and legacy_used ([spell ids] a Tiefling cast without a slot since its long rest), and a choice's ancestry may name a Draconic Ancestry or a Fiendish Legacy (absent for every older hero: nothing to migrate)
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -183,7 +183,8 @@ static func load_slot(slot: String) -> Dictionary:
 ##   and the Gnome, Goliath and Orc (their keys: ancestry_used, rush_used, relentless_used, temp_hp); 14 adds the
 ##   delve's shape (0.10.0 T1: run_length "" | short | standard | long, run_state {boss, felled,
 ##   won, spoke, room}, run_stats (RunStats' numbers so far); heroes may carry a cosmetic `title`;
-##   an older save is a delve with no goal)
+##   an older save is a delve with no goal; 0.10.0 S2: the Dragonborn's breath_used and the
+##   Tiefling's legacy_used, absent on older heroes)
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):

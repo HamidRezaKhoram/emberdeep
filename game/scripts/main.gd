@@ -1952,6 +1952,8 @@ func _quick_net(args: PackedStringArray) -> void:
 				_bot_mouse = true
 			elif a.begins_with("--bad-looks="):   # 0.9.0: a cheating client's hello (scripts/net-scenarios.sh looks)
 				Net.hello_tamper = a.trim_prefix("--bad-looks=")
+			elif a == "--bad-ancestry":   # 0.10.0 S2: a cheating client's hello names an ancestry its species hasn't (net-scenarios.sh looks)
+				Net.hello_tamper = "ancestry"
 			elif a.begins_with("--client-id="):   # 0.10.0 T2: another install on this machine (net-scenarios.sh)
 				Net.client_id_override = a.trim_prefix("--client-id=")
 			elif a.begins_with("--away-minutes="):

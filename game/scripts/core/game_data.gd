@@ -1501,6 +1501,11 @@ class SpeciesSpec:
 	var adrenaline_rush := false             # Orc: Dash as a Bonus Action with Temporary Hit Points
 	var relentless_hp := 0                   # Orc Relentless Endurance: drop to this many HP instead of 0 (0: none)
 	var traits: Array = []                   # every SRD trait: [{id, name, played, _srd}] (the sheet, the creator, tests)
+	# 0.10.0 S2: the Dragonborn's Draconic Ancestry and the Tiefling's Fiendish Legacy are read into
+	# `ancestries` as the Goliath's Giant Ancestry is (one choice, the choice's `ancestry`);
+	# ancestry_trait says which ("giant_ancestry", "draconic_ancestry", "fiendish_legacy", or "").
+	var ancestry_trait := ""
+	var breath: Dictionary = {}              # Dragonborn Breath Weapon: {save, dice, upgrade [[level, dice]], cone, line, line_width (feet)}
 
 	func _init(r: _Reader) -> void:
 		name = r.str_("name", "Folk")
@@ -1509,8 +1514,14 @@ class SpeciesSpec:
 		adrenaline_rush = r.data.has("adrenaline_rush")
 		if r.data.has("relentless_endurance"):
 			relentless_hp = r.child("relentless_endurance").int_("hp", 1, 1, 5)
-		if r.data.has("giant_ancestry"):
-			var ga := r.child("giant_ancestry")
+		for key in ["giant_ancestry", "draconic_ancestry", "fiendish_legacy"]:
+			if not r.data.has(key):
+				continue
+			if ancestry_trait != "":
+				r.fail(key, "a species has one of giant_ancestry, draconic_ancestry and fiendish_legacy (it has %s)" % ancestry_trait)
+				continue
+			ancestry_trait = key
+			var ga := r.child(key)
 			var ch := ga.child("choices")
 			for id in ch.keys():
 				var c := ch.child(id)
@@ -1523,6 +1534,16 @@ class SpeciesSpec:
 					spec["min_share"] = c.float_("min_share", 0.25, 0.0, 1.0)
 				if c.data.has("max_size"):
 					spec["max_size"] = c.str_("max_size", "large")
+				if c.data.has("resistance"):
+					spec["resistance"] = c.damage_type("resistance", "")
+				for sk in ["cantrip", "level_3", "level_5"]:   # Fiendish Legacy: spell ids (a curated one is played)
+					if c.data.has(sk):
+						spec[sk] = c.str_(sk, "")
+				if spec.has("cantrip") and not GameData.spells.has(str(spec["cantrip"])):
+					c.fail("cantrip", "'%s' is not a spell of data/srd/spells.json" % spec["cantrip"])
+					spec.erase("cantrip")
+				if key == "draconic_ancestry" and str(spec.get("type", "")) == "":
+					c.fail("type", "a Draconic Ancestry names its damage type")
 				ancestries[id] = spec
 			ancestry_default = ga.str_("default", "")
 			if not ancestries.has(ancestry_default) or not ancestries[ancestry_default]["played"]:
@@ -1531,6 +1552,20 @@ class SpeciesSpec:
 				for id in ancestries:
 					if ancestries[id]["played"] and ancestry_default == "":
 						ancestry_default = id
+		if r.data.has("breath_weapon"):
+			var bw := r.child("breath_weapon")
+			breath = {"save": bw.str_("save", "dex"), "dice": bw.dice("dice", "1d10"), "cone": bw.int_("cone", 15, 5, 60),
+				"line": bw.int_("line", 30, 5, 120), "line_width": bw.int_("line_width", 5, 5, 30), "upgrade": []}
+			if not breath["save"] in Rules.ABILITIES:
+				bw.fail("save", "'%s' is not an ability" % breath["save"])
+				breath["save"] = "dex"
+			if bw.data.has("upgrade"):
+				var up := bw.child("upgrade")
+				for lv in up.keys():
+					breath["upgrade"].append([int(lv), up.dice(lv, breath["dice"])])
+				breath["upgrade"].sort_custom(func(a, b): return a[0] < b[0])
+			if ancestry_trait != "draconic_ancestry":
+				bw.fail("breath_weapon", "needs a draconic_ancestry (its damage type)")
 		for t in r.array("traits") if r.data.has("traits") else []:
 			if typeof(t) != TYPE_DICTIONARY or typeof(t.get("id")) != TYPE_STRING or typeof(t.get("name")) != TYPE_STRING or typeof(t.get("played")) != TYPE_BOOL:
 				r.fail("traits", "each trait is {id, name, played: true|false}")

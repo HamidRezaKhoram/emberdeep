@@ -297,7 +297,8 @@ func add_player(hero_name: String, owner_peer: int, choice: Variant = {}) -> Str
 static func join_problem(raw_choice: Variant) -> String:
 	if typeof(raw_choice) != TYPE_DICTIONARY:
 		return "Your hello carries no hero. Install the same version as the host."
-	return Looks.problem(raw_choice.get("looks"))
+	var why := SpeciesTraits.choice_problem(raw_choice)   # 0.10.0: an ancestry or legacy the hero's species doesn't offer
+	return why if why != "" else Looks.problem(raw_choice.get("looks"))
 
 
 ## 0.10.0 T2 (seats, docs/NETWORKING.md "Reconnect"): who holds hero `hero_id` now and whether

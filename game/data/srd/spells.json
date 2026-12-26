@@ -63,6 +63,16 @@
       "effect": {"kind": "no_reactions", "until": "own_turn_start"},
       "_srd": "SRD 5.2.1 Spells, Shocking Grasp: Evocation cantrip (Sorcerer, Wizard), casting time Action, range Touch, V S, instantaneous; a melee spell attack; on a hit 1d8 Lightning damage and the target can't make Opportunity Attacks until the start of its next turn; Cantrip Upgrade: +1d8 at levels 5 (2d8), 11 (3d8) and 17 (4d8). Emberdeep: its Reaction is spent (creatures here use Reactions only for Opportunity Attacks)."
     },
+    "poison_spray": {
+      "name": "Poison Spray", "level": 0, "school": "necromancy", "classes": ["wizard"], "casting": "action", "range": 30, "target": "foe",
+      "kind": "attack", "attack": "ranged", "save": "", "damage": "1d12", "damage_type": "poison", "upgrade": {"5": "2d12", "11": "3d12", "17": "4d12"},
+      "_srd": "SRD 5.2.1 Spells, Poison Spray: Necromancy cantrip (Druid, Sorcerer, Warlock, Wizard), casting time Action, range 30 feet, V S, instantaneous; you spray toxic mist at a creature within range: a ranged spell attack, 1d12 Poison damage on a hit; Cantrip Upgrade: +1d12 at levels 5 (2d12), 11 (3d12) and 17 (4d12). Added in 0.10.0 for the Tiefling's Abyssal legacy."
+    },
+    "chill_touch": {
+      "name": "Chill Touch", "level": 0, "school": "necromancy", "classes": ["wizard"], "casting": "action", "range": 5, "touch": true, "target": "foe",
+      "kind": "attack", "attack": "melee", "damage": "1d10", "damage_type": "necrotic", "upgrade": {"5": "2d10", "11": "3d10", "17": "4d10"},
+      "_srd": "SRD 5.2.1 Spells, Chill Touch: Necromancy cantrip (Sorcerer, Warlock, Wizard), casting time Action, range Touch, V S, instantaneous; a melee spell attack against a target within reach, 1d10 Necrotic damage on a hit, and the target can't regain Hit Points until the end of your next turn; Cantrip Upgrade: +1d10 at levels 5 (2d10), 11 (3d10) and 17 (4d10). Added in 0.10.0 for the Tiefling's Chthonic legacy. Not played: the ban on regaining Hit Points (no creature here heals)."
+    },
     "bless": {
       "name": "Bless", "level": 1, "school": "enchantment", "classes": ["cleric"], "casting": "action", "range": 30, "target": "ally", "count": 3, "count_per_level": 1,
       "kind": "effect", "concentration": true, "duration": 10,

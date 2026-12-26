@@ -79,7 +79,7 @@ func bot_choice(class_id: String, seed_value: int, index: int) -> Dictionary:
 		var ids: Array = GameData.species.keys()
 		ch["species"] = str(ids[posmod(seed_value + index, ids.size())])
 		var boons := SpeciesTraits.ancestry_choices(str(ch["species"]))
-		if not boons.is_empty():   # a Goliath's Giant Ancestry rotates too (Stone's Endurance, Fire's Burn, Hill's Tumble)
+		if not boons.is_empty():   # a Goliath's Giant Ancestry, a Dragonborn's Draconic Ancestry and a Tiefling's Fiendish Legacy rotate too
 			ch["ancestry"] = boons[posmod(seed_value, boons.size())]
 	return Character.choice(ch)
 
@@ -234,6 +234,9 @@ func _combat_intent(h: Dictionary) -> Dictionary:
 			return spell
 	if GameState.can_attack(h):
 		var best := _best_attack(h)
+		var breath := SpellBot.breath_intent(GameState, h, _best_value if not best.is_empty() else 0.0)   # a Dragonborn (0.10.0)
+		if not breath.is_empty():
+			return breath
 		if not best.is_empty():
 			# Steady Aim (Rogue level 3): before the first attack, standing still, when nothing else needs the bonus action
 			if h["has_action"] and h.get("has_bonus_action", true) and Character.has_feature(h, "steady_aim") and not h.get("steady_aim", false) \

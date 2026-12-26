@@ -47,10 +47,13 @@ static func is_caster(hero: Dictionary) -> bool:
 	return caster(hero) != null and hero.has("slots")
 
 
-## The spellcasting ability ("wis", "int"), or "".
+## The spellcasting ability ("wis", "int"), or "". A hero whose class casts no spells casts its
+## species' spells (a Tiefling's Fiendish Legacy, 0.10.0) with SpeciesTraits.spell_ability().
 static func ability(hero: Dictionary) -> String:
 	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")))
-	return cls.spellcasting if cls != null else ""
+	if cls != null and cls.spellcasting != "":
+		return cls.spellcasting
+	return SpeciesTraits.spell_ability(hero)
 
 
 static func modifier(hero: Dictionary) -> int:
@@ -95,13 +98,15 @@ static func lowest_slot(hero: Dictionary, level: int) -> int:
 
 
 static func knows(hero: Dictionary, id: String) -> bool:
-	return id in hero.get("cantrips", []) or id in hero.get("prepared", [])
+	return id in hero.get("cantrips", []) or id in hero.get("prepared", []) or id in SpeciesTraits.cantrips_of(hero) \
+		or id in SpeciesTraits.legacy_spells(hero)
 
 
-## The spells the hero can cast at all, cantrips first then prepared, in their lists' order.
+## The spells the hero can cast at all, cantrips first then prepared, in their lists' order; a
+## Tiefling's Fiendish Legacy cantrip after the class's, its legacy spells after the prepared (0.10.0).
 static func known(hero: Dictionary) -> Array:
 	var out: Array = []
-	for id in hero.get("cantrips", []) + hero.get("prepared", []):
+	for id in hero.get("cantrips", []) + SpeciesTraits.cantrips_of(hero) + hero.get("prepared", []) + SpeciesTraits.legacy_spells(hero):
 		if GameData.spell(str(id)) != null and not (str(id) in out):
 			out.append(str(id))
 	return out
@@ -142,11 +147,13 @@ static func initial_state(class_id: String, ch: Dictionary) -> Dictionary:
 		return {}
 	var kit := Character.kit_of(cls, ch)
 	var cantrips: Array = []
-	if GameData.spell(kit.ranged) != null:
+	var own := SpeciesTraits.cantrips_of(ch)   # a Tiefling's legacy cantrip: known anyway, so the class picks another (0.10.0)
+	if GameData.spell(kit.ranged) != null and not kit.ranged in own:
 		cantrips.append(kit.ranged)
 	var known := c.cantrips_at(1) + extra_cantrips(class_id, ch)
-	_top_up(cantrips, ch.get("cantrips", []), class_list(class_id, true), known)
-	_top_up(cantrips, c.cantrip_picks, class_list(class_id, true), known)
+	var allowed := class_list(class_id, true).filter(func(id): return not id in own)
+	_top_up(cantrips, ch.get("cantrips", []), allowed, known)
+	_top_up(cantrips, c.cantrip_picks, allowed, known)
 	var first: Array = class_list(class_id, false).filter(func(id): return GameData.spell(id).level <= c.max_spell_level(1))
 	var out := {"cantrips": cantrips, "slots": c.slots_at(1).duplicate(), "concentration": {}, "can_prepare": true}
 	var pool := first
@@ -263,7 +270,8 @@ static func _grow(hero: Dictionary, old_level: int) -> Array:
 	hero["slots"] = slots
 	var cantrips: Array = hero.get("cantrips", [])
 	var before := cantrips.size()
-	_top_up(cantrips, c.cantrip_picks, class_list(c.id, true), c.cantrips_at(lv) + extra_cantrips(c.id, hero))
+	var own := SpeciesTraits.cantrips_of(hero)
+	_top_up(cantrips, c.cantrip_picks, class_list(c.id, true).filter(func(id): return not id in own), c.cantrips_at(lv) + extra_cantrips(c.id, hero))
 	for id in cantrips.slice(before):
 		names.append(GameData.spell(id).name)
 	if c.spellbook > 0 and lv > old_level:
@@ -292,6 +300,8 @@ static func _grow(hero: Dictionary, old_level: int) -> Array:
 static func plan(gs: Node, hero: Dictionary, intent: Dictionary) -> Dictionary:
 	var no := func(why: String) -> Dictionary: return {"ok": false, "why": why}
 	var id := str(intent.get("spell", ""))
+	if SpeciesTraits.is_breath(id):
+		return SpeciesTraits.breath_plan(gs, hero, intent)   # a Dragonborn's Breath Weapon (0.10.0): SpeciesTraits.breathe()
 	var sp := GameData.spell(id)
 	if sp == null or not knows(hero, id):
 		return no.call("%s has no such spell ready." % hero.get("name", "?"))
@@ -310,7 +320,11 @@ static func plan(gs: Node, hero: Dictionary, intent: Dictionary) -> Dictionary:
 	var conc: Dictionary = hero.get("concentration", {})
 	var recast: bool = str(sp.effect.get("kind", "")) == "spiritual_weapon" and str(conc.get("spell", "")) == id
 	var slot := 0
-	if sp.level > 0 and not recast:
+	var free := false   # a Tiefling's legacy spell cast without a slot, once a long rest (0.10.0)
+	var asked = intent.get("level")
+	if sp.level > 0 and not recast and SpeciesTraits.free_left(hero, id) and (typeof(asked) not in [TYPE_INT, TYPE_FLOAT] or int(asked) <= sp.level):
+		free = true
+	elif sp.level > 0 and not recast:
 		var want = intent.get("level")
 		slot = int(want) if typeof(want) in [TYPE_INT, TYPE_FLOAT] else lowest_slot(hero, sp.level)
 		if slot < sp.level or slot_left(hero, slot) <= 0:
@@ -327,6 +341,8 @@ static func plan(gs: Node, hero: Dictionary, intent: Dictionary) -> Dictionary:
 		if slot > 0 and hero.get("slot_turn", false):
 			return no.call("%s has already expended a spell slot this turn (one a turn)." % hero["name"])
 	var out := {"ok": true, "why": "", "spell": sp, "slot": slot, "cost": cost, "targets": [], "point": GameState.NO_TILE, "cells": [], "recast": recast}
+	if free:
+		out["free"] = true
 	var cast_level := slot if slot > 0 else sp.level
 	var count := sp.count_at(cast_level)
 	var range_sq := _range_squares(sp, hero)
@@ -497,6 +513,9 @@ static func intent(gs: Node, hero: Dictionary, kind: String, i: Dictionary) -> v
 ## spell says, one slot a turn; outside a fight it costs no action, and a hostile spell opens the
 ## fight as a blow does.
 static func cast(gs: Node, hero: Dictionary, i: Dictionary) -> void:
+	if SpeciesTraits.is_breath(str(i.get("spell", ""))):
+		SpeciesTraits.breathe(gs, hero, i)
+		return
 	var p := plan(gs, hero, i)
 	if not p["ok"]:
 		gs.add_log("system", p["why"])
@@ -513,6 +532,8 @@ static func cast(gs: Node, hero: Dictionary, i: Dictionary) -> void:
 		hero["slots"][slot - 1] = int(hero["slots"][slot - 1]) - 1
 		if gs.mode == "combat":
 			hero["slot_turn"] = true
+	if p.get("free", false):
+		SpeciesTraits.spend_free(hero, sp.id)
 	var level := slot if slot > 0 else sp.level
 	if sp.concentration and not p["recast"]:
 		start_concentration(gs, hero, sp, level)
@@ -526,6 +547,8 @@ static func cast(gs: Node, hero: Dictionary, i: Dictionary) -> void:
 		ev["recast"] = true
 	gs._emit("spell_cast", ev)
 	var how := "" if slot == 0 else " (a %s-level slot; %d left)" % [ORDINALS[slot], slot_left(hero, slot)]
+	if p.get("free", false):
+		how = " (its Fiendish Legacy: no slot, once a long rest)"
 	if p["recast"]:
 		how = " (moving it, a Bonus Action)"
 	gs.add_log("combat" if gs.mode == "combat" else "system", "%s casts %s%s." % [hero["name"], sp.name, how])
@@ -1775,7 +1798,7 @@ static func _foes_near(gs: Node, hero: Dictionary, sp: GameData.SpellSpec) -> Ar
 ## The spell UI contract's entries (docs/ARCHITECTURE.md, "Spell UI contract"; read by T4's
 ## SpellUi): one per spell the hero can cast, cantrips included, Shield (a Reaction) too.
 static func ui_entries(hero: Dictionary) -> Array:
-	var out: Array = []
+	var out: Array = SpeciesTraits.ui_entries(hero)   # a Dragonborn's Breath Weapon, both shapes (0.10.0)
 	var ft := GameData.heroes.feet_per_square
 	for id in known(hero):
 		var sp := GameData.spell(id)
@@ -1785,6 +1808,8 @@ static func ui_entries(hero: Dictionary) -> Array:
 			"dc": save_dc(hero), "bonus": attack_bonus(hero), "concentration": sp.concentration, "summary": ui_summary(sp)}
 		if sp.target in ["ally", "dying", "dead"]:
 			e["ally"] = true
+		if SpeciesTraits.free_left(hero, id):
+			e["free"] = true   # a Tiefling's legacy spell, once a long rest without a slot (0.10.0)
 		if not sp.area.is_empty():
 			e["area"] = {"shape": str(sp.area["shape"]), "size_tiles": maxi(1, int(sp.area["size"]) / ft)}
 		if sp.kind == "save":

@@ -25,12 +25,39 @@ extends RefCounted
 ## - Temporary Hit Points (SRD 5.2.1 Rules Glossary): `temp_hp` on a hero, absent at 0. Damage
 ##   takes them first; they don't stack (the higher stays); a Long Rest ends them.
 ##
+## 0.10.0 S2, the Dragonborn and the Tiefling (SRD 5.2.1 Character Origins):
+## - Draconic Ancestry (Dragonborn): one dragon of ten, the choice's `ancestry` (as Giant
+##   Ancestry's): its damage type is the Breath Weapon's and the Damage Resistance's
+##   (resistances(), read by Character.defenses()).
+## - Breath Weapon (Dragonborn): the cast intent with spell "breath_cone" (a 15 ft Cone) or
+##   "breath_line" (a 30 ft Line, 5 ft wide) and the aim as `point`, so the spell bar, the
+##   radial and the cast mode aim it like Burning Hands (ui_entries()). In a fight it replaces
+##   one attack of the Attack action (GameState._spend_attack); outside one it costs nothing and
+##   opens the fight, as a spell does. Each creature in the area (heroes too) makes a Dexterity
+##   save against 8 + Constitution modifier + Proficiency Bonus; 1d10 of the type (2d10 at level
+##   5), rolled once, half on a success (Spellcasting.saving_throw_vs). Uses equal to the
+##   Proficiency Bonus, back on a Long Rest; the hero carries `breath_used`.
+## - Fiendish Legacy (Tiefling): one of three, the choice's `ancestry`: its damage Resistance,
+##   its cantrip (known() adds it: cantrips_of()), and at levels 3 and 5 its spells where they
+##   are curated (legacy_spells(): the Abyssal legacy's Ray of Sickness and Hold Person), each
+##   castable once without a slot per Long Rest (`legacy_used`: the ids cast so, absent when
+##   none) or with a class's slots. The spellcasting ability is the class's, or for a hero whose
+##   class casts no spells the highest of Intelligence, Wisdom and Charisma (spell_ability()).
+##
 ## Keys a hero carries are absent for the species that don't use them, so heroes, saves and
-## hashes of the four older species read exactly as before.
+## hashes of the older species read exactly as before.
 
 const STONE := "stone_endurance"
 const FIRE := "fire_burn"
 const HILL := "hill_tumble"
+## The cast intent's spell ids of the Breath Weapon's two shapes (never ids of spells.json).
+const BREATH_CONE := "breath_cone"
+const BREATH_LINE := "breath_line"
+const BREATHS := [BREATH_CONE, BREATH_LINE]
+## The abilities a Fiendish Legacy's spells may use (SRD 5.2.1), in the order a tie goes: the last wins.
+const LEGACY_ABILITIES := ["int", "wis", "cha"]
+
+static var _breath_specs: Dictionary = {}   # "shape:type:dice" -> SpellSpec (built once; data only)
 
 
 static func install() -> void:
@@ -55,8 +82,10 @@ static func initial_state(species_id: String) -> Dictionary:
 	if sp == null:
 		return {}
 	var out := {}
-	if not sp.ancestries.is_empty():
+	if sp.ancestry_trait == "giant_ancestry":
 		out["ancestry_used"] = 0
+	if not sp.breath.is_empty():
+		out["breath_used"] = 0
 	if sp.adrenaline_rush:
 		out["rush_used"] = 0
 	if sp.relentless_hp > 0:
@@ -103,6 +132,50 @@ static func clamp_choice(d: Dictionary, out: Dictionary) -> void:
 		out["ancestry"] = str(pick)
 
 
+## The damage types a hero or choice resists by species: the species' own (Dwarven
+## Resilience), the Draconic Ancestry's type, the Fiendish Legacy's resistance.
+static func resistances(d: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var sp: GameData.SpeciesSpec = GameData.species.get(str(d.get("species", "")))
+	if sp == null:
+		return out
+	out.append_array(sp.resistances)
+	var id := ancestry_of(d)
+	if id != "":
+		var a: Dictionary = sp.ancestries[id]
+		var t := str(a.get("resistance", a.get("type", ""))) if sp.ancestry_trait != "giant_ancestry" else ""
+		if t != "" and not t in out:
+			out.append(t)
+	return out
+
+
+## What the creator's section for the species' one choice is called ("Giant Ancestry",
+## "Draconic Ancestry", "Fiendish Legacy"), or "".
+static func ancestry_label(species_id: String) -> String:
+	var sp: GameData.SpeciesSpec = GameData.species.get(species_id)
+	if sp == null or sp.ancestry_trait == "":
+		return ""
+	for t in sp.traits:
+		if str(t["id"]) == sp.ancestry_trait:
+			return str(t["name"])
+	return sp.ancestry_trait.capitalize()
+
+
+## Why a friend's hello can't name this `ancestry`, or "" (GameState.join_problem; 0.10.0): an
+## ancestry that is not a played choice of the hello's species is refused, as unknown looks
+## are (a client of the same version never sends one: Character.choice() drops it).
+static func choice_problem(raw: Dictionary) -> String:
+	if not raw.has("ancestry"):
+		return ""
+	var v = raw["ancestry"]
+	var sp: GameData.SpeciesSpec = GameData.species.get(str(raw.get("species", "")))
+	if typeof(v) != TYPE_STRING or sp == null or not sp.ancestries.has(str(v)) or not sp.ancestries[str(v)]["played"]:
+		return "Your hero's %s '%s' is not one this game knows for a %s. Install the same version as the host." % [
+			ancestry_label(str(raw.get("species", ""))).to_lower() if sp != null and sp.ancestry_trait != "" else "ancestry", str(v).left(24),
+			sp.name if sp != null else "hero"]
+	return ""
+
+
 ## Uses of the Proficiency-Bonus traits (Giant Ancestry, Adrenaline Rush) a hero has in all.
 static func uses_max(hero: Dictionary) -> int:
 	return Rules.proficiency_bonus(int(hero.get("level", 1)))
@@ -110,6 +183,10 @@ static func uses_max(hero: Dictionary) -> int:
 
 static func ancestry_left(hero: Dictionary) -> int:
 	return maxi(0, uses_max(hero) - int(hero.get("ancestry_used", 0))) if hero.has("ancestry_used") else 0
+
+
+static func breath_left(hero: Dictionary) -> int:
+	return maxi(0, uses_max(hero) - int(hero.get("breath_used", 0))) if hero.has("breath_used") else 0
 
 
 static func rush_left(hero: Dictionary) -> int:
@@ -267,6 +344,10 @@ static func _long_rest(_gs: Node, ctx: Dictionary) -> void:
 	h.erase("temp_hp")   # Temporary Hit Points last until a Long Rest
 	if h.has("ancestry_used"):
 		h["ancestry_used"] = 0
+	if int(h.get("breath_used", 0)) > 0:
+		h["breath_used"] = 0
+		(ctx["told"] as Array).append("%s has their Breath Weapon again" % h["name"])
+	h.erase("legacy_used")   # the Fiendish Legacy's spells cast without a slot
 	if h.has("rush_used"):
 		h["rush_used"] = 0
 	if h.get("relentless_used", false):
@@ -301,6 +382,26 @@ static func sheet_lines(h: Dictionary) -> Array:
 				out.append("Gnomish Cunning: Advantage on Intelligence, Wisdom and Charisma saves")
 			"powerful_build":
 				out.append("Powerful Build: Advantage on checks to escape a grapple")
+			"draconic_ancestry":
+				var a := ancestry(h)
+				if not a.is_empty():
+					out.append("Draconic Ancestry: %s (%s)" % [a["name"], str(a.get("type", ""))])
+			"damage_resistance":
+				var a := ancestry(h)
+				if not a.is_empty():
+					out.append("Damage Resistance: %s" % str(a.get("type", "")).capitalize())
+			"breath_weapon":
+				out.append("Breath Weapon: %d of %d left (a long rest); a 15 ft cone or 30 ft line in place of an attack, %s %s, DC %d Dexterity, half on a success" % [
+					breath_left(h), uses_max(h), breath_dice(h), str(ancestry(h).get("type", "")), breath_dc(h)])
+			"fiendish_legacy":
+				var a := ancestry(h)
+				if not a.is_empty():
+					var bits: Array = ["Resistance to %s" % str(a.get("resistance", "")).capitalize()]
+					for id in cantrips_of(h) + legacy_spells(h):
+						var spell := GameData.spell(id)
+						bits.append("%s (%s)" % [spell.name, "a cantrip" if spell.level == 0 else
+							("once a long rest without a slot" if free_left(h, id) else "cast without a slot; back on a long rest")])
+					out.append("Fiendish Legacy, %s: %s; spells with %s" % [a["name"], ", ".join(bits), Rules.ABILITY_NAMES.get(Spellcasting.ability(h), "")])
 	if temp_hp(h) > 0:
 		out.append("Temporary Hit Points: %d" % temp_hp(h))
 	var listed: Array = sp.traits.filter(func(t): return not t["played"]).map(func(t): return t["name"])
@@ -320,9 +421,192 @@ static func traits_line(ch: Dictionary) -> String:
 	for t in sp.traits:
 		if not t["played"]:
 			listed.append(t["name"])
-		elif str(t["id"]) == "giant_ancestry":
+		elif str(t["id"]) == sp.ancestry_trait:
 			var a: Dictionary = sp.ancestries.get(ancestry_of(ch), {})
 			played.append("%s (%s)" % [t["name"], a.get("name", "")])
 		else:
 			played.append(t["name"])
 	return "%s traits: %s%s" % [sp.name, ", ".join(played), ("; listed, not played yet: " + ", ".join(listed)) if not listed.is_empty() else ""]
+
+
+# --- Fiendish Legacy: the cantrip and the spells (0.10.0 S2) ---------------------------------------
+
+## The spellcasting ability of a hero's species spells: its class's, or for a hero whose class
+## casts no spells the highest of Intelligence, Wisdom and Charisma (ties: the later of them;
+## the SRD lets the player choose). "" for a hero of another species.
+static func spell_ability(hero: Dictionary) -> String:
+	var sp := spec(hero)
+	if sp == null or sp.ancestry_trait != "fiendish_legacy" or not hero.has("abilities"):
+		return ""
+	var best := ""
+	for a in LEGACY_ABILITIES:
+		if best == "" or int(hero["abilities"][a]) >= int(hero["abilities"][best]):
+			best = a
+	return best
+
+
+## The cantrips a hero or choice knows by species (the Fiendish Legacy's): [id] or [].
+static func cantrips_of(d: Dictionary) -> Array:
+	var sp: GameData.SpeciesSpec = GameData.species.get(str(d.get("species", "")))
+	if sp == null or sp.ancestry_trait != "fiendish_legacy":
+		return []
+	var a: Dictionary = sp.ancestries.get(ancestry_of(d), {})
+	var id := str(a.get("cantrip", ""))
+	return [id] if id != "" and GameData.spell(id) != null else []
+
+
+## The Fiendish Legacy's level 3 and 5 spells the hero knows at its level, the curated ones only.
+static func legacy_spells(hero: Dictionary) -> Array:
+	var sp := spec(hero)
+	if sp == null or sp.ancestry_trait != "fiendish_legacy":
+		return []
+	var a: Dictionary = sp.ancestries.get(ancestry_of(hero), {})
+	var out: Array = []
+	var lv := int(hero.get("level", 1))
+	for pair in [[3, "level_3"], [5, "level_5"]]:
+		var id := str(a.get(pair[1], ""))
+		if lv >= int(pair[0]) and id != "" and GameData.spell(id) != null:
+			out.append(id)
+	return out
+
+
+## Whether the hero may cast its legacy spell `id` once without a slot (back on a Long Rest).
+static func free_left(hero: Dictionary, id: String) -> bool:
+	return id in legacy_spells(hero) and not id in hero.get("legacy_used", [])
+
+
+static func spend_free(hero: Dictionary, id: String) -> void:
+	var used: Array = hero.get("legacy_used", []).duplicate()
+	if not id in used:
+		used.append(id)
+	hero["legacy_used"] = used
+
+
+# --- Breath Weapon (0.10.0 S2) -----------------------------------------------------------------------
+
+static func is_breath(id: String) -> bool:
+	return id in BREATHS
+
+
+## The Breath Weapon's save DC: 8 + Constitution modifier + Proficiency Bonus (SRD 5.2.1).
+static func breath_dc(hero: Dictionary) -> int:
+	return 8 + Rules.ability_modifier(int(hero["abilities"]["con"])) + Rules.proficiency_bonus(int(hero.get("level", 1)))
+
+
+## The damage dice at the hero's character level (1d10; 2d10 from level 5).
+static func breath_dice(hero: Dictionary) -> String:
+	var sp := spec(hero)
+	if sp == null or sp.breath.is_empty():
+		return ""
+	var dice := str(sp.breath["dice"])
+	for pair in sp.breath["upgrade"]:
+		if int(hero.get("level", 1)) >= int(pair[0]):
+			dice = str(pair[1])
+	return dice
+
+
+## The Breath Weapon of `shape` ("cone" or "line") as a saving-throw SpellSpec, so the spells'
+## area and save code play it (data only, built once per shape, type and dice).
+static func breath_spec(hero: Dictionary, shape: String) -> GameData.SpellSpec:
+	var sp := spec(hero)
+	var type := str(ancestry(hero).get("type", "fire"))
+	var dice := breath_dice(hero)
+	var key := "%s:%s:%s" % [shape, type, dice]
+	if _breath_specs.has(key):
+		return _breath_specs[key]
+	var area := {"shape": "cone", "size": int(sp.breath["cone"])} if shape == "cone" \
+		else {"shape": "line", "size": int(sp.breath["line"]), "width": int(sp.breath["line_width"])}
+	var errs: Array[String] = []
+	var s := GameData.SpellSpec.new(GameData._Reader.new({"name": "Breath Weapon", "level": 0, "casting": "action", "range": 0, "target": "self_area",
+		"area": area, "kind": "save", "save": str(sp.breath["save"]), "half": true, "damage": dice, "damage_type": type}, "heroes.json: breath_weapon", errs))
+	s.id = BREATH_CONE if shape == "cone" else BREATH_LINE
+	_breath_specs[key] = s
+	return s
+
+
+## Can `hero` breathe as `intent` asks ({spell: breath_cone | breath_line, point}), now? (pure;
+## the UI and the bots ask too.) {ok, why} and, when ok: spell (the SpellSpec), cells, point.
+static func breath_plan(gs: Node, hero: Dictionary, intent: Dictionary) -> Dictionary:
+	var no := func(why: String) -> Dictionary: return {"ok": false, "why": why}
+	var sp := spec(hero)
+	var id := str(intent.get("spell", ""))
+	if sp == null or sp.breath.is_empty() or not is_breath(id):
+		return no.call("%s has no Breath Weapon." % hero.get("name", "?"))
+	if int(hero.get("hp", 0)) <= 0 or hero.get("dead", false):
+		return no.call("%s can't breathe fire while down." % hero["name"])
+	for cond in Spellcasting.CANT_ACT:
+		if Conditions.has(hero, cond):
+			return no.call("%s is %s and can't use their Breath Weapon." % [hero["name"], cond])
+	if breath_left(hero) <= 0:
+		return no.call("%s has no Breath Weapon left (a long rest brings it back)." % hero["name"])
+	if gs.mode == "combat":
+		if gs.current_actor() != hero["id"]:
+			return no.call("It isn't %s's turn." % hero["name"])
+		if not gs.can_attack(hero):
+			return no.call("%s has no attack left this turn: the Breath Weapon takes the place of one." % hero["name"])
+	var p := Spellcasting._tile(intent.get("point", intent.get("at")))
+	if p == GameState.NO_TILE or p == hero["pos"]:
+		return no.call("Choose which way %s breathes." % hero["name"])
+	var s := breath_spec(hero, "cone" if id == BREATH_CONE else "line")
+	return {"ok": true, "why": "", "spell": s, "point": p, "cells": Spellcasting.area_cells(gs, s, hero["pos"], p)}
+
+
+## The Breath Weapon (the cast intent's breath_cone / breath_line): one attack of the Attack
+## action in a fight; every creature in the area saves; the damage rolled once, half on a success.
+static func breathe(gs: Node, hero: Dictionary, intent: Dictionary) -> void:
+	var p := breath_plan(gs, hero, intent)
+	if not p["ok"]:
+		gs.add_log("system", p["why"])
+		return
+	var s: GameData.SpellSpec = p["spell"]
+	if gs.mode == "combat":
+		gs._spend_attack(hero)
+	hero["breath_used"] = int(hero.get("breath_used", 0)) + 1
+	var a := ancestry(hero)
+	_show(gs, hero, "breath_weapon", "Breath Weapon", {"shape": str(s.area["shape"]), "point": p["point"], "cells": p["cells"].duplicate(),
+		"damage_type": s.damage_type, "from": hero["pos"]})
+	gs.add_log("combat" if gs.mode == "combat" else "system", "%s breathes %s in a %s (%s, %d of %d left)." % [hero["name"], s.damage_type,
+		"cone" if s.area["shape"] == "cone" else "line", a.get("name", ""), breath_left(hero), uses_max(hero)])
+	var who: Array = []
+	for c in p["cells"]:
+		var mid: String = gs.monster_at(c)
+		if mid != "":
+			who.append(mid)
+		var hid: String = gs.player_at(c)
+		if hid != "" and hid != hero["id"]:
+			who.append(hid)
+	var dc := breath_dc(hero)
+	var rolled := Rules.damage(gs.dice, s.damage, false) if not who.is_empty() else 0
+	var touched: Array = []
+	for cid in who:
+		var cr: Dictionary = gs.monsters.get(cid, gs.players.get(cid, {}))
+		if cr.is_empty() or (gs.players.has(cid) and int(cr["hp"]) <= 0):
+			continue
+		if gs.monsters.has(cid):
+			touched.append(cid)
+		Spellcasting.saving_throw_vs(gs, hero, s, cr, 0, dc, rolled)
+	for mid in touched:
+		if gs.monsters.has(mid):
+			gs._wake(mid, "is caught in a dragon's breath")
+	gs._update_awareness()
+	gs._check_party_fallen()
+	if gs.mode == "combat" and gs.current_actor() == hero["id"]:
+		gs._maybe_auto_end(hero)
+
+
+## The spell UI contract's entries for the Breath Weapon (one per shape), for a Dragonborn with a
+## use left; Spellcasting.ui_entries() adds them.
+static func ui_entries(hero: Dictionary) -> Array:
+	var sp := spec(hero)
+	if sp == null or sp.breath.is_empty():
+		return []
+	var out: Array = []
+	var ft := GameData.heroes.feet_per_square
+	for shape in ["cone", "line"]:
+		var s := breath_spec(hero, shape)
+		out.append({"id": s.id, "name": "Breath Weapon (%s)" % shape, "level": 0, "range_tiles": 0, "target": "self",
+			"area": {"shape": shape, "size_tiles": maxi(1, int(s.area["size"]) / ft)}, "save": s.save, "dc": breath_dc(hero), "bonus": 0,
+			"damage": s.damage, "damage_type": s.damage_type, "half_on_save": true, "time": "attack", "uses_left": breath_left(hero),
+			"summary": "%s %s in a %s, a Dexterity save (DC %d) for half; %d of %d left (a long rest)" % [s.damage, s.damage_type,
+				"15 ft cone" if shape == "cone" else "30 ft line", breath_dc(hero), breath_left(hero), uses_max(hero)]})
+	return out

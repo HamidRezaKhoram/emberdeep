@@ -27,7 +27,7 @@ const TURN_DEFAULTS := {"has_bonus_action": true, "has_reaction": true, "disenga
 ## cantrips, spellbook (Wizard), spells (level 1 spells prepared): Spellcasting.clamp_choice().
 const CUSTOM_KEYS := ["method", "scores", "increase", "skills", "species_skills", "feat", "feat_skills", "expertise", "equipment",
 	"style", "order", "cantrips", "spellbook", "spells",   # the last three: a caster's spells (Spellcasting.clamp_choice)
-	"ancestry"]   # a Goliath's Giant Ancestry (SpeciesTraits.clamp_choice; 0.9.0)
+	"ancestry"]   # a Goliath's Giant Ancestry (SpeciesTraits.clamp_choice; 0.9.0), a Dragonborn's Draconic Ancestry or a Tiefling's Fiendish Legacy (0.10.0)
 const METHODS := ["array", "pointbuy"]
 ## How many entries of a list in a choice are looked at (hellos are untrusted).
 const MAX_LIST := 32
@@ -531,9 +531,9 @@ static func defenses(hero: Dictionary) -> Dictionary:
 	var cls: GameData.HeroClass = GameData.classes.get(str(hero.get("class_id", "")), GameData.classes[GameData.default_class])
 	var w: GameData.WeaponSpec = GameData.weapon(kit_of(cls, hero).weapon)
 	var out := {"save_proficiencies": _plain(cls.save_proficiencies), "damage_type": w.damage_type if w != null else ""}
-	var sp: GameData.SpeciesSpec = GameData.species.get(str(hero.get("species", "")))
-	if sp != null and not sp.resistances.is_empty():
-		out["resistances"] = _plain(sp.resistances)
+	var res := SpeciesTraits.resistances(hero)   # Dwarven Resilience; a Draconic Ancestry's or Fiendish Legacy's type (0.10.0)
+	if not res.is_empty():
+		out["resistances"] = _plain(res)
 	return out
 
 

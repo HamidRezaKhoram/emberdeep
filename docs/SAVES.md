@@ -115,6 +115,9 @@ older hero the looks its name and species pick (`Looks.default_for()`, the same 
 replay gets), so nothing else changes. The Gnome, Goliath and Orc came with this format: their
 heroes carry `ancestry_used` (Goliath), `rush_used` and `relentless_used` (Orc), and any hero may
 carry `temp_hp` (absent at 0); the older species carry none of them, so their hashes stay.
+Format 14 (0.10.0) also carries the Dragonborn's `breath_used` and the Tiefling's `legacy_used`
+(the legacy spells cast without a slot since its long rest; absent when none): new keys of new
+species, nothing to migrate.
 
 Format 14 (0.10.0) is one format for two tracks. The delve's shape (T1) adds to `state`
 `run_length` (`"short"`, `"standard"`, `"long"`, or `""` for a delve with no goal), `run_state`

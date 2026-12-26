@@ -1,6 +1,7 @@
 class_name SpeciesTests
 extends RefCounted
 ## Tests for the 0.9.0 species (track T5; SRD 5.2.1 Character Origins: Gnome, Goliath, Orc;
+## 0.10.0 S2: Dragonborn, Tiefling;
 ## scripts/core/species_traits.gd, data/rules/heroes.json species): every trait the data
 ## marks played has a test here (TESTED lists them; the data check below fails for a played
 ## trait missing from it), the rest are listed played false; Temporary Hit Points; the
@@ -15,6 +16,8 @@ const TESTED := {
 	"resourceful": "test_story (Heroic Inspiration on a long rest)", "skillful": "test_chargen", "versatile": "test_chargen (Origin feats)",
 	"gnomish_cunning": "_test_gnomish_cunning", "giant_ancestry": "_test_stone_endurance, _test_fire_burn, _test_hill_tumble",
 	"powerful_build": "_test_powerful_build", "adrenaline_rush": "_test_adrenaline_rush", "relentless_endurance": "_test_relentless_endurance",
+	"draconic_ancestry": "_test_new_choices, _test_draconic_resistance", "damage_resistance": "_test_draconic_resistance",
+	"breath_weapon": "_test_breath_weapon, _test_breath_line_and_allies", "fiendish_legacy": "_test_fiendish_legacy, _test_legacy_spells",
 }
 
 
@@ -32,6 +35,13 @@ static func run(t: Node) -> void:
 	_test_temp_hp(t)
 	_test_relentless_endurance(t)
 	_test_rests(t)
+	_test_new_data(t)
+	_test_new_choices(t)
+	_test_draconic_resistance(t)
+	_test_breath_weapon(t)
+	_test_breath_line_and_allies(t)
+	_test_fiendish_legacy(t)
+	_test_legacy_spells(t)
 	_test_words(t)
 	_test_worlds(t)
 	_test_bot_mix(t)
@@ -87,7 +97,7 @@ static func _test_data(t: Node) -> void:
 	t.check(GameData.errors.is_empty(), "species: game data loads without errors (%s)" % str(GameData.errors))
 	for id in ["gnome", "goliath", "orc"]:
 		t.check(GameData.species.has(id), "species: %s is playable (SRD 5.2.1 Character Origins)" % id)
-	t.check(GameData.species.size() == 7, "species: seven to choose from (%s)" % str(GameData.species.keys()))
+	t.check(GameData.species.size() == 9, "species: nine to choose from (0.10.0: the Dragonborn and the Tiefling; %s)" % str(GameData.species.keys()))
 	var gn: GameData.SpeciesSpec = GameData.species["gnome"]
 	var go: GameData.SpeciesSpec = GameData.species["goliath"]
 	var orc: GameData.SpeciesSpec = GameData.species["orc"]
@@ -113,7 +123,7 @@ static func _test_data(t: Node) -> void:
 				untested.append("%s.%s" % [sid, tr["id"]])
 	t.check(bad.is_empty(), "species: every species lists its SRD traits (%s)" % str(bad))
 	t.check(untested.is_empty(), "species: every played trait has a test (TESTED), the rest are played: false (%s)" % str(untested))
-	for sid in ["gnome", "orc", "dwarf", "elf"]:
+	for sid in ["gnome", "orc", "dwarf", "elf", "dragonborn", "tiefling"]:
 		var dv: Array = GameData.species[sid].traits.filter(func(tr): return str(tr["id"]) == "darkvision")
 		t.check(dv.size() == 1 and not dv[0]["played"], "%s: Darkvision is listed, not played (no light and obscurement yet)" % sid)
 	var lf: Array = go.traits.filter(func(tr): return str(tr["id"]) == "large_form")
@@ -376,6 +386,13 @@ static func _test_words(t: Node) -> void:
 	var ol := SpeciesTraits.sheet_lines(orc)
 	t.check(ol.any(func(l): return "Adrenaline Rush" in l) and ol.any(func(l): return "Relentless Endurance: ready" in l) and ol.any(func(l): return "Temporary Hit Points: 2" in l)
 		and ol.any(func(l): return "Darkvision (120 ft)" in l), "the sheet lists the Orc's traits (%s)" % str(ol))
+	var dl := SpeciesTraits.sheet_lines(Character.build({"class": "fighter", "species": "dragonborn"}))
+	t.check(dl.any(func(l): return "Draconic Ancestry: Red Dragon (fire)" in l) and dl.any(func(l): return l.begins_with("Breath Weapon: 2 of 2 left") and "1d10 fire" in l)
+		and dl.any(func(l): return "Damage Resistance: Fire" in l) and dl.any(func(l): return "Not played yet" in l and "Draconic Flight" in l), "the sheet lists the Dragonborn's traits (%s)" % str(dl))
+	var tfl := SpeciesTraits.sheet_lines(Character.build({"class": "rogue", "species": "tiefling", "ancestry": "abyssal"}))
+	t.check(tfl.any(func(l): return "Fiendish Legacy, Abyssal: Resistance to Poison, Poison Spray (a cantrip)" in l) and tfl.any(func(l): return "Otherworldly Presence" in l),
+		"the sheet lists the Tiefling's legacy (%s)" % str(tfl))
+	t.check("Draconic Ancestry (Blue Dragon)" in SpeciesTraits.traits_line({"species": "dragonborn", "ancestry": "blue"}), "the creator's line names the picked dragon")
 	var tl := SpeciesTraits.traits_line({"species": "gnome"})
 	t.check("Gnomish Cunning" in tl and "Darkvision (60 ft)" in tl and "Gnomish Lineage" in tl and "not played" in tl, "the creator's line for a Gnome (%s)" % tl)
 
@@ -401,7 +418,7 @@ static func _test_worlds(t: Node) -> void:
 static func _test_bot_mix(t: Node) -> void:
 	var bot := Playtest.new()
 	var seen := {}
-	for s in range(1, 8):
+	for s in range(1, GameData.species.size() + 1):
 		for i in 2:
 			seen[str(bot.bot_choice("fighter", s, i)["species"])] = true
 	t.check(seen.size() == GameData.species.size(), "the bots' species mix plays every species, the new ones too (%s)" % str(seen.keys()))
@@ -418,7 +435,7 @@ static func _test_replays_and_saves(t: Node) -> void:
 	rec["final_hash"] = GameState.state_hash()
 	var r := Replay.run(rec)
 	t.check(r["error"] == "" and r["matches"], "a bot game with %s replays exactly (%s)" % ["+".join(species), r["error"]])
-	t.check(species.any(func(s): return s in ["gnome", "goliath", "orc"]), "the game had a new species in it (%s; %d rooms)" % [str(species), int(g["rooms"])])
+	t.check(species.any(func(s): return s in ["gnome", "goliath", "orc", "dragonborn", "tiefling"]), "the game had a new species in it (%s; %d rooms)" % [str(species), int(g["rooms"])])
 	GameState.new_game(88, ["Orc", "Gol"], 1, [{"class": "fighter", "species": "orc"}, {"class": "fighter", "species": "goliath", "ancestry": "fire_burn"}])
 	_hero(0)["rush_used"] = 1
 	_hero(0)["temp_hp"] = 2
@@ -428,3 +445,239 @@ static func _test_replays_and_saves(t: Node) -> void:
 	var loaded := SaveGame.check(data.duplicate(true))
 	t.check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "the new species' uses and Temporary Hit Points survive a save")
 	t.check(SpeciesTraits.ancestry_of(_hero(1)) == "fire_burn", "a hand-picked ancestry survives a save")
+
+
+# --- 0.10.0 S2: the Dragonborn and the Tiefling ---------------------------------------------------
+
+static func _test_new_data(t: Node) -> void:
+	var db: GameData.SpeciesSpec = GameData.species["dragonborn"]
+	var tf: GameData.SpeciesSpec = GameData.species["tiefling"]
+	t.check(db.speed == 30 and tf.speed == 30 and GameData.tricks.species_size["dragonborn"] == "medium" and GameData.tricks.species_size["tiefling"] == "medium",
+		"Dragonborn and Tiefling: Speed 30 ft, Medium (a Tiefling may be Small in the SRD: Medium here)")
+	t.check(db.ancestry_trait == "draconic_ancestry" and db.ancestries.size() == 10 and db.ancestry_default == "red"
+		and SpeciesTraits.ancestry_choices("dragonborn").size() == 10, "Draconic Ancestry: ten dragons, all played, Red by default")
+	var types := {}
+	for id in db.ancestries:
+		types[str(db.ancestries[id]["type"])] = true
+	t.check(types.keys().size() == 5 and types.has("acid") and types.has("cold") and types.has("fire") and types.has("lightning") and types.has("poison"),
+		"Draconic Ancestors: acid, cold, fire, lightning and poison (%s)" % str(types.keys()))
+	t.check(str(db.ancestries["blue"]["type"]) == "lightning" and str(db.ancestries["silver"]["type"]) == "cold" and str(db.ancestries["green"]["type"]) == "poison"
+		and str(db.ancestries["copper"]["type"]) == "acid" and str(db.ancestries["gold"]["type"]) == "fire", "each dragon's damage type as the SRD's table gives it")
+	t.check(str(db.breath["save"]) == "dex" and str(db.breath["dice"]) == "1d10" and int(db.breath["cone"]) == 15 and int(db.breath["line"]) == 30
+		and int(db.breath["line_width"]) == 5, "Breath Weapon: a Dexterity save, 1d10, a 15 ft cone or a 30 ft line 5 ft wide")
+	t.check(tf.ancestry_trait == "fiendish_legacy" and SpeciesTraits.ancestry_choices("tiefling") == ["abyssal", "chthonic", "infernal"] and tf.ancestry_default == "infernal",
+		"Fiendish Legacy: Abyssal, Chthonic and Infernal, Infernal by default")
+	t.check(str(tf.ancestries["abyssal"]["cantrip"]) == "poison_spray" and str(tf.ancestries["chthonic"]["cantrip"]) == "chill_touch"
+		and str(tf.ancestries["infernal"]["cantrip"]) == "fire_bolt" and GameData.spell("poison_spray") != null and GameData.spell("chill_touch") != null,
+		"each legacy's cantrip is a curated spell (Poison Spray and Chill Touch added in 0.10.0)")
+	for pair in [["dragonborn", "draconic_flight"], ["tiefling", "otherworldly_presence"], ["tiefling", "legacy_spells"]]:
+		var tr: Array = GameData.species[pair[0]].traits.filter(func(x): return str(x["id"]) == pair[1])
+		t.check(tr.size() == 1 and not tr[0]["played"], "%s: %s is listed, not played" % pair)
+	var errs: Array[String] = []
+	GameData.SpeciesSpec.new(GameData._Reader.new({"name": "X", "speed": 30, "breath_weapon": {"save": "luck"},
+		"fiendish_legacy": {"default": "a", "choices": {"a": {"name": "A", "played": true, "cantrip": "nope"}}}, "traits": []}, "t.json", errs))
+	GameData.SpeciesSpec.new(GameData._Reader.new({"name": "Y", "speed": 30, "giant_ancestry": {"default": "c", "choices": {"c": {"name": "C", "played": true}}},
+		"draconic_ancestry": {"default": "b", "choices": {"b": {"name": "B", "played": true, "type": "fire"}}}, "traits": []}, "t.json", errs))
+	var text := "\n".join(errs)
+	t.check("not a spell" in text and "a species has one of" in text and "not an ability" in text and "needs a draconic_ancestry" in text,
+		"bad Dragonborn and Tiefling data is reported (%s)" % text)
+
+
+static func _test_new_choices(t: Node) -> void:
+	var ch := Character.choice({"class": "fighter", "species": "dragonborn", "ancestry": "blue"})
+	t.check(ch.get("ancestry") == "blue" and Character.is_custom(ch), "a Dragonborn may pick a Blue Dragon ancestor")
+	t.check(not Character.choice({"class": "fighter", "species": "dragonborn", "ancestry": "red"}).has("ancestry"), "the default ancestry (Red) is left out")
+	t.check(not Character.choice({"class": "fighter", "species": "dragonborn", "ancestry": "fire_burn"}).has("ancestry"), "a Goliath's boon is no Dragonborn's ancestry")
+	t.check(Character.choice({"class": "rogue", "species": "tiefling", "ancestry": "abyssal"}).get("ancestry") == "abyssal", "a Tiefling may pick the Abyssal legacy")
+	var looks := Looks.default_for("Ash", "tiefling")
+	t.check(GameState.join_problem({"class": "fighter", "species": "dragonborn", "ancestry": "blue", "looks": looks}) == "", "a hello with a known ancestry is welcome")
+	t.check(GameState.join_problem({"class": "fighter", "species": "goliath", "ancestry": "fire_burn", "looks": looks}) == "", "a Goliath's own boon is welcome")
+	for bad in [{"species": "dragonborn", "ancestry": "plaid"}, {"species": "tiefling", "ancestry": "red"}, {"species": "dragonborn", "ancestry": 7},
+			{"species": "goliath", "ancestry": "cloud_jaunt"}, {"species": "elf", "ancestry": "infernal"}]:
+		var raw := {"class": "fighter", "looks": looks}
+		raw.merge(bad)
+		var why := GameState.join_problem(raw)
+		t.check(why != "" and "Install the same version" in why, "a hello with %s %s is refused (%s)" % [bad["species"], str(bad["ancestry"]), why])
+	var h := Character.build(ch)
+	t.check(int(h["breath_used"]) == 0 and not h.has("ancestry_used") and SpeciesTraits.ancestry_of(h) == "blue", "a Dragonborn carries its Breath Weapon's uses, no Giant Ancestry")
+	var tf := Character.build({"class": "rogue", "species": "tiefling"})
+	for k in ["breath_used", "ancestry_used", "rush_used", "legacy_used", "temp_hp"]:
+		t.check(not tf.has(k), "a new Tiefling carries no %s" % k)
+
+
+static func _test_draconic_resistance(t: Node) -> void:
+	var red := Character.build({"class": "fighter", "species": "dragonborn"})
+	var blue := Character.build({"class": "fighter", "species": "dragonborn", "ancestry": "blue"})
+	t.check(red.get("resistances", []) == ["fire"] and blue.get("resistances", []) == ["lightning"], "Damage Resistance: the ancestry's type (red: fire, blue: lightning)")
+	t.check(int(Resolve.adjust_damage(GameState, blue, 10, "lightning")["amount"]) == 5 and int(Resolve.adjust_damage(GameState, blue, 10, "fire")["amount"]) == 10,
+		"a Blue Dragonborn takes half lightning damage, whole fire")
+	var ab := Character.build({"class": "rogue", "species": "tiefling", "ancestry": "abyssal"})
+	var inf := Character.build({"class": "rogue", "species": "tiefling"})
+	var ch := Character.build({"class": "rogue", "species": "tiefling", "ancestry": "chthonic"})
+	t.check(ab.get("resistances", []) == ["poison"] and inf.get("resistances", []) == ["fire"] and ch.get("resistances", []) == ["necrotic"],
+		"Fiendish Legacy: Resistance to poison (Abyssal), fire (Infernal), necrotic (Chthonic)")
+	t.check(Character.build({"class": "fighter", "species": "dwarf"}).get("resistances", []) == ["poison"] and not Character.build({"class": "fighter", "species": "human"}).has("resistances"),
+		"the older species keep theirs (a Dwarf's poison, none for a Human)")
+
+
+static func _test_breath_weapon(t: Node) -> void:
+	_arena([{"class": "fighter", "species": "dragonborn"}])
+	var h := _hero(0)
+	h["abilities"]["con"] = 14   # +2: DC 8 + 2 + 2
+	t.check(SpeciesTraits.breath_dc(h) == 12 and SpeciesTraits.breath_dice(h) == "1d10" and SpeciesTraits.breath_left(h) == 2, "Breath Weapon: DC 12 (8 + Con +2 + PB 2), 1d10, two uses at level 1")
+	# three goblins in front (east), one behind
+	var a := CombatTests._creature("goblin", Vector2i(3, 12))
+	var b := CombatTests._creature("goblin", Vector2i(4, 11))
+	var c := CombatTests._creature("goblin", Vector2i(4, 13))
+	var d := CombatTests._creature("goblin", Vector2i(0, 12))
+	CombatTests._fight(str(h["id"]))
+	var seq := GameState.event_seq
+	GameState.handle_intent(1, {"type": "cast", "actor": h["id"], "spell": SpeciesTraits.BREATH_CONE, "point": FAR + Vector2i(5, 12)})
+	var saves: Array = GameState.recent_events.filter(func(e): return int(e["seq"]) > seq and e["type"] == "save" and str(e.get("by", "")) == str(h["id"]))
+	var hit := saves.map(func(e): return str(e["actor"]))
+	t.check(hit.size() == 3 and a in hit and b in hit and c in hit and not d in hit, "a 15 ft cone east catches the three goblins in front, not the one behind (%s)" % str(hit))
+	t.check(saves.all(func(e): return str(e["ability"]) == "dex" and int(e["dc"]) == 12), "each makes a Dexterity save against DC 12")
+	var dmg := saves.map(func(e): return int(e["damage"]))
+	var full := 0
+	for e in saves:
+		if not e["success"]:
+			full = int(e["damage"])
+	for e in saves:
+		if e["success"] and full > 0:
+			t.check(int(e["damage"]) == full / 2, "a success halves the same roll (%d of %d)" % [int(e["damage"]), full])
+	t.check(dmg.all(func(x): return x >= 0 and x <= 10), "1d10 fire at level 1 (%s)" % str(dmg))
+	t.check(not h["has_action"] and int(h["breath_used"]) == 1 and _last("species_trait").get("trait") == "breath_weapon", "it takes the Attack action's attack and a use")
+	t.check(GameState.monsters[a]["hp"] < 500 or GameState.monsters[b]["hp"] < 500 or GameState.monsters[c]["hp"] < 500 or dmg.all(func(x): return x == 0), "the damage lands")
+	GameState.handle_intent(1, {"type": "cast", "actor": h["id"], "spell": SpeciesTraits.BREATH_CONE, "point": FAR + Vector2i(5, 12)})
+	t.check(int(h["breath_used"]) == 1, "no attack left this turn: no second breath")
+	# level 5 Fighter: Extra Attack, 2d10, three uses; the breath replaces one of the two attacks
+	h["level"] = 5
+	h["breath_used"] = 0
+	CombatTests._fight(str(h["id"]))
+	t.check(SpeciesTraits.breath_dice(h) == "2d10" and SpeciesTraits.breath_left(h) == 3 and SpeciesTraits.breath_dc(h) == 13, "level 5: 2d10, three uses, DC 13")
+	GameState.handle_intent(1, {"type": "cast", "actor": h["id"], "spell": SpeciesTraits.BREATH_CONE, "point": FAR + Vector2i(5, 12)})
+	t.check(not h["has_action"] and int(h.get("attacks_left", 0)) == Character.attacks_per_action(h) - 1 and int(h["breath_used"]) == 1,
+		"with Extra Attack the breath is one attack and the other is left (%d)" % int(h.get("attacks_left", 0)))
+	h["breath_used"] = 3
+	CombatTests._fight(str(h["id"]))
+	var p := Spellcasting.plan(GameState, h, {"spell": SpeciesTraits.BREATH_LINE, "point": FAR + Vector2i(5, 12)})
+	t.check(not p["ok"] and "long rest" in p["why"], "no uses left: refused (%s)" % p["why"])
+	var told: Array = []
+	SpeciesTraits._long_rest(GameState, {"hero": h, "told": told})
+	t.check(int(h["breath_used"]) == 0 and "Breath Weapon" in str(told), "a long rest gives the Breath Weapon back")
+	# outside a fight it costs nothing and opens one
+	_arena([{"class": "fighter", "species": "dragonborn", "ancestry": "white"}])
+	h = _hero(0)
+	var m := CombatTests._creature("goblin", Vector2i(3, 12), false)
+	GameState.mode = "explore"
+	GameState.handle_intent(1, {"type": "cast", "actor": h["id"], "spell": SpeciesTraits.BREATH_LINE, "point": FAR + Vector2i(8, 12)})
+	var sv := _last("save")
+	t.check(str(sv.get("actor", "")) == m and int(h["breath_used"]) == 1 and GameState.monsters[m].get("awake", false) and GameState.mode == "combat",
+		"outside a fight the breath wakes what it catches and opens the fight (%s)" % GameState.mode)
+	t.check(str(_last("species_trait").get("damage_type", "")) == "cold", "a White Dragonborn breathes cold")
+	# the UI entries: both shapes, aimed like a cone or line from the hero
+	var es := Spellcasting.ui_entries(h)
+	var ids := es.map(func(e): return str(e["id"]))
+	t.check(SpeciesTraits.BREATH_CONE in ids and SpeciesTraits.BREATH_LINE in ids, "the spell bar offers the Breath Weapon's cone and line (%s)" % str(ids))
+	var cone: Dictionary = es[ids.find(SpeciesTraits.BREATH_CONE)]
+	t.check(cone["area"] == {"shape": "cone", "size_tiles": 3} and int(cone["dc"]) == SpeciesTraits.breath_dc(h) and str(cone["time"]) == "attack", "the cone entry: 3 squares, the breath's DC, in place of an attack")
+	cone["uses_left"] = 0
+	t.check(not SpellUi.can_cast(h, SpellUi.normalised(cone, h), 0)["ok"], "no uses left: the bar dims it")
+	var human := Character.build({"class": "fighter", "species": "human"})
+	human["id"] = "x"
+	t.check(not Spellcasting.plan(GameState, human, {"spell": SpeciesTraits.BREATH_CONE, "point": [1, 1]})["ok"], "a Human has no Breath Weapon")
+
+
+static func _test_breath_line_and_allies(t: Node) -> void:
+	_arena([{"class": "fighter", "species": "dragonborn"}, {"class": "rogue", "species": "human"}])
+	var h := _hero(0)
+	var friend := _hero(1)
+	friend["pos"] = FAR + Vector2i(4, 12)   # two squares east, in the line
+	var far := CombatTests._creature("goblin", Vector2i(8, 12))
+	var past := CombatTests._creature("goblin", Vector2i(9, 12))   # 7 squares: past 30 ft
+	CombatTests._fight(str(h["id"]))
+	var p := Spellcasting.plan(GameState, h, {"spell": SpeciesTraits.BREATH_LINE, "point": FAR + Vector2i(12, 12)})
+	t.check(p["ok"] and (p["cells"] as Array).size() == 6 and FAR + Vector2i(8, 12) in p["cells"] and not (FAR + Vector2i(9, 12) in p["cells"]),
+		"a 30 ft line: six squares straight out (%s)" % str(p.get("cells", [])))
+	var seq := GameState.event_seq
+	GameState.handle_intent(1, {"type": "cast", "actor": h["id"], "spell": SpeciesTraits.BREATH_LINE, "point": FAR + Vector2i(12, 12)})
+	var hit: Array = GameState.recent_events.filter(func(e): return int(e["seq"]) > seq and e["type"] == "save").map(func(e): return str(e["actor"]))
+	t.check(friend["id"] in hit and far in hit and not past in hit and not h["id"] in hit, "the line catches a friend in it too, never the breather (%s)" % str(hit))
+	var bot := SpellBot.breath_intent(GameState, h, 1.0)
+	t.check(bot.is_empty(), "no attack left: the bot doesn't breathe")
+	CombatTests._fight(str(h["id"]))
+	h["breath_used"] = 0
+	var aim := SpellBot.breath_intent(GameState, h, 1.0)
+	var cells: Array = SpeciesTraits.breath_plan(GameState, h, aim)["cells"] if not aim.is_empty() else []
+	t.check(aim.is_empty() or not (friend["pos"] in cells), "the bot never breathes over a friend (%s)" % str(aim))
+
+
+static func _test_fiendish_legacy(t: Node) -> void:
+	_arena([{"class": "fighter", "species": "tiefling"}, {"class": "wizard", "species": "tiefling"}])
+	var f := _hero(0)
+	var w := _hero(1)
+	f["abilities"]["int"] = 10
+	f["abilities"]["wis"] = 12
+	f["abilities"]["cha"] = 14
+	t.check(SpeciesTraits.cantrips_of(f) == ["fire_bolt"] and Spellcasting.knows(f, "fire_bolt") and "fire_bolt" in Spellcasting.known(f), "an Infernal Tiefling Fighter knows Fire Bolt")
+	t.check(Spellcasting.ability(f) == "cha" and Spellcasting.attack_bonus(f) == 2 + 2, "a Fighter casts it with the best of Int, Wis and Cha (Charisma +2, PB 2: +4)")
+	f["abilities"]["wis"] = 14
+	t.check(Spellcasting.ability(f) == "cha", "a tie goes to Charisma")
+	f["abilities"]["wis"] = 16
+	t.check(Spellcasting.ability(f) == "wis", "a wiser Fighter casts with Wisdom")
+	t.check(Spellcasting.ability(w) == "int", "a Wizard casts its legacy cantrip with Intelligence, the class's")
+	var wc: Array = w["cantrips"]
+	var distinct := {}
+	for id in Spellcasting.known(w):
+		if GameData.spell(id).level == 0:
+			distinct[id] = true
+	t.check(not "fire_bolt" in wc and distinct.size() == wc.size() + 1, "a Wizard with the Infernal legacy takes another class cantrip instead of a second Fire Bolt (%s)" % str(wc))
+	var m := CombatTests._creature("goblin", Vector2i(8, 12))
+	CombatTests._fight(str(f["id"]))
+	var seq := GameState.event_seq
+	GameState.handle_intent(1, {"type": "cast", "actor": f["id"], "spell": "fire_bolt", "target": m})
+	var cast: Array = GameState.recent_events.filter(func(e): return int(e["seq"]) > seq and e["type"] == "spell_cast")
+	t.check(cast.size() == 1 and not f["has_action"], "a Tiefling Fighter casts Fire Bolt with its action")
+	var es := Spellcasting.ui_entries(f).map(func(e): return str(e["id"]))
+	t.check("fire_bolt" in es, "the spell bar shows the legacy cantrip to a Fighter (%s)" % str(es))
+	var ab := Character.build({"class": "rogue", "species": "tiefling", "ancestry": "abyssal"})
+	var ct := Character.build({"class": "rogue", "species": "tiefling", "ancestry": "chthonic"})
+	t.check(Spellcasting.known(ab) == ["poison_spray"] and Spellcasting.known(ct) == ["chill_touch"], "Abyssal: Poison Spray; Chthonic: Chill Touch")
+
+
+static func _test_legacy_spells(t: Node) -> void:
+	_arena([{"class": "rogue", "species": "tiefling", "ancestry": "abyssal"}, {"class": "rogue", "species": "tiefling"}])
+	var h := _hero(0)
+	var inf := _hero(1)
+	t.check(SpeciesTraits.legacy_spells(h).is_empty(), "level 1: no legacy spell yet")
+	h["level"] = 3
+	inf["level"] = 5
+	t.check(SpeciesTraits.legacy_spells(h) == ["ray_of_sickness"] and SpeciesTraits.legacy_spells(inf).is_empty(),
+		"level 3: the Abyssal legacy's Ray of Sickness; the Infernal's Hellish Rebuke and Darkness aren't curated (none)")
+	var m := CombatTests._creature("goblin", Vector2i(6, 12))
+	CombatTests._fight(str(h["id"]))
+	var p := Spellcasting.plan(GameState, h, {"spell": "ray_of_sickness", "target": m})
+	t.check(p["ok"] and p.get("free", false) and int(p["slot"]) == 0, "a Rogue with no slots may cast it without one (%s)" % p.get("why", ""))
+	var es: Array = Spellcasting.ui_entries(h).filter(func(e): return str(e["id"]) == "ray_of_sickness")
+	t.check(es.size() == 1 and es[0].get("free", false) and SpellUi.can_cast(h, SpellUi.normalised(es[0], h), SpellUi.default_level(h, SpellUi.normalised(es[0], h)))["ok"],
+		"the spell bar offers it at its own level, no slot needed")
+	GameState.handle_intent(1, {"type": "cast", "actor": h["id"], "spell": "ray_of_sickness", "target": m})
+	t.check(h.get("legacy_used", []) == ["ray_of_sickness"] and not h["has_action"] and _log_has("Fiendish Legacy"), "cast once: spent until a long rest")
+	CombatTests._fight(str(h["id"]))
+	p = Spellcasting.plan(GameState, h, {"spell": "ray_of_sickness", "target": m})
+	t.check(not p["ok"] and "slot" in p["why"], "the second needs a slot a Rogue doesn't have (%s)" % p["why"])
+	h["level"] = 5
+	t.check(SpeciesTraits.legacy_spells(h) == ["ray_of_sickness", "hold_person"] and SpeciesTraits.free_left(h, "hold_person"), "level 5: Hold Person too")
+	var told: Array = []
+	SpeciesTraits._long_rest(GameState, {"hero": h, "told": told})
+	t.check(not h.has("legacy_used") and SpeciesTraits.free_left(h, "ray_of_sickness"), "a long rest brings the free casts back")
+	# saves: the uses survive
+	GameState.new_game(89, ["Dra", "Tie"], 1, [{"class": "fighter", "species": "dragonborn", "ancestry": "green"}, {"class": "rogue", "species": "tiefling", "ancestry": "abyssal"}])
+	_hero(0)["breath_used"] = 1
+	_hero(1)["level"] = 3
+	_hero(1)["legacy_used"] = ["ray_of_sickness"]
+	var hash := GameState.state_hash()
+	var data := {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version, "data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
+	var loaded := SaveGame.check(data.duplicate(true))
+	t.check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == hash
+		and SpeciesTraits.ancestry_of(_hero(0)) == "green" and _hero(1)["legacy_used"] == ["ray_of_sickness"], "a Dragonborn's breath and a Tiefling's legacy casts survive a save")

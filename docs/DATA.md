@@ -194,7 +194,7 @@ stored in `heroes.json`; the file holds the SRD's pieces and the code does the S
 | Second Wind | uses at level 1 (Fighter: 2), healing dice + Fighter level | `second_wind.uses`, `second_wind.heal`; later levels: `levels.classes.fighter.second_wind` |
 | Level | 1; XP, levels 2-5 and their features: [Levels](#levels) | `levels` |
 
-Speed: Goliath 35 ft (7 squares); the others 30 ft.
+Speed: Goliath 35 ft (7 squares); the others (Dragonborn and Tiefling too) 30 ft.
 
 Ids that a choice names come from the menu, settings and friends' hellos, so `Character.choice()`
 keeps only known ones (and checks every hand-picked part: [Character creation by hand](#character-creation-by-hand)): an unknown class becomes `default_class`, an unknown species or
@@ -210,10 +210,10 @@ At level 1 with the suggested origin, the shipped data gives:
 | Dwarf Cleric (Acolyte) | 14 8 13 10 16 14 | 10 | 14 (Chain Shirt, Shield) | mace +4, 1d6+2; Sacred Flame, DC 13 Dex save, 1d8 radiant, 60 ft | Insight, Religion, Medicine, Persuasion |
 | Elf Wizard (Sage) | 8 12 14 17 14 10 | 8 | 11 (none) | dagger +3, 1d4+1; Fire Bolt +5, 1d10 fire, 120 ft | Arcana, History, Investigation, Insight, Perception |
 
-### Species (0.9.0: Gnome, Goliath, Orc)
+### Species (0.9.0: Gnome, Goliath, Orc; 0.10.0: Dragonborn, Tiefling)
 
-Seven species from SRD 5.2.1 Character Origins: Dwarf, Elf, Halfling, Human and, from 0.9.0, Gnome,
-Goliath and Orc (`heroes.json species`; sizes in `sizes.species`). Every trait the SRD gives a
+Nine species from SRD 5.2.1 Character Origins: Dwarf, Elf, Halfling, Human, from 0.9.0 Gnome,
+Goliath and Orc, and from 0.10.0 Dragonborn and Tiefling (`heroes.json species`; sizes in `sizes.species`). Every trait the SRD gives a
 species is listed under its `traits` as `{id, name, played, _srd}`: `played: true` means the engine
 plays it and `tests/test_species.gd` names its test (`TESTED`); `false` means it is shown on the
 sheet and in the creator ("not played yet") and does nothing. The rules that act live in
@@ -229,13 +229,21 @@ sheet and in the creator ("not played yet") and does nothing. The rules that act
 | Orc (Medium, 30 ft) | Adrenaline Rush | yes | `adrenaline_rush` (`uses`, `temp_hp`: the Proficiency Bonus) | the Dash intent as a Bonus Action while a use is left (after a Rogue's Cunning Action, before the action; `with: "action"` asks for the action); Temporary Hit Points; `rush_used`, back on a Short or Long Rest |
 | | Relentless Endurance | yes | `relentless_endurance.hp` (1) | "damaged": reduced to 0 HP, drop to 1 instead, once per Long Rest (`relentless_used`); Emberdeep has no instant death, so it always applies |
 | | Darkvision (120 ft) | no | | |
+| Dragonborn (Medium, 30 ft; 0.10.0) | Draconic Ancestry | yes (all 10) | `draconic_ancestry`: `default` (red), `choices.<id>` {name, played, `type`} | the choice's `ancestry` ([below](#character-creation-by-hand)); its `type` (acid, cold, fire, lightning or poison, as the SRD's Draconic Ancestors table) is the Breath Weapon's and the resistance's |
+| | Breath Weapon | yes | `breath_weapon`: `uses: "proficiency"` (per Long Rest), `save` (dex), `dice` 1d10 and `upgrade` (character levels 5, 11, 17), `cone` 15, `line` 30 and `line_width` 5 (feet) | the cast intent with `spell: "breath_cone"` or `"breath_line"` and the aim as `point` (the spell bar and the cast mode aim it like Burning Hands). In a fight it is one attack of the Attack action (`GameState._spend_attack`: with Extra Attack the other is left); outside one it costs nothing and opens the fight. Every creature in the area, heroes too but never the breather, makes a Dexterity save against 8 + Con modifier + Proficiency Bonus (`SpeciesTraits.breath_dc()`), the damage rolled once, half on a success (`Spellcasting.saving_throw_vs()` with a SpellSpec built from this data). `breath_used`, back on a Long Rest; event `species_trait` `breath_weapon` with `cells` |
+| | Damage Resistance | yes | the ancestry's `type` | `Character.defenses()` gives the hero `resistances` (`SpeciesTraits.resistances()`) |
+| | Darkvision (60 ft), Draconic Flight | no | | no light yet; level 5 flight: nothing flies over the map yet |
+| Tiefling (Medium, 30 ft; 0.10.0) | Fiendish Legacy | yes | `fiendish_legacy`: `default` (infernal), `choices.<id>` {name, played, `resistance`, `cantrip`, `level_3`, `level_5`} | the choice's `ancestry`: the legacy's resistance (`resistances`), its cantrip known to any class (`SpeciesTraits.cantrips_of()`, added by `Spellcasting.known()`: Abyssal Poison Spray, Chthonic Chill Touch, Infernal Fire Bolt; a Wizard's own picks step around it), and from levels 3 and 5 its spells when `data/srd/spells.json` has them (`legacy_spells()`: the Abyssal Ray of Sickness and Hold Person), each once a Long Rest without a slot (`legacy_used`) or with a class's slots. The spells use the class's spellcasting ability, or for a class that casts none the highest of Int, Wis and Cha (ties: Cha; the SRD has the player choose) |
+| | Otherworldly Presence, Darkvision (60 ft), Legacy spells (Chthonic, Infernal) | no | | Thaumaturgy, False Life, Ray of Enfeeblement, Hellish Rebuke and Darkness are not in the curated list; Small size is not offered (Medium only) |
 
 **Temporary Hit Points** (SRD 5.2.1 Rules Glossary; 0.9.0, for Adrenaline Rush): a hero's `temp_hp`,
 absent at 0. Damage takes them first (the "damaged" provider gives back the HP they saved); they
 don't stack (the higher amount stays); healing never restores them; a Long Rest ends them.
 
 The bots' heroes (`Playtest.bot_choice()`) rotate over every species: hero *i* of the game with seed
-*s* is the species at (*s* + *i*) in file order, with its class's suggested build
+*s* is the species at (*s* + *i*) in file order (a species' ancestry or legacy by the seed too; a
+Dragonborn bot breathes when its cone or line catches two foes or more and no friend, or one foe
+for more than its attack would do: `SpellBot.breath_intent()`), with its class's suggested build
 (`scripts/playtest.sh --species=suggested` plays each class's own species instead, as 0.8.0 did).
 
 Each world says how it sees each species in `folk` (one line per species id, [settings/README.md](settings/README.md));
@@ -249,18 +257,19 @@ the rules). A hero carries `looks: {skin, hair, hair_style, beard, mark, cloak, 
 
 | Part | Choices | Notes |
 |---|---|---|
-| `skin` | 12 on one ramp (`tone_01` very fair to `tone_12` very deep: the Monk Skin Tone Scale's ten, plus two between), and `species_skin` per species (Goliath stone greys, Orc greens) | any hero may take any tone; a species' own are offered first |
+| `skin` | 12 on one ramp (`tone_01` very fair to `tone_12` very deep, after the Monk Skin Tone Scale's range; 0.10.0: even CIELAB L* steps of 6.4 from 90 to 20, the deep tones kept warm: [DESIGN_NOTES "Looks review"](DESIGN_NOTES.md#looks-review-0100)), and `species_skin` per species (Goliath stone greys, Orc greens, ten Dragonborn scale colours, seven Tiefling reds, purples and blues) | any hero may take any tone; a species' own are offered first. Every two choices of a picker's list are 5 or more apart in CIEDE2000 (`tests/test_looks.gd`) |
 | `hair` | 12: black, browns, auburn, red, blond, ash grey, white, and four dyes | the colour of hair and beard |
 | `hair_style` | 6: shaved, cropped, long, braid, bun, topknot | a doll layer each (shaved: none) |
 | `beard` | 4: none, stubble, short, long braided | |
 | `mark` | none, freckles, a scar, woad lines, a tattoo of the world's sign | each with its colour |
-| `cloak` | `player` (the player's own colour, the default) and 12 colours | the badge and the ring under the token always show the player's colour |
+| `cloak` | `player` (the player's own colour, the default) and 12 colours | the badge and the ring under the token always show the player's colour; no other cloak is within 15 (CIEDE2000) of a player colour |
 | `height` | short, average, tall: `scale` of the doll | never the creature's size |
 
 `default` gives the parts a hero has unless picked (beard none, mark none, the player's cloak,
 average); skin, hair and hair style default to a pick from the hero's name and species
 (`Looks.default_for()`: a hash, never `Dice`), so bots, hot-seat companions and heroes of older
-saves and replays look the same on every machine. `species_scale` is how big each species' doll
+saves and replays look the same on every machine; `species_default` (0.10.0) overrides parts of
+that for a species (a Dragonborn: shaved, no beard). `species_scale` is how big each species' doll
 stands (view only). Each entry is `{id, name, color?, scale?}`; ids lower case.
 
 The checks: `Looks.problem()` is a friend's hello's: every part present, a known id of that part,
@@ -288,7 +297,7 @@ and friends' hellos, so it is untrusted everywhere:
 | `species_skills` | *Character Origins*: Elf Keen Senses (Insight, Perception or Survival), Human Skillful (any skill) | from the species' `skill_choices`, not already picked, at most `skill_count` | likewise |
 | `feat` | *Character Origins*, Human Versatile ("an Origin feat of your choice"); *Feats, Parts of a Feat*: a feat is taken once unless it is Repeatable | one of the species' `feat_choices` (Skilled, Alert, Savage Attacker: the Origin feats the engine plays; Magic Initiate waits for spells) and not the background's own feat unless `repeatable` | the species' `feat` (Skilled) |
 | `feat_skills` | *Feats*, Skilled: three skills (or tools) of your choice | any skills not already picked, at most the feats' `extra_skills` | likewise |
-| `ancestry` (0.9.0) | *Character Origins*, Goliath, Giant Ancestry: "choose one of the following benefits" | a played choice of the species' `giant_ancestry` other than its `default` (`SpeciesTraits.clamp_choice()`) | the species' `default` (Stone's Endurance) |
+| `ancestry` (0.9.0) | *Character Origins*, Goliath, Giant Ancestry: "choose one of the following benefits"; 0.10.0: Dragonborn, Draconic Ancestry ("choose the kind of dragon"), Tiefling, Fiendish Legacy ("choose a legacy") | a played choice of the species' `giant_ancestry`, `draconic_ancestry` or `fiendish_legacy` other than its `default` (`SpeciesTraits.clamp_choice()`). A friend's hello whose `ancestry` is not a played choice of its species is refused (`SpeciesTraits.choice_problem()`, as unknown looks are) | the species' `default` (Stone's Endurance, Red Dragon, Infernal) |
 | `expertise` | *Rogue, Level 1: Expertise*: two of your skill proficiencies | skills the hero ends up with, at most `expertise_count` | picked from `skill_preference` |
 | `equipment` | *Core [Class] Traits, Starting Equipment*: "Choose A or B" | an id in the class's `equipment_options` (`"a"` is the class's own `weapon`/`armor`/`shield`/`ranged`) | option A |
 

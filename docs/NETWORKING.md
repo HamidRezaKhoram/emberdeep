@@ -176,7 +176,9 @@ each new seat gets a new hero; the recording starts from the save, so the contin
     act for it) and owner 0 (a saved hero no one has claimed yet), the recorded input `seat` (`[seat,
     hero id, owner, away]`), the beacon's `open`, and a hello refused because a hero of that name is
     kept for another install; no new intent or event. Protocol `emberdeep/8` (0.9.0 T5) added species and looks: the hello's hero
-    must carry `looks` (refused otherwise, above) and may carry a Goliath's `ancestry`; heroes in
+    must carry `looks` (refused otherwise, above) and may carry a Goliath's `ancestry` (0.10.0: also a
+    Dragonborn's Draconic Ancestry or a Tiefling's Fiendish Legacy; a hello whose `ancestry` isn't a
+    played choice of its species is refused, `SpeciesTraits.choice_problem()`); heroes in
     snapshots carry `looks`, and the new species' `ancestry_used`, `rush_used`,
     `relentless_used`, `temp_hp`; the event `species_trait`. Protocol `emberdeep/7` (0.8.0 T1) added conditions and damage types: any hero
     or creature in a snapshot may carry `conditions` (`[{id, source: {id, name}, duration}]`,

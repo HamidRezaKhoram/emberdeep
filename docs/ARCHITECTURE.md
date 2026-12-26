@@ -135,7 +135,10 @@ Shield's "attack_rolled": a target with slots), Traits (a creature's Pack Tactic
 hero's attack with Help, Vex or a ranged weapon; a hero's check; a Surprised Initiative), Cover
 (a ranged or spell attack at a placed target, a Dexterity save from a point; never with
 `ignores_cover`), Inspiration (`inspiration_armed`), and 0.9.0's SpeciesTraits (a Gnome's save, a
-Goliath's check: `species_traits.gd`; also on "damaged", "attack_hit", "attack_after" and the rests).
+Goliath's check: `species_traits.gd`; also on "damaged", "attack_hit", "attack_after" and the rests;
+0.10.0's Dragonborn Breath Weapon and Tiefling Fiendish Legacy go through the cast intent instead:
+`Spellcasting.cast()`/`plan()` hand `breath_cone`/`breath_line` to `SpeciesTraits.breathe()`, and
+`Spellcasting.known()`/`ability()` add a legacy's cantrip and spells).
 
 Rules for providers: never roll dice (ask for them in the context: Resolve rolls them after the
 d20 or the damage, in list order), except through `Resolve` itself at the provider's own fixed

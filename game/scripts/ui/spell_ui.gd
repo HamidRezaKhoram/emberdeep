@@ -11,7 +11,9 @@ extends RefCounted
 ##    save?: ability id, attack?: true (a spell attack), dc?, bonus? (the caster's), damage?
 ##    ("8d6"), damage_at? ({"4": "9d6"}: by slot level), damage_type?, half_on_save? (true
 ##    when it has a save and damage), heal? ("2d8+3"), concentration?, time? ("action" |
-##    "bonus" | "reaction"), upcast? (words: "+1d6 for each slot level above 3rd"), summary?}
+##    "bonus" | "reaction" | "attack": in place of an attack of the Attack action), upcast? (words:
+##    "+1d6 for each slot level above 3rd"), summary?, uses_left? (a species trait's uses: 0 dims it),
+##    free? (a Tiefling's legacy spell castable at its own level without a slot, 0.10.0)}
 ## The cast intent:
 ##   {type: "cast", actor, spell, level, target?: creature or hero id, targets?: [ids] (count
 ##    > 1), point?: Vector2i (target "point", or the aim of an area from "self")}
@@ -128,8 +130,8 @@ static func _at(v: Variant, level: int) -> int:
 ## the lowest higher level with one; a cantrip 0. -1 when no slot can cast it.
 static func default_level(hero: Dictionary, e: Dictionary) -> int:
 	var lv := int(e["level"])
-	if lv == 0:
-		return 0
+	if lv == 0 or e.get("free", false):
+		return lv   # a cantrip; a Tiefling's legacy spell cast without a slot (0.10.0)
 	var s := slots(hero)
 	for level in range(lv, 10):
 		if s.has(level) and int(s[level][0]) > 0:
@@ -155,7 +157,9 @@ static func step_level(hero: Dictionary, e: Dictionary, level: int, by: int) -> 
 static func can_cast(hero: Dictionary, e: Dictionary, level: int) -> Dictionary:
 	if int(hero.get("hp", 0)) <= 0:
 		return {"ok": false, "why": "%s is down" % hero.get("name", "")}
-	if int(e["level"]) > 0:
+	if e.has("uses_left") and int(e["uses_left"]) <= 0:
+		return {"ok": false, "why": "none left (a long rest)"}   # 0.10.0: a Dragonborn's Breath Weapon
+	if int(e["level"]) > 0 and not (e.get("free", false) and level == int(e["level"])):
 		if level < int(e["level"]):
 			return {"ok": false, "why": "no %s-level slot left" % ORDINALS[int(e["level"])]}
 		var s := slots(hero)
@@ -171,6 +175,8 @@ static func can_cast(hero: Dictionary, e: Dictionary, level: int) -> Dictionary:
 			return {"ok": false, "why": "action already used"}
 		if time == "reaction":
 			return {"ok": false, "why": "cast as a reaction, when it is called for"}
+		if time == "attack" and not GameState.can_attack(hero):
+			return {"ok": false, "why": "no attack left this turn"}   # in place of an attack (the Breath Weapon)
 	return {"ok": true, "why": ""}
 
 

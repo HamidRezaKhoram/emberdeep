@@ -100,8 +100,16 @@ var spells_box: VBoxContainer
 var spells_none: Label                   # "Fighters cast no spells" (the step is skipped)
 var spell_checks := {"cantrips": {}, "spellbook": {}, "spells": {}}   # part -> spell id -> CheckBox
 var looks_picker: LooksPicker           # 0.9.0 T5, on the Looks step
-var ancestry_box: VBoxContainer          # a Goliath's Giant Ancestry (Species step; hidden for other species)
+var ancestry_box: VBoxContainer          # a Goliath's Giant Ancestry, a Dragonborn's Draconic Ancestry, a Tiefling's Fiendish Legacy (Species step; hidden for other species)
 var ancestry_option: OptionButton
+var ancestry_title: Label
+var ancestry_note: Label
+## The words under each species' choice (0.10.0: one section, titled by the species' trait).
+const ANCESTRY_NOTES := {
+	"giant_ancestry": "A boon from your giant forebears, used a few times between long rests.",
+	"draconic_ancestry": "The dragon in your blood: the kind of your Breath Weapon and the damage you resist.",
+	"fiendish_legacy": "The fiend in your past: a damage you resist and a cantrip (more spells at levels 3 and 5 where the game has them).",
+}
 var preview_label: Label
 var quick_button: Button
 var cancel_button: Button
@@ -283,8 +291,8 @@ func _build_species(box: VBoxContainer) -> void:
 	species_cards = _choice_cards(_grid(box), entries, _pick_species)
 	ancestry_box = VBoxContainer.new()
 	box.add_child(ancestry_box)
-	_section(ancestry_box, "Giant Ancestry")
-	note(ancestry_box, "A boon from your giant forebears, used a few times between long rests.")
+	ancestry_title = _section(ancestry_box, "Giant Ancestry")
+	ancestry_note = note(ancestry_box, ANCESTRY_NOTES["giant_ancestry"])
 	ancestry_option = _option(ancestry_box)
 	ancestry_option.item_selected.connect(func(_i): _changed())
 
@@ -480,9 +488,16 @@ func _rebuild_for(ch: Dictionary) -> void:
 		feat_option.item_selected.connect(func(_i): _changed())
 	looks_picker.set_hero(str(ch["species"]), str(ch["class"]), hero_color, hero_name)
 	ancestry_option.clear()
+	ancestry_title.text = SpeciesTraits.ancestry_label(sp.id)
+	ancestry_note.text = str(ANCESTRY_NOTES.get(sp.ancestry_trait, ""))
 	for id in SpeciesTraits.ancestry_choices(str(ch["species"])):
 		var a: Dictionary = sp.ancestries[id]
-		ancestry_option.add_item("%s%s" % [a["name"], " (suggested)" if id == sp.ancestry_default else ""])
+		var what := ""
+		if sp.ancestry_trait == "draconic_ancestry":
+			what = ": %s" % str(a.get("type", ""))
+		elif sp.ancestry_trait == "fiendish_legacy" and GameData.spell(str(a.get("cantrip", ""))) != null:
+			what = ": %s, %s" % [str(a.get("resistance", "")), GameData.spell(str(a["cantrip"])).name]
+		ancestry_option.add_item("%s%s%s" % [a["name"], what, " (suggested)" if id == sp.ancestry_default else ""])
 		ancestry_option.set_item_metadata(ancestry_option.item_count - 1, id)
 		ancestry_option.set_item_tooltip(ancestry_option.item_count - 1, str(a.get("rule", "")))
 	ancestry_box.visible = ancestry_option.item_count > 0

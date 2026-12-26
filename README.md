@@ -64,7 +64,7 @@ keyboard or a controller alone.
 ## Your hero
 
 Pick a class (Fighter, Rogue, Cleric, Wizard), species (Dwarf, Elf, Halfling, Human, Gnome,
-Goliath, Orc) and background (Acolyte, Criminal, Sage, Soldier) on the title screen's hero card; the line under them shows the
+Goliath, Orc, Dragonborn, Tiefling) and background (Acolyte, Criminal, Sage, Soldier) on the title screen's hero card; the line under them shows the
 level-1 hero you get (SRD 5.2.1 rules, standard array). **Customize...** makes the hero by hand, starting with how they look (skin, hair, beard, a mark,
 cloak, height, or Randomise; your friends see the same token):
 the standard array in your own order or point buy (27 points), your background's increase, your

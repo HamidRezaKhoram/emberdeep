@@ -204,6 +204,47 @@ static func _avg(expr: String) -> float:
 	return 0.0 if s.is_empty() else int(s["count"]) * (int(s["sides"]) + 1) / 2.0 + int(s["modifier"])
 
 
+## A Dragonborn's Breath Weapon (0.10.0) in place of the next attack, or {}: the aim (toward each
+## awake foe in reach of a shape) that catches the most foes and no ally, worth more than the
+## attack it replaces (`attack_value`), or two foes or more. Out of a fight: never.
+static func breath_intent(gs: Node, h: Dictionary, attack_value: float) -> Dictionary:
+	if gs.mode != "combat" or SpeciesTraits.breath_left(h) <= 0 or not gs.can_attack(h):
+		return {}
+	var dmg := _avg(SpeciesTraits.breath_dice(h))
+	var best := {}
+	var best_value := 0.0
+	var best_foes := 0
+	for id in SpeciesTraits.BREATHS:
+		for mid in gs._awake_ids:
+			var m: Dictionary = gs.monsters.get(mid, {})
+			if m.is_empty() or Rules.squares_between(h["pos"], m["pos"]) > 6:
+				continue
+			var i := {"type": "cast", "actor": h["id"], "spell": id, "point": m["pos"]}
+			var p := SpeciesTraits.breath_plan(gs, h, i)
+			if not p["ok"]:
+				continue
+			var foes := 0
+			var v := 0.0
+			var allies := false
+			for c in p["cells"]:
+				var hid: String = gs.player_at(c)
+				if hid != "" and hid != h["id"] and int(gs.players[hid]["hp"]) > 0:
+					allies = true
+				var fid: String = gs.monster_at(c)
+				if fid != "" and gs._awake_ids.has(fid):
+					foes += 1
+					v += minf(dmg * 0.75, float(gs.monsters[fid]["hp"]))   # a save for half: about three quarters on average
+			if allies:
+				continue
+			if v > best_value:
+				best_value = v
+				best_foes = foes
+				best = i
+	if best.is_empty() or (best_foes < 2 and best_value <= attack_value * 1.2):
+		return {}
+	return best
+
+
 ## Out of a fight: Mage Armor once a long rest; {} otherwise.
 static func explore_cast(gs: Node, h: Dictionary) -> Dictionary:
 	if not Spellcasting.is_caster(h) or int(h["hp"]) <= 0:

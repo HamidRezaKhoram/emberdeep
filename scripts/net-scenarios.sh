@@ -14,7 +14,8 @@
 #          out of turn, broken, debug, host-only RPCs): the replay proves none changed anything
 #   looks  (0.9.0) a friend picks their hero's looks and every peer draws the same tokens;
 #          three cheating clients send a hello whose looks have an unknown id, none at all, or
-#          an unknown part: the host refuses each (Looks.problem())
+#          an unknown part, and a fourth (0.10.0) a Dragonborn whose ancestry no species has:
+#          the host refuses each (Looks.problem(), SpeciesTraits.choice_problem())
 #   lobby  (0.10.0) the host opens the table and waits in the lobby: two friends sit down and
 #          mark themselves ready at different times; the host's start is refused while one isn't
 #          ready and goes through once all are; every peer's lobby cards agree (the same hash);
@@ -323,6 +324,7 @@ scenario_looks() {
     run eve --join="$JOIN" --name=Eve --bot --bad-looks=unknown
     run mal --join="$JOIN" --name=Mal --bot --bad-looks=missing
     run xan --join="$JOIN" --name=Xan --bot --bad-looks=extra
+    run kay --join="$JOIN" --name=Kay --species=dragonborn --bot --bad-ancestry
   else
     fail "Ann never joined"
   fi
@@ -341,6 +343,10 @@ scenario_looks() {
     [[ "$m" == *"reason="*"looks"* ]] || fail "$who's hello with bad looks was not refused for its looks"
     [[ -z "$(line "$who" "NETBOT ")" ]] || fail "$who got into the game with bad looks"
   done
+  m="$(line kay "NETMENU ")"   # 0.10.0 S2: a Dragonborn whose hello names an ancestry no species has
+  echo "  kay: $m"
+  [[ "$m" == *"reason="*"ancestry"* ]] || fail "Kay's hello with an unknown ancestry was not refused for it"
+  [[ -z "$(line kay "NETBOT ")" ]] || fail "Kay got into the game with an unknown ancestry"
   replay_ok 1
 }
 
