@@ -76,6 +76,8 @@ static func step(op: Array) -> void:
 			GameState.add_player(str(op[1]), int(op[2]), op[3] if op.size() > 3 else {})
 		"leave":
 			GameState.remove_players_of(int(op[1]))
+		"seat":   # [seat, hero id, owner, away] (0.10.0 T2: away, back, a saved hero claimed)
+			GameState.seat(str(op[1]), int(op[2]), bool(op[3]))
 
 
 ## Runs a whole recording. Returns {error, hash, matches, inputs, data_changed}.

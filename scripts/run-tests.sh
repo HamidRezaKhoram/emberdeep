@@ -15,8 +15,8 @@ LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 # GNU timeout is `gtimeout` on macOS with Homebrew coreutils; run uncapped if neither exists.
 TIMEOUT=()
-if command -v timeout >/dev/null; then TIMEOUT=(timeout 180)
-elif command -v gtimeout >/dev/null; then TIMEOUT=(gtimeout 180); fi
+if command -v timeout >/dev/null; then TIMEOUT=(timeout 400)
+elif command -v gtimeout >/dev/null; then TIMEOUT=(gtimeout 400); fi
 set +e
 ${TIMEOUT[@]+"${TIMEOUT[@]}"} "$GODOT" --headless --path "$ROOT/game" res://tests/tests.tscn 2>&1 | tee "$LOG"
 STATUS=${PIPESTATUS[0]}

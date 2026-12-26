@@ -165,8 +165,9 @@ func show_delve(ev: Dictionary, authority: bool = true) -> void:
 	heading.text = "The delve is won" if won else "The party has fallen"
 	heading.add_theme_color_override("font_color", UiTheme.CANDLE if won else Palette.meaning("hp_bloodied").lightened(0.35))
 	var length := str(Run.LENGTH_NAMES.get(str(ev.get("run_length", "")), str(ev.get("run_length", ""))))
-	where_line.text = "%s  ·  seed %d  ·  %s run  ·  level %d of %d%s" % [ev.get("world_name", ""), int(ev.get("seed", 0)), length,
-		int(ev.get("level", 1)), int(ev.get("levels_total", 0)), ("  ·  the %s fell" % ev["lair"]) if won and str(ev.get("lair", "")) != "" else ""]
+	var diff := str(ev.get("difficulty", "")).left(80)   # 0.10.0 T4: the delve's difficulty (Difficulty.describe)
+	where_line.text = "%s  ·  seed %d  ·  %s run%s  ·  level %d of %d%s" % [ev.get("world_name", ""), int(ev.get("seed", 0)), length,
+		("  ·  %s" % diff) if diff != "" else "", int(ev.get("level", 1)), int(ev.get("levels_total", 0)), ("  ·  the %s fell" % ev["lair"]) if won and str(ev.get("lair", "")) != "" else ""]
 	_set_closing_text(str(ev.get("closing", "")), false)
 	var st: Dictionary = ev.get("stats", {})
 	tiles["rooms"].text = str(int(st.get("rooms", 0)))

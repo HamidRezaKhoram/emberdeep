@@ -13,7 +13,7 @@ host-authoritative multiplayer (hot-seat, LAN, later Steam). Read `docs/ARCHITEC
 - `.tools/godot --path game`: run the game
 - `scripts/net-test.sh`: headless host + bot friends on this machine must agree on the whole state (LAN play); must pass
 - `scripts/net-scenarios.sh`: party of 6, crash and rejoin on your turn, join mid-fight, cheating client, host
-  replays; must pass after touching `Net`, intents, joins/leaves or the snapshot. `scripts/net-soak.sh`: the same
+  replays, the lobby, reconnect as the same hero, save and resume with friends; must pass after touching `Net`, intents, joins/leaves or the snapshot. `scripts/net-soak.sh`: the same
   on a bad network (`tc netem`, needs sudo). See `docs/TESTING.md`
 - `scripts/playtest.sh`: balance: bots play seeded games for parties of 2-4 and print rooms reached,
   rounds per fight, wipes; run after touching combat, rests or `balance.json` (`docs/TESTING.md`)

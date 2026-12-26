@@ -12,6 +12,9 @@ extends UiScreen
 ##               name, tone and what it is based on) and "The table" (heroes on this
 ##               screen, seed, game master)
 ##               + for Join: "Find a table" (games on your network, an address)
+##               + for Host (0.10.0 T2): "Continue with friends", the saved delves (SaveGame.list_saves():
+##               each a card with its world, level and party) and a button that opens the table
+##               for the one picked (host_continue_requested); "Open the table" opens the lobby
 ##
 ## main.gd owns what the buttons do (it connects the signals) and keeps its old names
 ## for the fields (name_edit, heroes_spin, seed_edit, provider_option, ip_edit,
@@ -28,6 +31,7 @@ signal continue_requested
 signal settings_requested
 signal credits_requested
 signal quit_requested
+signal host_continue_requested(slot: String)   # 0.10.0 T2: Host > Continue with friends, a saved delve
 
 const TAGLINE := "Pull up a stool by the fire. The deep is still being written."
 const HERO_CARD_WIDTH := 380.0
@@ -65,6 +69,13 @@ var seed_edit: LineEdit
 var provider_option: OptionButton
 var provider_note: Label
 var host_note: Label
+# continue with friends (host, 0.10.0 T2)
+var saves_card: Control
+var saves_box: VBoxContainer
+var save_cards := {}             # slot -> ChoiceCard
+var save_slot := ""              # the save picked
+var continue_friends_button: Button
+var saves_dir := SaveGame.DIR    # where the saves are listed from (the ui-shots use a folder of their own)
 # find a table (join)
 var join_card: Control
 var lan_list: ItemList
@@ -289,6 +300,7 @@ func _build_game_card(flow: Control) -> void:
 	flow.add_child(table_column)
 	_build_world_card(table_column)
 	game_options = card(table_column, "The table", 0)
+	_build_saves_card()
 	game_card = game_options.get_parent()
 	var row := HBoxContainer.new()
 	game_options.add_child(row)
@@ -375,6 +387,9 @@ func show_sub(which: String) -> void:
 	table_column.visible = which != "join"
 	join_card.visible = which == "join"
 	host_note.visible = which == "host"
+	if saves_card:
+		_fill_saves()
+		saves_card.visible = which == "host" and not save_cards.is_empty()
 	match which:
 		"play":
 			sub_heading.text = "Play here"
@@ -586,3 +601,66 @@ func add_lan_game(info: Dictionary) -> void:
 func clear_lan_games() -> void:
 	lan_list.clear()
 	_update_lan_empty()
+
+
+# --- continue with friends (0.10.0 T2) ----------------------------------------------
+
+## Host > Continue with friends: the saved delves, each a card (world and level, the party,
+## when it was saved), and a button that opens the table for the one picked. Under the table.
+func _build_saves_card() -> void:
+	saves_box = card(table_column, "Continue with friends", 0)
+	saves_card = saves_box.get_parent()
+	saves_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note(saves_box, "Open the table for a saved delve: friends who join from the same computer under the same name take back their heroes.")
+	var list := VBoxContainer.new()
+	list.name = "saves"
+	saves_box.add_child(list)
+	continue_friends_button = button(saves_box, "Continue with friends", func():
+		if save_slot != "":
+			host_continue_requested.emit(save_slot))
+	continue_friends_button.tooltip_text = "Open the table for the saved delve picked above."
+	saves_card.visible = false
+
+
+## Fills the saved delves from SaveGame.list_saves(saves_dir); keeps the one picked if it's still there.
+func _fill_saves() -> void:
+	var list: VBoxContainer = saves_box.get_node("saves")
+	for c in list.get_children():
+		list.remove_child(c)
+		c.queue_free()
+	save_cards.clear()
+	var group := ButtonGroup.new()
+	var first := ""
+	for e in SaveGame.list_saves(saves_dir):
+		var lines: Array = []
+		if str(e["error"]) != "":
+			lines.append("Can't be continued: %s." % str(e["error"]))
+		else:
+			var party: Array = e["party"].map(func(p): return "%s (%s %d)" % [p["name"], str(p["title"]).get_slice(" ", 1) if " " in str(p["title"]) else p["title"], int(p["level"])])
+			lines.append(", ".join(party))
+			var when := str(e["saved_at"]).replace("T", " ").left(16)
+			lines.append("%d hero%s for friends to take back  ·  saved %s" % [int(e["friends"]), "" if int(e["friends"]) == 1 else "es", when])
+		var w: String = "the classic dungeon" if str(e["world"]) == "" else (GameData.settings[e["world"]].name if GameData.settings.has(e["world"]) else str(e["world"]))
+		var title := "%s  ·  %s, level %d" % [_slot_words(str(e["slot"])), w, int(e["level"])] if str(e["error"]) == "" else _slot_words(str(e["slot"]))
+		var c := ChoiceCard.new(str(e["slot"]), title, lines, group)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.disabled = str(e["error"]) != ""
+		if c.lines.size() > 1:
+			c.lines[1].theme_type_variation = "Caption"
+		c.picked.connect(func(id: String): save_slot = id)
+		list.add_child(c)
+		save_cards[str(e["slot"])] = c
+		if first == "" and not c.disabled:
+			first = str(e["slot"])
+	if not save_cards.has(save_slot) or save_cards[save_slot].disabled:
+		save_slot = first
+	for k in save_cards:
+		save_cards[k].set_picked(k == save_slot)
+	continue_friends_button.disabled = save_slot == ""
+
+
+static func _slot_words(slot: String) -> String:
+	match slot:
+		SaveGame.QUICK: return "Quick save"
+		SaveGame.AUTO: return "Autosave"
+	return slot.capitalize()

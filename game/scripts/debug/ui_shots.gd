@@ -30,6 +30,8 @@ extends RefCounted
 ##   (`--ui-shots-only=menus`: just these)
 ##   0.9.0 T5 (scripts/debug/looks_shots.gd): creator-looks, party-looks, looks-gallery,
 ##   sheet-looks (`--ui-shots-only=looks`: just these)
+##   0.10.0 T2 (scripts/debug/lobby_shots.gd): host-continue, lobby (two bot friends, ready marks),
+##   lobby-friend, lobby-resume (`--ui-shots-only=lobby`: just these)
 ##   0.8.1 T1 (the performance overlay, perf_shots()): perf-compact (Show FPS's corner readout
 ##   over the game), perf-full (F1's full step), perf-net (the full step while hosting, with two
 ##   headless bot friends started for it; if they can't join in 30 s, a faked net section,
@@ -62,6 +64,10 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		main._start_local()
 		await tree.create_timer(0.5).timeout
 		await MenuShots.run_game(main, shot)
+		tree.quit(0)
+		return
+	if "--ui-shots-only=lobby" in OS.get_cmdline_user_args():   # only host-continue ... lobby-resume (LobbyShots, 0.10.0 T2)
+		await LobbyShots.run(main, shot)
 		tree.quit(0)
 		return
 	if "--ui-shots-only=looks" in OS.get_cmdline_user_args():   # only creator-looks ... sheet-looks (LooksShots, 0.9.0 T5)
@@ -229,6 +235,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		main._close_pause()
 		await perf_net_shot(main, shot)   # perf-net (0.8.1 T1)
 		main._leave_game()
+	await LobbyShots.run(main, shot)   # host-continue, lobby, lobby-friend, lobby-resume (0.10.0 T2)
 	tree.quit(0)
 
 

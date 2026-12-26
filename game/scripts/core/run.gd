@@ -222,6 +222,7 @@ static func delve_over(gs: Node, won: bool) -> void:
 		"seed": int(gs.world_seed), "run_length": str(gs.run_length), "levels_total": levels_of(gs.run_length),
 		"level": int(gs.dungeon_level) + 1, "lair": str(lair["name"]), "heroes": heroes, "stats": stats,
 		"closing": _pick(lair.get("won" if won else "lost", []), gs, "closing"),
+		"difficulty": Difficulty.describe(gs.difficulty if not gs.difficulty.is_empty() else Difficulty.resolve(Difficulty.STANDARD)),   # 0.10.0 T4's words: "Story", "Custom (...)"
 	}
 	gs._emit("delve_over", ev)   # GameState._remember_event hands it to the GM (GameMaster.delve_over_event) for the closing paragraph
 

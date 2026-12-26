@@ -217,14 +217,19 @@ func _start_run(opts: Dictionary) -> void:
 ## everyone else rejoins as a fresh hero with the same name and owner. Each rejoin is
 ## a recorded "join" input after the "new" start, so replays reproduce the restart.
 ## party: [{name, owner, choice}] in order, as party_for_restart() makes it.
-func new_game_with_party(seed_value: int, party: Array, setting: String = "") -> void:
+## difficulty_pick: null keeps this delve's difficulty (a new delve for the same party); the
+## lobby passes the host's pick (an id or {id: "custom", values}).
+func new_game_with_party(seed_value: int, party: Array, setting: String = "", difficulty_pick: Variant = null) -> void:
 	var host_names: Array = []
 	var host_choices: Array = []
 	for p in party:
 		if int(p.get("owner", 1)) == 1:
 			host_names.append(str(p.get("name", "")))
 			host_choices.append(p.get("choice", {}))
-	difficulty_choice = difficulty.duplicate(true) if not difficulty.is_empty() else "standard"   # the same difficulty again
+	if difficulty_pick != null:
+		difficulty_choice = difficulty_pick   # the lobby's
+	else:
+		difficulty_choice = difficulty.duplicate(true) if not difficulty.is_empty() else "standard"   # the same difficulty again
 	new_game(seed_value, host_names, 1, host_choices, setting)
 	for p in party:
 		if int(p.get("owner", 1)) != 1:
@@ -295,6 +300,28 @@ static func join_problem(raw_choice: Variant) -> String:
 	return Looks.problem(raw_choice.get("looks"))
 
 
+## 0.10.0 T2 (seats, docs/NETWORKING.md "Reconnect"): who holds hero `hero_id` now and whether
+## their player is away. owner_peer: the peer whose hero it is (0: nobody's yet, a saved hero
+## no friend has claimed); away: its player is gone, its seat kept (their turns pass, or the
+## host's bot plays them: while away only peer 1 may act for it). A recorded input, like a join.
+func seat(hero_id: String, owner_peer: int, away: bool) -> void:
+	_record(["seat", hero_id, owner_peer, away])
+	if not players.has(hero_id):
+		return
+	var h: Dictionary = players[hero_id]
+	var was_away: bool = h.get("away", false)
+	h["owner"] = owner_peer
+	if away:
+		h["away"] = true
+		if not was_away:
+			add_log("system", "%s is away; their seat is kept for them." % h["name"])
+	else:
+		h.erase("away")
+		if was_away:
+			add_log("system", "%s is back." % h["name"])
+	changed.emit()
+
+
 func remove_players_of(owner_peer: int) -> void:
 	_record(["leave", owner_peer])
 	for id in player_order.duplicate():
@@ -317,8 +344,8 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 	if not players.has(actor_id):
 		return
 	var hero: Dictionary = players[actor_id]
-	if int(hero["owner"]) != sender:
-		return
+	if (sender != 1) if hero.get("away", false) else (int(hero["owner"]) != sender):
+		return   # only the owner; a hero whose player is away (0.10.0 T2: seat()) only the host, to pass or play its turn
 	var kind := str(intent.get("type", ""))
 	if game_over and kind != "say" and not (kind == "debug" and DebugOps.allowed_when_over(intent)):
 		return
@@ -841,6 +868,7 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 	players = d["players"].duplicate(true)
 	for id in players:
 		players[id]["owner"] = owner_peer
+		players[id].erase("away")   # 0.10.0 T2: seats are given out again after a load (Net.start_resumed())
 		# Replays that start from an old save don't pass through SaveGame._migrate().
 		Character.upgrade_hero(players[id])
 	player_order = d["player_order"].duplicate()
@@ -3009,7 +3037,7 @@ func stairs_status(hero: Dictionary) -> Dictionary:
 		return out
 	var rid := dungeon.room_at(dungeon.stairs)
 	for id in living_players():
-		if dungeon.room_at(players[id]["pos"]) != rid:
+		if dungeon.room_at(players[id]["pos"]) != rid and not players[id].get("away", false):   # an away hero is carried along
 			out["missing"].append(str(players[id]["name"]))
 	return out
 

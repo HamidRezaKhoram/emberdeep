@@ -816,17 +816,17 @@ Details: [PLAY_WITH_FRIENDS.md](PLAY_WITH_FRIENDS.md), [NETWORKING.md](NETWORKIN
 | | How it works today |
 |---|---|
 | **Hot-seat** | 1-4 heroes on one screen. Out of a fight, Tab (pad X) switches hero; in a fight the game hands control to whoever's turn it is |
-| **LAN host** | Host for friends > Open the table. Uses UDP port **24565** for the game and **24566** so others see it in their list. The line under where you are (top-left) says the address friends should type |
-| **LAN join** | Join a friend > double-click a table under "Games on your network", or type the host's address (`192.168.1.20`, or `host:port`). Each friend brings one hero, built by hand or not |
+| **LAN host** | Host for friends > Open the table: the **lobby** (0.10.0) shows everyone's hero card with its looks, ready marks, and the host's choices (world, run length, difficulty, game master, what happens when a friend drops); **Start the delve** once every friend is ready. Uses UDP port **24565** for the game and **24566** so others see it in their list. The lobby's heading line (in the game: the line under where you are) says the address friends should type |
+| **LAN join** | Join a friend > double-click a table under "Games on your network", or type the host's address (`192.168.1.20`, or `host:port`). Each friend brings one hero, built by hand or not, sits down at the host's table and presses **I'm ready**; after the start, a friend joins straight into the game |
 | **Party size** | at most **6 heroes** in all (`max_party`), hot-seat heroes included; more are turned away |
 | **Who decides** | the host's game runs the rules and the GM; friends send their moves and get the result. Friends can only move their own hero |
 | **Version check** | a friend must run exactly the same version as the host; otherwise they are turned away with a message naming both versions |
-| **A friend drops** | they lose their hero; if it was their turn, the turn passes on; the others play on. A silent friend is dropped after about 12 seconds |
-| **A friend rejoins** | they come back as a **fresh level-1 hero** (no XP, no items kept) |
+| **A friend drops** | (0.10.0) their hero stays, **away**, for 10 minutes: its turns pass, or the host's game plays it (the host's choice); then it leaves the party. A silent friend is noticed after about 12 seconds |
+| **A friend rejoins** | from the same computer under the same name: **the same hero** comes back, with its XP, level, items, HP and conditions. Someone else under that name, from another computer, is turned away while the hero waits |
 | **Joining mid-fight** | allowed: the new hero rolls initiative and slots in |
 | **The host quits** | every friend goes back to the menu ("The host closed the game") |
 | **After a wipe** | the host presses R: a new delve with the host's heroes and one hero for each friend still connected, same names and builds, all level 1 |
-| **Saving** | F5 quick save (host or a local game); F9 quick load (local games only); F12 saves a replay anywhere |
+| **Saving** | F5 quick save (a local game, or the host out of a fight); the host also autosaves on each new level; F9 quick load (local games only); **Host for friends > Continue with friends** lists the saves with their party and opens the table: friends take back their heroes, and a hero whose friend doesn't come waits; F12 saves a replay anywhere |
 | **Not on the same network** | not built in. Works over a virtual LAN (Tailscale, ZeroTier) or with UDP 24565 forwarded on the host's router. Steam lobbies are planned |
 
 ---
@@ -991,7 +991,8 @@ F10 the dev panel. **Chat commands:** `/spawn <monster> [count]`, `/heal`, `/cle
   resistances; no appearance choices (one tinted token).
 - **Placeholder art and audio** everywhere; the Kenney stand-ins are not fetched; no world music.
 - **LAN only** (or a virtual LAN); no Steam, no internet lobbies, no accounts.
-- **A friend who drops loses their hero** and comes back at level 1.
+- ~~**A friend who drops loses their hero** and comes back at level 1.~~ Since 0.10.0 their hero
+  waits 10 minutes (away) and comes back whole; a save with friends can be continued from the lobby.
 - **Long rests** come once per level of the deep (0.8.0), so potions are still much of the healing.
 - **The wipe rule is strict:** when the last standing hero drops, the run ends even if friends are
   only dying or stable.

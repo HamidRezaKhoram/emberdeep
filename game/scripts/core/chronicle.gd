@@ -68,6 +68,7 @@ static func _entry(ev: Dictionary, when: String, file: String) -> Dictionary:
 	var st: Dictionary = ev.get("stats", {})
 	return {"when": when, "file": file, "world": str(ev.get("world", "")), "world_name": str(ev.get("world_name", "")),
 		"seed": int(ev.get("seed", 0)), "won": bool(ev.get("won", false)), "run_length": str(ev.get("run_length", "")),
+		"difficulty": str(ev.get("difficulty", "")).left(80),
 		"level": int(ev.get("level", 1)), "levels_total": int(ev.get("levels_total", 0)), "lair": str(ev.get("lair", "")),
 		"rooms": int(st.get("rooms", 0)), "rounds": int(st.get("rounds", 0)), "heroes": heroes}
 
@@ -92,6 +93,7 @@ static func entries() -> Array:
 		out.append({"when": WorldMemory.clean(e.get("when", ""), 32), "file": str(e.get("file", "")).get_file().left(64),
 			"world": WorldMemory.clean(e.get("world", ""), 40), "world_name": WorldMemory.clean(e.get("world_name", ""), 40),
 			"seed": _int(e.get("seed")), "won": e.get("won") is bool and e["won"], "run_length": WorldMemory.clean(e.get("run_length", ""), 12),
+			"difficulty": WorldMemory.clean(e.get("difficulty", ""), 80),
 			"level": clampi(_int(e.get("level")), 1, 50), "levels_total": clampi(_int(e.get("levels_total")), 0, 50),
 			"lair": WorldMemory.clean(e.get("lair", ""), 40), "rooms": maxi(0, _int(e.get("rooms"))), "rounds": maxi(0, _int(e.get("rounds"))),
 			"heroes": heroes.slice(0, 8)})
@@ -154,8 +156,9 @@ static func text_of(ev: Dictionary, closing: String) -> String:
 		names[str(h.get("id", ""))] = str(h.get("name", ""))
 	var lines: Array = []
 	lines.append("Emberdeep: a delve %s" % ("won" if ev.get("won", false) else "lost"))
-	lines.append("%s, seed %d, %s run: level %d of %d" % [ev.get("world_name", ""), int(ev.get("seed", 0)),
-		str(Run.LENGTH_NAMES.get(str(ev.get("run_length", "")), ev.get("run_length", ""))), int(ev.get("level", 1)), int(ev.get("levels_total", 0))])
+	lines.append("%s, seed %d, %s run%s: level %d of %d" % [ev.get("world_name", ""), int(ev.get("seed", 0)),
+		str(Run.LENGTH_NAMES.get(str(ev.get("run_length", "")), ev.get("run_length", ""))),
+		(", %s" % str(ev["difficulty"]).left(80)) if str(ev.get("difficulty", "")) != "" else "", int(ev.get("level", 1)), int(ev.get("levels_total", 0))])
 	lines.append("")
 	if closing != "":
 		lines.append(closing)

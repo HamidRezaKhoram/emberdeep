@@ -3,6 +3,8 @@
 ## Saves
 
 **F5** quick-saves, **F9** quick-loads, and the menu's **Continue** button loads the quick save.
+With friends, see [Saves with friends](#saves-with-friends): the host's saves, the autosave on each
+level and Host for friends > Continue with friends.
 Files go to `user://saves/<slot>.sav` (macOS: `~/Library/Application Support/Godot/app_userdata/Emberdeep/saves/`).
 
 What's stored (`GameState.to_save()`): seed, the level, the doors opened on it (in order) and the
@@ -130,7 +132,37 @@ Heroic Inspiration (0.8.0 T5) needs no new format: a hero holds `inspiration: tr
 given one; a save without them (every older one) is a game with none, which is what it was, and
 the state hash of a game without them is the same as before. The fight's moments for the GM
 (`GameState.story_notes`) are narration only and never saved.
+Seats and the away mark (0.10.0 T2) need no new format either: a host's save holds who may come
+back for which hero in `extra.seats` (outside the rules, beside the GM's conversation), and a hero
+whose player was away when the game was saved holds `away: true`, which `load_save()` drops (seats
+are given out again after every load). A save without seats (every older one, and every local one)
+is a party of the host's own heroes, which is what it was.
+
 **When you change dungeon generation:** bump `generator_version` in `dungeon.json`.
+
+## Saves with friends
+
+*0.10.0 T2*, [NETWORKING.md](NETWORKING.md#saves-with-friends).
+
+- **The host saves** with F5, out of a fight; in a fight the log says "With friends, saves are
+  made out of a fight: finish it first."
+- **The host autosaves** on each new level (`user://saves/autosave.sav`, `SaveGame.AUTO`), after
+  the stairs; nothing is written to the log (the log is part of the game's state, and a save is
+  not an input), the console prints `AUTOSAVE level=N ok`.
+- **What a host's save adds:** `extra.seats`, `{hero id: {key, name}}` for each friend's hero
+  (`Net.save_seats()`): `key` is the SHA-256 of that friend's client id (`user://client_id` on their
+  computer), never the id itself, so a shared save can't be used to pose as them.
+  `Net.saved_seats(data)` reads them back and drops anything malformed.
+- **Host for friends > Continue with friends** lists every save in `user://saves/`
+  (`SaveGame.list_saves()`, newest first: the slot, the world and level, the party with each hero's
+  class and level, how many heroes friends may take back, or why it can't be continued) and opens
+  the table for the one picked. Friends who join from the same computer under the same name take
+  back their heroes (the same id, XP, level, items, HP and conditions); another computer under that
+  name is refused; a new name sits down for a new hero. At the start the save is loaded
+  (`GameState.load_save`, a `save` start of the recording), each claimed hero is given to its friend
+  and each unclaimed one waits as nobody's (owner 0, away: its turns pass or the host's game plays
+  it, the host's choice in the lobby; its friend may still come back for it), through recorded
+  `seat` inputs, so the continued delve replays.
 
 ### Safety
 
@@ -140,7 +172,9 @@ the state hash of a game without them is the same as before. The fight's moments
 - Writes go to a `.tmp` file that is then renamed over the old save, so a crash mid-save never
   destroys the previous one.
 - A save that fails a check is refused before anything in the running game changes.
-- LAN: only the host can save. Loading is local only; every hero becomes the local player's.
+- LAN: only the host can save, and only out of a fight. F9 and the title's Continue load locally:
+  every hero becomes the local player's, none away. Continuing with friends goes through the lobby
+  (below).
 
 ## Replays
 

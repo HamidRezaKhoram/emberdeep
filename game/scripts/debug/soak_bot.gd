@@ -11,6 +11,10 @@ extends RefCounted
 ##               the host also saves its recording as host-K.replay and prints SOAKREPLAY
 ##   NAME.leave  that friend says goodbye and quits (a clean leave)
 ##   stop        everyone stops; the host leaves, which sends the friends back to the menu
+##   save-K      (0.10.0 T2, `soak.sh --stay`; once every peer has printed checkpoint K) the host
+##               saves to the slot the file names (out of a fight, as main.gd --save-to does),
+##               writes host.saved-K and quits; the friends go back to the menu and quit; the
+##               script starts a host that continues the save (--resume) and the friends rejoin
 ##
 ## The script kills friends with SIGKILL for crashes and starts new ones (`--soak-from=K`)
 ## between checkpoints for joins, so the game sees joins, leaves and crashes in every mode.
@@ -77,8 +81,13 @@ func run() -> void:
 	seen_map = GameState.map_version
 	print("SOAKREADY name=%s peer=%d k=%d" % [label, Net.local_peer_id(), k])
 	while true:
-		var got: String = await _wait_any(["go-%d" % k, "stop", "%s.leave" % label])
-		if got == "" or got == "stop" or got == "%s.leave" % label:
+		var got: String = await _wait_any(["go-%d" % k, "stop", "%s.leave" % label, "save-%d" % (k - 1)])
+		if got == "save-%d" % (k - 1) and host:   # 0.10.0 T2 (soak.sh --stay): save, then quit
+			main._bot_save_to = FileAccess.get_file_as_string(_path(got)).strip_edges()
+			main._bot_save()
+			_touch("host.saved-%d" % (k - 1))
+			break
+		if got == "" or got == "stop" or got == "%s.leave" % label or got.begins_with("save-"):
 			if got == "%s.leave" % label:
 				print("SOAKLEAVE name=%s peer=%d k=%d" % [label, Net.local_peer_id(), k])
 			break
@@ -114,13 +123,15 @@ func _print_checkpoint() -> void:
 	for id in GameState.player_order:
 		party.append("%s/%d" % [str(GameState.players[id]["name"]).replace(" ", "_"), int(GameState.players[id]["owner"])])
 	var state := GameState.state_hash() if Net.is_authority() and GameState.dice else "-"
-	print("SOAK k=%d name=%s peer=%d in_game=%s rooms=%d mode=%s game_over=%s map=%d inputs=%d view=%s state=%s mem=%d objects=%d nodes=%d orphans=%d resources=%d party=[%s]" % [
+	var away: Array = GameState.player_order.filter(func(id): return GameState.players[id].get("away", false))
+	print("SOAK k=%d name=%s peer=%d in_game=%s rooms=%d mode=%s game_over=%s map=%d inputs=%d view=%s state=%s mem=%d objects=%d nodes=%d orphans=%d resources=%d away=%d:%s party=[%s]" % [
 		k, label, Net.local_peer_id(), main.in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0,
 		GameState.mode, GameState.game_over, GameState.map_version,
 		(GameState.recording.get("inputs", []) as Array).size() if Net.is_authority() else -1,
 		GameState.view_hash(), state, OS.get_static_memory_usage(),
 		int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+		away.size(), "|".join(away.map(func(id): return str(GameState.players[id]["name"]).replace(" ", "_"))) if not away.is_empty() else "-",
 		"|".join(party)])
 	if host:
 		var path := Replay.save(_path("host-%d.replay" % k))
