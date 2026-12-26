@@ -621,7 +621,8 @@ def region_tiles(base):
     """art/regions/<biome>/tiles/: the grey stand-in tiles above, recoloured into each biome's
     palette by scripts/recolour-biome.py's gradient map (Dead Cells' method)."""
     rb = _recolour_module()
-    source = {n: base["tiles/" + n].px for n in rb.TILES if "tiles/" + n in base}
+    names = rb.TILES + getattr(rb, "FACES", [])   # 0.13.0 T5: the 2.5D faces too (not their normal maps)
+    source = {n: base["tiles/" + n].px for n in names if "tiles/" + n in base}
     pal = rb.palettes()
     out = {}
     for b in rb.all_biomes():
@@ -856,6 +857,204 @@ def status_icons():
     return out
 
 
+# --- 0.13.0 T5: the 2.5D names (docs/ASSETS.md "The 2.5D art", DESIGN_NOTES 9.8) ---------------
+# Wall, door, rubble and stair faces stand up from their square, 32 wide x 48 tall (the 2.5D
+# board shows a 48 px face per 32 px of width at zoom 1). Standing tokens are 32x48 with the feet
+# on the bottom row's centre, in standing/ beside today's square ones (which the top-down view keeps
+# drawing). Original pixel art in the 0.1.0 style; the biomes' copies are recoloured below.
+
+FACE_W, FACE_H = 32, 48
+STAND_H = 48
+STANDING = "standing/"   # standing/<stem>: the 2.5D picture of <stem> (a stand-in; the owner's tall <stem> wins)
+
+
+def wall_face(seed):
+    """A wall's front: stone courses 8 px high, a lit lip on top (light from the top-left), a
+    shadow where it meets the floor. Greys, so recolour-biome.py's gradient map recolours it."""
+    im = Img(FACE_W, FACE_H, rgb("5f5751"))
+    im.speckle(seed, 160, [rgb("6b625c"), rgb("564f4a")])
+    for row in range(6):
+        y = row * 8 + 7
+        im.rect(0, y, 32, 1, rgb("3f3935"))
+        for x in range(4 if row % 2 else 12, 32, 16):
+            im.rect(x, row * 8, 1, 7, rgb("3f3935"))
+        im.rect(0, row * 8, 32, 1, rgb("6f665f"))     # each course's top catches a little light
+    im.rect(0, 0, 32, 2, rgb("a1948a"))              # the lip under the wall's top
+    im.rect(0, 2, 32, 1, rgb("776d66"))
+    im.rect(0, 45, 32, 3, rgb("2a2523"))             # where the wall meets the floor
+    return im
+
+
+def _wood_leaf(im, x0, y0, w, h):
+    im.rect(x0, y0, w, h, rgb("8a5a30"))
+    for x in range(x0 + 5, x0 + w - 1, 5):
+        im.rect(x, y0, 1, h, rgb("5e3b1f"))
+    for y in (y0 + 6, y0 + h - 9):
+        im.rect(x0, y, w, 2, rgb("3b3b40"))
+
+
+def door_face(kind):
+    """A door seen from the front in its wall: a stone frame and lintel, the leaf (closed, locked,
+    trapped), the doorway open with the leaf swung back, or the dotted outline of a secret door."""
+    im = wall_face("door_" + kind)
+    x0, y0, w = 6, 9, 20
+    if kind == "secret":
+        for x in range(x0, x0 + w + 1, 3):
+            im.rect(x, y0, 2, 2, rgb("c9a25a"))
+        for y in range(y0, 45, 3):
+            im.rect(x0, y, 2, 2, rgb("c9a25a"))
+            im.rect(x0 + w, y, 2, 2, rgb("c9a25a"))
+        return im
+    im.rect(x0 - 2, y0 - 3, w + 4, 3, rgb("776d66"))   # the lintel
+    im.rect(x0 - 2, y0, 2, 45 - y0, rgb("4a433f"))     # the frame's posts
+    im.rect(x0 + w, y0, 2, 45 - y0, rgb("4a433f"))
+    if kind == "open":
+        im.rect(x0, y0, w, 48 - y0, CLEAR)               # the doorway: the floor behind shows
+        im.rect(x0, y0, 4, 48 - y0, rgb("8a5a30"))       # the leaf, swung back against the frame
+        im.rect(x0 + 3, y0, 1, 48 - y0, rgb("5e3b1f"))
+        return im
+    _wood_leaf(im, x0, y0, w, 48 - y0)
+    im.oval(x0 + w - 4, 30, 2, 2, rgb("d9b24c"))       # the handle
+    if kind == "locked":
+        im.rect(x0 + 6, 24, 8, 12, rgb("3b3b40"))
+        im.oval(x0 + 10, 28, 2, 2, rgb("1a1a1e"))
+        im.rect(x0 + 9, 29, 2, 5, rgb("1a1a1e"))
+    elif kind == "trapped":
+        for i in range(14):
+            im.rect(x0 + 2 + i, y0 + 10 + i, 3, 3, rgb("d8443a"))
+            im.rect(x0 + w - 4 - i, y0 + 10 + i, 3, 3, rgb("d8443a"))
+    return im
+
+
+def stairs_face():
+    """The stairs down seen from the front: an archway in the wall, steps falling away into the dark."""
+    im = wall_face("stairs")
+    im.rect(4, 8, 24, 40, rgb("1e1a1c"))
+    im.rect(2, 5, 28, 3, rgb("776d66"))
+    for k in range(6):                                 # nearest step lowest and widest, lighter
+        shade = 0x8a - k * 0x12
+        y = 44 - k * 6
+        im.rect(5 + k, y, 22 - 2 * k, 3, (shade, shade - 8, shade - 14, 255))
+        im.rect(5 + k, y + 3, 22 - 2 * k, 1, rgb("141012"))
+    return im
+
+
+def rubble_face():
+    """A heap of fallen stones filling a doorway, piled higher in the middle; clear above."""
+    im = Img(FACE_W, FACE_H)
+    rng = random.Random("rubble_face")
+    for _ in range(26):
+        x = rng.uniform(4, 28)
+        top = 14 + abs(x - 16) * 0.9
+        y, r = rng.uniform(top, 44), rng.uniform(2.5, 5.5)
+        im.oval(x, y + 1, r, r * 0.8, rgb("3f3935"))
+        im.oval(x, y, r, r * 0.8, rgb(rng.choice(["756b64", "867b72", "655d57"])))
+    im.rect(0, 46, 32, 2, rgb("2a2523"))
+    im.outline()
+    return im
+
+
+def _height_of_face(im):
+    """A height field from a face's greys: mortar and dark pixels sit low (for its normal map)."""
+    return [[(sum(p[:3]) / 765.0 if p[3] else 0.0) for p in row] for row in im.px]
+
+
+def normal_map(im, strength=2.5):
+    """A tangent-space normal map (OpenGL style, Godot's: green is up) from a face's lightness."""
+    h = _height_of_face(im)
+    out = Img(im.w, im.h)
+    for y in range(im.h):
+        for x in range(im.w):
+            dx = h[y][min(x + 1, im.w - 1)] - h[y][max(x - 1, 0)]
+            dy = h[min(y + 1, im.h - 1)][x] - h[max(y - 1, 0)][x]
+            nx, ny, nz = -dx * strength, dy * strength, 1.0
+            n = math.sqrt(nx * nx + ny * ny + nz * nz)
+            out.px[y][x] = (int(round((nx / n * 0.5 + 0.5) * 255)), int(round((ny / n * 0.5 + 0.5) * 255)),
+                            int(round((nz / n * 0.5 + 0.5) * 255)), 255 if im.px[y][x][3] else 0)
+    return out
+
+
+def faces():
+    """tiles/<name>_face.png: every 2.5D face, and the plain wall faces' normal maps."""
+    out = {"tiles/wall_face": wall_face("a"), "tiles/wall_face_2": wall_face("b"),
+           "tiles/door_closed_face": door_face("closed"), "tiles/door_open_face": door_face("open"),
+           "tiles/door_locked_face": door_face("locked"), "tiles/door_trapped_face": door_face("trapped"),
+           "tiles/door_secret_face": door_face("secret"), "tiles/stairs_down_face": stairs_face(),
+           "tiles/rubble_face": rubble_face()}
+    out["tiles/wall_face_n"] = normal_map(out["tiles/wall_face"])
+    out["tiles/wall_face_2_n"] = normal_map(out["tiles/wall_face_2"])
+    return out
+
+
+# Standing tokens. A figure (people, the walking dead, armour) is stretched below the head: rows
+# 0-15 of the square token stay as they are (the face reads the same in both views), rows 16-31
+# are each drawn twice, so the body and legs reach the 48th row, and boots are added. A flyer
+# hovers: the square token at the top, its shadow on the floor under it. Anything low or seen from
+# above (beasts, crawlers, oozes, swarms, crabs) has no standing file: its square token stands as a
+# card, as the 2.5D spec allows (so the owner's own square drawing shows in both views at once).
+STAND_HEAD = 16
+FIGURES = ["goblin", "skeleton", "zombie", "kobold_warrior", "cultist", "bandit", "grimlock",
+           "hobgoblin_warrior", "ghoul", "ghast", "bugbear_warrior", "ogre", "animated_armor", "shadow",
+           "sahuagin"]
+FLYERS = ["stirge", "giant_bat", "darkmantle", "specter", "ice_mephit", "steam_mephit"]
+BOOT = "4e3a2a"
+
+
+def stand_rows(y):
+    """The square token's row drawn at standing row y (0..47)."""
+    return y if y < STAND_HEAD else STAND_HEAD + (y - STAND_HEAD) // 2
+
+
+def stretched(im, boots=False):
+    out = Img(FACE_W, STAND_H)
+    for y in range(STAND_H):
+        out.px[y] = list(im.px[stand_rows(y)])
+    if boots:   # each leg's last two rows in a boot's colour (kept as drawn: not grey, never tinted)
+        cols = [x for x in range(out.w) if out.px[STAND_H - 3][x][3] and out.px[STAND_H - 3][x][:3] != (16, 12, 14)]
+        for y in (STAND_H - 3, STAND_H - 2):
+            for x in cols:
+                out.px[y][x] = rgb(BOOT)
+    return out
+
+
+def hovering(im):
+    out = Img(FACE_W, STAND_H)
+    out.paste(im, 0, 0)
+    for j in range(STAND_H - 6, STAND_H):   # a dark oval on the floor under it
+        for i in range(FACE_W):
+            if ((i + 0.5 - 16) / 9) ** 2 + ((j + 0.5 - (STAND_H - 3)) / 2.6) ** 2 <= 1:
+                out.px[j][i] = (12, 10, 14, 200)
+    return out
+
+
+def _creature_tokens():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("make_creature_tokens", Path(__file__).resolve().parent / "make-creature-tokens.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.tokens()
+
+
+def standing_tokens(files):
+    """standing/<stem>: the 2.5D stand-ins of the square tokens in `files` (and of
+    make-creature-tokens.py's creatures), every paper-doll layer and the grey hero."""
+    out = {}
+    squares = {k[len("monsters/"):]: v for k, v in files.items() if k.startswith("monsters/")}
+    for key, im in _creature_tokens().items():
+        squares.setdefault(key, im)
+    for key in sorted(squares):
+        if key in FIGURES:
+            out[STANDING + "monsters/" + key] = stretched(squares[key], boots=True)
+        elif key in FLYERS:
+            out[STANDING + "monsters/" + key] = hovering(squares[key])
+    out[STANDING + "tokens/hero"] = stretched(files["tokens/hero"], boots=True)
+    for k, im in files.items():
+        if k.startswith("tokens/layers/"):
+            # every layer through the same rows, so they still line up; the outfit carries the boots
+            out[STANDING + k] = stretched(im, boots=k.startswith("tokens/layers/outfit/"))
+    return out
+
+
 def art():
     files = {"tiles/floor": floor("a"), "tiles/floor_2": floor("b"), "tiles/floor_3": floor("c"),
              "tiles/wall": stone("a"), "tiles/wall_2": stone("b"), "tiles/wall_autotile": autotile(),
@@ -867,8 +1066,10 @@ def art():
     files.update({"items/" + k: v for k, v in items().items()})
     files.update(status_icons())
     files.update(hero_layers())
-    files.update(region_tiles(files))   # 0.12.0 T3: each biome's tiles, recoloured
+    files.update(faces())               # 0.13.0 T5: the 2.5D faces (and the wall faces' normal maps)
+    files.update(region_tiles(files))   # 0.12.0 T3: each biome's tiles, recoloured (0.13.0: and faces)
     files.update(dressing())
+    files.update(standing_tokens(files))   # 0.13.0 T5: standing tokens, standing/<stem>
     return {"art/%s.png" % k: v.png() for k, v in files.items()}
 
 
@@ -1209,6 +1410,23 @@ def wav_levels(data):
     return audio_levels.measure(samples, rate)
 
 
+def stale_standing(files):
+    """0.13.0 T5: generated standing stand-ins whose square token the owner has since redrawn
+    (the 2.5D view would keep showing the old drawing): their paths under game/."""
+    squares = {k: v for k, v in files.items() if k.startswith("art/monsters/") or k.startswith("art/tokens/")}
+    for key, im in _creature_tokens().items():
+        squares.setdefault("art/monsters/%s.png" % key, im.png())
+    out = []
+    for path, data in sorted(files.items()):
+        if not path.startswith("art/" + STANDING):
+            continue
+        square = "art/" + path[len("art/" + STANDING):]
+        target, sq = GAME / path, GAME / square
+        if target.is_file() and target.read_bytes() == data and sq.is_file() and square in squares and sq.read_bytes() != squares[square]:
+            out.append(path)
+    return out
+
+
 def main():
     sounds = audio()
     files = {**art(), **sounds}
@@ -1218,6 +1436,8 @@ def main():
         art_files = sorted(p.relative_to(GAME).as_posix() for p in (GAME / "art").rglob("*.png"))
         for p in art_files:
             print("%-10s %s" % ("generated" if p in same else "owner", p))
+        for p in stale_standing(files):
+            print("%-10s %s  (its square token is yours now: draw a tall one or delete this stand-in)" % ("stale", p))
         data = audio_levels.load_manifest()
         audio_dir = GAME / "audio"
         counts = {"generated": len(same), "standin": 0, "owner": len(art_files) - len(same)}

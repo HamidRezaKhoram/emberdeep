@@ -30,6 +30,14 @@ game/art/
                                                 tinted with each player's color
   tokens/hero_<class>.png                       e.g. hero_fighter.png; drawn as is, no tint (a hero without looks)
   monsters/<monster key>.png                    key from data/srd/monsters.json (giant_rat, goblin …)
+  tiles/wall_face.png  wall_face_2.png ...      0.13.0, the 2.5D view: a wall's front, 32 wide x 48 tall (below,
+                                                "The 2.5D art"); also door_closed_face, door_open_face,
+                                                door_locked_face, door_trapped_face, door_secret_face,
+                                                stairs_down_face, rubble_face
+  standing/<the token's name>.png               0.13.0: a standing token, 32x48, feet at the bottom centre
+                                                (standing/monsters/goblin.png, standing/tokens/layers/...);
+                                                your own tall monsters/<key>.png wins over it
+  <any name>_n.png                              0.13.0: that picture's normal map (optional)
   items/item.png  items/<item name>.png         name lower-case, spaces as _ ("old_coin.png")
   ui/die_d20.png  ui/die_heal.png               optional: the dice roller's die (any square size, e.g.
                                                 64x64; the number is drawn on top); else a drawn d20
@@ -57,7 +65,8 @@ game/audio/
   music/<biome>/explore.ogg                     found before the world's and the plain tracks (below)
 ```
 
-- **Size:** tiles and tokens are **32×32 px** PNGs. Bigger images use their top-left 32×32
+- **Size:** tiles and tokens are **32×32 px** PNGs (0.13.0's faces and standing tokens are 32x48:
+  "The 2.5D art" below). Bigger images use their top-left 32×32
   (or, for the autotile sheet, a grid of 32×32 pieces). Smaller ones are refused with a warning.
 - **Variants:** `name.png`, `name_2.png`, `name_3.png` … up to `_9`, numbered **without gaps**
   (a missing `_2` hides `_3`). Tiles pick a variant from their position and the map's seed, so a
@@ -187,6 +196,76 @@ by file name; run `scripts/make-placeholders.py` afterwards so the manifest reco
   an item. `scripts/make-placeholders.py` writes the stand-ins.
 - The map gives a creature or a floor item whose picture is too dark over a biome's lit floor a
   thin rim (the foes' colour, or candle light for items), and lightens a hero's ring there.
+
+## The 2.5D art (0.13.0)
+
+The 2.5D view (Settings > Display > View, DESIGN_NOTES 9.8) is a 3D scene seen from above at
+an angle: floors and wall tops lie flat, wall and door faces stand up, and every figure stands on
+its square as a flat picture facing the camera. **Floors and wall tops keep today's square
+`tiles/*.png` (32x32, seen from above)**; only the standing things are new. Everything here is by
+file name as ever, a file you add wins over the stand-in, biome folders override all of it, and
+every name has a fallback, so the 2.5D view never shows a hole.
+
+**At a glance, for the owner** (paths under `game/art/`; sizes in pixels, width x height):
+
+| What | File | Size, anchor | When it's missing |
+|---|---|---|---|
+| a wall's front | `tiles/wall_face.png`, variants `wall_face_2.png` ... (picked per square, like floors) | 32x48; the top row meets the wall's top, the bottom row the floor | drawn in the wall's colour (the wall top's mean colour, else the top-down view's), 25 % darker, a lit lip on top and a shadow at the foot |
+| a door's front | `tiles/door_closed_face.png`, `door_open_face.png` (the doorway see-through: leave it transparent), `door_locked_face.png`, `door_trapped_face.png`, `door_secret_face.png` | 32x48 | the square door tile stretched to 32x48 (each row 1.5 times); with no tile either, drawn in the wall's colour with the door's panel and mark (keyhole, red cross, dotted outline) |
+| the stairs down | `tiles/stairs_down_face.png` | 32x48 | the stairs tile stretched |
+| rubble in a doorway | `tiles/rubble_face.png` (clear above the heap) | 32x48 | the rubble tile stretched |
+| a standing creature | `monsters/<key>.png` drawn 32x48 (both views use it), or `standing/monsters/<key>.png` (the 2.5D view only) | 32x48, **feet on the bottom row's centre** | the square token stands on its square as a card (just shorter) |
+| a hero without looks | `tokens/hero_<class>.png` or `tokens/hero.png` at 32x48, or `standing/tokens/...` | 32x48, feet at the bottom centre | the square one as a card |
+| the paper doll's layers | `tokens/layers/<part>/<id>.png` at 32x48, or `standing/tokens/layers/<part>/<id>.png` | 32x48 on one frame, the feet on the bottom row, the head where the square layer has it (rows 0-15 the same) | that square layer at the frame's bottom (a card) |
+| a normal map for the torches | `<the picture's name>_n.png` beside it (`tiles/wall_face_n.png`, `standing/monsters/goblin_n.png`) | the picture's size; red right, green up, blue toward the camera (OpenGL style) | lit flat |
+| a biome's own | `regions/<biome>/<any name above>` (`regions/mines/tiles/wall_face.png`, `regions/crypt/standing/monsters/ghoul.png`) | | the shared file, then its fallback; a biome's picture without its own `_n.png` uses the shared one's |
+
+- **Why 32x48:** at the view's angle a standing face shows 48 whole screen pixels per 32 of width
+  at zoom 1 (the board stands walls `1.5 / cos(pitch)` squares tall and scales sprites to match),
+  so draw faces and figures straight on, in pixels, as you see them: no foreshortening by hand.
+- **Draw a figure standing**, its feet on the bottom row in the middle (the board puts that point
+  on the square's centre), its head near the top. A square 32x32 token works too: it stands as a
+  card. Creatures that are low or seen from above (rats, wolves, spiders, oozes, swarms) look right
+  as cards; people and the walking dead are better tall.
+- **Which picture a token uses, in order:** your token under its own name if it is tall (at least
+  1.25 times as tall as wide: `AssetLibrary.CARD_RATIO`); else `standing/<name>`; else the square
+  token as a card. So a tall `monsters/goblin.png` shows standing in the 2.5D view (the top-down
+  view still squeezes it into its square), while `standing/monsters/goblin.png` changes only the
+  2.5D view.
+- **A stale stand-in:** if you redraw a square token whose creature has a generated standing
+  stand-in (`standing/monsters/<key>.png`, a figure or a flyer), the 2.5D view keeps showing the
+  old stand-in until you draw the tall one or delete that file. `make-placeholders.py --list`
+  names such files as `stale`.
+- **The stand-ins** (`scripts/make-placeholders.py`, original pixel art; `generated` in the
+  gallery): the faces (a stone wall in 8 px courses, oak doors in a stone frame, the stairs as an
+  archway with steps falling away, a heap of stones) in `tiles/` and recoloured into every biome's
+  folder by the same gradient map as the tiles (`scripts/recolour-biome.py`, its `FACES`); the
+  wall faces' normal maps (from their lightness); standing tokens in `standing/`: figures (people,
+  the walking dead, armour: the square token's rows 0-15 kept, rows 16-31 each drawn twice, boots
+  added), flyers (bats, stirges, darkmantles, specters, mephits: the square token hovering over a
+  shadow) and every paper-doll layer through the same rows so they still line up. Beasts,
+  crawlers, oozes, swarms, crabs and the fungus have none: their square tokens stand as cards.
+- **Model instead of drawing:** `game/tools/render_sprites/` renders a `.glb` / `.gltf` model at
+  the game's angle into these PNGs (Hades' and Dead Cells' way):
+  `game/tools/render_sprites/render.sh --model=goblin.glb --out=game/art/monsters/goblin.png --outline [--normals] [--facings=4]`.
+  Its [README](../game/tools/render_sprites/README.md) has units, the feet, layers and every option.
+- **See it:** F10 > Gallery > **2.5D** in a debug build: every face of every biome, the fallbacks,
+  the standing dolls beside their top-down ones, every standing creature or card, the normal maps,
+  each with its file and status (`dev-gallery-2.5d.png` in `--dev-shots`).
+
+**For code** (`AssetLibrary`, `scripts/view/asset_library.gd`; the board's `art`):
+`face_textures(kind, biome)` (the variants or `[fallback]`; `[]` for the floor), `face(kind, biome,
+p, seed)`, `wall_face(biome, p, seed)`, `door_face(kind, biome)`, `stair_face(biome)`,
+`face_fallback(kind, biome)`, `wall_colour(biome)`; `standing_textures(stem, biome)`,
+`standing_token(kind, key, biome, id)` (`"monster"`, `"hero_class"`, `"hero"`, `"item"`),
+`standing_hero(hero)` / `standing_hero_image(hero)` (the paper doll standing: HeroLooks' layers,
+tints and scale), `standing_hero_texture(cls, biome)` (`[texture, tint?]`), `standing_source(stem)`
+(`tall`, `standing`, `card` or ""); `normal_map(texture)`; `is_standing(texture)`,
+`feet_offset(texture)` (a `Sprite3D`'s offset: the feet on its origin), `stem_of(texture)`,
+`fallback_of(texture)` (`""`, `"tile"`, `"colour"`); `region_stems(stem, biome)`; `names_25d()`,
+`layer_stems()`; `FACE_SIZE`, `STAND_SIZE`, `FACE_NAMES`, `FALLBACK_COLORS` (MapView's), `FACE_FRONT_DARKEN`,
+`FACE_SIDE_DARKEN`, `SIDE_MODULATE` (multiply a front face by it for a side face). All cached until
+`clear()` (F8). Tests: `tests/test_assets_25d.gd`.
 
 ## Light and fog
 

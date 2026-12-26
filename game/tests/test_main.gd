@@ -109,6 +109,7 @@ func _ready() -> void:
 	await Light3DTests.run(self)   # the 2.5D view's light and fog: seen sets and texels as the top-down view's, incremental updates, torches, 8 lights a chunk (0.13.0 T3): tests/test_light_3d.gd
 	await Tokens3DTests.run(self)   # the 2.5D tokens: billboards, anchors, the Presenter's moves, marks without nodes (0.13.0 T2): tests/test_tokens_3d.gd
 	BiomeLookTests.run(self)   # how biomes look: palettes, stand-in tiles, the floors told apart, the contrast ladder, dressing, tints (0.12.0 T3): tests/test_biome_look.gd
+	Assets25dTests.run(self)   # the 2.5D art names: faces, standing tokens, normal maps, stand-ins and fallbacks (0.13.0 T5): tests/test_assets_25d.gd
 	ThemeTests.run(self)   # type scale, fonts, contrast, state colours, damage numbers, hit stop (0.9.0 T1): tests/test_theme.gd
 	_test_lighting_classification()
 	_test_light_overlay()
