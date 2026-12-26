@@ -425,6 +425,9 @@ static func _test_layouts(t: Node) -> void:
 			sheet.open(GameState.player_order[0])
 			await _settle(t)
 			bad.append_array(layout_problems(sheet, area, min_px, "sheet " + where))
+			for l in sheet.strip.find_children("*", "Label", true, false):   # the tiles' numbers are never cut
+				if l.get_theme_font(&"font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size(&"font_size")).x > l.size.x + 1.0:
+					bad.append("sheet tile '%s' cut at %s" % [l.text, where])
 			sheet.close()
 			var pause := PauseMenu.new()
 			frame.add_child(pause)
@@ -460,7 +463,7 @@ static func _test_sheet_fits(t: Node) -> void:
 			sheet.open(id)
 			await _settle(t)
 			var room := sheet.scroll.get_global_rect()
-			var content := sheet.flow.get_combined_minimum_size()
+			var content := sheet.body.get_combined_minimum_size()
 			if content.y > room.size.y + 0.5 or sheet.scroll.get_v_scroll_bar().visible:
 				bad.append("%s %s: %d px of %d" % [sp, cls, content.y, room.size.y])
 			var shown := " ".join(visible_parts(sheet).map(func(p): return str(p[0].get("text")) if "text" in p[0] else ""))

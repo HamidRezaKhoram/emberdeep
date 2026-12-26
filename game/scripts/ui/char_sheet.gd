@@ -26,14 +26,16 @@ signal closed
 
 const WIDTH := 1200.0      # the panel at UI scale 1, at most (a margin all round)
 const COLUMNS := 3
+const TILE_MIN := 100.0   # a tile of the strip at scale 1, at least
 const FEATURES_IN_COLUMN := 7   # a hero with no spells and more features than this: some go beside the attacks
 
 var hero_id := ""
 var panel: PanelContainer
 var scroll: ScrollContainer
+var body: VBoxContainer      # what scrolls (on a small window at a big scale): the strip and the columns
 var flow: HBoxContainer      # the three columns
 var columns: Array[VBoxContainer] = []
-var strip: HBoxContainer     # the abilities
+var strip: GridContainer     # the abilities and the defences, one row (two or three on a narrow window at a big scale)
 var title_label: Label
 var portrait: TextureRect   # the paper doll (HeroLooks)
 var sub_label: Label
@@ -90,18 +92,24 @@ func _init() -> void:
 	close_button = button(header, "Close", close, "Small")
 	for b in [rest_button, prev_button, next_button, close_button]:
 		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	strip = HBoxContainer.new()
-	strip.add_theme_constant_override("separation", 6)
-	outer.add_child(strip)
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer.add_child(scroll)
+	body = VBoxContainer.new()   # the strip and the columns: at 1280x720 and scale 1 nothing to scroll
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 6)
+	scroll.add_child(body)
+	strip = GridContainer.new()
+	strip.columns = 11
+	strip.add_theme_constant_override("h_separation", 6)
+	strip.add_theme_constant_override("v_separation", 6)
+	body.add_child(strip)
 	flow = HBoxContainer.new()
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	flow.add_theme_constant_override("separation", 10)
-	scroll.add_child(flow)
+	body.add_child(flow)
 	for i in COLUMNS:
 		var c := VBoxContainer.new()
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -133,6 +141,10 @@ func _fit() -> void:
 				c.reparent(want, false)
 	for i in COLUMNS:
 		columns[i].visible = wide or i == 0
+	# the strip's tiles stay wide enough for their numbers ("38 / 38", "save +5 ●")
+	var tiles := maxi(1, strip.get_child_count())
+	var per := floori((inner + 6.0 * ui_scale) / (TILE_MIN * ui_scale + 6.0 * ui_scale))
+	strip.columns = tiles if per >= tiles else (6 if per >= 6 else maxi(1, mini(per, 4)))
 
 
 func open(id: String) -> void:
