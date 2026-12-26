@@ -451,7 +451,8 @@ scenario_reconnect() {
 scenario_save_resume() {
   local slot="t2resume-$PORT" file
   # shellcheck disable=SC2046
-  run host --host --port="$PORT" --name=Host --hold=2 --seed=42 --heroes=1 --bot=150 --wait-friends=2 --gift=Ann --save-to="$slot"
+  # --hold=6: a friend whose last keys change nothing (out of turn) settles after the host does; the save waits for it
+  run host --host --port="$PORT" --name=Host --hold=6 --seed=42 --heroes=1 --bot=150 --wait-friends=2 --gift=Ann --save-to="$slot"
   sleep 2
   run ann --join="$JOIN" --name=Ann --client-id=$ANN_ID --bot=150
   run bob --join="$JOIN" --name=Bob --client-id=$BOB_ID --class=cleric --bot=150
