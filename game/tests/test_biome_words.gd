@@ -178,6 +178,15 @@ static func _goto(level: int) -> Array:
 	return seen
 
 
+## The landing's room_revealed among the GM events of a descent (the peddler's greeting comes
+## after it since the 0.12.0 integration: the GM tells the arrival first).
+static func _arrival(seen: Array) -> Dictionary:
+	for i in range(seen.size() - 1, -1, -1):
+		if str(seen[i].get("kind", "")) == "room_revealed":
+			return seen[i]
+	return {}
+
+
 static func _state_of(event: Dictionary) -> Dictionary:
 	var gm := GameMaster.new()
 	var msg := gm.build_message(event)
@@ -195,7 +204,7 @@ static func _test_state(t: Node) -> void:
 	t.check(b.get("id") == "root_hollows" and b.get("name") == "The Root Hollows" and str(b.get("line", "")).begins_with("Under the Court's halls") and not b.has("from"),
 		"STATE: location.biome on level 1 of the Hollow Hill is the Root Hollows (%s)" % str(b))
 	var seen := _goto(2)
-	var arrival: Dictionary = seen.back() if not seen.is_empty() else {}
+	var arrival: Dictionary = _arrival(seen)
 	s = _state_of(arrival)
 	b = s.get("location", {}).get("biome", {})
 	t.check(str(arrival.get("kind", "")) == "room_revealed" and b.get("id") == "barrows" and b.get("from") == "The Root Hollows" and b.get("name") == BiomeWords.biome_name(w, "barrows"),
@@ -225,7 +234,7 @@ static func _test_stairs_narration(t: Node) -> void:
 		var w := GameState.world()
 		for level in [2, 3]:
 			var seen := _goto(level)
-			var arrival: Dictionary = seen.back() if not seen.is_empty() else {}
+			var arrival: Dictionary = _arrival(seen)
 			var to := Biomes.of(wid, level, 12)
 			var told := OfflineProvider.narrate(arrival, w, GameState.dungeon)
 			var again := OfflineProvider.narrate(arrival, w, GameState.dungeon)
@@ -239,7 +248,7 @@ static func _test_stairs_narration(t: Node) -> void:
 	# the same biome on the next level (deeper than the fungal deep): no change, the landing's own line
 	GameState.new_game(12, ["Ann"], 1, [], "")
 	var seen6 := _goto(6)
-	var arrival6: Dictionary = seen6.back() if not seen6.is_empty() else {}
+	var arrival6: Dictionary = _arrival(seen6)
 	t.check(Biomes.of("", 5, 12) == Biomes.of("", 6, 12) and BiomeWords.change_of(arrival6, null, GameState.dungeon).is_empty(),
 		"stairs: from a biome into the same one is no change")
 	var told6 := OfflineProvider.narrate(arrival6, null, GameState.dungeon)
@@ -248,10 +257,10 @@ static func _test_stairs_narration(t: Node) -> void:
 	# a different seed gives the same story for the same seed (salted only by the event)
 	GameState.new_game(12, ["Ann", "Bob"], 1, [], "spindlefell")
 	var a: Array = _goto(4)
-	var first := OfflineProvider.narrate(a.back(), GameState.world(), GameState.dungeon)
+	var first := OfflineProvider.narrate(_arrival(a), GameState.world(), GameState.dungeon)
 	GameState.new_game(12, ["Ann", "Bob"], 1, [], "spindlefell")
 	var b: Array = _goto(4)
-	t.check(first == OfflineProvider.narrate(b.back(), GameState.world(), GameState.dungeon), "stairs: the same seed tells the same change (%s)" % first.left(70))
+	t.check(first == OfflineProvider.narrate(_arrival(b), GameState.world(), GameState.dungeon), "stairs: the same seed tells the same change (%s)" % first.left(70))
 
 
 static func _test_biome_changed_event(t: Node) -> void:

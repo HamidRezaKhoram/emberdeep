@@ -32,6 +32,7 @@ static func run(t: Node) -> void:
 	_test_biome_changed(t)
 	_test_loot(t)
 	_test_jump_biome(t)
+	_test_integration_seams(t)
 	GameState.run_options = {}
 	GameState.debug_enabled = false
 
@@ -41,8 +42,19 @@ static func run(t: Node) -> void:
 static func _test_data(t: Node) -> void:
 	var errs := GameData.load_all()
 	t.check(errs.is_empty(), "biomes: the data loads without errors %s" % str(errs))
-	t.check(Biomes.warnings.all(func(w): return w.contains("0.12.0 candidate")) and Biomes.skipped.all(func(k): return k in Biomes.candidates),
-		"biomes: the only warnings are creatures 0.12.0 T5 may add, skipped until they exist (%s)" % ", ".join(Biomes.skipped))
+	t.check(Biomes.warnings.is_empty() and Biomes.skipped.is_empty(),
+		"biomes: no monster weight is skipped: every creature a biome names exists (0.12.0 integration; %s)" % ", ".join(Biomes.skipped))
+	# 0.12.0 integration: T5's biome_only creatures come only through the biomes that name them.
+	var named := {}
+	for w in [""] + GameData.settings.keys():
+		for id in Biomes.all_for(str(w)):
+			for k in Biomes.info(id, str(w))["monster_weights"]:
+				if float(Biomes.info(id, str(w))["monster_weights"][k]) > 0.0:
+					named[k] = true
+	var only: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].biome_only)
+	var unnamed: Array = only.filter(func(k): return not named.has(k))
+	t.check(only.size() >= 10 and unnamed.is_empty() and only.all(func(k): return not GameData.in_common_pool(k)),
+		"biomes: every biome-only creature (%d) is named by a biome's weights and never in the common pool %s" % [only.size(), str(unnamed)])
 	for id in CONTRACT[""]:
 		var e := Biomes.info(id)
 		t.check(not e.is_empty() and str(e["name"]) != "" and str(e["line"]) != "", "biomes: the shared biome %s has a name and a line in biomes.json" % id)
@@ -93,7 +105,7 @@ static func _test_loader_checks(t: Node) -> void:
 	t.check(joined.contains("ballroom") and joined.contains("dragon") and joined.contains("owlbear") and joined.contains("boulder") and joined.contains("not a colour") and joined.contains("Bad Name"),
 		"biomes: an unknown room kind, monster key, lair creature, trap, colour and sound name are errors (%s)" % joined)
 	t.check(not joined.contains("violet_fungus") and (had_violet or Biomes.warnings.size() == warn_before + 1),
-		"biomes: a 0.12.0 candidate creature that isn't in monsters.json yet is a warning, not an error")
+		"biomes: a candidate creature (biomes.json candidates) that isn't in monsters.json yet is a warning, not an error; violet_fungus is in")
 	t.check(e["room_weights"] == {"crypt": 3.0} and e["monster_weights"].has("goblin") and not e["monster_weights"].has("dragon") and e["trap_weights"] == {"hidden_pit": 2.0}
 		and e["music"] == "test_biome" and e["palette"]["floor"] == Biomes.DEFAULT_PALETTE["floor"], "biomes: what is wrong is left out or replaced by its default")
 	GameData.load_all()   # the warnings as loaded
@@ -499,3 +511,39 @@ static func _test_jump_biome(t: Node) -> void:
 static func _party(seed_value: int, world: String) -> void:
 	GameState.run_options = {}
 	GameState.new_game(seed_value, ["Ash", "Bryn", "Cass"], 1, [Character.suggested("fighter"), Character.suggested("cleric"), Character.suggested("rogue")], world)
+
+
+# --- the 0.12.0 integration's seams -----------------------------------------------------------
+
+## T5's biome-only creatures come up where a biome names them (the mines' Rust Monster, the
+## cellars' Swarm of Rats) and nowhere else; a hero who gets up where another hero stands steps
+## to a free tile (two standing heroes never share one).
+static func _test_integration_seams(t: Node) -> void:
+	_party(3131, "")
+	var met := func(b: String, depth: int, lv: int) -> Dictionary:
+		var out := {}
+		for s in 1500:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = s
+			var g := GameState.roll_monster_group(rng, depth, [lv, lv, lv], b)
+			for k in [str(g.get("key", "")), str(g.get("leader", ""))]:
+				if k != "":
+					out[k] = true
+		return out
+	var only: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].biome_only)
+	var none: Dictionary = met.call("", 9, 3)
+	t.check(only.all(func(k): return not none.has(k)), "biomes: with no biome, no biome-only creature comes up %s" % str(only.filter(func(k): return none.has(k))))
+	var mines: Dictionary = met.call("mines", 9, 3)
+	var cellars: Dictionary = met.call("cellars", 3, 1)
+	var crypt: Dictionary = met.call("crypt", 9, 3)
+	t.check(mines.has("rust_monster") and cellars.has("swarm_of_rats") and not crypt.has("rust_monster") and not crypt.has("swarm_of_rats"),
+		"biomes: the mines meet the Rust Monster, the cellars the Swarm of Rats, the crypt neither (biome weights name them)")
+	# two heroes on one tile after a revive
+	GameState.new_game(5, ["Ann", "Bob"], 1)
+	var a: Dictionary = GameState.players[GameState.player_order[0]]
+	var b: Dictionary = GameState.players[GameState.player_order[1]]
+	a["hp"] = 0
+	b["pos"] = a["pos"]
+	GameState._revive(a, 3)
+	t.check(a["pos"] != b["pos"] and GameState.dungeon.get_tile(a["pos"]) == DungeonGenerator.Tile.FLOOR and int(a["hp"]) == 3,
+		"a hero who gets up on another hero's tile steps to a free floor tile (%s, %s)" % [a["pos"], b["pos"]])

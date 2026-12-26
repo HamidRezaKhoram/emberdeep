@@ -92,7 +92,7 @@ records them once more after merging every 0.8.0 track. Recorded again for 0.11.
 inventories as stacks, gold_cp and the kit in hand are in the state: the same games, event for
 event and line for line, with another state hash). Recorded again for 0.12.0 T1 (generator v3, biomes: a v2 replay reports "replay made with
 dungeon generator v2, this game uses v3"; rooms carry their region, room kinds, creatures and
-traps follow the level's biome, `biome_changed` after the stairs).
+traps follow the level's biome, `biome_changed` after the stairs). Recorded again by the 0.12.0 integrator after merging all five tracks: T5's ten biome-only creatures now come up where a biome's weights name them (and in a long rest's interruption, by the room's biome), the biomes' palettes and words moved into biomes.json (the data fingerprint), a hero who gets up on a tile another hero stands on steps aside, and the landing's `room_revealed` reaches the GM before the peddler's greeting; `run_short_won_s1` is still a won Short run.
 
 ## Seeing spells and tricks (`tests/test_targeting.gd`)
 

@@ -22,7 +22,7 @@
       }
     ]
   ],
-  "event": "last",
+  "event": "arrival",
   "expect": {
     "avoid": [
       "spawn_monster"

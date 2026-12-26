@@ -208,6 +208,10 @@ static func _event_for(f: Dictionary, seen: Array) -> Dictionary:
 			ev["actor"] = GameState.player_order[0]
 		ev["chain"] = int(ev.get("chain", 0))
 		return ev
+	if str(spec) == "arrival":   # 0.12.0: the stairs' landing (the peddler's greeting may follow it)
+		for i in range(seen.size() - 1, -1, -1):
+			if str(seen[i].get("kind", "")) == "room_revealed":
+				return seen[i]
 	return seen.back() if not seen.is_empty() else {}
 
 

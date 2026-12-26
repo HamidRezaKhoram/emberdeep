@@ -402,8 +402,8 @@ scripts/gm-eval.sh --fixtures='room_*' --json=build/gm-eval.json --strict
 A fixture is a game set-up and one event: `game` (seed, world, heroes), recorded `inputs` (the
 same ops as a replay: intents, GM replies, joins), an optional `walk` (the playtest bot explores
 until a door reveals a room with creatures), an optional `patch` (fields set on heroes after the
-set-up, for what no input can make yet: a condition, concentration, slots), `event` (`"last"`, the last GM event the set-up
-raised, or an explicit one), optional `history`/`story`, `expect`, and an optional `attack`: a
+set-up, for what no input can make yet: a condition, concentration, slots), `event` (`"last"`, the last GM event the set-up raised, `"arrival"`, the last `room_revealed` (the stairs' landing, 0.12.0), or an explicit one), optional
+`history`/`story`, `expect`, and an optional `attack`: a
 hostile reply that the engine must refuse entirely whatever the provider did. The GM gets exactly
 what it gets in play (`GameMaster.build_message()`, `prompt_for()`, `build_schema()`), and the
 reply is applied by `GameState` as in play.

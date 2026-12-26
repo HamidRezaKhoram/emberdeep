@@ -729,7 +729,7 @@
         "level": 3,
         "palette": {"floor": "#161b10", "wall": "#3a4a30", "accent": "#9ab040", "torch": "#c8e070", "remembered": "#040804"},
         "room_weights": {"well room": 4, "cavern": 4, "storeroom": 0.6, "library": 0.2, "barracks": 0.5},
-        "monster_weights": {"zombie": 5, "gray_ooze": 5, "gelatinous_cube": 3, "stirge": 3, "grimlock": 3, "giant_crab": 2, "ghoul": 2},
+        "monster_weights": {"zombie": 5, "gray_ooze": 5, "gelatinous_cube": 3, "stirge": 3, "grimlock": 3, "giant_crab": 2, "steam_mephit": 2, "ghoul": 2},
         "trap_weights": {"hidden_pit": 4, "spiked_pit": 3, "collapsing_roof": 2},
         "door_weights": {"locked": 0.6, "trapped": 1.3},
         "music": "sump",

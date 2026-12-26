@@ -7,7 +7,7 @@
   "deep": "fungal_deep",
   "_weights_note": "Weights are relative: room_weights by room kind (dungeon.json room_kinds; the entrance, the landing and the lair are never drawn), monster_weights by monster key (data/srd/monsters.json; still spent from the SRD 5.2.1 XP budget: a weight only changes which of the kinds that fit the budget comes up, never how many or how strong), trap_weights by trap id (data/srd/traps.json, among the traps allowed at the depth). A kind, key or trap a biome does not list weighs unlisted_weight (the biome's own, else this one); 0 leaves it out, unless every option weighs 0 (then they are even). door_weights {locked, trapped} share out the depth band's locked + trapped odds between the two (dungeon.json doors); the secret odds stay the band's, so a door is secret exactly when it was before biomes. A monster key that is not in monsters.json is skipped with a warning when it is one of the creatures 0.12.0 T5 adds (the contract's candidates), and is an error otherwise.",
   "unlisted_weight": {"rooms": 1, "monsters": 0.35, "traps": 1},
-  "candidates": ["violet_fungus", "shrieker_fungus", "swarm_of_bats", "swarm_of_rats", "swarm_of_insects", "giant_spider", "giant_centipede", "gray_ooze", "rust_monster", "darkmantle", "ghast", "specter", "giant_crab", "sahuagin", "ice_mephit", "winter_wolf_pup"],
+  "candidates": [],
   "_biome_note": "Per biome: name and line (words for the GM, the chapter heading and the offline lines; T2 writes them), rooms {kind: {name, lines}} and offline {biome_enter, room} (the classic dungeon's words, T2: scripts/gm/biome_words.gd), palette {floor, wall, accent, torch, remembered} (hex; the look's stand-in recolour, the torch tint and the remembered-tile tint: T3), the weights, music and ambience (names AudioDirector resolves: music/<world>/<biome>/, then music/<world>/, then the default; ambience/<name>.ogg|wav: T4), dressing (view-only floor dressing ids: T3).",
   "biomes": {
     "cellars": {
@@ -160,6 +160,7 @@
         "bugbear_warrior": 3,
         "swarm_of_bats": 3,
         "animated_armor": 2,
+        "steam_mephit": 2,
         "giant_centipede": 2,
         "ogre": 1.5
       },
@@ -298,7 +299,7 @@
         "gelatinous_cube": 4,
         "darkmantle": 4,
         "grimlock": 4,
-        "shrieker_fungus": 3,
+        "swarm_of_bats": 2,
         "ogre": 3,
         "giant_spider": 2,
         "swarm_of_insects": 2

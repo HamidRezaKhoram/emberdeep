@@ -1955,6 +1955,27 @@ func _try_stabilize(hero: Dictionary, ally: Dictionary) -> void:
 		_maybe_auto_end(hero)
 
 
+## A hero who gets back up on a tile another hero stood on while they were down (a living hero
+## may stand over a fallen ally) steps to the nearest free floor tile, so two standing heroes
+## never share one. Deterministic: the first free tile in _free_tile_near's order.
+func _make_room_for(hero: Dictionary) -> void:
+	var at: Vector2i = hero["pos"]
+	var shared := monster_at(at) != ""
+	for id in player_order:
+		if id != hero["id"] and players[id]["pos"] == at and int(players[id]["hp"]) > 0:
+			shared = true
+	if not shared or dungeon == null:
+		return
+	for r in range(1, 6):
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				var p := at + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) == r and dungeon.get_tile(p) == DungeonGenerator.Tile.FLOOR and player_at(p).is_empty() and monster_at(p).is_empty():
+					hero["pos"] = p
+					_emit("moved", {"actor": hero["id"], "from": at, "to": p})
+					return
+
+
 ## Simplification until rests exist: a stable hero wakes with 1 HP once no fight is
 ## going on (the rules say after 1d4 hours; there is no clock to wait on yet).
 func _recover_stable_heroes() -> void:
@@ -1968,6 +1989,7 @@ func _recover_stable_heroes() -> void:
 func _revive(hero: Dictionary, hp: int) -> void:
 	hero["hp"] = clampi(hp, 1, int(hero["max_hp"]))
 	_emit("revived", {"actor": hero["id"]})
+	_make_room_for(hero)
 	Conditions.remove(self, hero, "unconscious", Conditions.DYING["id"])   # back up, but still Prone
 	hero["death_successes"] = 0
 	hero["death_failures"] = 0
@@ -2443,7 +2465,7 @@ func roll_monster_group(rng: RandomNumberGenerator, depth: int, levels: Array, b
 static func _in_biome_pool(key: String, named: Dictionary) -> bool:
 	if GameData.in_common_pool(key):
 		return true
-	var sp: MonsterSpec = GameData.monsters.get(key)
+	var sp: GameData.MonsterSpec = GameData.monsters.get(key)
 	return sp != null and not sp.lair and float(named.get(key, 0.0)) > 0.0
 
 
@@ -3107,11 +3129,12 @@ func _descend(hero: Dictionary) -> void:
 			h["revivable"] = false   # Revivify's minute is long past
 		_emit("spawned", {"actor": id, "pos": h["pos"]})
 	add_log("system", "%s leads the party down the stairs to level %d of the deep." % [hero["name"], dungeon_level + 1])
-	Shop.on_landing(self)   # 0.11.0 T3: the peddler waits at the landing
 	var facts := _room_facts(start)
 	facts["level"] = dungeon_level + 1
 	facts["arrived_by"] = "the stairs down"
+	# 0.12.0: the arrival first (the GM tells the new biome), then the peddler's greeting.
 	gm_event.emit({"kind": "room_revealed", "text": "A new area is revealed: " + JSON.stringify(facts), "actor": hero["id"], "chain": 0})
+	Shop.on_landing(self)   # 0.11.0 T3: the peddler waits at the landing
 
 
 ## 0.12.0 T1: `biome_changed {from, to, level}` when the party arrives on a level whose biome
