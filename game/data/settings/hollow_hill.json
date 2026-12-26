@@ -302,6 +302,66 @@
       "description": "A hob in green mail with a sword as tall as a child, captain of the Court's watch.",
       "instinct": "to keep the Court's peace, by the sword if needed",
       "voice": "clipped orders, a stickler for ranks"
+    },
+    "violet_fungus": {
+      "name": "rot-cap",
+      "description": "A purple toadstool as tall as a child, with feelers that wilt whatever they brush.",
+      "instinct": "to stand where the feast fell and rot what is left",
+      "voice": "a soft wet creak"
+    },
+    "swarm_of_bats": {
+      "name": "eaves-flutter",
+      "description": "A hundred little bats that roost in the Court's rafters and come down all at once at a light.",
+      "instinct": "to put out every candle",
+      "voice": "a papery roar"
+    },
+    "swarm_of_rats": {
+      "name": "mead-rat mischief",
+      "description": "The mead-rats by the hundred, a tide of sleek backs pouring from under the tables.",
+      "instinct": "to strip the feast and whoever sits at it",
+      "voice": "a chittering flood"
+    },
+    "swarm_of_insects": {
+      "name": "crumb-swarm",
+      "description": "Beetles and midges that have eaten the feast's crumbs for a hundred years and want more.",
+      "instinct": "to cover the table and everyone at it",
+      "voice": "a busy hum"
+    },
+    "rust_monster": {
+      "name": "iron-eater",
+      "description": "A beast the Court keeps to rid the hill of mortal iron: it sniffs out a sword as a hound smells a hare.",
+      "instinct": "to eat cold iron and leave the guest defenceless",
+      "voice": "an eager snuffling"
+    },
+    "specter": {
+      "name": "forgotten guest",
+      "description": "A guest so long gone that even its bones forgot it; only the hunger to be warm again is left.",
+      "instinct": "to sit by the living and take their warmth",
+      "voice": "a whisper that asks your name"
+    },
+    "giant_crab": {
+      "name": "pool-crab",
+      "description": "A crab as broad as a shield from the Cauldron Pool, its shell green with weed.",
+      "instinct": "to drag what it holds into the pool",
+      "voice": "a clatter of claws"
+    },
+    "sahuagin": {
+      "name": "pool-reaver",
+      "description": "Needle-toothed fish-folk who came up the Cauldron Pool's waters and never left.",
+      "instinct": "to bleed a guest and follow the blood",
+      "voice": "a hiss through needle teeth"
+    },
+    "ice_mephit": {
+      "name": "frost-sprite",
+      "description": "A little imp of hoarfrost that froze in the Court's ice-house and thawed spiteful.",
+      "instinct": "to play cruel tricks and fly off laughing",
+      "voice": "a giggle like cracking ice"
+    },
+    "steam_mephit": {
+      "name": "kettle-imp",
+      "description": "A scalding imp born in the feast's great kettles, all hiss and puff and temper.",
+      "instinct": "to scald whoever lifts its lid",
+      "voice": "a whistling hiss"
     }
   },
   "monster_wishlist": [

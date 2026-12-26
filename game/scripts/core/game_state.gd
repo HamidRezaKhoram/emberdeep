@@ -2405,7 +2405,7 @@ func roll_monster_group(rng: RandomNumberGenerator, depth: int, levels: Array) -
 		return {}
 	var party_level: int = levels.min()
 	var max_cr := b.max_cr_for(depth, party_level)
-	var allowed: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].cr <= max_cr + 0.0001 and not GameData.monsters[k].lair)   # 0.10.0: dread creatures only in a lair
+	var allowed: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].cr <= max_cr + 0.0001 and GameData.in_common_pool(k))   # 0.10.0: dread creatures only in a lair; 0.12.0: biome_only ones only in their biomes
 	if allowed.is_empty():
 		return {}
 	var most := clampi(b.max_per_character * levels.size(), 1, b.max_group)

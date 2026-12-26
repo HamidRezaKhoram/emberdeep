@@ -21,6 +21,13 @@ extends RefCounted
 ## `vex` {target, turns}, `help_check` {by, name, skills}, `cleave_used` (turn_key()), `stench_safe`
 ## [creature ids]; GameState.traits_seen {creature key: [trait ids]} (the party has seen it).
 ## Conditions go through Conditions (T1's engine). Numbers come from game/data/.
+##
+## 0.12.0 T5, the biomes' creatures (docs/DATA.md "Creature traits"): a swarm's weaker Bites
+## once Bloodied and no healing (`swarm`), the Rust Monster's Antennae and Reflexive Antennae on
+## nonmagical metal gear (`rust_metal`: a stack's `worn` penalty, Inventory's numbers), the
+## Specter's Life Drain (`life_drain`: the hero's `drained` HP maximum, back on a long rest), the
+## Sahuagin's Blood Frenzy, the Steam Mephit's Blurred Form, the mephits' Death Burst and
+## breath (`breath`: recharge 6, `breath_spent` on the creature until a d6 brings it back).
 
 const DIRS4 := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const DIRS8 := [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]
@@ -28,7 +35,9 @@ const DIRS8 := [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1,
 const INTENTS := ["help", "shove", "turn_undead", "preserve_life", "escape"]
 ## Each trait's name for the log, floaters and the examine panel.
 const TRAIT_NAMES := {"pack_tactics": "Pack Tactics", "nimble_escape": "Nimble Escape", "advantage_damage": "Ambusher's Edge",
-	"undead_fortitude": "Undead Fortitude", "stench": "Stench", "multiattack": "Multiattack", "rider": "", "plus": ""}
+	"undead_fortitude": "Undead Fortitude", "stench": "Stench", "multiattack": "Multiattack", "rider": "", "plus": "",
+	"swarm": "Swarm", "rust_metal": "Antennae", "life_drain": "Life Drain", "blood_frenzy": "Blood Frenzy",
+	"blurred_form": "Blurred Form", "death_burst": "Death Burst", "breath": "Breath"}
 
 
 static func install() -> void:
@@ -42,6 +51,7 @@ static func install() -> void:
 	Hooks.add("turn_start", "traits", _turn_start, 60)             # after conditions set Speed 0
 	Hooks.add("turn_end", "traits", _turn_end)
 	Hooks.add("combat_end", "traits", _combat_end)
+	Hooks.add("long_rest", "traits", _long_rest)   # 0.12.0 T5: Life Drain's lost HP maximum comes back
 
 
 # --- small helpers ------------------------------------------------------------------------
@@ -144,8 +154,8 @@ static func _wants_d20(kind: String, roller: Dictionary, target: Dictionary, att
 	match kind:
 		"attack":
 			if roller.has("key"):
-				return roller.has("sapped") or (not target.is_empty() and has_trait(roller, "pack_tactics"))
-			return target.has("helped") or roller.has("vex") or attack == "ranged"
+				return roller.has("sapped") or (not target.is_empty() and (has_trait(roller, "pack_tactics") or has_trait(roller, "blood_frenzy")))
+			return target.has("helped") or roller.has("vex") or attack == "ranged" or (target.has("key") and has_trait(target, "blurred_form"))
 		"check":
 			return not roller.has("key")
 		"initiative":
@@ -163,7 +173,11 @@ static func _d20(gs: Node, t: Dictionary) -> void:
 					t["advantage"].append("Pack Tactics")
 				if roller.has("sapped"):
 					t["disadvantage"].append("Sapped")
+				if not target.is_empty() and blood_frenzy(roller, target):
+					t["advantage"].append(TRAIT_NAMES["blood_frenzy"])
 			else:
+				if target.has("key") and blurred(target):
+					t["disadvantage"].append(TRAIT_NAMES["blurred_form"])
 				var helped = target.get("helped")
 				if typeof(helped) == TYPE_DICTIONARY and str(helped["by"]) != str(roller["id"]):
 					t["advantage"].append("Help (%s)" % helped["name"])
@@ -222,6 +236,11 @@ static func _attack_after(gs: Node, ctx: Dictionary) -> void:
 			return
 		if sp.trait_ids.has("pack_tactics") and pack_ally(gs, a, target):
 			show_trait(gs, a, "pack_tactics", TRAIT_NAMES["pack_tactics"], str(target["id"]))
+		if sp.trait_ids.has("blood_frenzy") and int(target["hp"]) + (int(ctx["damage"]) if ctx["hit"] else 0) < int(target["max_hp"]):
+			show_trait(gs, a, "blood_frenzy", TRAIT_NAMES["blood_frenzy"], str(target["id"]))
+		if sp.trait_ids.has("life_drain") and ctx["hit"] and int(ctx["damage"]) > 0 and is_hero(gs, target) \
+				and str(ctx["with"]) == str(sp.trait_ids["life_drain"]["attack"]):
+			_life_drain(gs, a, target, int(ctx["damage"]))
 		if sp.riders and ctx["hit"] and str(ctx["attack"]) == "melee" and int(target["hp"]) > 0:
 			var atk := attack_named(a, str(ctx["with"]))
 			if atk.has("rider"):
@@ -237,6 +256,10 @@ static func _attack_after(gs: Node, ctx: Dictionary) -> void:
 		a.erase("vex")
 	if gs.mode != "combat" and not target.get("awake", true):
 		_surprise(gs, target)
+	if target.has("key") and blurred(target):
+		show_trait(gs, target, "blurred_form", TRAIT_NAMES["blurred_form"], str(a["id"]))
+	if ctx["hit"] and gs.monsters.has(tid) and has_trait(target, "rust_metal"):
+		_reflexive_antennae(gs, target, a)
 	if str(ctx["attack"]) == "spell":
 		return
 	var wid := Character.weapon_id_named(str(ctx["with"]))
@@ -311,6 +334,13 @@ static func _damaged(gs: Node, ctx: Dictionary) -> void:
 		return
 	if c.has("turned_by"):
 		_end_turning(gs, c, "the pain breaks the holy dread")
+	var sw := trait_of(c, "swarm")
+	if not sw.is_empty() and int(c["hp"]) > 0 and int(c["hp"]) * 2 <= int(c["max_hp"]) and str(c["damage"]) != str(sw["bloodied_damage"]):
+		c["damage"] = str(sw["bloodied_damage"])   # SRD 5.2.1: its Bites do less once it is Bloodied
+		show_trait(gs, c, "swarm", "Swarm: Bloodied")
+		gs.add_log("combat", "The %s thins out: its bites do %s now (Bloodied)." % [c["name"], c["damage"]])
+	if int(c["hp"]) <= 0 and ctx["was_up"] and has_trait(c, "death_burst"):
+		_death_burst(gs, c)
 	var uf := trait_of(c, "undead_fortitude")
 	if uf.is_empty() or int(c["hp"]) > 0 or not ctx["was_up"]:
 		return
@@ -339,6 +369,9 @@ static func _damaged(gs: Node, ctx: Dictionary) -> void:
 
 ## Disciple of Life (Life Domain, Cleric 3): a spell cast with a slot heals 2 + the slot's level more.
 static func _healing(gs: Node, ctx: Dictionary) -> void:
+	if typeof(ctx.get("target")) == TYPE_DICTIONARY and ctx["target"].has("key") and has_trait(ctx["target"], "swarm"):
+		ctx["amount"] = 0   # SRD 5.2.1 Swarm: it can't regain Hit Points
+		return
 	var slot := int(ctx.get("slot_level", 0))
 	if slot <= 0 or int(ctx["amount"]) <= 0 or not gs.players.has(str(ctx["by"])):
 		return
@@ -540,6 +573,8 @@ static func _turn_start(gs: Node, ctx: Dictionary) -> void:
 	_check_grapples(gs)
 	if not ctx.get("hero", false):
 		c.erase("surprised")
+		if c.get("breath_spent", false) and has_trait(c, "breath"):
+			_recharge(gs, c)
 		return
 	# effects that last "until the start of your next turn"
 	for mid in gs._awake_ids:
@@ -595,7 +630,7 @@ static func _turn_end(_gs: Node, ctx: Dictionary) -> void:
 static func _combat_end(gs: Node, _ctx: Dictionary) -> void:
 	for mid in gs.monsters:
 		var m: Dictionary = gs.monsters[mid]
-		for key in ["helped", "sapped", "slowed", "surprised", "grappling"]:
+		for key in ["helped", "sapped", "slowed", "surprised", "grappling", "breath_spent"]:
 			m.erase(key)
 		if m.has("turned_by"):
 			_end_turning(gs, m, "")
@@ -763,6 +798,15 @@ static func _shot_from(gs: Node, p: Vector2i, normal: int) -> String:
 ## strike), or its stat line's attack (Resolve.monster_melee). melee_choice() decides.
 static func creature_melee(gs: Node, m: Dictionary, hero: Dictionary) -> void:
 	var choice := melee_choice(gs, m, hero)
+	if str(choice["kind"]) == "breath":
+		breathe(gs, m, hero)
+		return
+	_blows(gs, m, hero, choice)
+	if has_trait(m, "rust_metal") and gs.monsters.has(str(m["id"])) and not gs.game_over:
+		_antennae_turn(gs, m, hero)   # the rest of its Multiattack: Antennae twice
+
+
+static func _blows(gs: Node, m: Dictionary, hero: Dictionary, choice: Dictionary) -> void:
 	match str(choice["kind"]):
 		"plain":
 			Resolve.monster_melee(gs, m, hero)
@@ -790,6 +834,9 @@ static func creature_melee(gs: Node, m: Dictionary, hero: Dictionary) -> void:
 ## attack's name ("" for the stat line's)}.
 static func melee_choice(gs: Node, m: Dictionary, hero: Dictionary) -> Dictionary:
 	var sp := spec_of(m)
+	var br := trait_of(m, "breath")
+	if not br.is_empty() and not m.get("breath_spent", false) and not breath_victims(gs, m, hero["pos"]).is_empty():
+		return {"kind": "breath", "name": str(br["name"])}   # 0.12.0 T5: its breath, while charged, at whoever stands in the cone
 	if sp == null or sp.attacks.is_empty():
 		return {"kind": "plain", "name": ""}
 	var rider_attack := {}
@@ -818,6 +865,244 @@ static func _next_victim(gs: Node, m: Dictionary) -> Dictionary:
 		if hid != "" and int(gs.players[hid]["hp"]) > 0:
 			return gs.players[hid]
 	return {}
+
+
+# --- 0.12.0 T5: the biomes' creatures ---------------------------------------------------------
+
+## Blood Frenzy (Sahuagin Warrior): Advantage on attack rolls against a creature that doesn't
+## have all its Hit Points.
+static func blood_frenzy(m: Dictionary, target: Dictionary) -> bool:
+	return has_trait(m, "blood_frenzy") and int(target.get("hp", 0)) < int(target.get("max_hp", 0))
+
+
+## Blurred Form (Steam Mephit): attack rolls against it have Disadvantage unless it is Incapacitated.
+static func blurred(c: Dictionary) -> bool:
+	return has_trait(c, "blurred_form") and not incapacitated(c)
+
+
+## Life Drain (Specter): the hero's Hit Point maximum drops by the damage taken (never below 1,
+## ours); `drained` keeps the loss until a long rest gives it back.
+static func _life_drain(gs: Node, m: Dictionary, hero: Dictionary, amount: int) -> void:
+	var cut := mini(amount, int(hero["max_hp"]) - 1)
+	if cut <= 0:
+		return
+	hero["max_hp"] = int(hero["max_hp"]) - cut
+	hero["hp"] = mini(int(hero["hp"]), int(hero["max_hp"]))
+	hero["drained"] = int(hero.get("drained", 0)) + cut
+	show_trait(gs, m, "life_drain", TRAIT_NAMES["life_drain"], str(hero["id"]))
+	gs.add_log("combat", "The %s drinks %s's life: their Hit Point maximum drops by %d to %d until a long rest." % [m["name"], hero["name"], cut, hero["max_hp"]])
+
+
+static func _long_rest(_gs: Node, ctx: Dictionary) -> void:
+	var h: Dictionary = ctx["hero"]
+	var d := int(h.get("drained", 0))
+	if d > 0:
+		h["max_hp"] = int(h["max_hp"]) + d
+		h["hp"] = int(h["max_hp"])   # the rest already healed it to the lower maximum
+		h.erase("drained")
+
+
+## A recharge roll at the start of the creature's turn (SRD 5.2.1 Recharge X-6): a d6 of at
+## least the trait's number brings its breath back.
+static func _recharge(gs: Node, c: Dictionary) -> void:
+	var br := trait_of(c, "breath")
+	var n := int(gs.dice.roll("1d6")["total"])
+	if n >= int(br["recharge"]):
+		c.erase("breath_spent")
+		gs.add_log("roll", "The %s draws breath again (%s recharges: rolled %d)." % [c["name"], br["name"], n])
+
+
+## The squares of creature m's breath aimed at `toward` (a 15-ft Cone: Rules.area), and the heroes
+## standing in them, nearest first. Pure.
+static func breath_area(gs: Node, m: Dictionary, toward: Vector2i) -> Array[Vector2i]:
+	var br := trait_of(m, "breath")
+	return Rules.area("cone", m["pos"], int(br.get("feet", 15)) / GameData.heroes.feet_per_square, toward, gs.dungeon)
+
+
+static func breath_victims(gs: Node, m: Dictionary, toward: Vector2i) -> Array:
+	var out: Array = []
+	for p in breath_area(gs, m, toward):
+		var hid: String = gs.player_at(p)
+		if hid != "" and not gs.players[hid].get("dead", false) and int(gs.players[hid]["hp"]) > 0:
+			out.append(hid)
+	return out
+
+
+## The breath (Ice Mephit's Frost Breath, Steam Mephit's Steam Breath): every creature in the
+## cone makes the save; the damage is rolled once, half on a success. Spends it until recharged.
+static func breathe(gs: Node, m: Dictionary, hero: Dictionary) -> void:
+	var br := trait_of(m, "breath")
+	m["breath_spent"] = true
+	show_trait(gs, m, "breath", str(br["name"]), str(hero["id"]))
+	gs.add_log("combat", "The %s exhales: %s (%s save, DC %d)." % [m["name"], br["name"], Rules.ABILITY_NAMES[str(br["ability"])], int(br["dc"])])
+	_area_save(gs, m, br, breath_area(gs, m, hero["pos"]), "breath")
+
+
+## Death Burst (the mephits): it explodes as it dies; each creature within 5 ft makes the save.
+static func _death_burst(gs: Node, c: Dictionary) -> void:
+	var db := trait_of(c, "death_burst")
+	var squares: Array[Vector2i] = []
+	for d in DIRS8:
+		squares.append(c["pos"] + d)
+	show_trait(gs, c, "death_burst", TRAIT_NAMES["death_burst"])
+	gs.add_log("combat", "The %s bursts as it dies (%s save, DC %d)." % [c["name"], Rules.ABILITY_NAMES[str(db["ability"])], int(db["dc"])])
+	_area_save(gs, c, db, squares, "death_burst")
+
+
+## A save-for-half area of creature `m`'s (`spec`: {ability, dc, dice, damage_type}) over `squares`:
+## heroes standing there save (`rider_save` with `damage`), creatures too (`save`); one damage roll.
+static func _area_save(gs: Node, m: Dictionary, spec: Dictionary, squares: Array, with: String) -> void:
+	var ab := str(spec["ability"])
+	var dc := int(spec["dc"])
+	var type := str(spec["damage_type"])
+	var rolled := int(gs.dice.roll(str(spec["dice"]))["total"])
+	var hit_creatures: Array = []
+	for p in squares:
+		var hid: String = gs.player_at(p)
+		if hid != "" and not gs.players[hid].get("dead", false):
+			var h: Dictionary = gs.players[hid]
+			var r := Resolve.saving_throw(gs, h, ab, dc, {"source": m, "with": with, "origin": m["pos"]})
+			@warning_ignore("integer_division")
+			var d := Resolve.adjust_damage(gs, h, rolled / 2 if r["success"] else rolled, type, m)
+			var ev := {"actor": hid, "by": m["id"], "attacker_key": m["key"], "ability": ab, "dc": dc, "natural": r["natural"], "modifier": r["modifier"],
+				"total": r["total"], "success": r["success"], "condition": "", "with": with, "damage": int(d["amount"]), "damage_type": type}
+			Resolve.add_save_keys(ev, r, d)
+			gs._emit("rider_save", ev)
+			gs.add_log("roll", "%s: %s save %d vs DC %d, %s: %d %s damage%s." % [h["name"], Rules.ABILITY_NAMES[ab], r["total"], dc,
+				"SUCCESS" if r["success"] else "FAILURE", int(d["amount"]), type, (" (%s)" % d["adjust"]) if d["adjust"] != "" else ""])
+			if int(d["amount"]) > 0:
+				Resolve.take_damage(gs, h, int(d["amount"]), type, m)
+			continue
+		var mid: String = gs.monster_at(p)
+		if mid != "" and mid != str(m["id"]):
+			hit_creatures.append(mid)
+	for mid in hit_creatures:
+		if not gs.monsters.has(mid):
+			continue
+		var o: Dictionary = gs.monsters[mid]
+		var r := Resolve.saving_throw(gs, o, ab, dc, {"source": m, "with": with, "origin": m["pos"]})
+		@warning_ignore("integer_division")
+		var d := Resolve.adjust_damage(gs, o, rolled / 2 if r["success"] else rolled, type, m)
+		var ev := {"actor": mid, "actor_key": o["key"], "by": m["id"], "from": m["pos"], "to": o["pos"], "ability": ab, "dc": dc, "natural": r["natural"],
+			"modifier": r["modifier"], "total": r["total"], "success": r["success"], "damage": int(d["amount"]), "with": with, "damage_type": type}
+		Resolve.add_save_keys(ev, r, d)
+		gs._emit("save", ev)
+		if int(d["amount"]) > 0:
+			Resolve.take_damage(gs, o, int(d["amount"]), type, m)
+			gs._monster_fell_check(o)
+	gs._check_party_fallen()
+
+
+## The nonmagical metal armour or weapon the Rust Monster's Antennae go for on hero `h`: its
+## worn armour first, then the weapon in its hand: {slot, key}, or {} when it has none. Pure.
+static func metal_target(h: Dictionary, rm: Dictionary) -> Dictionary:
+	var eq = h.get("equipped")
+	if typeof(eq) != TYPE_DICTIONARY:
+		return {}
+	for slot in ["armor", "main_hand"]:
+		var key := str(eq.get(slot, ""))
+		if key == "" or not Inventory.magic(key).is_empty():
+			continue   # nothing there, or magic gear (the Antennae take only nonmagical metal)
+		var base := Inventory.base_of_slot(h, slot)
+		if slot == "armor" and base in rm.get("metal_armor", []):
+			return {"slot": slot, "key": key}
+		if slot == "main_hand" and GameData.weapons.has(base) and not base in rm.get("nonmetal_weapons", []):
+			return {"slot": slot, "key": key}
+	return {}
+
+
+## The rest of the Rust Monster's Multiattack: Antennae `uses` times at the hero it bit (or
+## another within 5 ft with metal on it).
+static func _antennae_turn(gs: Node, m: Dictionary, hero: Dictionary) -> void:
+	var rm := trait_of(m, "rust_metal")
+	for i in int(rm.get("uses", 2)):
+		var target := hero
+		if int(target["hp"]) <= 0 or Rules.squares_between(target["pos"], m["pos"]) > 1 or metal_target(target, rm).is_empty():
+			target = {}
+			for d in DIRS8:
+				var hid: String = gs.player_at(m["pos"] + d)
+				if hid != "" and int(gs.players[hid]["hp"]) > 0 and not metal_target(gs.players[hid], rm).is_empty():
+					target = gs.players[hid]
+					break
+		if target.is_empty():
+			return
+		antennae(gs, m, target)
+
+
+## Reflexive Antennae: when an attack roll hits it, its Reaction uses Antennae on the attacker
+## (if within 5 ft and carrying metal).
+static func _reflexive_antennae(gs: Node, m: Dictionary, attacker: Dictionary) -> void:
+	var rm := trait_of(m, "rust_metal")
+	if not rm.get("reaction", true) or not m.get("has_reaction", true) or incapacitated(m) or not m.get("awake", true):
+		return
+	if Rules.squares_between(m["pos"], attacker["pos"]) > 1 or metal_target(attacker, rm).is_empty():
+		return
+	m["has_reaction"] = false
+	antennae(gs, m, attacker, true)
+
+
+## One use of the Antennae on hero `h`: a Dexterity save, or the gear takes a -1 penalty
+## (wear_gear(): destroyed at the floor). Returns what happened: "saved", "worn", "destroyed", "".
+static func antennae(gs: Node, m: Dictionary, h: Dictionary, reflex: bool = false) -> String:
+	var rm := trait_of(m, "rust_metal")
+	var tgt := metal_target(h, rm)
+	if tgt.is_empty():
+		return ""
+	var ab := str(rm["ability"])
+	var dc := int(rm["dc"])
+	var r := Resolve.saving_throw(gs, h, ab, dc, {"source": m, "with": "antennae"})
+	var ev := {"actor": h["id"], "by": m["id"], "attacker_key": m["key"], "ability": ab, "dc": dc, "natural": r["natural"], "modifier": r["modifier"],
+		"total": r["total"], "success": r["success"], "condition": "", "with": "antennae", "item": str(tgt["key"])}
+	Resolve.add_save_keys(ev, r, {})
+	gs._emit("rider_save", ev)
+	show_trait(gs, m, "rust_metal", "Reflexive Antennae" if reflex else TRAIT_NAMES["rust_metal"], str(h["id"]))
+	var shown := Inventory.display_name(gs, Inventory.stack_of(h, str(tgt["key"])))
+	if r["success"]:
+		gs.add_log("roll", "The %s's antennae brush %s's %s: Dexterity save %d vs DC %d, SUCCESS." % [m["name"], h["name"], shown, r["total"], dc])
+		return "saved"
+	var floor_ := int(rm["armor_floor"]) if str(tgt["slot"]) == "armor" else int(rm["weapon_floor"])
+	var out := wear_gear(gs, h, str(tgt["slot"]), 1, floor_)
+	if out == "destroyed":
+		gs.add_log("combat", "The %s's antennae touch %s's %s (Dexterity save %d vs DC %d): it crumbles into rust!" % [m["name"], h["name"], shown, r["total"], dc])
+	else:
+		gs.add_log("combat", "The %s's antennae touch %s's %s (Dexterity save %d vs DC %d): it rusts, %s now (AC %d, %+d to hit)." % [m["name"], h["name"], shown,
+			r["total"], dc, "-%d" % int(Inventory.wear_of(h, str(tgt["slot"]))), int(h["ac"]), int(h["attack_bonus"])])
+	gs._emit("equipped", {"actor": h["id"], "key": str(h["equipped"].get(str(tgt["slot"]), "")), "slot": str(tgt["slot"]), "was": str(tgt["key"]),
+		"ac": int(h["ac"]), "attack_bonus": int(h["attack_bonus"]), "worn": Inventory.wear_of(h, str(tgt["slot"])), "destroyed": out == "destroyed"})   # the gear's numbers changed: the sheet and frames redraw
+	return out
+
+
+## Wears down the gear in hero h's `slot` by `amount` (a stack's `worn`: the armour's AC or the
+## weapon's attack rolls, through Inventory's numbers); destroyed when the armour's AC would fall
+## to `floor_` (10) or the weapon's penalty reach it (-5). One of a stack of mundane weapons is
+## split off first. Returns "worn", "destroyed" or "" (nothing there).
+static func wear_gear(gs: Node, h: Dictionary, slot: String, amount: int, floor_: int) -> String:
+	var eq: Dictionary = h.get("equipped", {})
+	var key := str(eq.get(slot, ""))
+	var inv := Inventory.stacks(h)
+	var st := Inventory.stack_of(h, key)
+	if key == "" or st.is_empty():
+		return ""
+	var before := Inventory._numbers(h)
+	if int(st.get("n", 1)) > 1:
+		st["n"] = int(st["n"]) - 1
+		var one := st.duplicate(true)
+		one["n"] = 1
+		inv.insert(inv.find(st), one)   # first: the stack in hand is the first of its key
+		st = one
+	st["worn"] = int(st.get("worn", 0)) + amount
+	var destroyed := false
+	if slot == "armor":
+		var ae := Inventory.armor_entry(Inventory.base_of(st))
+		destroyed = int(ae.get("ac_base", 11)) - int(st["worn"]) <= floor_
+	else:
+		destroyed = -int(st["worn"]) <= floor_
+	if destroyed:
+		inv.erase(st)
+		if Inventory.stack_of(h, key).is_empty():
+			eq.erase(slot)
+	Inventory._regear(h, before)
+	return "destroyed" if destroyed else "worn"
 
 
 # --- the heroes' new actions -------------------------------------------------------------------

@@ -302,6 +302,66 @@
       "description": "The chief of the sea-raiders, in a mail-coat taken from a jarl.",
       "instinct": "plunder, glory, and a song about himself",
       "voice": "boasting, then cold orders"
+    },
+    "violet_fungus": {
+      "name": "barrow-cap",
+      "description": "A purple growth on the barrow walls with groping feelers; men say it feeds on the dead's last breath.",
+      "instinct": "to wait in the dark and wither what touches it",
+      "voice": "a slow creak"
+    },
+    "swarm_of_bats": {
+      "name": "cave-swarm",
+      "description": "A black cloud of bats from the sea-caves, as many as the stars on a winter night.",
+      "instinct": "to drive off any torch that comes too close",
+      "voice": "a thousand squeaks at once"
+    },
+    "swarm_of_rats": {
+      "name": "ship-rat swarm",
+      "description": "The ship-rats in their hundreds, a moving carpet of teeth off the burial ships.",
+      "instinct": "to swarm anything that smells of food or blood",
+      "voice": "a scrabbling roar"
+    },
+    "swarm_of_insects": {
+      "name": "carrion-swarm",
+      "description": "Flies and beetles that feed on the barrow-dead, rising in a cloud at a footstep.",
+      "instinct": "to settle on anything warm",
+      "voice": "a droning murmur"
+    },
+    "rust_monster": {
+      "name": "sword-eater",
+      "description": "A beast like a great armoured louse whose feelers turn good mail to red flakes; the thanes curse it above all things.",
+      "instinct": "to devour the hoard's iron and the hero's mail",
+      "voice": "a greedy chittering"
+    },
+    "specter": {
+      "name": "mere-ghost",
+      "description": "A drowned warrior's ghost that rises cold out of the black water.",
+      "instinct": "to drag the warmth of the living down into the mere",
+      "voice": "a breath of cold water"
+    },
+    "giant_crab": {
+      "name": "sea-crab",
+      "description": "A great crab of the sea-caves, its claws heavy enough to crack a shield.",
+      "instinct": "to hold its prey under the tide",
+      "voice": "a scrape of shell on stone"
+    },
+    "sahuagin": {
+      "name": "mere-reaver",
+      "description": "Shark-toothed sea-folk who serve the mere-walkers and raid the shore by night.",
+      "instinct": "to hunt the wounded first",
+      "voice": "a clicking sea-tongue"
+    },
+    "ice_mephit": {
+      "name": "rime-imp",
+      "description": "A small spiteful sprite of the winter sea's ice-crust.",
+      "instinct": "to freeze the brave and mock their shivering",
+      "voice": "a cold cackle"
+    },
+    "steam_mephit": {
+      "name": "geyser-imp",
+      "description": "A hot little imp from the firelit pools where the mere boils over the deep fires.",
+      "instinct": "to scald, and boast of it",
+      "voice": "a kettle's shriek"
     }
   },
   "monster_wishlist": [

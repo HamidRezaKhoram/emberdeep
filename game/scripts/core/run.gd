@@ -157,7 +157,7 @@ static func escort(gs: Node, depth: int, key: String, kinds: Array, rng: RandomN
 		return sp != null and not sp.lair and sp.cr <= max_cr + 0.0001 and sp.cr < boss_cr and sp.xp <= budget + 0.0001
 	var options: Array = kinds.filter(func(k): return fits.call(str(k)))
 	if options.is_empty():
-		options = GameData.monsters.keys().filter(func(k): return fits.call(str(k)))
+		options = GameData.monsters.keys().filter(func(k): return GameData.in_common_pool(str(k)) and fits.call(str(k)))   # 0.12.0: not a creature met only in its biomes
 	if options.is_empty() or budget <= 0.0:
 		return {}
 	var most := g.escort_max   # the lair's own cap (not balance.json max_group: the delve's heart is no ordinary room)

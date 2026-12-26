@@ -34,7 +34,10 @@ Hag's spells, the Wight's Life Drain, the Winter Wolf's Cold Breath, the Captain
 Authority). Their `_srd` page numbers are estimated from the A-Z order.
 
 `data/srd/monsters.json` holds 23 creatures of CR 1/8 to 2 from the SRD 5.2.1 (CC-BY-4.0,
-[LEGAL.md](LEGAL.md)). Each entry has these fields, and `_srd` says where it came from:
+[LEGAL.md](LEGAL.md)), and since 0.12.0 (track T5) ten more for the biomes, met only where a biome's
+creature weights (`data/rules/biomes.json` `monster_weights`) name them (`biome_only`): Violet
+Fungus, Swarm of Bats, Swarm of Rats, Swarm of Insects, Rust Monster, Specter, Giant Crab, Sahuagin
+Warrior (`sahuagin`), Ice Mephit and Steam Mephit. Each entry has these fields, and `_srd` says where it came from:
 
 | Field | Meaning |
 |---|---|
@@ -47,6 +50,8 @@ Authority). Their `_srd` page numbers are estimated from the A-Z order.
 | `attack_bonus`, `damage` | the main melee attack (an opportunity attack uses it). Extra damage of the same type is folded in (a Cultist's sickle); damage of another type, riders and Multiattack are in the `traits` section ([Creature traits](#creature-traits)) |
 | `ranged` (optional) | the stat block's ranged or thrown attack: `{name, attack_bonus, damage, range: [normal, long]}` in feet ([Combat choices](#combat-choices)) |
 | `_srd` | `"p. NNN; ..."`: the SRD 5.2.1 page and what the engine leaves out (or "traits below") |
+| `biome_only` (optional) | 0.12.0: true for a creature met only where a biome's `monster_weights` name it; with no weights the encounter roll's even pick leaves it out (`GameData.in_common_pool()`; the lair's escort fallback too). `scripts/playtest.sh --new-creatures` puts them all in the mix |
+| `_check` (optional) | true: a number or page we were unsure of; recheck against the SRD 5.2.1 PDF |
 
 Only creatures that are in the SRD 5.2.1 may be added, with their SRD numbers; a creature
 of our own goes in with a note that it is not SRD. The test suite checks that every entry has
@@ -368,11 +373,27 @@ Animals, as converted at rules.omnisgm.com; each entry's `_srd` names it):
 | Grimlock, Giant Spider | Bone Cudgel +1d4 psychic; Bite +2d6 poison | `plus` (these extras were left out before 0.8.0) |
 | Skeleton | Vulnerability to Bludgeoning | the damage-type data (`defenses`, track T1) |
 
+0.12.0 track T5 adds the biomes' creatures' traits (trait ids `swarm`, `rust_metal`, `life_drain`,
+`blood_frenzy`, `blurred_form`, `death_burst`, `breath`; tests in `tests/test_creatures.gd`). A
+stat block's trait the engine doesn't play is listed in its `unplayed` ([{id, name, why}]):
+
+| Creature | Trait (SRD 5.2.1) | In Emberdeep |
+|---|---|---|
+| Swarms of Bats, Rats, Insects | **Swarm**: can share another creature's space; can't regain HP or gain Temporary HP. Bites 2d4 (Insects 2d4+1), **1d4 (1d4+1) if Bloodied** | `swarm`: once at half its HP or less (Bloodied) its damage becomes `bloodied_damage` (a `damaged` provider; the trait floats); healing on it is 0. Sharing a space is unplayed (one creature to a square). Resistant to B/P/S; immune to Grappled, Prone, Restrained and the rest (`defenses`) |
+| Rust Monster | **Multiattack**: one Bite and **Antennae** twice: a nonmagical metal armour or weapon of a creature within 5 ft, DC 11 Dex save or a cumulative -1 to the AC it offers (destroyed at AC 10) or to its attack rolls (destroyed at -5); **Reflexive Antennae** (a Reaction when an attack roll hits it) | `rust_metal`: after its Bite, Antennae twice at the hero it bit (else another beside it with metal); worn armour first, then the weapon in hand (`metal_armor`, `nonmetal_weapons` in its data; magic gear is spared). The penalty is the stack's `worn` (one of a stack of mundane weapons is split off), read by Inventory's numbers so it follows the gear through equip and unequip; destroyed gear leaves the inventory (a destroyed weapon leaves the class kit's as the engine's fallback **(ours)**). Reflexive Antennae on the hero whose attack hit it, if within 5 ft. Events: `rider_save` (`with` "antennae", `item`) and `equipped` (`worn`, `destroyed`). Iron Scent and Destroy Metal are unplayed |
+| Specter | **Life Drain**: 2d6 necrotic, the target's HP maximum decreases by the damage taken | `life_drain`: the hero's `max_hp` drops by the damage (never below 1 **(ours)**), kept in `drained`, given back by a long rest (the `long_rest` hook). Incorporeal Movement and Sunlight Sensitivity unplayed |
+| Sahuagin Warrior | **Blood Frenzy**: Advantage on attack rolls against a creature that doesn't have all its HP; Multiattack two Claws | a `d20` provider; the swimming traits are unplayed (no water) |
+| Steam Mephit | **Blurred Form**: attack rolls against it have Disadvantage unless it is Incapacitated | a `d20` provider on the heroes' attacks |
+| Ice and Steam Mephits | **Death Burst**: it explodes as it dies, a save (Ice: Con, Steam: Dex) DC 10 in a 5-ft Emanation, 2d4 cold / fire, half on a success; **Frost / Steam Breath** (Recharge 6): DC 10 Con in a 15-ft Cone, 3d4 cold / 2d4 fire, half on a success | `death_burst` (a `damaged` provider as it drops to 0) and `breath`: when charged and a hero stands in the cone (`Rules.area("cone")` toward its target) it breathes instead of clawing; spent (`breath_spent`) until a d6 at the start of its turn rolls 6, back after the fight. Each hero in the area makes a `rider_save` (with `with` and `damage`), each creature a `save`; one damage roll for all. The Steam Breath's Speed cut and the Ice Mephit's Fog Cloud are unplayed |
+| Giant Crab | Claw: a Medium or smaller target is **Grappled** (escape DC 11) | a rider, like the Bugbear's Grab; its second claw's grapple unplayed (one hero at a time) |
+| Violet Fungus | **Multiattack**: two Rotting Touches (1d8 necrotic), reach 10 ft; Speed 5 ft | two attacks a turn; it moves one square; its reach is 5 ft like every melee attack here |
+
 Each trait that takes effect emits `trait` (its name floats the first time this delve) and goes
 into `GameState.traits_seen` (creature key → trait ids: what the party has seen it do; the examine
 panel and the GM read it). Cut, with reasons (DESIGN_NOTES 8.4): the Stirge's attach, the Shadow's
 Strength drain, the Gelatinous Cube's Engulf, the Darkmantle's darkness, the Gray Ooze's
-corrosion, Sunlight Sensitivity, the Giant Spider's Web, the Hobgoblin's Longbow.
+corrosion, Sunlight Sensitivity, the Giant Spider's Web, the Hobgoblin's Longbow (0.12.0's
+Antennae machinery, `Traits.wear_gear()`, could carry the Gray Ooze's corrosion later).
 
 ## Combat choices
 

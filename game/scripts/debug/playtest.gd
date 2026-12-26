@@ -96,7 +96,7 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 		choices.append(bot_choice(str(classes[i]), seed_value, i))
 	_stats = {"seed": seed_value, "size": classes.size(), "mix": "+".join(classes), "species": choices.map(func(c): return str(c["species"])), "rooms": 0, "wiped": false,
 		"wipe_depth": -1, "stuck": false, "fights": [], "potions": 0, "rests": 0, "hit_dice": 0, "downs": 0,
-		"deaths": [], "wipe_kinds": [], "steps": 0, "max_depth": 0,
+		"deaths": [], "wipe_kinds": [], "steps": 0, "max_depth": 0, "death_biomes": [], "wipe_biome": "",
 		"shots": 0, "cantrips": 0, "second_winds": 0, "disengages": 0, "oa_by_heroes": 0, "oa_by_creatures": 0, "creature_shots": 0,
 		"level_ups": 0, "levels_at_room": [], "xp": 0, "action_surges": 0, "divine_sparks": 0, "steady_aims": 0, "uncanny_dodges": 0, "final_level": 1,
 		"dungeon_levels": 1, "searches": 0, "secrets": 0, "traps_found": 0, "traps_hit": 0, "trap_damage": 0, "disarmed": 0,
@@ -789,7 +789,7 @@ func _on_event(ev: Dictionary) -> void:
 			var room: Dictionary = GameState.dungeon.rooms[int(ev["room"])] if int(ev["room"]) < GameState.dungeon.rooms.size() else {}
 			_stats["max_depth"] = maxi(int(_stats["max_depth"]), int(room.get("depth", 0)))
 		"combat_start":
-			_fight = {"rounds": 1, "damage": 0, "downs": 0, "kinds": {}, "foes": {}, "level": _party_level()}
+			_fight = {"rounds": 1, "damage": 0, "downs": 0, "kinds": {}, "foes": {}, "level": _party_level(), "biome": _biome_here()}
 			for id in GameState.monsters:   # everyone awake when it starts (they woke before this event)
 				if GameState.monsters[id]["awake"]:
 					_note_foe(str(id))
@@ -824,6 +824,7 @@ func _on_event(ev: Dictionary) -> void:
 				_fight["downs"] = int(_fight["downs"]) + 1
 		"hero_die":
 			_stats["deaths"].append(str(_last_hit_by.get(str(ev["actor"]), "?")))
+			_stats["death_biomes"].append(str(_fight.get("biome", _biome_here())))   # 0.12.0 T5: where (deaths[i]'s biome)
 		"healed":
 			if str(ev.get("item_id", "")) == "hit_dice":
 				_stats["hit_dice"] = int(_stats["hit_dice"]) + int(ev.get("dice", 1))
@@ -894,10 +895,66 @@ func _on_event(ev: Dictionary) -> void:
 		"party_fallen":
 			_stats["wiped"] = true
 			_stats["wipe_depth"] = int(_stats["max_depth"])
+			_stats["wipe_biome"] = str(_fight.get("biome", _biome_here()))
 			if not _fight.is_empty():
 				_fight["rounds"] = maxi(int(_fight["rounds"]), GameState.round_num)
 				_stats["wipe_kinds"] = _fight["kinds"].keys()
 				_close_fight()
+
+
+## 0.12.0 T5: the biome the fight is in: the `region` of the room its first awake creature
+## stands in (T1's rooms carry it), else of the room the party's first hero stands in, else
+## the biome of the level (Biomes.of(): on this branch a STUB with the contract's rule).
+func _biome_here() -> String:
+	var rooms: Array = GameState.dungeon.rooms if GameState.dungeon != null else []
+	var ids: Array = []
+	for id in GameState.monsters:
+		if GameState.monsters[id].get("awake", false):
+			ids.append(int(GameState.monsters[id].get("room", -1)))
+			break
+	if not GameState.player_order.is_empty() and GameState.dungeon != null:
+		ids.append(GameState.dungeon.room_at(GameState.players[GameState.player_order[0]]["pos"]))
+	for r in ids:
+		if int(r) >= 0 and int(r) < rooms.size() and str(rooms[int(r)].get("region", "")) != "":
+			return str(rooms[int(r)]["region"])
+	return Biomes.of(GameState.setting_id, int(GameState.dungeon_level) + 1, int(GameState.world_seed))
+
+
+## 0.12.0 T5: the per-biome table (ROADMAP 0.12.0 pass criteria: median fight 2-4 rounds in
+## every biome): fights, median and p90 rounds, fights in 2-4 rounds, wipes, deaths and the
+## creatures that killed there, and the creatures met there most, one row per biome in the
+## order first met.
+static func biome_table(games: Array) -> String:
+	var rows := {}
+	var order: Array = []
+	var row := func(b: String) -> Dictionary:
+		if not rows.has(b):
+			rows[b] = {"rounds": [], "wipes": 0, "deaths": {}, "kinds": {}}
+			order.append(b)
+		return rows[b]
+	for g in games:
+		for f in g["fights"]:
+			var r: Dictionary = row.call(str(f.get("biome", "?")))
+			r["rounds"].append(int(f["rounds"]))
+			for k in f["kinds"]:
+				r["kinds"][k] = int(r["kinds"].get(k, 0)) + 1
+		if g["wiped"]:
+			var r: Dictionary = row.call(str(g.get("wipe_biome", "?")))
+			r["wipes"] = int(r["wipes"]) + 1
+		var where: Array = g.get("death_biomes", [])
+		for i in g["deaths"].size():
+			var r: Dictionary = row.call(str(where[i]) if i < where.size() else "?")
+			r["deaths"][g["deaths"][i]] = int(r["deaths"].get(g["deaths"][i], 0)) + 1
+	var lines: Array = ["| biome | fights | rounds median | rounds p90 | fights in 2-4 rounds | wipes | deaths | deaths by creature | creatures met most |",
+		"|---|---|---|---|---|---|---|---|---|"]
+	for b in order:
+		var r: Dictionary = rows[b]
+		var rounds: Array = r["rounds"]
+		var mid := rounds.filter(func(x): return x >= 2 and x <= 4).size()
+		var deaths: int = r["deaths"].values().reduce(func(a, x): return a + int(x), 0)
+		lines.append("| %s | %d | %s | %s | %s | %d | %d | %s | %s |" % [b, rounds.size(), _median(rounds), _pct(rounds, 0.9),
+			("%d%%" % roundi(100.0 * mid / rounds.size())) if not rounds.is_empty() else "-", r["wipes"], deaths, _top(r["deaths"]), _top(r["kinds"])])
+	return "\n".join(lines)
 
 
 ## The party's level: the lowest level among its heroes who are not dead (1 if all are).

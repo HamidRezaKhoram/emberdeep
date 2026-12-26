@@ -73,6 +73,7 @@ func _ready() -> void:
 	ResolveTests.run(self)   # the rules' resolution and its hook points (0.8.0 T0): tests/test_resolve.gd
 	ConditionTests.run(self)   # conditions, saving-throw proficiencies, damage types (0.8.0 T1): tests/test_conditions.gd
 	TraitTests.run(self)   # creature traits, Weapon Mastery, styles, orders, Turn Undead, Help, Shove (0.8.0 T3): tests/test_traits.gd
+	CreatureTests.run(self)   # the biomes' creatures: stat blocks, traits, tokens, names, the pool (0.12.0 T5): tests/test_creatures.gd
 	SpellTests.run(self)   # spells, slots, Concentration, long rests, Arcane Recovery (0.8.0 T2): tests/test_spells.gd
 	StoryTests.run(self)   # Heroic Inspiration, the GM's inspire, world lines, STATE, sounds (0.8.0 T5): tests/test_story.gd
 	IntentTests.run(self)   # intent preview and icons, the honesty check (0.9.0 T3): tests/test_intents.gd
@@ -1432,7 +1433,7 @@ func _test_encounter_sampling() -> void:
 	check(grows, "from depth 2 a bigger party meets more XP of creatures (2 < 3 < 4 heroes)")
 	check(mean_xp[Vector2i(0, 3)] <= mean_xp[Vector2i(4, 3)] and mean_xp[Vector2i(4, 3)] <= mean_xp[Vector2i(14, 3)], "deeper rooms hold more XP of creatures")
 	var options := func(d: int) -> int:
-		return GameData.monsters.values().filter(func(m): return m.cr <= b.max_cr_base + b.max_cr_per_depth * d + 0.0001).size()
+		return GameData.monsters.values().filter(func(m): return m.cr <= b.max_cr_base + b.max_cr_per_depth * d + 0.0001 and GameData.in_common_pool(m.key)).size()   # 0.12.0: biome_only creatures come with their biomes' weights
 	check(kinds_at[0] == options.call(0) and kinds_at[14] == options.call(14), "every creature within the CR cap turns up for four heroes (%d at depth 0, %d at depth 14)" % [kinds_at[0], kinds_at[14]])
 	check(kinds_at[0] < kinds_at[6] and kinds_at[6] <= kinds_at[14], "deeper rooms draw on more kinds of creature")
 	b.min_spend_by_level = spend_kept

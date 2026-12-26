@@ -295,6 +295,66 @@
       "description": "The king of the under-folk, broad and grey and armoured in miners' brass, with a sword as long as a pit-prop.",
       "instinct": "the mountain, the town drowned out, and no songs anywhere, ever",
       "voice": "a grand, sulky bellow; rhymes make him wince"
+    },
+    "violet_fungus": {
+      "name": "purple creeper",
+      "description": "A tall purple toadstool that grows on old pit-props and reaches out with sticky feelers.",
+      "instinct": "to stay put and rot whatever comes close",
+      "voice": "a squelch"
+    },
+    "swarm_of_bats": {
+      "name": "gallery swarm",
+      "description": "Bats from the high galleries, hundreds at once, whenever somebody shouts.",
+      "instinct": "to bother the lamps",
+      "voice": "a rush and a flutter"
+    },
+    "swarm_of_rats": {
+      "name": "pit-rat swarm",
+      "description": "Pit rats in a squeaking tide, out of every crack at once.",
+      "instinct": "to eat the crusts, then the bag, then the boots",
+      "voice": "squeaks like a hundred rusty pulleys"
+    },
+    "swarm_of_insects": {
+      "name": "candle-moth swarm",
+      "description": "Moths and beetles drawn to the miners' candles, biting as they come.",
+      "instinct": "to put out the candle and the candle-holder",
+      "voice": "a buzzing that gets into your ears"
+    },
+    "rust_monster": {
+      "name": "pick-eater",
+      "description": "The goblins' pet that eats miners' picks and nails, and would eat a helmet off your head.",
+      "instinct": "to sniff out iron and eat it",
+      "voice": "a happy snuffle"
+    },
+    "specter": {
+      "name": "cold miner",
+      "description": "The ghost of a miner lost in the dark, who wants so badly to be warm again.",
+      "instinct": "to take the warmth from living hands",
+      "voice": "a cough and a sigh"
+    },
+    "giant_crab": {
+      "name": "sump-crab",
+      "description": "A crab as big as a cart-wheel that lives in the sump water and pinches.",
+      "instinct": "to pinch and hold on",
+      "voice": "a clatter"
+    },
+    "sahuagin": {
+      "name": "sump-reaver",
+      "description": "Fish-folk with teeth like nails who came up through the sump when the goblins dug too deep.",
+      "instinct": "to hunt whoever is bleeding",
+      "voice": "a gurgling growl"
+    },
+    "ice_mephit": {
+      "name": "frost-sprite of the passes",
+      "description": "A sprite that blew in from the high passes and got lost in the mine; it is very cross about it.",
+      "instinct": "to make everyone as cold and cross as it is",
+      "voice": "a sniffy, chilly voice"
+    },
+    "steam_mephit": {
+      "name": "boiler-imp",
+      "description": "A cranky little imp that lives in the pumping engine's boiler and hisses at anyone who comes close.",
+      "instinct": "to scald fingers and then complain about the draught",
+      "voice": "a whistle and a puff"
     }
   },
   "monster_wishlist": [
