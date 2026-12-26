@@ -145,7 +145,9 @@ Data: `game/data/settings/*.json` (schema: [settings/README.md](settings/README.
 
 A **world** (a "setting" in the code) gives the same dungeon a different story. It changes words,
 never numbers: room names and lines, creature names, item names, the GM's tone, people, secrets
-and portents. The map, the creatures' stats and the dice are the same whatever the world.
+and portents. The map's layout, the creatures' stats and the dice are the same whatever the world;
+since 0.12.0 each world also has its own biomes, one per level, which re-weigh which room kinds,
+creatures and traps come up ([DATA.md](DATA.md#biomes)).
 
 | World (id) | Feel (its `tone`) | Based on (public domain) | Entrance hall is called |
 |---|---|---|---|
@@ -178,10 +180,11 @@ command line: `--world=hollow_hill|merehall|saltmill|spindlefell|random|classic`
 | Door lines | 2 lines each for a locked door, a trap, a secret door and the stairs |
 | Music and ambience | looked up per world first: `music/<world>/explore.ogg`, `ambience/<world>/<room kind>.ogg`, then the shared `music/explore.ogg` and `ambience/<room kind>.ogg`. No world has its own files yet, so all worlds sound the same today |
 
-The world does **not** change by depth. The room kind of each new room is picked evenly from the
-same 10 kinds at every depth (chamber, hall, shrine, crypt, storeroom, cavern, library, barracks,
-well room, kennel), and the tiles look the same everywhere. Regions that change with depth are on
-the roadmap, not in the game.
+Since 0.12.0 the world **changes by depth**: each dungeon level is one **biome** of its world
+(the classic dungeon's cellars, overgrown level, mines, crypt and fungal deep; each world's own
+three, then the overgrown level or the mines by the seed, then the fungal deep). A biome weighs
+which room kinds, creatures and traps come up, and sets the look, the sound and the words
+([section 3, Biomes](#biomes-0120); [DATA.md](DATA.md#biomes)).
 
 ### The threat clock and portents
 
@@ -244,9 +247,33 @@ Data: `game/data/rules/dungeon.json`, `game/data/srd/traps.json`. Code:
 
 ### Room kinds
 
-Chamber, hall, shrine, crypt, storeroom, cavern, library, barracks, well room, kennel (picked
-evenly), plus the entrance hall and the stair landing. Today the kind only changes the room's
-name, its description and its ambience sound. It does not change what is inside.
+Chamber, hall, shrine, crypt, storeroom, cavern, library, barracks, well room, kennel (weighted
+by the level's biome since 0.12.0: storerooms in the cellars, kennels and caverns in the
+overgrown level, crypts and shrines in the crypt), plus the entrance hall and the stair landing.
+The kind changes the room's name, its description, its ambience sound and whether it is a haven;
+what is inside follows the biome (below).
+
+### Biomes (0.12.0)
+
+Each level is one biome (`scripts/world/biomes.gd`, `data/rules/biomes.json`, each world's
+`biomes`); every room carries it as its `region`.
+
+| | Level 1 | Level 2 | Level 3 | Level 4 | Level 5+ |
+|---|---|---|---|---|---|
+| Classic dungeon | Cellars | Overgrown | Mines | Crypt | Fungal deep |
+| The Hollow Hill | Root hollows | Barrows | Under-court | overgrown or mines (seed) | Fungal deep |
+| Hearthmere | Howes | Sea-caves | Drowned hall | overgrown or mines | Fungal deep |
+| The Saltmill | Ice graves | Black river | Mill deeps | overgrown or mines | Fungal deep |
+| Spindlefell | Old workings | Warrens | Sump | overgrown or mines | Fungal deep |
+
+A biome weighs: **room kinds**; **creatures** (only among the kinds the SRD XP budget and the CR
+cap allow, so fights are no harder, only different: rats and kobolds in the cellars, wolves,
+spiders and centipedes in the overgrown level, kobolds, goblins, grimlocks and hobgoblins in the
+mines, undead in the crypt, oozes and darkmantles in the fungal deep); **traps** (falling rocks,
+the Collapsing Roof, in the mines; pits in the overgrown level); **doors** (how the depth's
+locked and trapped odds are shared: the mines have more traps, the crypt more locks; the secret
+odds are the depth's). Its loot adds gear in its tone (miner's gear in the mines). The stairs onto
+a new biome tell the story (`biome_changed`). The dev panel's Jump tab goes to any world's biome.
 
 ### Depth, and what it changes
 
@@ -312,7 +339,8 @@ a hidden door or trap: if it reaches the DC, the hero notices it without rolling
 - **What changes per level:** the new level is a fresh map built from the seed and the level
   number. Its start room is a **stair landing** at depth level x 4 (level 2 starts at depth 4,
   level 3 at 8, level 4 at 12...), so creatures, CR caps, door odds and traps follow the deeper
-  bands above. Everything else is the same: same room kinds, same tiles, same world.
+  bands above. Each level is a new biome (above): its room kinds, creatures, traps, look and
+  sound. The world stays the same.
 - Heroes keep their HP, Hit Point Dice, items, XP and levels. Creatures and items left on the
   level above are gone. There are no stairs back up and no limit on how deep you go.
 - In the bot playtests (300 games of 12 rooms), 142 games took the stairs at least once.
@@ -634,6 +662,9 @@ The game, not the GM, fills each new room, by the SRD 5.2.1 encounter-building m
 5. **Leaders:** from party level 4, half of the creature rooms that aren't breathers hold a leader
    (one of the strongest kinds costing up to half the budget) with weaker minions (an Ogre with
    Kobold Warriors, a Ghast with Zombies). Never more than two kinds.
+6. **The biome** (0.12.0): among the kinds that steps 4-5 allow, the level's biome weighs which
+   comes up (`monster_weights`; a kind it doesn't list weighs 0.35 against its own 2-6). The
+   budget, the count and the CR cap are never changed by it.
 
 Budgets for a level-1 party (XP; a CR 1/8 creature costs 25, CR 1/4 50, CR 1/2 100):
 

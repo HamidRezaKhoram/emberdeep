@@ -20,7 +20,7 @@ one goes over its budget in `game/tests/budgets.json`. CI runs it on every push.
 | a search (the room's doors, among every unexplored door) | 2 ms | 0.02 ms (Linux CI box, 2026-12-25) |
 | taking the stairs (a new level, the party moved) | 20 ms | 1.1 ms (Linux CI box, 2026-12-25) |
 | save write / load, 300 rooms | 400 / 800 ms | 11 / 28 ms |
-| network snapshot without the map | 200 KB | 122 KB |
+| network snapshot without the map | 220 KB (200 before 0.12.0) | 122 KB; 181 KB with 326 creatures on 0.11.0, 202 KB with 374 on 0.12.0 T1 (the bench's 300-room first level is the cellars: more, smaller groups, the same 0.54 KB a creature) |
 | draw the whole map (loading a game), 21k tiles | 1000 ms | 103 ms |
 | repaint after a door opens (incl. generating it) | 2 ms | 0.08 ms |
 | light: a party of 4 changes tile (sight + shading the camera's window) | 6 ms | 0.67 ms (Linux CI box, 2026-12-25) |

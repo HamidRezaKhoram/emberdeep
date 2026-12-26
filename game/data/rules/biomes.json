@@ -1,0 +1,74 @@
+{
+  "_note": "Biomes (0.12.0 T1, scripts/world/biomes.gd, docs/DATA.md Biomes): the deeper you go, the more the world changes. Each dungeon level is one biome; every room carries its biome as its region. This file holds the shared biomes (the classic dungeon's five, and overgrown, mines and fungal_deep for every world below its own three) and which level gets which; each world's own biomes are the `biomes` of its file in data/settings/ (their rules under `rules`, their words beside it). Our own design and words; the creatures named are SRD 5.2.1 stat blocks (CC-BY-4.0) by key in data/srd/monsters.json. Changing the rules here changes the map a seed produces: bump dungeon.json generator_version.",
+  "schema": 1,
+  "_order_note": "Which biome (Biomes.of(world, level, seed), pure: no state saved or sent). classic: the classic dungeon's level 1, 2, 3, ... (the last one goes on below). A world: its own biomes by their rules.level (1, 2, 3), then on the level after them (level 4) a choice between world_choice.between by the seed (RNG hash of '<seed>|biome:<world>'), then deep from there on. The lair level keeps the biome of its level number.",
+  "classic": ["cellars", "overgrown", "mines", "crypt", "fungal_deep"],
+  "world_choice": {"between": ["overgrown", "mines"]},
+  "deep": "fungal_deep",
+  "_weights_note": "Weights are relative: room_weights by room kind (dungeon.json room_kinds; the entrance, the landing and the lair are never drawn), monster_weights by monster key (data/srd/monsters.json; still spent from the SRD 5.2.1 XP budget: a weight only changes which of the kinds that fit the budget comes up, never how many or how strong), trap_weights by trap id (data/srd/traps.json, among the traps allowed at the depth). A kind, key or trap a biome does not list weighs unlisted_weight (the biome's own, else this one); 0 leaves it out, unless every option weighs 0 (then they are even). door_weights {locked, trapped} share out the depth band's locked + trapped odds between the two (dungeon.json doors); the secret odds stay the band's, so a door is secret exactly when it was before biomes. A monster key that is not in monsters.json is skipped with a warning when it is one of the creatures 0.12.0 T5 adds (the contract's candidates), and is an error otherwise.",
+  "unlisted_weight": {"rooms": 1, "monsters": 0.35, "traps": 1},
+  "candidates": ["violet_fungus", "shrieker_fungus", "swarm_of_bats", "swarm_of_rats", "swarm_of_insects", "giant_spider", "giant_centipede", "gray_ooze", "rust_monster", "darkmantle", "ghast", "specter", "giant_crab", "sahuagin", "ice_mephit", "winter_wolf_pup"],
+  "_biome_note": "Per biome: name and line (words for the GM, the chapter heading and the offline lines; T2 writes them), palette {floor, wall, accent, torch, remembered} (hex; the look's stand-in recolour, the torch tint and the remembered-tile tint: T3), the weights, music and ambience (names AudioDirector resolves: music/<world>/<biome>/, then music/<world>/, then the default; ambience/<name>.ogg|wav: T4), dressing (view-only floor dressing ids: T3).",
+  "biomes": {
+    "cellars": {
+      "name": "The Cellars",
+      "line": "Old stone cellars under the ruin, damp and torchlit, where the delve begins.",
+      "palette": {"floor": "#77706a", "wall": "#3c3835", "accent": "#b08a5a", "torch": "#ffb45e", "remembered": "#505059"},
+      "room_weights": {"storeroom": 4, "chamber": 2, "well room": 2, "crypt": 0.5, "cavern": 0.5},
+      "monster_weights": {"giant_rat": 6, "kobold_warrior": 5, "swarm_of_rats": 5, "bandit": 3, "cultist": 3, "stirge": 2, "giant_centipede": 2, "zombie": 2, "skeleton": 1.5, "gray_ooze": 1.5},
+      "trap_weights": {"poisoned_needle": 4, "poisoned_darts": 2, "hidden_pit": 1},
+      "door_weights": {"locked": 1.4, "trapped": 1.0},
+      "music": "cellars",
+      "ambience": "cellars",
+      "dressing": ["puddles", "bones"]
+    },
+    "overgrown": {
+      "name": "The Overgrown Level",
+      "line": "Roots have broken through the walls here, and moss and a green-gold light fill every hall.",
+      "palette": {"floor": "#3c7a3c", "wall": "#1e3d1e", "accent": "#9ccf4a", "torch": "#d9e07a", "remembered": "#3b4d48"},
+      "room_weights": {"kennel": 3, "cavern": 3, "well room": 2, "library": 0.4, "barracks": 0.5, "storeroom": 0.6},
+      "monster_weights": {"wolf": 5, "giant_spider": 5, "giant_centipede": 4, "stirge": 4, "giant_bat": 4, "swarm_of_insects": 4, "swarm_of_bats": 2, "gray_ooze": 1.5, "ogre": 1.5, "skeleton": 0.3, "zombie": 0.3, "shadow": 0.3, "animated_armor": 0.3},
+      "trap_weights": {"hidden_pit": 5, "spiked_pit": 5, "poisoned_darts": 1, "poisoned_needle": 0.5},
+      "door_weights": {"locked": 0.6, "trapped": 1.6},
+      "music": "overgrown",
+      "ambience": "overgrown",
+      "dressing": ["roots", "mushrooms", "puddles"]
+    },
+    "mines": {
+      "name": "The Mines",
+      "line": "Timber props, rusted rails and ore veins: someone dug here long ago, and something still does.",
+      "palette": {"floor": "#8a5a2a", "wall": "#452d15", "accent": "#d2873a", "torch": "#ff9a3c", "remembered": "#4f4645"},
+      "room_weights": {"cavern": 3, "storeroom": 3, "barracks": 3, "well room": 1.5, "library": 0.3, "shrine": 0.7, "crypt": 0.5},
+      "monster_weights": {"kobold_warrior": 5, "goblin": 5, "grimlock": 4, "hobgoblin_warrior": 4, "darkmantle": 3, "rust_monster": 3, "bugbear_warrior": 3, "swarm_of_bats": 3, "animated_armor": 2, "giant_centipede": 2, "ogre": 1.5},
+      "trap_weights": {"collapsing_roof": 6, "hidden_pit": 2, "poisoned_needle": 1},
+      "door_weights": {"locked": 1.0, "trapped": 1.6},
+      "music": "mines",
+      "ambience": "mines",
+      "dressing": ["rails", "puddles"]
+    },
+    "crypt": {
+      "name": "The Crypt",
+      "line": "Cold halls of the dead, niche upon niche, and not all of them are resting.",
+      "palette": {"floor": "#56627e", "wall": "#2b313f", "accent": "#ddd3b8", "torch": "#a8c4ff", "remembered": "#424758"},
+      "room_weights": {"crypt": 5, "shrine": 3, "hall": 1.5, "library": 1.2, "kennel": 0.3, "storeroom": 0.5, "barracks": 0.5},
+      "monster_weights": {"skeleton": 6, "zombie": 6, "ghoul": 4, "shadow": 4, "ghast": 3, "specter": 3, "cultist": 3, "swarm_of_rats": 2, "animated_armor": 2, "wolf": 0.3, "giant_spider": 0.3, "ogre": 0.3},
+      "trap_weights": {"poisoned_needle": 3, "poisoned_darts": 3, "collapsing_roof": 2, "spiked_pit": 1},
+      "door_weights": {"locked": 1.4, "trapped": 1.0},
+      "music": "crypt",
+      "ambience": "crypt",
+      "dressing": ["bones", "webs"]
+    },
+    "fungal_deep": {
+      "name": "The Fungal Deep",
+      "line": "Far below the light, fungi glow violet in the dark and the air tastes of spores.",
+      "palette": {"floor": "#4d3863", "wall": "#261c32", "accent": "#b878ff", "torch": "#c890ff", "remembered": "#353247"},
+      "room_weights": {"cavern": 5, "well room": 3, "kennel": 0.5, "library": 0.3, "barracks": 0.5, "hall": 0.7},
+      "monster_weights": {"gray_ooze": 5, "violet_fungus": 5, "gelatinous_cube": 4, "darkmantle": 4, "grimlock": 4, "shrieker_fungus": 3, "ogre": 3, "giant_spider": 2, "swarm_of_insects": 2},
+      "trap_weights": {"hidden_pit": 3, "spiked_pit": 3, "poisoned_darts": 2},
+      "door_weights": {"locked": 0.5, "trapped": 1.4},
+      "music": "fungal_deep",
+      "ambience": "fungal_deep",
+      "dressing": ["mushrooms", "webs", "puddles"]
+    }
+  }
+}

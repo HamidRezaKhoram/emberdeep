@@ -66,7 +66,7 @@ static func _events_of(type: String, since: int) -> Array:
 
 static func _test_door_data(t: Node) -> void:
 	var dr := GameData.dungeon
-	t.check(dr.generator_version == 2, "generator v2: door kinds, stairs and levels")
+	t.check(dr.generator_version == 3, "generator v3: door kinds, stairs and levels (v2), biomes (v3, 0.12.0)")
 	t.check(dr.lock_dc == 15 and dr.force_dc == 15 and dr.secret_dc == 15, "lock, force and secret DCs are the SRD's Medium 15")
 	t.check(GameData.thieves_tools.pick_lock_dc == 15 and GameData.thieves_tools.disarm_dc == 15 and GameData.thieves_tools.ability == "dex",
 		"Thieves' Tools: Dexterity, pick a lock DC 15, disarm a trap DC 15 (SRD 5.2.1 Equipment)")
@@ -748,8 +748,8 @@ static func _test_v1_save_migration(t: Node) -> void:
 	var pristine: Dictionary = state.duplicate(true)   # check() migrates in place
 	var old := {"format": 7, "generator_version": 1, "data_fingerprint": GameData.fingerprint, "state": state}
 	var checked := SaveGame.check(old)
-	t.check(checked["error"] == "" and int(checked["data"]["format"]) == SaveGame.FORMAT and int(checked["data"]["generator_version"]) == 2,
-		"a format-7, generator-v1 save migrates to the current format and generator v2 (%s)" % checked["error"])
+	t.check(checked["error"] == "" and int(checked["data"]["format"]) == SaveGame.FORMAT and int(checked["data"]["generator_version"]) == GameData.dungeon.generator_version,
+		"a format-7, generator-v1 save migrates to the current format and generator (v2, then v3) (%s)" % checked["error"])
 	var migrated_heroes: Dictionary = checked["data"]["state"]["players"] if checked["error"] == "" else {}
 	t.check(not migrated_heroes.is_empty() and migrated_heroes.values().all(func(hh): return hh.has("xp") and hh.has("action_surge") and hh.has("attacks_left")),
 		"the 7 -> 8 step on the way gives its heroes levels (xp, feature uses, turn keys)")
@@ -777,7 +777,7 @@ static func _test_v1_save_migration(t: Node) -> void:
 		Character.upgrade_hero_levels(lv_state["players"][id])
 	var lv := SaveGame.check({"format": 8, "generator_version": 1, "data_fingerprint": GameData.fingerprint, "state": lv_state})
 	var lv_err: String = GameState.load_save(lv["data"]["state"]) if lv["error"] == "" else str(lv["error"])
-	t.check(lv["error"] == "" and int(lv["data"]["format"]) == SaveGame.FORMAT and int(lv["data"]["generator_version"]) == 2 and lv_err == ""
+	t.check(lv["error"] == "" and int(lv["data"]["format"]) == SaveGame.FORMAT and int(lv["data"]["generator_version"]) == GameData.dungeon.generator_version and lv_err == ""
 			and GameState.dungeon.legacy_openings == 6, "a format-8, generator-v1 save (levels, no doors) migrates to the current format and loads (%s)" % lv_err)
 	var refused := SaveGame.check({"format": 9, "generator_version": 1, "data_fingerprint": GameData.fingerprint, "state": pristine.duplicate(true)})
 	t.check(refused["error"] != "", "a format-9 save claiming generator v1 is refused")

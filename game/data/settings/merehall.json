@@ -554,5 +554,47 @@
     "tiefling": "Tieflings are called horn-bearers on this coast; the harper says one once outsang the dead in the barrows, and the benches have been kind to them since."
   },
   "_peddler_note": "0.11.0 T3: who trades at the stair landings (scripts/core/shop.gd); our own words.",
-  "peddler": {"name": "Ottar Salt-Hand", "line": "A shore-trader sets down a sea-chest and throws back its lid: \"Gold for gear and gear for gold. Buy well; the mere takes the rest.\""}
+  "peddler": {"name": "Ottar Salt-Hand", "line": "A shore-trader sets down a sea-chest and throws back its lid: \"Gold for gear and gear for gold. Buy well; the mere takes the rest.\""},
+  "_biomes_note": "0.12.0: this world's own biomes, one per dungeon level (rules.level), each with its rules (T1: scripts/world/biomes.gd, the weights, palette, music, ambience, dressing; data/rules/biomes.json says what each field means) and its words beside them (T2: name, line, rooms, offline). Below its own three: overgrown or mines by the seed, then fungal_deep (biomes.json).",
+  "biomes": {
+    "howes": {
+      "rules": {
+        "level": 1,
+        "palette": {"floor": "#a8862a", "wall": "#544315", "accent": "#ffd25a", "torch": "#ffc868", "remembered": "#635d51"},
+        "room_weights": {"crypt": 4, "storeroom": 3, "chamber": 1.5, "shrine": 1.5, "kennel": 0.4, "cavern": 0.6},
+        "monster_weights": {"skeleton": 5, "zombie": 5, "ghoul": 3, "animated_armor": 3, "giant_rat": 3, "shadow": 2, "specter": 2, "cultist": 1.5},
+        "trap_weights": {"poisoned_needle": 4, "poisoned_darts": 3, "collapsing_roof": 2},
+        "door_weights": {"locked": 1.5, "trapped": 1.0},
+        "music": "howes",
+        "ambience": "howes",
+        "dressing": ["bones", "webs"]
+      }
+    },
+    "sea_caves": {
+      "rules": {
+        "level": 2,
+        "palette": {"floor": "#2e4a5e", "wall": "#17252f", "accent": "#6ad0e0", "torch": "#9fe0ff", "remembered": "#2e3746"},
+        "room_weights": {"cavern": 5, "well room": 3, "kennel": 1, "library": 0.2, "barracks": 0.5, "hall": 0.6},
+        "monster_weights": {"giant_crab": 6, "sahuagin": 5, "stirge": 3, "giant_bat": 3, "kobold_warrior": 3, "gray_ooze": 3, "swarm_of_bats": 2, "darkmantle": 2, "zombie": 1.5},
+        "trap_weights": {"hidden_pit": 4, "spiked_pit": 2, "collapsing_roof": 2},
+        "door_weights": {"locked": 0.6, "trapped": 1.3},
+        "music": "sea_caves",
+        "ambience": "sea_caves",
+        "dressing": ["kelp", "puddles"]
+      }
+    },
+    "drowned_hall": {
+      "rules": {
+        "level": 3,
+        "palette": {"floor": "#2f5546", "wall": "#182a23", "accent": "#7affb0", "torch": "#8affc8", "remembered": "#2f3b42"},
+        "room_weights": {"hall": 4, "shrine": 2, "crypt": 2, "barracks": 1.5, "kennel": 0.5, "cavern": 0.6},
+        "monster_weights": {"skeleton": 5, "zombie": 4, "animated_armor": 4, "ghoul": 3, "shadow": 2, "ghast": 2, "cultist": 2, "specter": 2},
+        "trap_weights": {"poisoned_darts": 3, "collapsing_roof": 3, "poisoned_needle": 2},
+        "door_weights": {"locked": 1.3, "trapped": 1.1},
+        "music": "drowned_hall",
+        "ambience": "drowned_hall",
+        "dressing": ["kelp", "puddles", "bones"]
+      }
+    }
+  }
 }

@@ -14,13 +14,14 @@ To tune the game, edit a file; no code changes needed.
 | `data/srd/equipment.json` | the item catalogue's mundane half (0.11.0): the five coins, 38 weapons, 12 armours and the Shield, 37 tools, 80 pieces of adventuring gear, 5 kinds of ammunition, 7 equipment packs, with SRD prices in copper and weights ([Items](#items)) | SRD 5.2.1 derived; page per entry in `_srd`; `text` is ours |
 | `data/srd/magic_items.json` | the item catalogue's magic half (0.11.0): every SRD 5.2.1 magic item, 304 entries with each strength or kind its own key: rarity, category, attunement, value ([Items](#items)) | SRD 5.2.1 derived; page per entry in `_srd`; `text` is ours |
 | `data/rules/loot.json` | 0.11.0: loot tables by depth band (`shallow`, `middle`, `deep`), the `secret` table and the lair's hoard (`lair`): weighted entries of coins, gear, magic items by rarity, the world's trinkets and the world's own magic items, with `world` and `biome` filters; the Rare rule; the starting gear table; the classic dungeon's d20 curios ([below](#loot)) | ours, built on the SRD 5.2.1 Magic Item Rarities; every draw on the dungeon's RNG |
+| `data/rules/biomes.json` | 0.12.0: the shared biomes (cellars, overgrown, mines, crypt, fungal_deep) and which dungeon level is which biome; per biome its name and line, palette, room, creature, trap and door weights, music, ambience and dressing ([below](#biomes)); each world's own biomes are the `biomes` of its file | **changes the map a seed makes**: bump `dungeon.json` `generator_version`; our design, the creatures SRD 5.2.1 keys |
 | `data/srd/skills.json` | skill ids, names and associated abilities | SRD 5.2.1 derived |
 | `data/srd/spells.json` | the curated Cleric and Wizard spells (7 cantrips, 27 of levels 1-3) as data-driven effects, and each caster's slots, cantrips and prepared spells by level ([Spells](#spells)) | SRD 5.2.1 derived |
 | `data/srd/monsters.json` | monster stat blocks (below); `defenses`: each creature's saving throws, damage types, resistances, vulnerabilities, immunities and condition immunities ([below](#damage-types)) | SRD 5.2.1 derived, checked against the SRD; page per entry in `_srd` |
 | `data/rules/conditions.json` | the conditions (Prone, Poisoned, Frightened, Grappled, Restrained, Incapacitated, Paralyzed, Unconscious, Blinded, Invisible): each a name, a one-line rule, an icon and its effect flags ([below](#conditions)) | SRD 5.2.1 derived (Rules Glossary), each entry cited in `_srd` |
 | `data/srd/traps.json` | traps on doors (detect, disarm, save, damage by level tier, the depth they start at) and Thieves' Tools (who is proficient, the DCs) ([below](#doors-and-traps)) | SRD 5.2.1 derived (Gameplay Toolbox, Traps; Equipment, Tools); simplifications in each `_srd` |
 | `data/rules/instincts.json` | what each creature wants (`instincts`: monster key -> text), shown to the GM in STATE `creature_wants`; who talks and how willing (`talks`, [below](#talking-instead-of-fighting)) | original text; a setting's `instinct` wins; words only (`talks` holds the SRD 5.2.1 Influence numbers) |
-| `data/settings/<id>.json` | settings ("worlds"): room names and lines, creature and item names, potion name, GM tone, people, secrets, offline lines ([settings/README.md](settings/README.md)) | original text; re-skins only, never numbers; every `.json` here is offered in the menu |
+| `data/settings/<id>.json` | settings ("worlds"): room names and lines, creature and item names, potion name, GM tone, people, secrets, offline lines ([settings/README.md](settings/README.md)) | original text; re-skins only, never numbers, except the world's own `biomes` rules (0.12.0: weights and palettes, [Biomes](#biomes)); every `.json` here is offered in the menu |
 | `data/prompts/gm_system.md` | the AI game master's instructions | |
 
 Keys starting with `_` (like `_note`) are comments and are ignored.
@@ -968,7 +969,7 @@ treasure tables and no trinket table, so both are ours (DESIGN_NOTES 9.5).
 | `coins` | copper per coin: cp 1, sp 10, ep 50, gp 100, pp 1000 (SRD 5.2.1 Coins). Finds keep coins as `gold_cp` |
 | `starting.gear` | the useful-gear table every new hero rolls once on (uniform rows): `{key, n}` |
 | `tables.<id>` | `{from_depth?, chance, finds, always?, entries}`. A table with `from_depth` is a depth band: a new room rolls on the last band whose `from_depth` is at most its depth. `secret` is rolled once more for a room behind a secret door (`dungeon.json` `doors.secret_item`), `lair` is the lair's hoard. `chance`: the share of rooms that hold anything; `finds`: how many weighted draws (a number or dice); `always`: entries every roll adds |
-| entries | `{kind, weight, ...}`: `coins {dice, unit}`; `item {key \| keys, n?}` (one of the keys, `n` a number or dice); `magic {rarity, category?, played?}` (any catalogue magic item of that rarity, not a world's; `played: true` only those the engine runs, falling back to any); `trinket` (the world's d20 curio table); `world {rarity?}` (the world's own magic items; none in the classic dungeon, where the draw is made on the other entries). Filters on any entry: `world` [setting ids, `classic` for none], `biome` [ids; rooms have no biome until 0.12.0, so such an entry never comes up yet], `min_level` (dungeon level) |
+| entries | `{kind, weight, ...}`: `coins {dice, unit}`; `item {key \| keys, n?}` (one of the keys, `n` a number or dice); `magic {rarity, category?, played?}` (any catalogue magic item of that rarity, not a world's; `played: true` only those the engine runs, falling back to any); `trinket` (the world's d20 curio table); `world {rarity?}` (the world's own magic items; none in the classic dungeon, where the draw is made on the other entries). Filters on any entry: `world` [setting ids, `classic` for none], `biome` [biome ids: the room's region, [Biomes](#biomes)], `min_level` (dungeon level) |
 | `classic_curios` | the classic dungeon's d20 trinket table: `{key, name, text}`, keyed `classic__<key>` |
 | `classic_magic_items` | the classic dungeon's own magic items in a world's `magic_items` format (0.11.0 integration: Lockwhisper Gloves, the Ember Draught; ours, not the SRD's) |
 
@@ -994,6 +995,89 @@ about as often as before (one room in twenty at every depth, one in six behind a
 in about 1 room in 20 everywhere. The bots' summary line "Loot per hero"
 (`scripts/playtest.sh --runs=standard --seeds=50 --sizes=3,4`) measures what a party picks up
 (DESIGN_NOTES 9.5, "Loot: what the bots find").
+
+## Biomes
+
+0.12.0 T1 (`scripts/world/biomes.gd`, `Biomes`; DESIGN_NOTES 9.6): the deeper you go, the more the
+world changes. A **biome** is one dungeon level: its rooms carry it as their `region`, and it
+weighs what the generator and the rooms draw, sets the look's palette (T3), the music and
+ambience names (T4) and the words (T2).
+
+**Which biome** (`Biomes.of(world, level, seed)`, level from 1; pure, nothing saved or sent):
+
+| | level 1 | level 2 | level 3 | level 4 | level 5 and below |
+|---|---|---|---|---|---|
+| classic dungeon | cellars | overgrown | mines | crypt | fungal_deep |
+| the Hollow Hill | root_hollows | barrows | under_court | overgrown or mines (by the seed) | fungal_deep |
+| Hearthmere (merehall) | howes | sea_caves | drowned_hall | overgrown or mines | fungal_deep |
+| the Saltmill | ice_graves | black_river | mill_deeps | overgrown or mines | fungal_deep |
+| Spindlefell | old_workings | warrens | sump | overgrown or mines | fungal_deep |
+
+The lair level keeps the biome of its level number (a Standard run's lair is on level 3). The
+choice on a world's level 4 is a RandomNumberGenerator seeded with the hash of
+`"<seed>|biome:<world>"`. `biome_changed {from, to, level}` is emitted right after `descend` when
+the new level's biome differs (docs/EVENTS.md).
+
+`data/rules/biomes.json`:
+
+| Key | Meaning |
+|---|---|
+| `classic` | the classic dungeon's biomes by level; the last goes on below |
+| `world_choice.between` | the shared biomes a world's level after its own (level 4) chooses between by the seed |
+| `deep` | the biome below that (fungal_deep) |
+| `unlisted_weight` | `{rooms, monsters, traps}`: what a kind, key or trap a biome doesn't list weighs (1, 0.35, 1) |
+| `candidates` | the creatures 0.12.0 T5 may add: a weight for one of these that isn't in monsters.json yet is a warning (skipped), any other unknown key an error |
+| `biomes.<id>` | `{name, line, palette, room_weights, monster_weights, trap_weights, door_weights, music, ambience, dressing, unlisted_weight?}` |
+
+A biome's fields: `name` and `line` (the GM's words and the chapter heading; T2), `palette`
+`{floor, wall, accent, torch, remembered}` (hex; the stand-in recolour, the torch tint and the
+remembered-tile tint; T3), `room_weights` {room kind: weight} (dungeon.json `room_kinds`),
+`monster_weights` {monster key: weight}, `trap_weights` {trap id: weight} (traps.json, among the
+traps allowed at the depth), `door_weights` `{locked, trapped}`, `music` and `ambience` (names
+AudioDirector resolves: `music/<world>/<biome>/`, then `music/<world>/`, then the default;
+`ambience/<name>`; T4), `dressing` (view-only floor dressing ids from the contract's list: roots,
+rails, bones, puddles, mushrooms, ice, kelp, webs; T3).
+
+Each world's file holds its own three under `biomes`: `{<id>: {rules: {level, palette,
+room_weights, monster_weights, trap_weights, door_weights, music, ambience, dressing}, name?,
+line?, ...}}`. T1 owns `rules`; the words (`name`, `line`, room names and lines, offline lines) sit
+beside it (T2, [settings/README.md](settings/README.md)). `rules.level` places it (1, 2, 3, no
+gaps); an entry for a shared biome without `level` tunes that biome in this world (merged over
+biomes.json, `Biomes.info(id, world)`).
+
+**How the weights act** (relative; a kind a biome doesn't list weighs `unlisted_weight`; 0 leaves
+it out unless every option weighs 0):
+
+- **Room kinds:** the generator's kind draw, the same one `randi()` of the layout RNG as the even
+  draw it replaced, so the layout is unchanged; the entrance, the landing and the lair are never
+  drawn.
+- **Creatures:** `GameState.roll_monster_group(rng, depth, levels, biome)`. The SRD 5.2.1 budget,
+  the CR cap and the "spend at least min_spend" filter choose the kinds that fit, exactly as
+  before; the biome's weights only choose among them (one draw), and the leader of a mixed group
+  too. So a biome never makes a room harder, only different (kobolds and goblins in the mines,
+  undead in the crypt). Without a biome (`""`) the pick is the old even one, draw for draw.
+- **Traps:** the trapped door's trap among those allowed at its depth (the door's own RNG, one draw).
+- **Doors:** `door_weights` share the depth band's locked + trapped odds out between the two (the
+  mines: more traps, fewer locks); the secret odds stay the band's. So the same doors are secret
+  as in generator v2, and a v2 map rebuilds tile for tile once its saved door records are put back
+  (SaveGame migrates a v2 save to v3; v2 replays are refused).
+
+Shipped flavour: cellars rats, kobolds, bandits and storerooms, needles; overgrown beasts and
+spiders, kennels and caverns, pits; mines kobolds, goblins, grimlocks, hobgoblins, darkmantles,
+falling rocks (Collapsing Roof); crypt undead and crypts and shrines, locks; fungal deep oozes,
+the cube, darkmantles, caverns and wells; each world's three in its tone (the Hollow Hill's
+hill-hounds in the root hollows, its barrow dead; Hearthmere's howe-dwellers and sea-caves; the
+Saltmill's sung-down singers in the ice graves and the raked ones of the black river; Spindlefell's
+lost shift in the old workings, the goblin warrens, the drowned miners of the sump). The loot
+tables' biome entries add each band's gear: the cellars' stores, miner's gear in the mines and
+old workings, a forager's kit in the overgrown levels, grave goods in the crypts and barrows,
+spore-proofing in the fungal deep, wet-work gear by the water, raiders' leavings in the warrens.
+
+`Biomes.info(id, world = "")` returns the whole entry (a copy); `Biomes.all_for(world)` every
+biome a delve there reaches; `Biomes.level_of(world, id, seed)` its first level. The loader
+checks every room kind, trap, monster key (not a lair's dread creature), colour and sound name;
+`tests/test_biomes.gd` checks the rest (docs/TESTING.md). The dev panel's Jump tab goes to any
+world's biome (`jump_biome {world, biome}`, docs/DEBUG.md).
 
 ## Fingerprint
 

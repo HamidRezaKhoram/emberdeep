@@ -789,7 +789,7 @@ func _on_event(ev: Dictionary) -> void:
 			var room: Dictionary = GameState.dungeon.rooms[int(ev["room"])] if int(ev["room"]) < GameState.dungeon.rooms.size() else {}
 			_stats["max_depth"] = maxi(int(_stats["max_depth"]), int(room.get("depth", 0)))
 		"combat_start":
-			_fight = {"rounds": 1, "damage": 0, "downs": 0, "kinds": {}, "foes": {}, "level": _party_level()}
+			_fight = {"rounds": 1, "damage": 0, "downs": 0, "kinds": {}, "foes": {}, "level": _party_level(), "biome": GameState.dungeon.biome()}
 			for id in GameState.monsters:   # everyone awake when it starts (they woke before this event)
 				if GameState.monsters[id]["awake"]:
 					_note_foe(str(id))
@@ -1307,6 +1307,45 @@ static func fights_by_level(games: Array) -> String:
 			roundi(100.0 * rounds.filter(func(r): return r == 1).size() / n), roundi(100.0 * rounds.filter(func(r): return r >= 2 and r <= 6).size() / n),
 			foes[foes.size() / 2], xp[xp.size() / 2], fs.reduce(func(a, f): return a + int(f["downs"]), 0) / n, int(wipes.get(lv, 0))])
 	return "\n".join(lines)
+
+
+## 0.12.0 T1: fights by the biome they were fought in (the level's, DungeonGenerator.biome()):
+## how many, rounds (median, the pass criterion is 2-4 in every biome), 2-6 rounds, downs per
+## fight, wiping fights, and the three creatures met most.
+static func biome_table(games: Array) -> String:
+	var lines: Array = ["| biome | fights | rounds median | 2-6 rounds | downs/fight | wiping fights | creatures met most |", "|---|---|---|---|---|---|---|"]
+	var by := {}
+	var wipes := {}
+	for g in games:
+		for f in g["fights"]:
+			var b := str(f.get("biome", "?"))
+			if not by.has(b):
+				by[b] = []
+			by[b].append(f)
+		if g["wiped"] and not g["fights"].is_empty():
+			var wb := str(g["fights"][-1].get("biome", "?"))
+			wipes[wb] = int(wipes.get(wb, 0)) + 1
+	var keys: Array = by.keys()
+	keys.sort()
+	for b in keys:
+		var fs: Array = by[b]
+		var rounds: Array = fs.map(func(f): return int(f["rounds"]))
+		rounds.sort()
+		var met := {}
+		for f in fs:
+			for k in f.get("kinds", []):
+				met[k] = int(met.get(k, 0)) + 1
+		var n := float(fs.size())
+		lines.append("| %s | %d | %d | %d%% | %.2f | %d | %s |" % [b, fs.size(), rounds[rounds.size() / 2],
+			roundi(100.0 * rounds.filter(func(r): return r >= 2 and r <= 6).size() / n), fs.reduce(func(a, f): return a + int(f["downs"]), 0) / n,
+			int(wipes.get(b, 0)), _top3(met)])
+	return "\n".join(lines)
+
+
+static func _top3(counts: Dictionary) -> String:
+	var ks: Array = counts.keys()
+	ks.sort_custom(func(a, b): return int(counts[a]) > int(counts[b]) or (int(counts[a]) == int(counts[b]) and str(a) < str(b)))
+	return ", ".join(ks.slice(0, 3).map(func(k): return "%s %d" % [k, counts[k]]))
 
 
 ## Survived `n` rooms: still standing at the end, or wiped only after opening more than n.

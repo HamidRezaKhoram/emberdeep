@@ -173,12 +173,24 @@ static func _test_random_pick(t: Node) -> void:
 
 
 static func _test_world_keeps_the_dungeon(t: Node) -> void:
+	# 0.12.0: a world has its own biomes (room kinds, creatures, traps), so a world's bot game is
+	# no longer the classic one with other words. What still holds: the same seed and the same
+	# doors opened build the same layout (rooms, corridors, secret doors) in any world.
 	for s in [3, 4242]:
-		_bot_game(t, s, "")
-		var classic := {"map": GameState.dungeon.map_hash(), "dice": GameState.dice.rng.state, "monsters": _monster_stats(), "rooms": GameState.dungeon.rooms.size(), "items": GameState.items.size()}
-		_bot_game(t, s, "merehall")
-		var world := {"map": GameState.dungeon.map_hash(), "dice": GameState.dice.rng.state, "monsters": _monster_stats(), "rooms": GameState.dungeon.rooms.size(), "items": GameState.items.size()}
-		t.check(classic == world, "seed %d: a world changes only words: same map, dice, creatures and items (%d rooms)" % [s, classic["rooms"]])
+		var maps: Array = []
+		for w in ["", "merehall"]:
+			var g := DungeonGenerator.new(s, 1)
+			g.world_id = w
+			g.create_start_room()
+			for i in 12:
+				var keys: Array = g.doors.keys()
+				if keys.is_empty():
+					break
+				keys.sort()
+				g.open_door(keys[(i * 5) % keys.size()])
+			maps.append({"rooms": g.rooms.map(func(rm): return rm["rect"]), "secret": g.doors.keys().filter(func(p): return g.doors[p].get("secret", false)), "regions": g.rooms.map(func(rm): return rm["region"])})
+		t.check(maps[0]["rooms"] == maps[1]["rooms"] and maps[0]["secret"] == maps[1]["secret"] and maps[0]["regions"][0] == "overgrown" and maps[1]["regions"][0] == "sea_caves",
+			"seed %d: a world keeps the dungeon's layout (%d rooms, the same secret doors) and gives it its own biome" % [s, maps[0]["rooms"].size()])
 
 
 ## Every monster's key, position and numbers (not its name).

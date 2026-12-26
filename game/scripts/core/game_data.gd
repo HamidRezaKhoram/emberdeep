@@ -23,8 +23,9 @@ const EQUIPMENT_PATH := "res://data/srd/equipment.json"       # 0.11.0 T1: the S
 const MAGIC_ITEMS_PATH := "res://data/srd/magic_items.json"   # 0.11.0 T1: the SRD 5.2.1 magic items (item catalogue)
 const SHOP_PATH := "res://data/rules/shop.json"   # Shop: the peddler's stock and prices (0.11.0 T3)
 const LOOT_PATH := "res://data/rules/loot.json"   # Loot: loot tables, starting gear, the classic curios (0.11.0 T4)
+const BIOMES_PATH := "res://data/rules/biomes.json"   # Biomes: the shared biomes and which level is which (0.12.0 T1)
 const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH, TRAPS_PATH, CONDITIONS_PATH,
-	STORYTELLER_PATH, LOOKS_PATH, EQUIPMENT_PATH, MAGIC_ITEMS_PATH, SHOP_PATH, LOOT_PATH]
+	STORYTELLER_PATH, LOOKS_PATH, EQUIPMENT_PATH, MAGIC_ITEMS_PATH, SHOP_PATH, LOOT_PATH, BIOMES_PATH]
 ## One file per setting ("world"): <id>.json (docs/settings/README.md). Every file here is read.
 const SETTINGS_DIR := "res://data/settings/"
 
@@ -118,6 +119,7 @@ static func load_all() -> Array[String]:
 	Shop.load_from(_Reader.new(raw[SHOP_PATH], SHOP_PATH, errors))   # 0.11.0 T3: the peddler (shop.json), after the catalogue
 	Storyteller.load_from(_Reader.new(raw[STORYTELLER_PATH], STORYTELLER_PATH, errors))   # before the settings: they use its families
 	_load_settings(setting_raw)
+	Biomes.load_from(_Reader.new(raw[BIOMES_PATH], BIOMES_PATH, errors), setting_raw)   # 0.12.0 T1: after the monsters, traps and worlds
 	Loot.load_from(_Reader.new(raw[LOOT_PATH], LOOT_PATH, errors))   # 0.11.0 T4: loot tables, starting gear, classic curios
 	Loot.register_catalogue()   # 0.11.0: the curios and world magic items join T1's catalogue (GameData.register_items)
 	_check_goal()   # 0.10.0 T1: the lairs name monsters and room kinds that exist

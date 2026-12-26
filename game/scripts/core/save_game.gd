@@ -121,6 +121,11 @@ static func check(data) -> Dictionary:
 		out["error"] = "this save is from a newer version of the game (format %d, this game reads up to %d)" % [data["format"], FORMAT]
 		return out
 	data = _migrate(data)
+	if int(data.get("generator_version", -1)) == 2 and GameData.dungeon.generator_version == 3:
+		# 0.12.0 T1: a v3 map is a v2 map with biomes: the same tiles and secret doors (the biome
+		# only relabels rooms, weighs traps and shares out locked and trapped odds), and the saved
+		# door records are put back over the rebuilt ones, so the map hash still checks it.
+		data["generator_version"] = 3
 	if int(data.get("generator_version", -1)) != GameData.dungeon.generator_version:
 		out["error"] = "this save was made with dungeon generator v%s; this game uses v%d, so its map can't be rebuilt" % [
 			str(data.get("generator_version", "?")), GameData.dungeon.generator_version]

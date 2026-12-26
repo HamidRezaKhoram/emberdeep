@@ -32,6 +32,8 @@ var _sig := ""                  # what the dynamic lists were last built from
 
 # Jump
 var world_pick: OptionButton
+var biome_pick: OptionButton   # 0.12.0 T1: the picked world's biomes (jump_biome)
+var _biomes_of := "-"          # the world biome_pick was filled for
 var seed_spin: SpinBox
 var level_spin: SpinBox
 var room_kind_pick: OptionButton
@@ -413,12 +415,32 @@ func _build_jump(p: VBoxContainer) -> void:
 	r = _row(p)
 	level_spin = _spin(r, 1, 20, 2)
 	_btn(r, "Go to level", func(): send("goto_level", {"level": int(level_spin.value)}))
+	_section(p, "Biome")
+	r = _row(p)
+	biome_pick = _pick(r, [])
+	_btn(r, "Go to biome", func(): send("jump_biome", {"world": str(world_pick.get_item_metadata(world_pick.selected)), "biome": str(biome_pick.get_item_metadata(biome_pick.selected)) if biome_pick.selected >= 0 else ""}))
+	note(p, "The world picked above: its first level of that biome, in this delve if it has it, else a new delve there on a seed that reaches it.")
+	world_pick.item_selected.connect(func(_i): _fill_biomes())
+	_fill_biomes()
 	_section(p, "Find a room")
 	r = _row(p)
 	room_kind_pick = _pick(r, Array(GameData.dungeon.room_kinds) + DebugOps.SPECIAL_ROOMS)
 	_btn(r, "Find", func(): send("find_room", {"kind": room_kind_pick.get_item_text(room_kind_pick.selected)}))
 	note(p, "Opens doors breadth-first until a room of that kind appears, then takes the party there. The map still rebuilds from the seed and the doors.")
 	_btn(p, "Dev arena (an empty room next to the entrance)", func(): send("arena"))
+
+
+## The picked world's biomes in level order (Biomes.all_for), "Level N · name" where this seed has it.
+func _fill_biomes() -> void:
+	var w := str(world_pick.get_item_metadata(world_pick.selected)) if world_pick.selected >= 0 else "classic"
+	if w == _biomes_of:
+		return
+	_biomes_of = w
+	var wid := "" if w == "classic" else w
+	biome_pick.clear()
+	for id in Biomes.all_for(wid):
+		biome_pick.add_item(str(Biomes.info(id, wid).get("name", id)))
+		biome_pick.set_item_metadata(biome_pick.item_count - 1, id)
 
 
 func _build_spawn(p: VBoxContainer) -> void:
@@ -947,8 +969,8 @@ func refresh() -> void:
 	# info lines (cheap)
 	if has_game:
 		var w := gs.world()
-		jump_info.text = "Seed %d · %s · level %d · %d rooms · %d doors left · %s%s" % [gs.world_seed, w.name if w else "classic dungeon", gs.dungeon_level + 1,
-			gs.dungeon.rooms.size(), gs.dungeon.doors.size(), gs.mode, " · round %d" % gs.round_num if gs.mode == "combat" else ""]
+		jump_info.text = "Seed %d · %s · level %d (%s) · %d rooms · %d doors left · %s%s" % [gs.world_seed, w.name if w else "classic dungeon", gs.dungeon_level + 1,
+			str(Biomes.info(gs.dungeon.biome(), gs.setting_id).get("name", gs.dungeon.biome())), gs.dungeon.rooms.size(), gs.dungeon.doors.size(), gs.mode, " · round %d" % gs.round_num if gs.mode == "combat" else ""]
 		var hid := _selected_hero()
 		if gs.players.has(hid):
 			var h: Dictionary = gs.players[hid]
@@ -1040,3 +1062,4 @@ func _fill_lists(has_game: bool, rid: int, sel: String) -> void:
 			room_pick.set_item_metadata(room_pick.item_count - 1, int(r["id"]))
 		room_pick.select(clampi(keep_room, 0, room_pick.item_count - 1))
 		world_pick.select(maxi(0, ["classic"].find(gs.setting_id) if gs.setting_id == "" else GameData.settings.keys().find(gs.setting_id) + 1))
+		_fill_biomes()

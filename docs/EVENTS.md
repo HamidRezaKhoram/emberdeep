@@ -114,6 +114,7 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `search` | `actor, room, natural, rolls, mode, perception, investigation, found` | a hero searched its room (`found`: how many things turned up; their `secret_found` / `trap_found` events come just before it) |
 | `descend` | `actor, level, depth, pos` | the party went down the stairs: `level` counts from 1, `pos` is the landing's center; the old level is gone (the Presenter clears the screen), `spawned` for every hero follows |
 | `descend_wait` | `actor, missing` | a hero on the stairs tried to go down with `missing` living heroes elsewhere |
+| `biome_changed` | `from, to, level` | 0.12.0 T1: the party arrived (by the stairs, or a dev jump) on level `level` (from 1) whose biome `to` differs from the level above's `from` (biome ids: `scripts/world/biomes.gd`, `data/rules/biomes.json`); right after its `descend`. T2 narrates it, T4 crossfades the music |
 | `woke` | `actor` | a monster notices the party |
 | `lost_track` | `actor` | a monster gives up and goes back to sleep |
 | `combat_start` / `combat_end` | | |

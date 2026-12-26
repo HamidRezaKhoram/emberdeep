@@ -96,6 +96,7 @@ func _ready() -> void:
 	await HudTests.run(self)   # the HUD at the edges: layout, coverage, words, the bar, the story page (0.9.0 T2): tests/test_hud.gd
 	await ChatTests.run(self)   # chat, pings, spectate: rate limits, the GM never hears, replays unchanged (0.10.0 T3): tests/test_chat.gd
 	LootTests.run(self)   # loot tables, curios and world items, rolled starting items, the hoard (0.11.0 T4): tests/test_loot.gd
+	BiomeTests.run(self)   # biomes: which level is which, the weights, a v2 map rebuilt, encounters in budget, biome_changed (0.12.0 T1): tests/test_biomes.gd
 	ItemsIntegrationTests.run(self)   # the seams between the 0.11.0 item tracks (one catalogue, one Inventory): tests/test_items_integration.gd
 	Seams10Tests.run(self)   # 0.10.0 integration: delve_over to the GM and the end screen, the goal, the lobby's options, its chat, spectate beside away seats, keys: tests/test_seams10.gd
 	await _test_keyboard_only()

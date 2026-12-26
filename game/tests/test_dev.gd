@@ -48,6 +48,7 @@ static func _sample_args() -> Dictionary:
 	return {
 		"spawn": {"key": "goblin", "count": 2}, "heal": {}, "clear": {}, "doors": {},
 		"new_delve": {"seed": 99, "world": "saltmill"}, "goto_level": {"level": 3}, "find_room": {"kind": "stairs"},
+		"jump_biome": {"world": "hollow_hill", "biome": "barrows"},
 		"arena": {}, "item": {"item": "a potion of healing"}, "door": {"door": 0, "feature": "lock"}, "stairs": {},
 		"rebuild": {"target": h1, "class": "wizard"}, "weapon": {"target": h1, "weapon": "maul"}, "set_level": {"target": h1, "level": 4}, "set_hp": {"target": h1, "hp": 3},
 		"set_xp": {"target": h1, "xp": 900}, "give": {"target": h1, "item": "a silver key"}, "take": {"target": h1, "index": 0}, "gold": {"target": h1, "cp": 1234},
@@ -260,6 +261,9 @@ static func _test_every_op(t: Node) -> void:
 
 	_op("goto_level", {"level": 3})
 	check.call("goto_level", gs.dungeon_level == 2 and gs.dungeon.level == 2 and gs.monsters.is_empty() and gs.mode == "explore", "level 3 of the deep")
+	_op("jump_biome", {"world": "hollow_hill", "biome": "barrows"})   # 0.12.0 T1: this delve's own level 2
+	check.call("jump_biome", gs.dungeon_level == 1 and gs.dungeon.biome() == "barrows" and str(gs.dungeon.rooms[0]["region"]) == "barrows"
+		and gs.recent_events.any(func(e): return e["type"] == "biome_changed" and e["to"] == "barrows"), "to the barrows (level 2), the rooms' region barrows, biome_changed told")
 
 	var threat_before: int = gs.threat
 	_op("threat_next")

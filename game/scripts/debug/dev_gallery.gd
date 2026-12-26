@@ -65,6 +65,7 @@ static func event_samples() -> Array:
 	add.call("Doors", "A search with Advantage, a find (search)", {"type": "search", "actor": "@hero", "room": 0, "natural": 18, "rolls": [18, 5], "mode": 1, "perception": 3, "investigation": 1, "found": 1})
 	add.call("Doors", "Gather first (descend_wait)", {"type": "descend_wait", "actor": "@hero", "missing": 1})
 	add.call("Doors", "Down the stairs (descend; clears the screen)", {"type": "descend", "actor": "@hero", "level": 2, "depth": 4, "pos": "@h"})
+	add.call("Doors", "A new biome below (biome_changed, 0.12.0)", {"type": "biome_changed", "from": "cellars", "to": "overgrown", "level": 2})
 	# blows
 	add.call("Attacks", "A hit (attack)", {"type": "attack", "attacker": "@hero", "target": "@foe", "hit": true, "crit": false, "damage": 7, "natural": 15, "bonus": 5, "total": 20, "ac": 15, "why": "+3 Str, +2 prof", "sneak_attack": 0})
 	add.call("Attacks", "A miss (attack)", {"type": "attack", "attacker": "@hero", "target": "@foe", "hit": false, "crit": false, "damage": 0, "natural": 8, "bonus": 5, "total": 13, "ac": 15, "why": "+3 Str, +2 prof", "sneak_attack": 0})

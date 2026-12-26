@@ -20,6 +20,7 @@ const OPS := {
 	# Jump
 	"new_delve": "a new delve for this party (seed, world; 0 = a seed from this game), same classes and levels",
 	"goto_level": "go to level N of the deep (1-20), built from the seed like the stairs",
+	"jump_biome": "go to the first level of a world's biome (world, biome; 0.12.0): in this delve when it has it, else a new delve for this party in that world on a seed that reaches it",
 	"find_room": "open doors breadth-first until a room of a kind appears (or 'stairs', 'secret', 'lair' on a run's last level), then go there",
 	"arena": "the dev arena: the room next to the entrance opened and emptied, the party gathered at the entrance",
 	# Spawn
@@ -99,6 +100,8 @@ static func run(hero: Dictionary, intent: Dictionary) -> void:
 			_new_delve(intent)
 		"goto_level":
 			_goto_level(hero, clampi(int(intent.get("level", 1)), 1, 20))
+		"jump_biome":
+			_jump_biome(hero, intent)
 		"find_room":
 			_find_room(hero, str(intent.get("kind", "")))
 		"arena":
@@ -333,6 +336,38 @@ static func _goto_level(hero: Dictionary, level: int) -> void:
 	gs.dungeon_level = level - 2   # _descend() goes one down from here
 	gs._descend(hero)
 	gs.add_log("system", "[debug] level %d of the deep" % level)
+
+
+## 0.12.0 T1: to the first level of `biome` in `world` ("classic" or "" for the classic dungeon).
+## This delve's own seed and world when it reaches that biome (a goto_level); else a new delve
+## for this party (as new_delve: the recording starts again) in that world, on the first seed
+## from this one up that reaches it, and a recorded goto_level after it. Unknown: a log line.
+static func _jump_biome(hero: Dictionary, intent: Dictionary) -> void:
+	var gs := GameState
+	var world := str(intent.get("world", gs.setting_id))
+	if world == "classic":
+		world = ""
+	var biome := str(intent.get("biome", ""))
+	if (world != "" and GameData.setting(world) == null) or not biome in Biomes.all_for(world):
+		gs.add_log("system", "[debug] no biome '%s' in %s (known: %s)" % [biome, world if world != "" else "the classic dungeon", ", ".join(Biomes.all_for(world))])
+		return
+	if world == gs.setting_id:
+		var lv := Biomes.level_of(world, biome, gs.world_seed)
+		if lv > 0:
+			_goto_level(hero, lv)
+			gs.add_log("system", "[debug] the %s" % Biomes.info(biome, world).get("name", biome))
+			return
+	var seed_value := gs.world_seed
+	for i in 1000:
+		seed_value = gs.world_seed + 1 + i
+		if Biomes.level_of(world, biome, seed_value) > 0:
+			break
+	_new_delve({"seed": seed_value, "world": world if world != "" else "classic"})
+	if gs.player_order.is_empty():
+		return
+	var lv2 := Biomes.level_of(world, biome, gs.world_seed)
+	if lv2 > 1:
+		gs.handle_intent(1, {"type": "debug", "op": "goto_level", "level": lv2, "actor": gs.player_order[0]})
 
 
 ## Opens the door at p as the dev mode does: no lock, trap or noise; the room behind is

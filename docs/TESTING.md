@@ -16,6 +16,7 @@
 | `tests/test_items.gd` (in `run-tests.sh`) | 0.11.0 T2, the items engine: stacks, coins and gold never below 0, a new hero's kit in hand with the numbers it was built with, equip (AC by the SRD Armor table, Strength requirements and Stealth Disadvantage, training by class, two hands and a shield, Weapon Mastery following the weapon, not in a fight), attunement (three at most, learned on a short rest, ended, lost with the item), give (only to an ally within 5 feet), drop and pick up, every item the engine plays (a case each, checked against `Inventory.played_keys()`), thrown gear and hazards, the Use or throw button and its reasons, the bots' gear, a replay of item use and a 0.10.0 save | ~2 s |
 | `tests/test_run.gd` (in `run-tests.sh`) | 0.10.0 T1, the delve's shape: run lengths; each world's lair, dread creature (CR 3-4, never in an ordinary room) and escort; the lair on the last level and no stairs there; the win when it falls and the fight ends, the wipe; `delve_over`'s facts; the end screen's totals equal an independent recount of the events for 25 seeded bot runs; the end screen's words; the chronicle across a restart, its world-memory line clamped and validated like `remember`, titles (cosmetic, only a lair's); havens; the omens line; saves (format 14 and the 13 migration), snapshots, and a whole won run replaying to its hash ([above](#whole-runs-0100)) | ~25 s |
 | `tests/test_catalogue.gd` (in `run-tests.sh`) | 0.11.0 T1, the item catalogue: both SRD files load cleanly; at least 150 mundane and 200 magic items (185 and 304), 38 weapons by group, 12 armours by kind and the Shield, 25+ tools, 82+ gear and packs, the five coins; every entry's fields and SRD 5.2.1 page in its chapter; keys unique across the files and lower_snake_case; prices and weights never negative; every rarity valid and every value from the Magic Item Rarities and Values table; each strength its own key with its numbers; the ROADMAP's playable keys; 16 malformed entries each fail the load; `GameData.item` / `items_by` / `item_named` / `register_items`; heroes.json's weapons, armour and Shield agree with the catalogue ([DATA.md](DATA.md#items)) | ~1 s |
+| `tests/test_biomes.gd` (in `run-tests.sh`) | 0.12.0 T1, biomes: the data (every world at least three biomes with room and creature weights, full palettes, names, music, ambience, trap weights, dressing; the contract's ids in level order; 17 ids), the loader's errors (an unknown room kind, monster, lair creature, trap, colour, sound name) and warnings (0.12.0 candidate creatures not in monsters.json yet), the biome of every (world, level, seed) the same in three runs (5 worlds x 80 seeds x 8 levels) and the contract's mapping, every room's region on the host, in a peer's copy of the map and through a snapshot; the one-draw weighted pick (no weights: the old even pick, draw for draw); room kinds, the mines' falling rocks, the overgrown level's pits and the door shares; a v3 map is the v2 map tile for tile (60 maps) and a generator-v2 save migrates and loads, a v2 replay reports the mismatch; every biome's encounters within the SRD XP budget at party levels 1-5 (parties of 1-6) and an encounter built in each; undead in the crypt and beasts in the overgrown level far more often; `biome_changed` after each descend onto a new biome and a bot game's replay; loot biome filters name biomes, miner's gear in the mines and never the cellars; `jump_biome` in this delve and into another world, its replay | ~4 s |
 | `tests/test_loot.gd` (in `run-tests.sh`) | 0.11.0 T4, loot and starting items: the 100 curios (a d20 table per world and the classic dungeon's) and the worlds' magic items in the SRD's format; every key loot.json names is a catalogue item; rolled starting items the same for a seed and place, on a peer and in a replay, and every d20 row 2-8 % over 1,000 seeds (gear rows near 10 %); the creator's `kit_roll` and Reroll; rolls deterministic per room and table, world and biome filters, potions about one room in twenty; no Rare thing outside the lair and secret doors from level 3 (rolls at every level, and 20 first levels opened whole); floor items and `room_loot`'s shape; coins and items picked up; the lair's hoard in `delve_over` and on the end screen; the playtest's loot line | ~5 s |
 | `tests/test_items_integration.gd` (in `run-tests.sh`) | the 0.11.0 integration, where the five item tracks meet: every key items.json, loot.json, shop.json, the kits, the gear tables and the worlds name is a catalogue item (`Loot.problems()`); `played` equals what the engine runs for every item; the curios and world items are catalogue items; loot lies as the engine's floor items and coins go to the purse; one `item_found` and one sound per pickup, one sound per trade; the peddler in the GM's STATE; the shop never trades a priceless thing; the panel shows the engine's own refusal; a 0.10.0 flavor item becomes its curio; New delve keeps the creator's kit roll |
 | `tests/test_difficulty.gd` (in `run-tests.sh`) | 0.10.0 T4: the presets (Standard changes nothing), Story and Grim hooks, saves, snapshots and replays at a difficulty, the GM's mercy, attitudes and talking (each outcome and rule), the GM's parley, `delve_over` | ~2 s |
@@ -68,7 +69,7 @@ the two: those opportunity attacks). Read-only: the same 63 state hashes with an
 ## Rules regression fixtures
 
 `game/tests/replay_fixtures/` holds 23 replays of seeded bot games (0.10.0 added
-`run_short_won_s3`, a Short run played to its lair and won; the 22 older ones start without a
+`run_short_won_s1`, a Short run played to its lair and won; the 22 older ones start without a
 run length, so they play with no goal, as recorded) (`ReplayFixtures.GAMES` in
 `game/tests/replay_fixtures.gd`: parties of 2 to 6, every class, levels 1-5 set with dev-mode
 `set_level` inputs, the naive and the sensible bot, rests on and off). Each file is an ordinary
@@ -89,7 +90,9 @@ any other failure means the rules play differently. Recorded again on purpose fo
 (cover: +2 / +5 AC against shots past a creature or a wall's edge changes hits); the integrator
 records them once more after merging every 0.8.0 track. Recorded again for 0.11.0 T2 (heroes'
 inventories as stacks, gold_cp and the kit in hand are in the state: the same games, event for
-event and line for line, with another state hash).
+event and line for line, with another state hash). Recorded again for 0.12.0 T1 (generator v3, biomes: a v2 replay reports "replay made with
+dungeon generator v2, this game uses v3"; rooms carry their region, room kinds, creatures and
+traps follow the level's biome, `biome_changed` after the stairs).
 
 ## Seeing spells and tricks (`tests/test_targeting.gd`)
 
@@ -235,8 +238,8 @@ long rest in a haven when one would help (`_haven_rest()`). The 0.10.0 pass crit
 numbers from the raw events, in its own code (`RunTests.recount()`), against the `delve_over`
 event's (RunStats) and the end screen's tiles; it also checks the chronicle across a restart, its
 world-memory line (clamped and validated like `remember`), titles, havens, the omens line, saves,
-snapshots, and that the fixture `run_short_won_s3` (a whole won Short run) replays to its hash.
-`record_fixtures.tscn -- --only=run_short_won_s3` records just that fixture again.
+snapshots, and that the fixture `run_short_won_s1` (a whole won Short run) replays to its hash.
+`record_fixtures.tscn -- --only=run_short_won_s1` records just that fixture again.
 
 ## Multiplayer testing
 

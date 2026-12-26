@@ -22,7 +22,7 @@
       {"key": "crowbar", "n": 1}
     ]
   },
-  "_tables_note": "Tables of weighted entries. Depth bands have from_depth (the room's depth; the last band whose from_depth is at most the depth is used); `secret` is rolled once more for a room behind a secret door (dungeon.json doors.secret_item), `lair` is the lair's hoard. chance: the share of rooms that hold anything from the table; finds: how many draws (dice or a number); always: entries every roll of the table adds. Entry kinds: coins {dice, unit}; item {key | keys, n?}; magic {rarity, category?, played?} (any catalogue magic item of that rarity, not a world's); trinket (the world's d20 curio table); world {rarity?} (the world's own magic items; the classic dungeon has none: the draw is re-made on the table without world entries). Optional filters on any entry: world [ids, 'classic' for none], biome [ids] (0.12.0 biomes; a room has none yet, so an entry with a biome filter never comes up), min_level (dungeon level, 1 first).",
+  "_tables_note": "Tables of weighted entries. Depth bands have from_depth (the room's depth; the last band whose from_depth is at most the depth is used); `secret` is rolled once more for a room behind a secret door (dungeon.json doors.secret_item), `lair` is the lair's hoard. chance: the share of rooms that hold anything from the table; finds: how many draws (dice or a number); always: entries every roll of the table adds. Entry kinds: coins {dice, unit}; item {key | keys, n?}; magic {rarity, category?, played?} (any catalogue magic item of that rarity, not a world's); trinket (the world's d20 curio table); world {rarity?} (the world's own magic items; the classic dungeon has none: the draw is re-made on the table without world entries). Optional filters on any entry: world [ids, 'classic' for none], biome [ids] (0.12.0 biomes: the room's region, scripts/world/biomes.gd; 0.12.0 T1 added each band's biome gear: the cellars' stores, miner's gear in the mines and old workings, a forager's kit in the overgrown levels, grave goods in the crypts and barrows, spore-proofing in the fungal deep, wet-work gear by the water, raiders' leavings in the warrens), min_level (dungeon level, 1 first).",
   "tables": {
     "shallow": {
       "from_depth": 0,
@@ -38,7 +38,14 @@
         {"kind": "trinket", "weight": 12},
         {"kind": "magic", "rarity": "common", "weight": 6},
         {"kind": "magic", "rarity": "uncommon", "played": true, "weight": 16},
-        {"kind": "world", "weight": 4}
+        {"kind": "world", "weight": 4},
+        {"kind": "item", "keys": ["rations", "candle", "bottle_glass", "jug", "rope", "tinderbox"], "weight": 5, "biome": ["cellars"]},
+        {"kind": "item", "keys": ["lantern_hooded", "lamp", "shovel", "climbers_kit", "block_and_tackle", "masons_tools", "smiths_tools", "crowbar", "spikes_iron", "war_pick"], "weight": 5, "biome": ["mines", "old_workings", "mill_deeps"]},
+        {"kind": "item", "keys": ["herbalism_kit", "antitoxin", "healers_kit", "hunting_trap", "net", "rope"], "weight": 5, "biome": ["overgrown", "root_hollows"]},
+        {"kind": "item", "keys": ["holy_water", "candle", "holy_symbol_amulet", "healers_kit", "oil"], "weight": 5, "biome": ["crypt", "barrows", "howes", "drowned_hall", "ice_graves"]},
+        {"kind": "item", "keys": ["antitoxin", "alchemists_fire", "lantern_bullseye", "oil", "healers_kit"], "weight": 5, "biome": ["fungal_deep", "sump"]},
+        {"kind": "item", "keys": ["net", "rope", "grappling_hook", "waterskin", "pole"], "weight": 5, "biome": ["sea_caves", "black_river", "sump"]},
+        {"kind": "item", "keys": ["manacles", "caltrops", "poison_basic", "net", "handaxe"], "weight": 5, "biome": ["warrens", "under_court"]}
       ]
     },
     "middle": {
@@ -55,7 +62,14 @@
         {"kind": "magic", "rarity": "common", "weight": 5},
         {"kind": "magic", "rarity": "uncommon", "played": true, "weight": 26},
         {"kind": "magic", "rarity": "uncommon", "weight": 8},
-        {"kind": "world", "weight": 6}
+        {"kind": "world", "weight": 6},
+        {"kind": "item", "keys": ["rations", "candle", "bottle_glass", "jug", "rope", "tinderbox"], "weight": 5, "biome": ["cellars"]},
+        {"kind": "item", "keys": ["lantern_hooded", "lamp", "shovel", "climbers_kit", "block_and_tackle", "masons_tools", "smiths_tools", "crowbar", "spikes_iron", "war_pick"], "weight": 5, "biome": ["mines", "old_workings", "mill_deeps"]},
+        {"kind": "item", "keys": ["herbalism_kit", "antitoxin", "healers_kit", "hunting_trap", "net", "rope"], "weight": 5, "biome": ["overgrown", "root_hollows"]},
+        {"kind": "item", "keys": ["holy_water", "candle", "holy_symbol_amulet", "healers_kit", "oil"], "weight": 5, "biome": ["crypt", "barrows", "howes", "drowned_hall", "ice_graves"]},
+        {"kind": "item", "keys": ["antitoxin", "alchemists_fire", "lantern_bullseye", "oil", "healers_kit"], "weight": 5, "biome": ["fungal_deep", "sump"]},
+        {"kind": "item", "keys": ["net", "rope", "grappling_hook", "waterskin", "pole"], "weight": 5, "biome": ["sea_caves", "black_river", "sump"]},
+        {"kind": "item", "keys": ["manacles", "caltrops", "poison_basic", "net", "handaxe"], "weight": 5, "biome": ["warrens", "under_court"]}
       ]
     },
     "deep": {
@@ -71,7 +85,14 @@
         {"kind": "magic", "rarity": "common", "weight": 5},
         {"kind": "magic", "rarity": "uncommon", "played": true, "weight": 34},
         {"kind": "magic", "rarity": "uncommon", "weight": 10},
-        {"kind": "world", "weight": 8}
+        {"kind": "world", "weight": 8},
+        {"kind": "item", "keys": ["rations", "candle", "bottle_glass", "jug", "rope", "tinderbox"], "weight": 4, "biome": ["cellars"]},
+        {"kind": "item", "keys": ["lantern_hooded", "lamp", "shovel", "climbers_kit", "block_and_tackle", "masons_tools", "smiths_tools", "crowbar", "spikes_iron", "war_pick"], "weight": 4, "biome": ["mines", "old_workings", "mill_deeps"]},
+        {"kind": "item", "keys": ["herbalism_kit", "antitoxin", "healers_kit", "hunting_trap", "net", "rope"], "weight": 4, "biome": ["overgrown", "root_hollows"]},
+        {"kind": "item", "keys": ["holy_water", "candle", "holy_symbol_amulet", "healers_kit", "oil"], "weight": 4, "biome": ["crypt", "barrows", "howes", "drowned_hall", "ice_graves"]},
+        {"kind": "item", "keys": ["antitoxin", "alchemists_fire", "lantern_bullseye", "oil", "healers_kit"], "weight": 4, "biome": ["fungal_deep", "sump"]},
+        {"kind": "item", "keys": ["net", "rope", "grappling_hook", "waterskin", "pole"], "weight": 4, "biome": ["sea_caves", "black_river", "sump"]},
+        {"kind": "item", "keys": ["manacles", "caltrops", "poison_basic", "net", "handaxe"], "weight": 4, "biome": ["warrens", "under_court"]}
       ]
     },
     "secret": {

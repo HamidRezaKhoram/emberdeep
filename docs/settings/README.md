@@ -4,7 +4,9 @@ A setting re-skins the same dungeon engine: same room kinds, same SRD monsters, 
 different names, descriptions, people and tone. Four exist as data. The host picks one per
 delve in the menu (**World**: Random, Classic dungeon, or a setting by name); Random picks from
 the seed, so a seed always gives the same world. The map, the creatures' numbers and the dice
-are the same whatever the world: only words change. The design reasons behind them are in
+are the same whatever the world: only words change, except the world's own biomes (0.12.0,
+[`biomes`](#biomes-0120)), whose rules re-weigh which room kinds, creatures and traps come up,
+never their numbers or the encounter budget. The design reasons behind them are in
 [DESIGN_NOTES.md](../DESIGN_NOTES.md).
 
 Adding a world: drop a new `<id>.json` in `game/data/settings/` that follows the schema below.
@@ -125,3 +127,14 @@ that differs from its file name is left out.
 log and the shop write the name as it stands, so a common noun takes its article: "a peddler"),
 and how they greet the party (one line, at most 300 characters, our own words in the world's
 voice). Left out or broken: the classic dungeon's (`data/rules/shop.json` `peddler`).
+
+## `biomes` (0.12.0)
+
+The world's own dungeon levels: `{<biome id>: {rules: {...}, name, line, ...}}`, three of them
+(levels 1-3; below them every world goes to the shared `overgrown` or `mines` by the seed, then
+`fungal_deep`, `data/rules/biomes.json`). `rules` (T1, `scripts/world/biomes.gd`) holds the
+numbers: `level`, `palette`, `room_weights`, `monster_weights`, `trap_weights`, `door_weights`,
+`music`, `ambience`, `dressing` ([DATA.md](../DATA.md#biomes)); the words sit beside it (T2: the
+biome's `name`, its `line`, its rooms' names and lines, offline lines). A shared biome's id here
+without a `level` tunes that biome in this world. The rules re-weigh creatures and rooms, never the
+SRD numbers or the encounter budget.
