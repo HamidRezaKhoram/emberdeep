@@ -27,6 +27,7 @@ func _ready() -> void:
 	board.hud_width = 0
 	board.focus_id = GameState.player_order[2]
 	board.zoom_level = 2.0
+	board._zoomed_by_hand = true   # the zoom steps set here, not the window's fit
 	add_child(board)
 	board.refresh()
 	await _frames(10)
@@ -92,6 +93,7 @@ func _explore() -> void:
 	board.hud_width = 0
 	board.focus_id = GameState.player_order[1]
 	board.zoom_level = 2.0
+	board._zoomed_by_hand = true   # the zoom steps set here, not the window's fit
 	add_child(board)
 	board.refresh()
 	board.highlight_id = g1
