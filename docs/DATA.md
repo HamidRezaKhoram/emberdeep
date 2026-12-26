@@ -834,7 +834,7 @@ one of `coin`, `weapon`, `armor`, `shield`, `tool`, `gear`, `ammunition`, `pack`
 | `armor` | `kind` (`light`/`medium`/`heavy`), `ac_base`, `dex_cap` (absent: no cap; `0`: Dexterity doesn't count), `str_req`, `stealth_disadvantage`, `don`, `doff` |
 | `shield` | `ac_bonus` (2) |
 | `tool` | `group` (`artisan`, `other`, `gaming_set`, `musical_instrument`), `ability` |
-| `gear` | `text`; thrown gear has `thrown`, `range`, `damage`, `damage_type`, `save` (and `dc`, `area`) for 0.11.0's area previews; light sources `light_ft`; the Healer's Kit `uses` |
+| `gear` | `text`; thrown gear has `thrown`, `range`, `damage`, `damage_type`, `save` and `dc` (a number, or `"dex_pb"`: 8 + the thrower's Dexterity modifier and Proficiency Bonus), `area` for 0.11.0's area previews; light sources `light_ft`; the Healer's Kit `uses` |
 | `ammunition` | `count` per bundle, `storage` (the quiver, case or pouch key) |
 | `pack` | `contents` `{item key: count}` |
 
@@ -856,7 +856,7 @@ item that comes in strengths or kinds is one key each: `potion_of_healing`,
 and `potion_of_<...>_giant_strength`; `ioun_stone_<kind>`, `figurine_<kind>`, `feather_token_<kind>`,
 `horn_of_valhalla_<silver|brass|bronze|iron>`. Optional numbers for the engine (SRD values):
 `bonus` (+N), `heal` (dice), `temp_hp`, `charges`, `sets_score` (`{ability: score}`), `spell_level`,
-`save_dc`, `attack_bonus`, `damage_bonus`, `darkvision_ft`, `save`; flags `consumable`, `cursed`,
+`save_dc`, `attack_bonus`, `damage_bonus`, `darkvision_ft`, `save` and `dc` (an ability and its DC), `emanation_ft`; flags `consumable`, `cursed`,
 `ammunition`, `priceless`; `base` names what it is made from ("any simple or martial").
 
 **Values.** `value_gp` is the SRD 5.2.1's *Magic Item Rarities and Values*: Common 100,
@@ -887,7 +887,7 @@ group, 12 armours by kind, 5 coins), each chapter's page range, every value agai
 the strengths' keys and numbers, the ROADMAP's playable keys, and that no name or text holds a
 trademark.
 
-`_check: true` marks an entry (40 equipment, 11 magic) whose numbers should be read against the
+`_check: true` marks an entry (30 equipment, 9 magic) whose numbers should be read against the
 SRD 5.2.1 PDF before release: the dataset we checked against disagreed or was unclear. The page
 numbers in `_srd` are estimated from each chapter's order (Equipment pp. 89-99, Magic Items A-Z
 pp. 207-253), like the 0.10.0 lair monsters'; recheck them with the PDF. Sources: [LEGAL.md](LEGAL.md#data-files).
