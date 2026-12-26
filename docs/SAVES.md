@@ -116,10 +116,16 @@ replay gets), so nothing else changes. The Gnome, Goliath and Orc came with this
 heroes carry `ancestry_used` (Goliath), `rush_used` and `relentless_used` (Orc), and any hero may
 carry `temp_hp` (absent at 0); the older species carry none of them, so their hashes stay.
 
-Format 14 (difficulty and talking, 0.10.0 T4) adds three optional keys to `state`: `difficulty`
+Format 14 (0.10.0) is one format for two tracks. The delve's shape (T1) adds to `state`
+`run_length` (`"short"`, `"standard"`, `"long"`, or `""` for a delve with no goal), `run_state`
+(`{boss, felled, won, spoke, room}` once the lair is built) and `run_stats` (the end screen's
+numbers, counted from the events; saved, never hashed), and a hero who lived through a win may
+carry a cosmetic `title`; the `13:` step in `_migrate()` gives an older save `run_length: ""` and
+`run_state: {}`, a delve with no goal that goes on until a wipe, as it was played. Difficulty
+and talking (T4) add three optional keys to `state`: `difficulty`
 (`{id, values}`, [DATA.md](DATA.md#difficulty); absent for a Standard delve), `parley` (the groups
 that were urged in vain, `"<level>:<room>:<kind>": "failed" | "refused"`; absent until one is) and
-`mercy_used` (absent at 0). Its `13:` step in `_migrate()` adds nothing: an older save is a
+`mercy_used` (absent at 0), for which the same `13:` step adds nothing: an older save is a
 Standard delve nobody had talked to, which is what it was. A loaded difficulty is clamped to the
 sliders (`Difficulty.resolve()`), and `parley` keeps only those two values. A new game's recording
 `start` carries `difficulty` the same way (only when it isn't Standard), and `Replay.begin()` hands

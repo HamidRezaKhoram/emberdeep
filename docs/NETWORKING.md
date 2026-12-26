@@ -163,7 +163,13 @@ each new seat gets a new hero; the recording starts from the save, so the contin
   - `_rpc_hello(info)`: as above; an accepted hello adds a hero of the chosen class owned by the
     sender (`GameState.add_player`, a recorded input with the clamped choice, all of it) and gets a full
     snapshot back; or, while the lobby is open, a seat and the lobby view; or, from a friend coming
-    back, their away hero (`GameState.seat`). Protocol `emberdeep/9` (0.10.0 T2) added the lobby and
+    back, their away hero (`GameState.seat`). Protocol `emberdeep/9` (0.10.0) is one version for four
+    tracks. T1 added the delve's shape (snapshots carry `run` `{length, state}` in a run with a goal
+    and `threat` once the clock moves; the map's rooms may carry `lair`; heroes and the hello's hero
+    may carry a lair's `title`; events `lair_woke`, `lair_felled`, `delve_won`, `delve_over`,
+    `delve_closing`, `haven`); T3 Chatter's RPCs (below) and no rules intents from a hero at 0 HP;
+    T4 the intent `parley {actor, target?, skill?}`, snapshots' `difficulty` `{id, values}` and
+    `parley`, the events `parley` and `mercy`. T2 added the lobby and
     reconnect: the hello's `client` (this install's id, 16-64 hex digits, from `user://client_id`; the
     host keeps its SHA-256 only), the RPCs `_rpc_lobby(view)` (host → friend) and `_rpc_ready(on:
     bool)` (friend → host), the hero key `away` (true while its player is gone; then only the host may

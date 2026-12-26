@@ -8,7 +8,7 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 0.10.0, a delve with an ending, and friends who stay (docs/ROADMAP.md 0.10.0), in four tracks:
 the run and its ending (T1), the lobby, reconnect and saves with friends (T2), chat, pings and
 spectating (T3), difficulty, talking and the GM's side of the ending (T4). Save FORMAT 14 (the
-run, difficulty, talking, the GM's mercy), PROTOCOL emberdeep/9 (all four tracks). @@TESTS@@ tests pass.
+run, difficulty, talking, the GM's mercy), PROTOCOL emberdeep/9 (all four tracks). 5938 tests pass.
 
 ### A delve with a goal (T1)
 - **Run lengths** Short 2, Standard 3 or Long 5 levels (`dungeon.json` `goal`; the lobby,
@@ -38,7 +38,8 @@ run, difficulty, talking, the GM's mercy), PROTOCOL emberdeep/9 (all four tracks
   `difficulty`: foes per room, rooms with foes, potions to start and found, the GM's mercy,
   experience, broken long rests); Standard is the rules exactly (every 0.9.0 replay still
   replays). Shown in the lobby and on the end screen; `--difficulty=` for the game and the
-  playtest. Bots, Standard runs, seeds 1-50, parties of 3-4: @@WINRATES@@.
+  playtest. Bots, Standard runs, seeds 1-50, parties of 3-4: Story won 78 %, Standard 46 %, Grim 23 % of 400 whole runs each; a Standard run opens 33 rooms
+  and its lair fight lasts 6 rounds ([DATA.md](docs/DATA.md#difficulty)).
 - **The GM's mercy:** while the difficulty allows it, a hero who drops is the GM's `hero_down`
   turn, and its validated `mercy` action may set them back up with 1 HP.
 - **The GM and the ending:** STATE carries the goal (`{levels, level, lair, creature, found,
