@@ -74,6 +74,7 @@ var _variants: Dictionary = {}      # region -> {name: Array of Texture2D} (the 
 var _dressing_rect: Dictionary = {}  # "id|biome|variant" -> Rect2 in the atlas, or null
 var _face_color: Dictionary = {}     # region -> Color: a face drawn with no art takes its wall top's
 var _dress_options: Dictionary = {}  # biome -> its dressing ids
+var _rect_cache: Dictionary = {}     # region -> {kind * 2 + face: [Rect2 per variant]}
 var _shades: Array = []              # FACE_DIRS' shades (_face_shade), in order
 ## Every room of the map in one region (most levels): no per-square lookup of the region.
 var _uniform := false
@@ -152,6 +153,7 @@ func build(d: DungeonGenerator) -> void:
 	_variants.clear()
 	_face_color.clear()
 	_dress_options.clear()
+	_rect_cache.clear()
 	var keys := {}
 	for p in d.revealed:
 		keys[chunk_of(p)] = true
@@ -174,6 +176,7 @@ func clear() -> void:
 func reload_art() -> void:
 	art.clear()
 	_variants.clear()
+	_rect_cache.clear()
 	_dressing_rect.clear()
 	_face_color.clear()
 	atlas.clear()
@@ -372,11 +375,33 @@ func _art(region: String, name: String) -> Array:
 ## A flat square's picture (floor, open door, rubble, stairs) in the atlas: the region's art,
 ## else the default art, else the drawn fallback (MapView's colours and marks).
 func _flat_rect(d: DungeonGenerator, p: Vector2i, t: int, region: String) -> Rect2:
-	var variants := _art(region, BoardView.TILE_NAMES[t])
-	if not variants.is_empty():
-		var tex: Texture2D = variants[AssetLibrary.pick_variant(variants.size(), p, d.world_seed)]
-		return atlas.tile(tex)
-	return atlas.image("flat%d" % t, func(): return _fallback_image(t))
+	var rects := _rects(region, t, false)
+	return rects[AssetLibrary.pick_variant(rects.size(), p, d.world_seed)] if rects.size() > 1 else rects[0]
+
+
+## The atlas rectangles of a square kind's pictures in a region (its variants, else the drawn
+## fallback), worked out once a build: [Rect2, ...]. `face`: its standing face's.
+func _rects(region: String, t: int, face: bool) -> Array:
+	var key := t * 2 + int(face)
+	var per: Dictionary = _rect_cache.get(region, {})
+	if per.is_empty():
+		_rect_cache[region] = per
+	if per.has(key):
+		return per[key]
+	var out: Array = []
+	if face:
+		for tex in _art(region, BoardView.TILE_NAMES[t] + "_face"):
+			out.append(atlas.whole(tex))
+		if out.is_empty():
+			var wall := _wall_color(region)
+			out.append(atlas.image("face%d|%s" % [t, wall.to_html()], func(): return fallback_face(t, wall)))
+	else:
+		for tex in _art(region, BoardView.TILE_NAMES[t]):
+			out.append(atlas.tile(tex))
+		if out.is_empty():
+			out.append(atlas.image("flat%d" % t, func(): return _fallback_image(t)))
+	per[key] = out
+	return out
 
 
 ## A standing square's top: a wall's autotile piece when there is a sheet (the top-down view's
@@ -396,11 +421,8 @@ func _top_rect(d: DungeonGenerator, p: Vector2i, t: int, region: String) -> Rect
 ## A standing square's faces: <name>_face (the biome's first), else a face drawn in the colour
 ## of the region's wall top, darker (and a door's face shows a door).
 func _face_rect(d: DungeonGenerator, p: Vector2i, t: int, region: String) -> Rect2:
-	var variants := _art(region, BoardView.TILE_NAMES[t] + "_face")
-	if not variants.is_empty():
-		return atlas.whole(variants[AssetLibrary.pick_variant(variants.size(), p, d.world_seed + 7)])
-	var wall := _wall_color(region)
-	return atlas.image("face%d|%s" % [t, wall.to_html()], func(): return fallback_face(t, wall))
+	var rects := _rects(region, t, true)
+	return rects[AssetLibrary.pick_variant(rects.size(), p, d.world_seed + 7)] if rects.size() > 1 else rects[0]
 
 
 ## The stairs' riser: tiles/stairs_down_face, else drawn in the floor's colour.
