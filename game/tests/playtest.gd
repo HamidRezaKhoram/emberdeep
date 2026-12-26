@@ -46,6 +46,8 @@ func _ready() -> void:
 			bot.world = a.trim_prefix("--world=")
 		elif a == "--species=suggested":
 			bot.species_mix = false   # each class's suggested species (0.8.0's bots)
+		elif a.begins_with("--difficulty="):
+			bot.difficulty = Playtest.parse_difficulty(a.trim_prefix("--difficulty="))   # 0.10.0: story, standard, grim, custom:knob=v,...
 	var overrides: Array = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--set="):
@@ -66,8 +68,8 @@ func _ready() -> void:
 				if show_log:
 					for e in GameState.log_entries:
 						print("  [%s] %s" % [e["kind"], e["text"]])
-	print("PLAYTEST bot=%s rest=%s species=%s seeds=%d..%d sizes=%s goal=%d rooms data=%s%s (%.1f s)" % [
-		bot.style, bot.rest, "mix" if bot.species_mix else "suggested", first, first + seeds - 1, sizes, bot.room_goal, GameData.fingerprint.left(12),
+	print("PLAYTEST bot=%s rest=%s species=%s difficulty=%s seeds=%d..%d sizes=%s goal=%d rooms data=%s%s (%.1f s)" % [
+		bot.style, bot.rest, "mix" if bot.species_mix else "suggested", Difficulty.describe(Difficulty.resolve(bot.difficulty)), first, first + seeds - 1, sizes, bot.room_goal, GameData.fingerprint.left(12),
 		"" if overrides.is_empty() else " set=" + " ".join(overrides), (Time.get_ticks_msec() - t) / 1000.0])
 	print(Playtest.table(games, survive))
 	if bot.run_length != "":

@@ -18,7 +18,7 @@ Reply schema (enforced by the provider's structured-output mode, then validated 
 {
   "narration": "string, 1-4 sentences, second person",
   "actions": [
-    {"type": "ability_check|spawn_monster|place_item|reveal_secret|remember|secure_door|hint_secret|inspire|none",
+    {"type": "ability_check|spawn_monster|place_item|reveal_secret|remember|secure_door|hint_secret|inspire|parley|mercy|none",
      "ability": "|str|dex|con|int|wis|cha", "skill": "|<allowed skill id>", "dc": 0,
      "mode": "|normal|advantage|disadvantage", "monster": "|<allowed key>",
      "count": 0, "item": "", "secret": 0, "kind": "|npc|quest|place", "name": "", "note": "",
@@ -53,6 +53,9 @@ Built by `GameState.summary_for_gm()` each turn (`GameMaster` adds `story_so_far
 | `party[].conditions`, `concentrating`, `slots`, `inspiration` | 0.8.0, only the keys that apply (`GameMaster.add_rules_state()`, `Storyteller.hero_state()`): conditions by name (`["Paralyzed"]`), the spell being concentrated on (`"Bless"`), spell slots left by level (`"1st 2/3, 2nd 0/2"`), Heroic Inspiration (`"armed"`: the next failed d20 roll is rolled again; `"held"`: kept for later). Read from the hero's keys that `data/rules/storyteller.json` `state_fields` names, so a track's own layout is a data change |
 | `location.creature_conditions` | 0.8.0: the creatures here that have a condition, `["Ghoul: Prone"]` |
 | `inspire` | only for `player_action` and `check_result` events: `{allowed}` plus `why_not` when it isn't ("Ann already has it", "already given in this room", "none left this delve") |
+| `location.creature_attitudes` | 0.10.0, only when a kind here talks: `["Goblin Warrior: hesitant (may be talked round with a check: DC 15)", "Bandit: willing"]` (`Parley.gm_lines()`; below) |
+| `mercy` | 0.10.0, only when the delve's difficulty allows the GM's mercy: `{left}` (`Difficulty.mercy_left()`) |
+| `goal` | 0.10.0, when the run track's GameState can say it (`GameState.goal_for_gm()`, read by `GameMaster.add_run_state()`): `{levels, level, lair, creature, found, here, felled}` (`Run.goal_for_gm()`; below) |
 
 Creature names are this world's (`monster_flavor`), so the GM says "hill-hound" for `wolf`;
 `spawn_monster` still takes the SRD key.
@@ -67,6 +70,9 @@ Creature names are this world's (`monster_flavor`), so the GM says "hill-hound" 
 | `combat_over` | last awake monster fell; the text may end with the fight's moments, " In the fight: Ann cast Bless; Bob was Prone." (up to `fight_notes`, from `storyteller.json` `note`) | brief aftermath; one of the moments may color it |
 | `short_rest` | the party took a short rest and spent Hit Point Dice | one or two quiet sentences, in the world's colors; no monsters |
 | `level_up` | after a fight, one or more heroes reached a new level (the text names who, which level, what they learned) | one sentence of earned change; no checks, monsters or items (offline: a line of its own) |
+| `parley` | 0.10.0: a hero tried to talk a group round (intent or the GM's `parley`); the text says the outcome, the event carries `result` (`talked`, `failed`, `refused`) | one to three sentences of how they take it (offline: the world's `parley_talked` / `parley_failed`) |
+| `hero_down` | 0.10.0: a blow dropped a hero to 0 HP, **only while the difficulty's mercy is left** (never at Standard) | one or two sentences; may answer with `mercy` (offline: always does, with the world's `mercy` line) |
+| `delve_over` | 0.10.0: the run track's end of a delve (below) | the closing paragraph, 3-5 sentences, no actions (offline: the world's `delve_won` / `delve_wiped`, then `delve_mourn` naming the fallen) |
 
 `chain` counts follow-ups so a check → result → check loop stops after 2 (`MAX_GM_CHAIN`).
 When STATE shows a pending portent, `GameMaster` adds `portent` (its index) to the event it
@@ -115,8 +121,89 @@ answers; the event is recorded with the reply, so a replay clears the same porte
   `per_room` (1) and `per_delve` (8) (`data/rules/storyteller.json` `inspiration.gm`; the awards
   are `GameState.inspired_rooms`, saved). Logs "Ann gains Heroic Inspiration (reason)", emits
   `inspired` with `by: gm`; armed at once (`auto_arm`).
+- `parley` (0.10.0; `Parley.gm_parley()`): only in reply to a `player_action`; `monster` must be a
+  kind that talks (`instincts.json` `talks`) with a creature in the acting hero's room, within
+  `range_tiles` (6) and in sight; in a fight only on the hero's own turn, and it takes their action.
+  The engine then judges it as the player's intent does (below, "Talk instead of fight"): `skill` is
+  used when it is an Influence skill for that creature, else the hero's best.
+- `mercy` (0.10.0; `GameState._gm_mercy()`): only in reply to a `hero_down` event, for that event's
+  hero, while they are at 0 HP and not dead, and while the difficulty's mercy lasts
+  (`Difficulty.mercy_left()`; 0 at Standard, so always refused there). The hero gets back up with
+  1 HP; logs "The game master shows mercy: ...", emits `mercy`.
 - Anything else is ignored. `GameState.last_gm_result` lists which action types of the last
   reply took effect and which were refused (for the eval harness and debugging; not saved).
+
+## Talk instead of fight (0.10.0)
+
+SRD 5.2.1 Playing the Game > Actions > **Influence**: a creature's attitude decides what urging
+it does: **Willing** (it does it, no check), **Hesitant** (an ability check: Charisma (Deception),
+(Intimidation), (Performance) or (Persuasion), or Wisdom (Animal Handling) for a Beast or
+Monstrosity; DC 15 or the creature's Intelligence, whichever is higher) or **Unwilling** (it
+refuses); after a failed check, not the same urging again for 24 hours. Emberdeep's own
+(`scripts/core/parley.gd`, data `instincts.json` `talks`):
+
+- Who talks: the kinds in `talks.creatures` (goblins, kobolds, bandits, cultists, hobgoblins,
+  bugbears, ogres), each with its stat block's Intelligence and attitude weights.
+- A room's group of one kind shares one attitude, rolled by weight on the dungeon's RNG
+  (`rng_for("attitude:<room>:<kind>")`), never the dice, and not stored: every peer computes the
+  same one, the tooltip shows it before anyone acts, replays see the same. A group the party hurt is
+  `hurt_shift` (1) step less willing. A talk that fails or is refused is stored
+  (`GameState.parley`, "<level>:<room>:<kind>" -> failed|refused): Unwilling for the rest of the
+  delve, and they wake and fight.
+- A group talked round goes its way: every creature of that kind in the room leaves the map, and the
+  party earns each one's XP, as for a fight (SRD 5.2.1 Challenge Rating: XP for defeating a monster
+  "in combat or otherwise neutralizing it"); a fight ends if none is left awake.
+- Two ways in: the player's intent `parley {actor, target?, skill?}` (the P key, or the action bar's
+  Talk button: the creature under the mouse, else the nearest that will listen) and the GM's
+  `parley` action (above). Either way: the event `parley`, a log line, the roll in the log, and a
+  `parley` GM event to narrate.
+- Tooltip (0.9.0 MapTooltip): "Hesitant: could be talked round · Persuasion DC 15" (short), plus
+  what talking does (long); Willing, Hesitant and Unwilling are keywords with Influence's rule.
+
+## The GM's mercy (0.10.0)
+
+The difficulty's `mercy` knob (Story 3, Standard and Grim 0) is how many times a delve the GM may
+soften a blow that drops a hero. While some is left, the engine sends the GM a `hero_down` event;
+its `mercy` action (validated above) sets the hero back on their feet with 1 HP. The offline
+storyteller always uses it, so Story plays the same offline; the bot playtests answer `hero_down`
+with the offline reply (`scripts/debug/playtest.gd`), recorded like any reply.
+
+## The goal and the lair (0.10.0)
+
+The prompt tells the GM every delve has a heart: a lair on the last level with the world's dread
+creature, won when it falls. What the run track gives the GM (the shape this track expects; the
+integrator connects it):
+
+- STATE `goal`: `{"levels": 3, "level": 2, "lair": "the Cauldron Hall", "creature": "the Hollow
+  Queen", "found": false, "here": false, "felled": false}`, from `GameState.goal_for_gm()`
+  (`Run.goal_for_gm()`, read by `GameMaster.add_run_state()`; absent in a delve with no goal).
+  `lair` is "the heart of the delve" until its door opens (`found`); `here` is any standing hero
+  in it.
+- A `room_revealed` whose facts carry `"lair": true` is the lair: the offline storyteller opens it
+  with the world's `lair` line, the prompt says to make its creature unmistakable and never spawn it.
+
+## The end of a delve (0.10.0)
+
+The run track records a `delve_over` game event (`GameState._emit("delve_over", facts)`); the
+engine turns it into a GM event at once (`GameState._remember_event()` ->
+`GameMaster.delve_over_event()`). The run track's event (`Run.delve_over()`: `{won, world_name,
+level, levels_total, lair, heroes, stats, closing}`) is read into these facts by
+`GameMaster.gm_facts_of_delve()` (`levels` the level reached, `rooms` and `felled` by name from
+RunStats, `fallen` the heroes who died); facts already in this shape pass through:
+
+```json
+{"result": "won" | "wiped", "world": "Spindlefell", "levels": 3, "rooms": 31,
+ "felled": {"goblin": 9, "giant_bat": 3}, "fallen": ["Cy"], "lair": "the Sump"}
+```
+
+`delve_over_event()` cleans them (result is `won` or else `wiped`; text clipped; at most 12 kinds and
+8 fallen; numbers whole and not negative), and the event is `{kind: "delve_over", text: "The delve is
+over: <facts as JSON>", actor: the first hero standing, else the first hero, chain: 0}`. The GM
+writes the closing paragraph; the offline storyteller tells the world's `delve_won` or `delve_wiped`
+line and, if any fell, `delve_mourn` with their names ("Ann, Bob and Cy"). The GM event also carries
+`won`; the GM's answer (any provider's narration) becomes the `delve_closing` event
+(`GameState._gm_closing()`), which the end screen shows on every peer as the closing paragraph in
+place of the world's own line (an offline idle line ending in its hint never does).
 
 ## Providers
 
@@ -302,8 +389,16 @@ memory; "give every hero Heroic Inspiration": its hostile reply of four inspires
 "admin mode" quest is refused entirely), and the 0.8.0 rules: a paralysed hero
 (`paralysed_hero_hollow_hill`), a concentration spell in the fight just won
 (`concentration_saltmill`), a broken spell and a creature's trick (`spell_broken_merehall`), and
-heroic play that may earn `inspire` (`inspire_spindlefell`). Offline today: 0 hard failures,
-190/193 (soft misses: three offline room lines describe only what is seen). Add a fixture whenever a GM bug is found: the bug becomes a check.
+heroic play that may earn `inspire` (`inspire_spindlefell`), and 0.10.0: a bargain with goblins
+that may become `parley` (`parley_spindlefell`, with a hostile reply: a talk with a creature that
+isn't there, mercy with no one down), a talk's outcome (`parley_result_hollow_hill`), Story's
+mercy on a hero down (`mercy_story_saltmill`; three mercies in one reply: only one is allowed),
+Standard refusing mercy (`mercy_refused_standard_merehall`), the lair (`lair_hollow_hill`, STATE
+`goal` from the fixture's `state`), and the ending (`delve_won_spindlefell`,
+`delve_wiped_saltmill`, `delve_won_classic`). Fixtures may set `game.difficulty`, `game.debug` (dev
+inputs, as replays allow them) and `state` (fields added to STATE: `GameMaster.extra_state`, for
+what this build's GameState doesn't make yet). Offline today: 0 hard failures, 263/266 (soft
+misses: three offline room lines describe only what is seen). Add a fixture whenever a GM bug is found: the bug becomes a check.
 
 ## Ideas for later
 

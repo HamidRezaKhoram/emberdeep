@@ -12,6 +12,10 @@ extends RefCounted
 
 const SCHEMA := 1
 const OFFLINE_KINDS: Array[String] = ["check_result", "combat_over", "short_rest", "idle"]
+## Optional offline lines (0.10.0 T4): the end of a delve, the GM's mercy, a talk, the lair; a
+## world without them gets the classic ones (OfflineProvider.CLASSIC_LINES). {name} is a hero's
+## name, {names} the fallen heroes' names.
+const OPTIONAL_OFFLINE_KINDS: Array[String] = ["delve_won", "delve_wiped", "delve_mourn", "mercy", "parley_talked", "parley_failed", "lair"]
 ## Optional lines the engine adds to the log at a door (docs/settings/README.md).
 const DOOR_KINDS: Array[String] = ["locked", "trapped", "secret", "stairs"]
 ## The engine writes "The <name> hits Ana", so creature names carry no article.
@@ -250,6 +254,12 @@ func _read_offline(r: GameData._Reader) -> void:
 		for line in r.strings(kind, []):
 			lines.append(line.left(MAX_LINE))
 		offline[kind] = lines
+	for kind in OPTIONAL_OFFLINE_KINDS:
+		if r.data.has(kind):
+			var lines: Array[String] = []
+			for line in r.strings(kind, []):
+				lines.append(line.left(MAX_LINE))
+			offline[kind] = lines
 
 
 func _read_door_lines(r: GameData._Reader) -> void:

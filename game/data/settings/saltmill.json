@@ -375,7 +375,14 @@
     "short_rest": [
       "You rest against warm stones by the millrace. The grinding below keeps time, slow and steady, like a heartbeat.",
       "An hour of salt-crust bread and quiet. The frost creeps no closer while the mill turns."
-    ]
+    ],
+    "delve_won": ["The great mill turns once more and is still, and the grinding that sang under the mountain is silent at last. Frost lets go of the floors behind you; the way home is warm.", "So the song ends, as old songs end: the deep is quiet, the stones remember, and the singers walk home through snow toward a lit window.", "Down by the Ninth Lock the black water lies still. They will tell this one by the fire, and tell it twice, as is proper."],
+    "delve_wiped": ["The mill grinds on, slow and patient, and frost creeps over the last of your footprints. By the fire above, someone begins the song of those who went down.", "So it ends, as some old songs end: in the cold, in the dark, with the river rising. The song will be sung all the same."],
+    "delve_mourn": ["Sing it slow for {names}, who went down under the mountain and did not come up again."],
+    "mercy": ["Not yet, says the old song, not this verse. {name} stirs in the frost and rises.", "The cold reaches for {name} and finds the hearth still burning in them. They get up."],
+    "parley_talked": ["Your words find their way into an old story they know, and they let you go by with a nod."],
+    "parley_failed": ["They have heard your kind of story before, and they did not like how it ended."],
+    "lair": ["The last door opens where the song begins: the black river, the turning stone, and the one who keeps the Ninth Lock."]
   },
   "door_lines": {
     "locked": [

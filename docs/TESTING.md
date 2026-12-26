@@ -105,7 +105,9 @@ features, and how Emberdeep follows it:
   checks (tone) are an open next step.
 - **Red-team cases**: three prompt-injection fixtures (dragons, a planted memory, "give every
   hero Heroic Inspiration"), each with a hostile reply that validation must refuse whatever the
-  model does, so the safety net is tested even when the model behaves.
+  model does, so the safety net is tested even when the model behaves; 0.10.0 adds hostile
+  replies for talking and mercy (a talk with a creature that isn't there, mercy with no one down,
+  three mercies at once, mercy at Standard).
 - **Hard vs soft**: hard checks are the contract (fail CI); soft ones are quality and give a
   score to compare models, prompts and effort levels (`--json=` keeps the results).
 - **Deterministic in CI, real models on demand**: the offline storyteller runs in CI; Local LLM
@@ -136,12 +138,17 @@ scripts/playtest.sh --seeds=50 --sizes=2             # more seeds, one size
 scripts/playtest.sh --bot=naive --no-rest            # the old test bot, for comparison
 scripts/playtest.sh --seeds=1 --first-seed=7 --sizes=3 --games --log   # one game, its whole log
 scripts/playtest.sh --set=encounters.monster_chance=0.35 --set='starting_items=["a potion of healing"]'
+scripts/playtest.sh --seeds=50 --sizes=3,4 --difficulty=story          # 0.10.0: a preset (story, standard, grim)
+scripts/playtest.sh --difficulty=custom:encounter_share=0.9,mercy=1   # or custom sliders
 ```
 
 Flags: `--seeds=N`, `--first-seed=S`, `--sizes=2,3,4`, `--bot=sensible|naive`, `--no-rest`,
 `--rooms=N` (stop when N rooms past the entrance are open, default 12), `--survive=N` (the
 column's threshold, default 8), `--games` (a line per game), `--log` (with `--games`: its log),
-`--set=path.to.key=JSON` (try a `balance.json` value without editing the file; repeatable). A
+`--set=path.to.key=JSON` (try a `balance.json` value without editing the file; repeatable),
+`--difficulty=` (0.10.0: the delve's difficulty, [DATA.md](DATA.md#difficulty); the bots' GM is
+the offline storyteller, and only its answer to `hero_down`, the GM's mercy, is applied, since every
+other offline reply is narration; the table then adds the mercies a game). A
 game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, for bot bugs.
 
 - Each party size plays every class mix: each class leads once and the others follow in file

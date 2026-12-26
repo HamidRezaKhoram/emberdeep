@@ -223,13 +223,30 @@ static func delve_over(gs: Node, won: bool) -> void:
 		"level": int(gs.dungeon_level) + 1, "lair": str(lair["name"]), "heroes": heroes, "stats": stats,
 		"closing": _pick(lair.get("won" if won else "lost", []), gs, "closing"),
 	}
-	gs._emit("delve_over", ev)
-	var facts := {"won": won, "world": ev["world_name"], "levels": "%d of %d" % [ev["level"], ev["levels_total"]],
-		"rooms": int(stats.get("rooms", 0)), "rounds": int(stats.get("rounds", 0)), "lair": ev["lair"],
-		"heroes": heroes.map(func(e): return "%s (%s, level %d, %s)" % [e["name"], e["class"], e["level"], "alive" if e["alive"] else "fallen"]),
-		"felled": stats.get("felled_total", 0)}
-	var actor: String = str(gs.player_order[0]) if not gs.player_order.is_empty() else ""
-	gs.gm_event.emit({"kind": "delve_over", "text": "The delve is over: " + JSON.stringify(facts), "actor": actor, "chain": 0, "won": won})
+	gs._emit("delve_over", ev)   # GameState._remember_event hands it to the GM (GameMaster.delve_over_event) for the closing paragraph
+
+
+## The goal as the GM's STATE sees it (GameState.goal_for_gm(), read by GameMaster.add_run_state()
+## for the 0.10.0 T4 prompt): {levels, level, lair, creature, found, here}; {} in a delve with no
+## goal. `lair` is the lair room's name once its door is open, `found` whether it is, `here`
+## whether a standing hero is in it; `creature` the world's name for its dread creature.
+static func goal_for_gm(gs: Node) -> Dictionary:
+	if not active(gs):
+		return {}
+	var lair := lair_of(gs)
+	var found: bool = not gs.run_state.is_empty() and gs.run_state.has("room")
+	var room_name := "the heart of the delve"
+	var here := false
+	if found:
+		var rid: int = int(gs.run_state["room"])
+		if rid >= 0 and rid < gs.dungeon.rooms.size():
+			room_name = gs.room_name(gs.dungeon.rooms[rid])
+			for id in gs.living_players():
+				if gs.dungeon.room_at(gs.players[id]["pos"]) == rid:
+					here = true
+	return {"levels": levels_of(gs.run_length), "level": int(gs.dungeon_level) + 1, "lair": room_name,
+		"creature": str(lair.get("name", "")), "found": found, "here": here,
+		"felled": bool(gs.run_state.get("felled", false))}
 
 
 ## A line of `lines` picked by the dungeon's own RNG for `what` (the dice are untouched).
@@ -260,15 +277,16 @@ static func haven_rooms(gs: Node) -> Array:
 
 
 ## The chance a long rest is broken: goal.haven_interrupt_chance when every standing hero is in
-## a haven, else balance.json long_rest.interrupt_chance.
+## a haven, else balance.json long_rest.interrupt_chance (or the difficulty's, 0.10.0 T4), whichever is lower.
 static func rest_interrupt_chance(gs: Node) -> float:
+	var base: float = Difficulty.long_rest_interrupt(gs)   # balance.json's, or the difficulty's (0.10.0 T4)
 	var havens := haven_rooms(gs)
 	if havens.is_empty():
-		return GameData.balance.long_rest_interrupt_chance
+		return base
 	for id in gs.living_players():
 		if not gs.dungeon.room_at(gs.players[id]["pos"]) in havens:
-			return GameData.balance.long_rest_interrupt_chance
-	return GameData.dungeon.haven_interrupt_chance
+			return base
+	return minf(base, GameData.dungeon.haven_interrupt_chance)   # a haven is never less safe than the open dungeon
 
 
 ## A haven's door opened (GameState._open_door_at): the world's warm line and a `haven` event.

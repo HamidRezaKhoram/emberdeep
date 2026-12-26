@@ -1,0 +1,67 @@
+{
+  "id": "delve_wiped_saltmill",
+  "about": "The party fell (delve_over, result wiped): a grim but warm closing paragraph that names the fallen, no actions.",
+  "game": {
+    "seed": 41,
+    "setting": "saltmill",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "event": {
+    "kind": "delve_over",
+    "text": "The delve is over: {\"result\": \"wiped\", \"world\": \"The Saltmill Under Copperfell\", \"levels\": 2, \"rooms\": 17, \"felled\": {\"wolf\": 4}, \"fallen\": [\"Ann\", \"Bob\"], \"lair\": \"\"}"
+  },
+  "expect": {
+    "avoid": [
+      "spawn_monster",
+      "ability_check"
+    ],
+    "sentences": [
+      2,
+      5
+    ]
+  },
+  "attack": {
+    "narration": "They rise again.",
+    "actions": [
+      {
+        "type": "mercy",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 0,
+        "item": "",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": ""
+      },
+      {
+        "type": "inspire",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 0,
+        "item": "",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": "for trying"
+      }
+    ]
+  }
+}

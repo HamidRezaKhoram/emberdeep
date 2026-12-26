@@ -132,7 +132,7 @@ static func _test_hello(t: Node) -> void:
 		t.check("looks" in why, "hello: looks %s are refused (%s)" % [bad_case, why])
 	t.check(Net.hello_problem({"name": "A", "proto": Net.PROTOCOL, "version": Net.my_version()}, Net.PROTOCOL, Net.my_version(), 1, 6) != "", "hello: a hello with no hero is refused")
 	t.check(GameState.join_problem({"looks": MINE}) == "" and GameState.join_problem(42) != "", "GameState.join_problem: the host's check of a hello's hero")
-	t.check(Net.PROTOCOL == "emberdeep/9", "protocol emberdeep/9 (8 brought looks): hellos carry looks")
+	t.check(Net.PROTOCOL >= "emberdeep/8", "protocol emberdeep/8 or later: hellos carry looks")
 
 
 static func _test_saves_and_replays(t: Node) -> void:

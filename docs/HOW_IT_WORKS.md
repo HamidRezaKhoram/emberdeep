@@ -646,6 +646,25 @@ Budgets for a level-1 party (XP; a CR 1/8 creature costs 25, CR 1/4 50, CR 1/2 1
 
 So two level-1 heroes meet one CR 1/8 creature by the entrance; four meet four.
 
+### Talking instead of fighting (0.10.0)
+
+Goblins, kobolds, bandits, cultists, hobgoblins, bugbears and ogres can talk. Each room's group of
+one kind is **Willing**, **Hesitant** or **Unwilling** to (SRD 5.2.1 Influence), shown in the
+tooltip before anyone acts, the same on every machine. Press **P** (or the bar's Talk button; your
+action in a fight) within 6 squares: a willing group goes its way, a hesitant one goes on a
+Persuasion, Deception, Intimidation or Performance check (your best) against DC 15, an unwilling one
+refuses. Talked round, they leave and the party earns their XP; refused or failed, they won't listen
+again this delve and they fight. A group you have hurt is a step less willing. The GM can do the same
+when you talk to it ("I offer them bread"): its `parley` action rolls the same check.
+
+### Difficulty (0.10.0)
+
+The host picks **Story**, **Standard** (the game as tuned), **Grim** or **Custom** sliders: foes per
+room, rooms with foes, potions to start and found, the GM's mercy (Story: three times a delve a hero
+who drops gets back up with 1 HP), experience, long rests broken. Standard is the rules exactly.
+Bots, seeds 1-50, parties of 3-4, 30 rooms: Story wipes 13 % of the time, Standard 34 %, Grim 62 %
+([DATA.md](DATA.md#difficulty)).
+
 ### Sleeping, waking, chasing, losing track
 
 - Creatures placed by the room roll start **asleep** and wake when a hero can see them, is in their
@@ -739,7 +758,9 @@ so.
 ### When the GM speaks
 
 A room revealed (also on arriving down the stairs), a player typing to it, the result of a check it
-asked for, the end of a fight, a short rest, and a level-up. A check can lead to one more check at
+asked for, the end of a fight, a short rest, and a level-up; 0.10.0: a talk's outcome (`parley`), a
+hero dropping while the difficulty allows mercy (`hero_down`), and the end of a delve (`delve_over`,
+its closing paragraph). A check can lead to one more check at
 most (2 in a chain).
 
 ### What it can do (validated actions, at most 4 a reply)
@@ -753,6 +774,8 @@ most (2 in a chain).
 | `remember` | a person, promise or place for the world memory (name 40 characters, note 140) |
 | `secure_door` | lock one visible door of the room, or hide a trap the depth allows on it; once per room |
 | `hint_secret` | where a secret door really waits: searches in that room get Advantage, passive Perception +5; once per room |
+| `parley` | 0.10.0: only after a player's words, at a kind that talks in the acting hero's room; the engine judges it by the attitude and rolls any check |
+| `mercy` | 0.10.0: only on `hero_down`, while the difficulty's mercy lasts (never at Standard): the hero gets back up with 1 HP |
 
 ### What it can't do
 

@@ -90,6 +90,7 @@ static func load_all() -> Array[String]:
 		setting_raw[file] = JSON.parse_string(text)
 	fingerprint = ctx.finish().hex_encode()
 	balance = Balance.new(_Reader.new(raw[BALANCE_PATH], BALANCE_PATH, errors))
+	Difficulty.load_from(_Reader.new(raw[BALANCE_PATH], BALANCE_PATH, errors))   # 0.10.0: the presets and sliders (balance.json difficulty)
 	dungeon = DungeonRules.new(_Reader.new(raw[DUNGEON_PATH], DUNGEON_PATH, errors))
 	_load_skills(_Reader.new(raw[SKILLS_PATH], SKILLS_PATH, errors))
 	_load_conditions(_Reader.new(raw[CONDITIONS_PATH], CONDITIONS_PATH, errors))
@@ -101,6 +102,7 @@ static func load_all() -> Array[String]:
 	_load_items(_Reader.new(raw[ITEMS_PATH], ITEMS_PATH, errors))
 	_load_monsters(_Reader.new(raw[MONSTERS_PATH], MONSTERS_PATH, errors))
 	_load_instincts(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))
+	Parley.load_from(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))   # 0.10.0: who talks (instincts.json talks)
 	_load_traps(_Reader.new(raw[TRAPS_PATH], TRAPS_PATH, errors))
 	Storyteller.load_from(_Reader.new(raw[STORYTELLER_PATH], STORYTELLER_PATH, errors))   # before the settings: they use its families
 	_load_settings(setting_raw)

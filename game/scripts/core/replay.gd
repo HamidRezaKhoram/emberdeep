@@ -52,7 +52,9 @@ static func begin(rec: Dictionary) -> String:
 	match start.get("kind"):
 		"new":
 			GameState.run_options = Run.options_from_start(start)   # 0.10.0: the run length; none before (no goal)
-			# Recordings from before worlds have no setting: the classic dungeon.
+			# Recordings from before worlds have no setting: the classic dungeon; from before 0.10.0
+			# (or of a standard delve) no difficulty: standard.
+			GameState.difficulty_choice = start.get("difficulty", "standard")
 			GameState.new_game(int(start["seed"]), start["heroes"], int(start.get("owner", 1)), start.get("choices", []), str(start.get("setting", "")))
 		"save":
 			var err := GameState.load_save(start["save"], 1)

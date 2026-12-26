@@ -59,6 +59,9 @@ var _axis_down: Dictionary = {}   # action -> true while a trigger or stick hold
 ## Mouse play: path preview, clicks and click-to-move walks (docs/INPUT.md, "Mouse").
 var mouse: MouseController
 var tooltip: MapTooltip
+## The difficulty the next delve starts with (0.10.0 T4: an id or {id: "custom", values}; Difficulty).
+## The lobby (T2) and --difficulty= set it.
+var difficulty_pick: Variant = "standard"
 var _tooltip_more := false   # tooltip_more held: the long tooltip (MapTooltip.long_text)
 var sheet: CharSheet
 var _mouse_screen := Vector2(-1, -1)   # where the pointer was last seen over the map
@@ -278,12 +281,15 @@ func _update_build_label() -> void:
 ## `--build=JSON` adds hand-picked parts (Character.CUSTOM_KEYS, e.g.
 ## `--build={"method":"pointbuy","scores":{...},"equipment":"b"}`), clamped like a hello;
 ## `--looks=JSON` the hero's looks (Looks.PARTS, every id known, else the defaults);
-## `--world=ID|random|classic` picks the world.
+## `--world=ID|random|classic` picks the world; `--difficulty=story|standard|grim|custom:knob=v,...`
+## the next delve's difficulty (0.10.0; Difficulty, the lobby sets `difficulty_pick` too).
 func _apply_choice_args(args: PackedStringArray) -> void:
 	var raw := {}
 	for a in args:
 		if a.begins_with("--world="):
 			_select_world(a.trim_prefix("--world="))
+		if a.begins_with("--difficulty="):
+			difficulty_pick = Difficulty.parse(a.trim_prefix("--difficulty="))
 		for key in ["class", "species", "background"]:
 			if a.begins_with("--%s=" % key):
 				raw[key] = a.trim_prefix("--%s=" % key)
@@ -443,6 +449,7 @@ func _start_local() -> void:
 	_start_gm()
 	var names := _local_hero_names()
 	_apply_run_options()
+	GameState.difficulty_choice = difficulty_pick   # 0.10.0: the host's difficulty for this delve
 	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_titled(_my_choice()), names.size()), _world_choice())
 	_show_game()
 
@@ -492,6 +499,7 @@ func _host_lan() -> void:
 	_start_gm()
 	var names := _local_hero_names()
 	_apply_run_options()
+	GameState.difficulty_choice = difficulty_pick   # 0.10.0: the host's difficulty for this delve
 	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_titled(_my_choice()), names.size()), _world_choice())
 	_show_game()
 
@@ -752,7 +760,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_note_action(action)
 			get_viewport().set_input_as_handled()
 			return
-	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "class_action_2", "class_action_3", "disengage", "help_action", "shove", "sheet", "search"]:
+	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "class_action_2", "class_action_3", "disengage", "help_action", "shove", "parley", "sheet", "search"]:
 		if event.is_action_pressed(action):
 			_note_action(action)
 	for action in KEY_ACTIONS:
@@ -764,8 +772,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The keys' actions in the order a press is read (the first that applies wins: a shared pad
 ## button, like Start for Shove and a new delve, goes to the one whose moment it is).
-const KEY_ACTIONS := ["fire", "sheet", "class_action", "class_action_2", "disengage", "class_action_3", "help_action", "shove",
+const KEY_ACTIONS := ["fire", "sheet", "class_action", "class_action_2", "disengage", "class_action_3", "help_action", "shove", "parley",
 	"pause", "end_turn", "switch_hero", "use_item", "rest", "inspiration", "search", "talk", "restart", "quick_save", "quick_load", "save_replay"]
+
+
+## The parley intent (0.10.0): the creature under the mouse when it talks, else "" (the host
+## picks the nearest that will listen: Parley.target_for).
+func _parley_intent() -> Dictionary:
+	var mid := mouse.visible_monster_at(mouse.hover) if mouse != null else ""
+	if mid != "" and not Parley.talks(str(GameState.monsters.get(mid, {}).get("key", ""))):
+		mid = ""
+	return {"type": "parley", "actor": _acting_id(), "target": mid}
 
 
 ## Whether a pressed key's action is this moment's (KEY_ACTIONS).
@@ -806,6 +823,8 @@ func _do_action(action: String) -> void:
 			Net.send_intent({"type": "help", "actor": _acting_id()})   # the host picks the foe (Traits.help_target)
 		"shove":
 			Net.send_intent({"type": "shove", "actor": _acting_id()})  # the foe in reach, knocked Prone
+		"parley":
+			Net.send_intent(_parley_intent())   # 0.10.0: talk a creature round (Parley)
 		"pause":
 			_open_pause()
 		"end_turn":

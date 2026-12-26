@@ -382,7 +382,14 @@
     "short_rest": [
       "You sit a while among the roots. A lamp you did not light keeps you company, and asks for nothing.",
       "The hill hums a little tune while you rest, the way a host does when guests are sleeping."
-    ]
+    ],
+    "delve_won": ["The feast hall falls quiet, and for the first time in a hundred years the candles gutter and go out. Above, the bells of Lowmoss ring you home, and someone has left the bread warm on the sill.", "The hill bows to you, very low, as a host bows to guests who kept every courtesy. The Green Door opens on morning, and the moor smells of rain and honey.", "What waited in the deep is quiet now, and the hill's long feast is over at last. You walk up into daylight with your manners intact and your names still your own."],
+    "delve_wiped": ["The candles burn on, unshortened, over a table laid for guests who will not leave. In Lowmoss they set out bread on the sill every night, just in case.", "The hill keeps you, politely, the way it keeps everything. Somewhere above, a bird sings a little song for travellers who stayed too long."],
+    "delve_mourn": ["Lowmoss will set a place at the table for {names}, and leave the door on the latch."],
+    "mercy": ["The blow lands, and the hill says, very politely, not yet. {name} draws breath and stands.", "A cool hand you cannot see touches {name}'s brow, and the dark lets go of them, for now."],
+    "parley_talked": ["They weigh your words like coins, find them honest, and step aside with a bow."],
+    "parley_failed": ["Your courtesy is answered with a cold look. Words are done; the hill waits to see what you do instead."],
+    "lair": ["The last door opens on the feast's heart: a long table, a cauldron's glow, and something at its head that has waited a hundred years for guests."]
   },
   "door_lines": {
     "locked": [

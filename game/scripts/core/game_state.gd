@@ -100,6 +100,18 @@ var inspired_rooms: Array = []
 ## The fight's moments for the GM's combat_over text (Storyteller.on_event): "Ann cast Bless".
 ## Narration only, never saved: cleared when a fight starts.
 var story_notes: Array = []
+## Difficulty (0.10.0, scripts/core/difficulty.gd): this delve's {id, values}; standard unless the
+## host picked another. Saved, in snapshots and the hash only when not standard.
+var difficulty: Dictionary = {}
+## The host's pick for the next new_game() (an id or {id: "custom", values}); used once, then
+## back to "standard" (so tests and other callers never inherit it). A new delve for the same
+## party keeps the delve's own.
+var difficulty_choice: Variant = "standard"
+## Talk instead of fight (scripts/core/parley.gd): groups urged in vain ("<level>:<room>:<kind>" ->
+## "failed" | "refused"), Unwilling for the rest of the delve. Saved; in the hash when not empty.
+var parley: Dictionary = {}
+## The GM's mercy used this delve (Difficulty.mercy_left). Saved; in the hash when above 0.
+var mercy_used: int = 0
 
 ## The delve's shape (0.10.0 T1, scripts/core/run.gd): the run length ("" for a game with no
 ## goal: every save and replay from before 0.10.0, and a new_game() with no run_options), and
@@ -154,6 +166,7 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 	traits_seen = {}
 	inspired_rooms = []
 	story_notes = []
+	_new_game_difficulty()
 	_monster_at_tile.clear()
 	_awake_ids.clear()
 	_init_order.clear()
@@ -169,7 +182,10 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 		picks.append(Character.choice(choices[i] if i < choices.size() else {}))
 	_debug_ops = 0
 	dev = {}
-	_start_recording({"kind": "new", "seed": world_seed, "heroes": names, "choices": picks, "owner": owner_peer, "setting": setting_id})
+	var rec_start := {"kind": "new", "seed": world_seed, "heroes": names, "choices": picks, "owner": owner_peer, "setting": setting_id}
+	if not Difficulty.saved(difficulty).is_empty():
+		rec_start["difficulty"] = Difficulty.saved(difficulty)   # left out at standard: recordings read as before
+	_start_recording(rec_start)
 	_start_run(opts)
 	var start := dungeon.create_start_room()
 	map_version += 1
@@ -179,6 +195,8 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 	_record_paused = false
 	var where := "" if world() == null else " in %s" % world().name
 	add_log("system", "A new delve begins%s (seed %d). Arrow keys or WASD to move, Enter to speak to the GM." % [where, world_seed])
+	if Difficulty.start_line(difficulty) != "":
+		add_log("system", Difficulty.start_line(difficulty))
 	if not player_order.is_empty():
 		gm_event.emit({"kind": "room_revealed", "text": _describe_room(start), "actor": player_order[0], "chain": 0})
 	changed.emit()
@@ -206,6 +224,7 @@ func new_game_with_party(seed_value: int, party: Array, setting: String = "") ->
 		if int(p.get("owner", 1)) == 1:
 			host_names.append(str(p.get("name", "")))
 			host_choices.append(p.get("choice", {}))
+	difficulty_choice = difficulty.duplicate(true) if not difficulty.is_empty() else "standard"   # the same difficulty again
 	new_game(seed_value, host_names, 1, host_choices, setting)
 	for p in party:
 		if int(p.get("owner", 1)) != 1:
@@ -239,9 +258,7 @@ func add_player(hero_name: String, owner_peer: int, choice: Variant = {}) -> Str
 	_record(["join", hero_name, owner_peer, pick])
 	var id := "h%d" % _next_id
 	_next_id += 1
-	var inventory: Array = []
-	for item_name in GameData.balance.starting_items:
-		inventory.append(item_name)
+	var inventory: Array = Difficulty.starting_items(self)   # balance.json starting_items (the difficulty's potions)
 	var hero := Character.build(pick)
 	hero.merge(Character.level_state(hero))   # xp, level feature uses, Extra Attack / Steady Aim turn keys
 	hero.merge({
@@ -337,6 +354,8 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 			_intent_rest(hero)
 		"cast", "long_rest", "prepare", "end_concentration", "break_free", "spell_options":
 			Spellcasting.intent(self, hero, kind, intent)   # spells, long rests (scripts/core/spellcasting.gd)
+		"parley":
+			Parley.intent(self, hero, intent)   # talk instead of fight (0.10.0): scripts/core/parley.gd
 		"arm_inspiration":
 			var on = intent.get("on", true)
 			Inspiration.arm(self, hero, on is bool and on)
@@ -532,6 +551,12 @@ func _gm_closing(narration: String, event: Dictionary) -> void:
 		_emit("delve_closing", {"text": narration, "won": bool(event.get("won", run_state.get("won", false)))})
 
 
+## The delve's goal for the GM's STATE (0.10.0: T1's run state for T4's GameMaster.add_run_state()):
+## {levels, level, lair, creature, found, here, felled}, {} in a delve with no goal.
+func goal_for_gm() -> Dictionary:
+	return Run.goal_for_gm(self)
+
+
 ## Compact view of the world for the GM prompt: only what the GM needs this turn.
 func summary_for_gm(actor_id: String) -> Dictionary:
 	var party: Array = []
@@ -575,6 +600,7 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 		out["threat"] = {"clock": threat, "of": GameData.balance.threat_max}
 		if portent_pending >= 0:
 			out["threat"]["portent"] = w.portents[portent_pending]
+	_difficulty_state(out, actor_id)
 	return out
 
 
@@ -604,6 +630,7 @@ func to_snapshot(include_map: bool, events_after: int = -1) -> Dictionary:
 	if not traits_seen.is_empty():   # left out until a trait is seen: older hashes stay as they were
 		s["traits_seen"] = traits_seen
 	_snapshot_run(s)
+	_snapshot_difficulty(s)   # 0.10.0: difficulty and parley, left out at standard / until used
 	if include_map:
 		s["map"] = dungeon.to_dict(true)   # without what the party hasn't found
 	if events_after >= 0:
@@ -637,6 +664,7 @@ func apply_snapshot(s: Dictionary, fresh: bool = false) -> void:
 	run_length = str(run.get("length", "")) if typeof(run) == TYPE_DICTIONARY else ""
 	run_state = run.get("state", {}) if typeof(run) == TYPE_DICTIONARY and typeof(run.get("state")) == TYPE_DICTIONARY else {}
 	threat = int(s.get("threat", 0)) if typeof(s.get("threat")) in [TYPE_INT, TYPE_FLOAT] else 0
+	_apply_snapshot_difficulty(s)
 	players = s.get("players", {})
 	player_order = s.get("player_order", [])
 	monsters = s.get("monsters", {})
@@ -689,6 +717,8 @@ func state_hash() -> String:
 		snap["dev"] = dev
 	if not inspired_rooms.is_empty():   # likewise for the GM's Heroic Inspiration
 		snap["inspired_rooms"] = inspired_rooms
+	if mercy_used > 0:   # likewise for the GM's mercy (difficulty and parley are in the snapshot)
+		snap["mercy_used"] = mercy_used
 	snap["map"]["doors"] = dungeon.doors   # the whole truth, hidden doors and traps too
 	if not searched.is_empty() or not hinted.is_empty() or not _gm_doors.is_empty():
 		snap["doors_state"] = [searched, hinted, _gm_doors]
@@ -753,6 +783,7 @@ func to_save() -> Dictionary:
 	out["run_length"] = run_length   # 0.10.0 T1 (format 14): "" for a delve with no goal
 	out["run_state"] = run_state.duplicate(true)
 	out["run_stats"] = run_stats.to_dict()
+	_save_difficulty(out)   # 0.10.0: difficulty, parley, mercy (only when not standard / used)
 	return out
 
 
@@ -805,6 +836,7 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 	traits_seen = d["traits_seen"].duplicate(true) if typeof(d.get("traits_seen")) == TYPE_DICTIONARY else {}   # saves before format 10 have none
 	inspired_rooms = d["inspired_rooms"].map(func(k): return str(k)) if typeof(d.get("inspired_rooms")) == TYPE_ARRAY else []
 	story_notes = []
+	_load_difficulty(d)
 	map_version += 1
 	players = d["players"].duplicate(true)
 	for id in players:
@@ -942,6 +974,10 @@ func _remember_event(type: String, data: Dictionary) -> void:
 				_advance_threat("a natural 1")
 		"secret_revealed":
 			WorldMemory.add(memory, "secret", "", str(data.get("text", "")), _actor_room(str(data.get("actor", ""))), "engine")
+		"hero_down":
+			_offer_mercy(str(data.get("actor", "")))
+		"delve_over":   # 0.10.0: the run track's end of a delve; the GM tells its closing paragraph
+			gm_event.emit(GameMaster.delve_over_event(self, data))
 		"hero_die":
 			var id := str(data.get("actor", ""))
 			if players.has(id):
@@ -2216,7 +2252,7 @@ func _award_xp(m: Dictionary) -> void:
 	var spec := GameData.monster(str(m.get("key", "")))
 	if spec == null:
 		return
-	var total := int(round(float(spec.xp) * GameData.balance.xp_multiplier))
+	var total := int(round(float(spec.xp) * GameData.balance.xp_multiplier * Difficulty.xp_share(self)))
 	var sharers: Array = player_order.filter(func(id): return not players[id].get("dead", false))
 	if total <= 0 or sharers.is_empty():
 		return
@@ -2281,11 +2317,13 @@ func _populate_room(room: Dictionary) -> void:
 		_spawn_monster(group["leader"], room, rng, false)   # a mixed group: its leader first
 	for i in group.get("count", 0):
 		_spawn_monster(group["key"], room, rng, false)   # asleep until a hero sees it
+	var first_item := items.size()
 	if rng.randf() < b.item_chance:
 		var r := rng.randi()   # one draw, as without a setting, so the map and the dice don't change
 		_place_item(_room_item(r), room, rng)
 	if room.get("secret", false) and GameData.dungeon.secret_item:
 		_place_item(_room_item(rng.randi()), room, rng)   # what was hidden is worth the finding
+	Difficulty.adjust_room_potions(self, room, first_item)   # 0.10.0: potions_found (nothing at standard)
 
 
 ## The item a room roll `r` gives: the rules' item, re-skinned by the setting unless it
@@ -2323,6 +2361,8 @@ func encounter_budget(depth: int, levels: Array, breather: bool = false) -> floa
 	for lv in levels:
 		total += b.xp_budget_per_character(int(lv), str(band["difficulty"]))
 	var budget := float(total) * float(band["share"]) * (b.share_for(levels.min()) * b.share_for_size(levels.size()) if not levels.is_empty() else 1.0)
+	if Difficulty.differs(self, "encounter_share"):
+		budget *= Difficulty.encounter_share(self)   # 0.10.0: the difficulty's share (1 at standard)
 	return budget * b.breather_share if breather else budget
 
 
@@ -2347,7 +2387,7 @@ func encounter_budget(depth: int, levels: Array, breather: bool = false) -> floa
 ## the kind (and the kind too if no minion fits: the room falls back to one kind).
 func roll_monster_group(rng: RandomNumberGenerator, depth: int, levels: Array) -> Dictionary:
 	var b := GameData.balance
-	if rng.randf() >= b.monster_chance:
+	if rng.randf() >= Difficulty.monster_chance(self):   # encounters.monster_chance, or the difficulty's
 		return {}
 	var breather := rng.randf() < b.breather_chance
 	var budget := encounter_budget(depth, levels, breather)
@@ -2636,6 +2676,12 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 		"inspire":
 			# Heroic Inspiration for the event's acting hero: every limit in Inspiration.gm_inspire().
 			_gm_took = Inspiration.gm_inspire(self, a, event)
+		"parley":
+			# 0.10.0: the GM lets the acting hero talk a group round (the engine rolls): Parley.gm_parley().
+			_gm_took = Parley.gm_parley(self, hero, a, event)
+		"mercy":
+			# 0.10.0: the GM softens the blow that just dropped the event's hero (the difficulty's mercy).
+			_gm_took = _gm_mercy(event)
 		"hint_secret":
 			# Only where a secret door really waits unfound (STATE gm_only), once a room:
 			# searches here get Advantage, passive Perception +5 (SRD 5.2.1).
@@ -3169,3 +3215,83 @@ func _free_tile_near(center: Vector2i) -> Vector2i:
 				if dungeon and dungeon.get_tile(p) == DungeonGenerator.Tile.FLOOR and player_at(p).is_empty():
 					return p
 	return center
+
+
+# --- difficulty, talking and the GM's mercy (0.10.0 T4) ----------------------------------------
+
+## new_game(): this delve's difficulty from the host's pick (used once), talks and mercy fresh.
+func _new_game_difficulty() -> void:
+	difficulty = Difficulty.resolve(difficulty_choice)
+	difficulty_choice = "standard"
+	parley = {}
+	mercy_used = 0
+
+
+func _snapshot_difficulty(s: Dictionary) -> void:
+	if not Difficulty.saved(difficulty).is_empty():
+		s["difficulty"] = Difficulty.saved(difficulty)   # peers show it (lobby, end screen)
+	if not parley.is_empty():
+		s["parley"] = parley   # peers' tooltips show who won't talk any more
+
+
+func _apply_snapshot_difficulty(s: Dictionary) -> void:
+	difficulty = Difficulty.resolve(s.get("difficulty", "standard"))
+	parley = s["parley"] if typeof(s.get("parley")) == TYPE_DICTIONARY else {}
+
+
+func _save_difficulty(out: Dictionary) -> void:
+	if not Difficulty.saved(difficulty).is_empty():
+		out["difficulty"] = Difficulty.saved(difficulty)
+	if not parley.is_empty():
+		out["parley"] = parley.duplicate()
+	if mercy_used > 0:
+		out["mercy_used"] = mercy_used
+
+
+## Saves before format 14 have none of these: a standard delve, nobody talked to, no mercy.
+## Untrusted like any save: the difficulty is resolved (clamped), parley keeps only its own values.
+func _load_difficulty(d: Dictionary) -> void:
+	difficulty = Difficulty.resolve(d.get("difficulty", "standard"))
+	parley = {}
+	if typeof(d.get("parley")) == TYPE_DICTIONARY:
+		for k in d["parley"]:
+			if str(d["parley"][k]) in ["failed", "refused"]:
+				parley[str(k)] = str(d["parley"][k])
+	var mu = d.get("mercy_used", 0)
+	mercy_used = clampi(int(mu), 0, 100) if typeof(mu) in [TYPE_INT, TYPE_FLOAT] else 0
+
+
+## A hero just dropped (hero_down): while the difficulty allows mercy this delve, the GM gets a
+## `hero_down` event and may answer it with `mercy`. Nothing at standard (mercy 0).
+func _offer_mercy(id: String) -> void:
+	if not players.has(id) or Difficulty.mercy_left(self) <= 0:
+		return
+	gm_event.emit({"kind": "hero_down", "text": "%s drops, unconscious and dying." % players[id]["name"], "actor": id, "chain": 0})
+
+
+## The GM's `mercy`: only in reply to a `hero_down` event, for that event's hero, while they are
+## still at 0 HP and not dead, and while the difficulty's mercy lasts. They get back up with 1 HP.
+func _gm_mercy(event: Dictionary) -> bool:
+	var id := str(event.get("actor", ""))
+	if str(event.get("kind", "")) != "hero_down" or not players.has(id) or Difficulty.mercy_left(self) <= 0:
+		return false
+	var h: Dictionary = players[id]
+	if h.get("dead", false) or int(h["hp"]) > 0:
+		return false
+	mercy_used += 1
+	_revive(h, 1)
+	add_log("system", "The game master shows mercy: %s gets back up with 1 HP (%d of %d this delve)." % [
+		h["name"], mercy_used, int(round(Difficulty.value(self, "mercy")))])
+	_emit("mercy", {"actor": id, "used": mercy_used, "of": int(round(Difficulty.value(self, "mercy")))})
+	return true
+
+
+## STATE for the GM: what each kind in the acting hero's room thinks of talking
+## (location.creature_attitudes) and the mercy left (mercy), only when they apply.
+func _difficulty_state(out: Dictionary, actor_id: String) -> void:
+	if players.has(actor_id) and typeof(out.get("location")) == TYPE_DICTIONARY:
+		var lines := Parley.gm_lines(self, dungeon.room_at(players[actor_id]["pos"]))
+		if not lines.is_empty():
+			out["location"]["creature_attitudes"] = lines
+	if Difficulty.value(self, "mercy") > 0.0:
+		out["mercy"] = {"left": Difficulty.mercy_left(self)}

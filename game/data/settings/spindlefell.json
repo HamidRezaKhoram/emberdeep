@@ -370,7 +370,14 @@
     "short_rest": [
       "You share a crust and a candle-end and rest a while. Far above, the miners' song goes round again.",
       "You tie your thread off at a sturdy beam and close your eyes. The mine drips and hums, and lets you be."
-    ]
+    ],
+    "delve_won": ["The last lamp in the deep goes out on its own, as if to say the story is finished. Above, the miners are singing, and someone has saved you the heel of the loaf.", "You follow your thread back up through the galleries, tired and grinning, and the whole mountain sleeps sound tonight.", "And that, as the miners tell their children, was the end of the trouble down below. Mostly."],
+    "delve_wiped": ["The lamps go out one by one, and the goblins sing a nasty little song in the dark. Above, the miners stop their own song and wait for a tug on the thread that never comes.", "The water rises in the sump and the galleries go quiet. It is a bedtime story with a sad end, and the miners tell it to make the children careful."],
+    "delve_mourn": ["The miners hang a lamp at the shaft-head for {names}, and keep it lit."],
+    "mercy": ["Not this story, not tonight. {name} coughs, blinks and gets up, still holding their lamp.", "Somewhere above a miner hums the chorus, and {name} finds they have the breath to stand."],
+    "parley_talked": ["They grumble, haggle, and slink off with their pride mostly intact, which is how they like it."],
+    "parley_failed": ["They sneer at your words and start a war-chant. Perhaps a rhyme would have worked better."],
+    "lair": ["The last door opens on the deepest gallery: a hoard of stolen lamps, a sluice that groans, and the one who sits on top of it all, waiting."]
   },
   "door_lines": {
     "locked": [

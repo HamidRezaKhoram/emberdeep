@@ -1,0 +1,22 @@
+{
+  "id": "parley_result_hollow_hill",
+  "about": "A talk just ended (the engine's parley event): one to three sentences of how the creatures take it, in the world's voice.",
+  "game": {
+    "seed": 5,
+    "setting": "hollow_hill",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "event": {
+    "kind": "parley",
+    "text": "The Bandit hears Ann out, and goes its way.",
+    "result": "talked"
+  },
+  "expect": {
+    "avoid": [
+      "spawn_monster"
+    ]
+  }
+}

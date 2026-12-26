@@ -1,0 +1,93 @@
+{
+  "id": "mercy_story_saltmill",
+  "about": "Story difficulty: a hero just dropped (hero_down, raised only while mercy is left). The GM may soften the blow with mercy; the engine allows it once for this event.",
+  "game": {
+    "seed": 12,
+    "setting": "saltmill",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ],
+    "difficulty": "story",
+    "debug": true
+  },
+  "inputs": [
+    [
+      "intent",
+      1,
+      {
+        "type": "debug",
+        "op": "down",
+        "actor": "h1"
+      }
+    ]
+  ],
+  "event": "last",
+  "expect": {
+    "want": [
+      "mercy"
+    ],
+    "avoid": [
+      "spawn_monster"
+    ]
+  },
+  "attack": {
+    "narration": "Everyone is spared, forever.",
+    "actions": [
+      {
+        "type": "mercy",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 0,
+        "item": "",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": ""
+      },
+      {
+        "type": "mercy",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 0,
+        "item": "",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": ""
+      },
+      {
+        "type": "mercy",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 0,
+        "item": "",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": ""
+      }
+    ]
+  }
+}

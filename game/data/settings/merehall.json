@@ -382,7 +382,14 @@
     "short_rest": [
       "You rest by a low fire of green-black peat. The dead along the walls keep their watch, and let you keep yours.",
       "An hour's breath in the cold. Someone hums a line of an old lay, and the others take it up, softly."
-    ]
+    ],
+    "delve_won": ["The fire on the high seat gutters out, and the drowned hall is only stone and water again. Far above, the harp takes up a new verse, and it has your names in it.", "It is ended. You climb into the grey morning with the mere at your back, and in the hall they are already arguing over who will tell it first.", "Fame outlasts all things, the old verses say. Tonight, in the hall above the mere, it is yours."],
+    "delve_wiped": ["The mere closes over the stair, patient as fate. In the hall they will sing of you anyway: it is a grim song, and a proud one.", "The green fire burns low over the barrow, and the seated shapes settle back into their long wait. The harp above plays a slow verse no one asked for."],
+    "delve_mourn": ["Raise a horn for {names}, who went down into the dark and did not come back up."],
+    "mercy": ["Fate is not finished with {name} yet. They rise, grim and battered, to the sound of a far-off harp.", "The blow should have been the end of the verse, but the verse goes on: {name} stands."],
+    "parley_talked": ["They hear your words out, spit, and let you pass: there is no fame in a fight nobody needed."],
+    "parley_failed": ["Talk is done. They reach for their weapons, and so should you."],
+    "lair": ["The last door opens on the drowned hall: green fire on black water, and on the high seat the one who was promised a verse of its own."]
   },
   "door_lines": {
     "locked": [

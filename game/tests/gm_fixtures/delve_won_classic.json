@@ -1,0 +1,21 @@
+{
+  "id": "delve_won_classic",
+  "about": "The classic dungeon's ending (no world): the offline storyteller's classic lines.",
+  "game": {
+    "seed": 42,
+    "setting": "",
+    "heroes": [
+      "Ann"
+    ]
+  },
+  "event": {
+    "kind": "delve_over",
+    "text": "The delve is over: {\"result\": \"won\", \"world\": \"\", \"levels\": 2, \"rooms\": 20, \"felled\": {\"skeleton\": 5}, \"fallen\": [], \"lair\": \"\"}"
+  },
+  "expect": {
+    "sentences": [
+      1,
+      5
+    ]
+  }
+}

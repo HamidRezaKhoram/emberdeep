@@ -6,7 +6,7 @@ To tune the game, edit a file; no code changes needed.
 
 | File | What | Notes |
 |---|---|---|
-| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, how rooms build encounters (SRD 5.2.1 XP budget per character, XP by CR, difficulty and share by depth, breathers, CR cap by depth, group caps), items every new hero carries (`starting_items`), when a short rest is safe (`rest.safe_tiles`), whether creatures use their ranged attacks (`combat.monsters_shoot`) | safe to tune freely; check with `scripts/playtest.sh` ([below](#balance-and-pacing)) |
+| `data/rules/balance.json` | speed, sight range, how fast creatures lose track, chase range, party size (`max_party`), GM limits, encounter and item odds, how rooms build encounters (SRD 5.2.1 XP budget per character, XP by CR, difficulty and share by depth, breathers, CR cap by depth, group caps), items every new hero carries (`starting_items`), when a short rest is safe (`rest.safe_tiles`), whether creatures use their ranged attacks (`combat.monsters_shoot`); the difficulty presets and sliders (`difficulty`, [below](#difficulty)) | safe to tune freely; check with `scripts/playtest.sh` ([below](#balance-and-pacing)) |
 | `data/rules/dungeon.json` | room and corridor sizes, exit odds, room kinds, start room; door kinds by depth, lock/force/secret DCs, noise reach, the GM's door limit (`doors`); stairs and levels ([below](#doors-and-traps)) | **changes the map a seed makes**: bump `generator_version` |
 | `data/rules/heroes.json` | character creation: classes, species, backgrounds, Origin feats, weapons, armor, the standard array ([below](#character-creation)) | SRD 5.2.1 derived |
 | `data/rules/looks.json` | heroes' looks (0.9.0): skin tones (a 12-tone ramp and tones per species), hair colours and styles, beards, marks, cloaks, heights, the doll's size per species ([Looks](#looks)) | cosmetic only, never a number; the ramp after the Monk Skin Tone Scale (CC BY 4.0) |
@@ -16,7 +16,7 @@ To tune the game, edit a file; no code changes needed.
 | `data/srd/monsters.json` | monster stat blocks (below); `defenses`: each creature's saving throws, damage types, resistances, vulnerabilities, immunities and condition immunities ([below](#damage-types)) | SRD 5.2.1 derived, checked against the SRD; page per entry in `_srd` |
 | `data/rules/conditions.json` | the conditions (Prone, Poisoned, Frightened, Grappled, Restrained, Incapacitated, Paralyzed, Unconscious, Blinded, Invisible): each a name, a one-line rule, an icon and its effect flags ([below](#conditions)) | SRD 5.2.1 derived (Rules Glossary), each entry cited in `_srd` |
 | `data/srd/traps.json` | traps on doors (detect, disarm, save, damage by level tier, the depth they start at) and Thieves' Tools (who is proficient, the DCs) ([below](#doors-and-traps)) | SRD 5.2.1 derived (Gameplay Toolbox, Traps; Equipment, Tools); simplifications in each `_srd` |
-| `data/rules/instincts.json` | what each creature wants (`instincts`: monster key -> text), shown to the GM in STATE `creature_wants` | original text; a setting's `instinct` wins; words only |
+| `data/rules/instincts.json` | what each creature wants (`instincts`: monster key -> text), shown to the GM in STATE `creature_wants`; who talks and how willing (`talks`, [below](#talking-instead-of-fighting)) | original text; a setting's `instinct` wins; words only (`talks` holds the SRD 5.2.1 Influence numbers) |
 | `data/settings/<id>.json` | settings ("worlds"): room names and lines, creature and item names, potion name, GM tone, people, secrets, offline lines ([settings/README.md](settings/README.md)) | original text; re-skins only, never numbers; every `.json` here is offered in the menu |
 | `data/prompts/gm_system.md` | the AI game master's instructions | |
 
@@ -714,6 +714,67 @@ the class and background ids in `heroes.json`; a trap's skills against `skills.j
 The loader checks every entry (ids, chances in 0-1, placeholders in notes) and every line
 (known family, one lowercase refinement such as `cast.fireball`, only `{name}` and the family's
 refine fields as placeholders, at most 300 characters); a bad line is dropped and reported.
+
+## Difficulty
+
+`balance.json` `difficulty` (0.10.0; `scripts/core/difficulty.gd`). The host picks one of
+`order` (`story`, `standard`, `grim`, `custom`) in the lobby; the game reads it once at the start
+(`GameState.difficulty_choice` -> `GameState.difficulty`, `{id, values}`), saves it (format 14),
+sends it in snapshots and records it in replays, all only when it isn't Standard.
+
+Each **knob** scales or replaces one number of the rules, where the rules read it:
+
+| knob | what it does | where | Standard | Story | Grim | slider |
+|---|---|---|---|---|---|---|
+| `encounter_share` | x every room's XP budget (fewer or weaker creatures per room) | `GameState.encounter_budget()` | 1 | 0.75 | 1.35 | 0.5-1.5 |
+| `monster_chance` | share of new rooms with creatures (replaces `encounters.monster_chance`) | `roll_monster_group()` | 0.40 | 0.35 | 0.50 | 0.2-0.6 |
+| `starting_potions` | potions of healing a new hero carries (replaces those in `starting_items`) | `add_player()` | 2 | 3 | 1 | 0-4 |
+| `potions_found` | x the potions rooms hold: below 1 a found potion may be gone, above 1 a room may hold one more (on the room's own `rng_for("difficulty:potions:<room>")`, so the room's other draws never change) | `_populate_room()` | 1 | 2 | 0.5 | 0-3 |
+| `mercy` | times a delve the GM may set a dropped hero back up with 1 HP (`hero_down` event, `mercy` action) | `GameState._gm_mercy()` | 0 | 3 | 0 | 0-5 |
+| `xp_share` | x the XP a fallen (or talked-round) creature gives | `_award_xp()` | 1 | 1.25 | 1 | 0.5-2 |
+| `long_rest_interrupt` | chance a long rest is broken (replaces `long_rest.interrupt_chance`) | `Spellcasting.long_rest()` | 0.20 | 0.10 | 0.30 | 0-0.5 |
+
+A knob entry is `{label, min, max, step, standard, format}`: `label` and `format` (`times`,
+`percent`, `count`) are for the lobby's slider and the end screen; `standard` documents the rules'
+value (the loader takes it from the rules themselves, so Standard can never drift). A preset is
+`{label, blurb, values}`, listing only the knobs it changes; `standard`'s `values` must be empty and
+`custom`'s start from Standard. Data may tune labels, ranges and the presets' values; a new knob
+needs a hook in code (`Difficulty.KNOB_IDS`).
+
+**Standard is the rules exactly**: every hook takes the old path when its knob is at its standard
+value (no extra multiplication, no extra draw), the log, events, saves, snapshots, hashes and
+recordings carry nothing new, and every replay fixture recorded before still replays.
+
+Tuning: `scripts/playtest.sh --difficulty=story|grim|custom:encounter_share=0.8,mercy=2`. Bots,
+seeds 1-50, parties of 3 and 4 (400 games each), 0.9.0 game without a lair:
+
+| difficulty | survive 8 rooms (12-room runs: 3 / 4 heroes) | wipes in 12 rooms | survive 20 rooms (30-room runs: 3 / 4) | wipes in 30 rooms (3 / 4) | the GM's mercy a game (12 / 30 rooms) |
+|---|---|---|---|---|---|
+| Story | 100 % (100 / 100) | 2 of 400 | 95 % (92 / 99) | 13 % (20 % / 6 %) | 1.2 / 2.5 |
+| Standard | 99 % (97 / 100) | 20 of 400 | 84 % (74 / 94) | 34 % (48 % / 20 %) | 0 |
+| Grim | 92 % (85 / 99) | 50 of 400 | 65 % (49 / 81) | 62 % (81 % / 44 %) | 0 |
+
+The 0.10.0 win-rate targets (Story 75 % or more, Standard 30-60 %, Grim 25 % or less) need the
+run's lair (track T1); with it merged, move `encounter_share` and `monster_chance` first (they shift
+every fight), then `starting_potions` and `mercy` (they decide how often a bad fight ends a run).
+
+## Talking instead of fighting
+
+`instincts.json` `talks` (0.10.0; `scripts/core/parley.gd`; the rules in
+[AI_GAME_MASTER.md](AI_GAME_MASTER.md#talk-instead-of-fight-0100)): SRD 5.2.1 Influence.
+
+| key | what |
+|---|---|
+| `dc` | the DC to talk a Hesitant one round, or its `int` if higher (SRD: 15) |
+| `range_tiles` | how near (grid steps) a hero must stand, and see it |
+| `hurt_shift` | steps less willing a group is once the party has hurt one of it (0-2) |
+| `skills` | the Influence skills (Deception, Intimidation, Performance, Persuasion); `beast_skill` Animal Handling, for a Beast or Monstrosity |
+| `weights` | the default attitude weights `{willing, hesitant, unwilling}` |
+| `creatures` | the kinds that talk: `{int, weights}` (Intelligence from the SRD 5.2.1 stat block) |
+
+A room's group of one kind shares one attitude, rolled by `weights` on the dungeon's RNG for that
+room and kind (never the dice: the same on every peer and in every replay). Tune how often talking
+works with the weights; a kind left out of `creatures` never talks.
 
 ## Fingerprint
 
