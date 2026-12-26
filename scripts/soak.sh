@@ -433,7 +433,7 @@ if [[ -n "$PERF" ]]; then
 fi
 
 echo
-SUMMARY="$((SECONDS - T0)) s, $K checkpoints, $DELVES delves ($WIPES wipes), $REPLAYS replays verified, $JOINS joins ($JOINS_FIGHT mid-fight), $LEAVES leaves, $CRASHES crashes, $REFUSED wrong versions refused$([[ $STAY -eq 1 ]] && echo ", the lobby, $RECLAIMS heroes taken back after a drop or a resume, $RESUMES saves continued")$PERF_NOTE"
+SUMMARY="$((SECONDS - T0)) s, $K checkpoints, $DELVES delves ($WIPES wipes), $REPLAYS replays verified, $JOINS joins ($JOINS_FIGHT mid-fight), $LEAVES leaves, $CRASHES crashes, $REFUSED wrong versions refused$(if [[ $STAY -eq 1 ]]; then echo ", the lobby, $RECLAIMS heroes taken back after a drop or a resume, $RESUMES saves continued"; fi)$PERF_NOTE"
 if [[ $FAILS -gt 0 ]]; then
   KEEP=1
   echo "soak: FAILED, $FAILS failure(s): $SUMMARY; logs kept in $DIR" >&2
