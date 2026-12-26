@@ -326,7 +326,7 @@ static func asset_status(root: String, stem: String) -> Dictionary:
 				return {"file": path, "status": "standin", "note": str(e.get("source", "")) if e is Dictionary else "", "files": [path]}
 			var gen := generated_hashes()
 			if gen.has(rel) and FileAccess.get_sha256(path) == str(gen[rel]):
-				return {"file": path, "status": "generated", "note": "make-placeholders.py", "files": [path]}
+				return {"file": path, "status": "generated", "note": "make-item-icons.py" if _item_icons.has(stem.get_file()) and stem.begins_with("items/") else "make-placeholders.py", "files": [path]}
 			return {"file": path, "status": "owner", "note": "", "files": [path]}
 		if FileAccess.file_exists(path + ".import"):
 			return {"file": path, "status": "unknown", "note": "imported (no source file in this build)", "files": [path]}
@@ -371,8 +371,24 @@ static func generated_hashes() -> Dictionary:
 	if _generated.is_empty() and FileAccess.file_exists(GENERATED_PATH):
 		var data = JSON.parse_string(FileAccess.get_file_as_string(GENERATED_PATH))
 		if data is Dictionary and data.get("files") is Dictionary:
-			_generated = data["files"]
+			_generated = data["files"].duplicate()
+		for name in item_icon_names():   # 0.11.0 T5: the item icons scripts/make-item-icons.py drew
+			_generated["art/items/%s.png" % name] = _item_icons[name]
 	return _generated
+
+
+static var _item_icons: Dictionary = {}   # icon name -> SHA-256, from art/items/ICONS.json
+
+
+## The item icons scripts/make-item-icons.py drew (art/items/ICONS.json), sorted.
+static func item_icon_names() -> Array:
+	if _item_icons.is_empty() and FileAccess.file_exists(ItemIcons.ART_ROOT + ItemIcons.DIR + "ICONS.json"):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(ItemIcons.ART_ROOT + ItemIcons.DIR + "ICONS.json"))
+		if data is Dictionary and data.get("files") is Dictionary:
+			_item_icons = data["files"]
+	var out: Array = _item_icons.keys()
+	out.sort()
+	return out
 
 
 static func _standins_of(root: String) -> Dictionary:
@@ -389,6 +405,7 @@ static func _standins_of(root: String) -> Dictionary:
 ## Forgets the read manifests (debug F8 reload).
 static func forget() -> void:
 	_generated = {}
+	_item_icons = {}
 	_standins = {}
 	_manifests = {}
 
@@ -418,6 +435,8 @@ static func art_stems() -> Array:
 		if not seen.has(stem):
 			seen[stem] = true
 			out.append({"stem": stem, "group": "Items"})
+	for name in item_icon_names():   # 0.11.0 T5: item icons by key, family and category (ItemIcons)
+		out.append({"stem": "items/" + str(name), "group": "Item icons"})
 	return out
 
 

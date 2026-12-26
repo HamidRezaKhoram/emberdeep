@@ -634,6 +634,14 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 	return out
 
 
+## 0.11.0 T5: the GM hears of the peddler met and of a notable find (GMItems: peddler_event,
+## found_event; a mundane pickup, a purchase or the GM's own gift raises nothing).
+func _gm_item_event(type: String, data: Dictionary) -> void:
+	var ev := GMItems.peddler_event(self, data) if type == "peddler_met" else GMItems.found_event(self, data)
+	if not ev.is_empty():
+		gm_event.emit(ev)
+
+
 ## A room's name for memory lines ("Honey Cellar"), "" if there is no such room.
 func _room_label(room_id: int) -> String:
 	if dungeon == null or room_id < 0 or room_id >= dungeon.rooms.size():
@@ -1009,6 +1017,8 @@ func _remember_event(type: String, data: Dictionary) -> void:
 			_offer_mercy(str(data.get("actor", "")))
 		"delve_over":   # 0.10.0: the run track's end of a delve; the GM tells its closing paragraph
 			gm_event.emit(GameMaster.delve_over_event(self, data))
+		"peddler_met", "item_gained", "item_picked_up":   # 0.11.0 T5: the peddler (T3) and treasure found (T2)
+			_gm_item_event(type, data)
 		"hero_die":
 			var id := str(data.get("actor", ""))
 			if players.has(id):
@@ -2713,6 +2723,9 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 		"mercy":
 			# 0.10.0: the GM softens the blow that just dropped the event's hero (the difficulty's mercy).
 			_gm_took = _gm_mercy(event)
+		"give_item":
+			# 0.11.0 T5: a Common or mundane thing, or this world's curio, for the acting hero (GMItems.gm_give()).
+			_gm_took = GMItems.gm_give(self, a, event)
 		"hint_secret":
 			# Only where a secret door really waits unfound (STATE gm_only), once a room:
 			# searches here get Advantage, passive Perception +5 (SRD 5.2.1).

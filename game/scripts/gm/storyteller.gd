@@ -104,6 +104,7 @@ static func load_from(r: GameData._Reader) -> void:
 			entry["note"] = ""
 		events[type] = entry
 	classic_lines = read_lines(r.child("classic_lines"))
+	GMItems.load_from(r.child("gm_items"), r.child("item_lines"))   # 0.11.0 T5: the GM's give_item limits, item lines
 	named_sounds = []
 	for n in r.array("named_sounds"):
 		if typeof(n) == TYPE_STRING and _is_id(str(n)):

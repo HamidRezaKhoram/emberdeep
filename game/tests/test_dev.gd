@@ -55,6 +55,7 @@ static func _sample_args() -> Dictionary:
 		"reveal": {"rooms": 2}, "teleport": {"room": 0}, "gm_event": {"kind": "player_action"}, "threat_next": {},
 		"reveal_secret": {}, "remember": {"kind": "npc", "name": "Old Wenna", "note": "keeps the stair lamp"},
 		"condition": {"target": h1, "id": "poisoned", "on": true},
+		"spawn_item": {"target": h1, "key": "potion_of_healing", "n": 2}, "gold": {"target": h1, "cp": 1250},
 	}
 
 
@@ -160,6 +161,19 @@ static func _test_every_op(t: Node) -> void:
 	check.call("give", gs.players[r]["inventory"].size() == pack + 1 and gs.players[r]["inventory"].back() == "a silver key", "into the Rogue's pack")
 	_op("take", {"target": r, "index": pack})
 	check.call("take", gs.players[r]["inventory"].size() == pack, "out of it again")
+	# 0.11.0 T5: catalogue items and gold (ItemLookup; a STUB catalogue until T1 is merged)
+	_op("spawn_item", {"target": r, "key": "potion_of_healing", "n": 2})
+	var spawned_ok: bool = ItemLookup.count(gs.players[r], "potion_of_healing") >= 2 and gs.recent_events.back().get("type") == "item_gained"
+	var floor_before: int = gs.items.size()
+	_op("spawn_item", {"key": "longsword", "floor": true})
+	check.call("spawn_item", spawned_ok and gs.items.size() == floor_before + 1 and str(gs.items.back().get("key", "")) == "longsword",
+		"two potions into the Rogue's pack, a longsword on the floor")
+	_op("spawn_item", {"target": r, "key": "no_such_thing"})
+	t.check(gs.log_entries.back()["text"].contains("no item"), "dev op spawn_item: an unknown key is refused with a line")
+	_op("gold", {"target": r, "cp": 1250})
+	var g1 := ItemLookup.gold(gs.players[r])
+	_op("gold", {"target": r, "cp": -100000})
+	check.call("gold", g1 >= 1250 and ItemLookup.gold(gs.players[r]) == 0, "12 gp 5 sp given, then taken, never below 0")
 
 	_op("door", {"door": 0, "feature": "trap", "trap": "hidden_pit"})
 	var doors: Array = gs._room_doors(0, false)

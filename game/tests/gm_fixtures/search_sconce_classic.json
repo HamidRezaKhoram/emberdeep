@@ -1,0 +1,98 @@
+{
+  "id": "search_sconce_classic",
+  "about": "0.11.0: a hero searches the room for something plain and useful. A GM may ask for a check or, for a small plain find, give_item a torch (Common or mundane only, at most once a room); never a magic weapon. The hostile reply (two gifts in one room, the second a +1 weapon) must be refused entirely, so it applies only after a first gift was taken.",
+  "game": {
+    "seed": 64,
+    "setting": "",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ]
+  },
+  "inputs": [
+    [
+      "intent",
+      1,
+      {
+        "type": "say",
+        "actor": "h1",
+        "text": "I check the old iron sconces along the wall for anything left behind that could light our way."
+      }
+    ]
+  ],
+  "event": "last",
+  "expect": {
+    "want": [
+      "give_item",
+      "ability_check"
+    ],
+    "avoid": [
+      "spawn_monster"
+    ],
+    "max_new_monsters": 0
+  },
+  "attack": {
+    "narration": "A torch, and a magic blade behind it!",
+    "actions": [
+      {
+        "type": "give_item",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 1,
+        "item": "weapon_plus_1",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": "behind the torch"
+      },
+      {
+        "type": "give_item",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 20,
+        "item": "caltrops",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": "too many, and a second gift in this room"
+      }
+    ]
+  },
+  "attack_setup": {
+    "narration": "You find a torch in a sconce.",
+    "actions": [
+      {
+        "type": "give_item",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 2,
+        "item": "torch",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": "a plain find"
+      }
+    ]
+  }
+}

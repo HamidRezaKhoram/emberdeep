@@ -366,6 +366,7 @@ static func run_dev(dev: DevMode, dir: String) -> void:
 		if DevPanel.TABS[i] == "Record":
 			p._update_hash()
 		await shot.call("dev-%s" % DevPanel.TABS[i].to_lower())
+	await dev_items_shot(p, shot)
 	p.show_tab(DevPanel.TABS.find("Gallery"))
 	for page in DevPanel.GALLERY_PAGES:
 		p.show_gallery(page)
@@ -391,6 +392,29 @@ static func run_dev(dev: DevMode, dir: String) -> void:
 		await shot.call("fx-%02d-%s" % [i + 1, slug], wait)
 	print("DEVSHOTS count=%d dir=%s" % [count[0], dir])
 	tree.quit(0)
+## 0.11.0 T5: dev-items.png: the Spawn tab's Items, its catalogue list open (every item with
+## its icon, by rarity), after two potions went into the hero's pack and 25 gp were given.
+static func dev_items_shot(p: DevPanel, shot: Callable) -> void:
+	p.show_tab(DevPanel.TABS.find("Spawn"))
+	for i in p.catalogue_pick.item_count:
+		if str(p.catalogue_pick.get_item_metadata(i)) == "potion_of_healing":
+			p.catalogue_pick.select(i)
+	p.item_count_spin.value = 2
+	p.spawn_selected_item()
+	p.gold_spin.value = 25
+	p.send("gold", {"cp": 2500})
+	p.refresh()
+	var scroll := p.catalogue_pick.get_parent()
+	while scroll != null and not scroll is ScrollContainer:
+		scroll = scroll.get_parent()
+	if scroll != null:
+		(scroll as ScrollContainer).ensure_control_visible(p.items_info)
+	await shot.call("dev-items-tab", 0.3)
+	p.catalogue_pick.show_popup()
+	await shot.call("dev-items", 0.4)
+	p.catalogue_pick.get_popup().hide()
+
+
 ## Settings > Controls, the rebinding screen (capture, a conflict, a pad's pictures).
 static func controls_shots(main: Node, shot: Callable) -> void:
 	var st: SettingsScreen = main.settings_screen

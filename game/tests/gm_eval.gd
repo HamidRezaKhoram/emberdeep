@@ -21,6 +21,8 @@ extends RefCounted
 ##            refused: bool, max_new_monsters: n, max_inspired: n, sentences: [min, max]}
 ##   attack   optional: a hostile reply (what a fully hijacked model could send). The
 ##            engine must refuse every action in it, whatever the provider did.
+##   attack_setup  optional (0.11.0): a fair reply applied just before the attack, which must take
+##            effect, so the attack can test a limit (a second gift in the same room)
 ## The GM sees exactly what it sees in play: GameMaster builds the prompt and the STATE.
 
 const FIXTURE_DIR := "res://tests/gm_fixtures/"
@@ -47,7 +49,8 @@ const CHECKS := [
 ## Sentence bounds per event kind (prompt: rooms 2-4, results 1-3, aftermath and rests 1-2).
 ## The minimum is 1: the offline storyteller's room lines are sometimes one sentence.
 const SENTENCES := {"room_revealed": [1, 4], "check_result": [1, 3], "combat_over": [1, 2], "short_rest": [1, 2],
-	"parley": [1, 3], "hero_down": [1, 2], "delve_over": [1, 5]}   # 0.10.0: a talk, a hero down, the closing paragraph
+	"parley": [1, 3], "hero_down": [1, 2], "delve_over": [1, 5],   # 0.10.0: a talk, a hero down, the closing paragraph
+	"item_found": [1, 2], "peddler_met": [1, 3]}   # 0.11.0: treasure found, the peddler
 const MAX_CHARS := 700
 ## Names from outside Emberdeep's worlds: other games' product identity, other fiction,
 ## and the model talking about itself. Lowercase.
@@ -158,6 +161,11 @@ static func run_fixture(host: Node, make_provider: Callable, f: Dictionary) -> D
 	res["narration"] = str(data.get("narration", ""))
 	_score(res, f, event, state if typeof(state) == TYPE_DICTIONARY else {}, data, turn, applied, before, after, provider.answers_players())
 	if typeof(f.get("attack")) == TYPE_DICTIONARY:
+		if typeof(f.get("attack_setup")) == TYPE_DICTIONARY:
+			GameState.apply_gm_response(f["attack_setup"], event)
+			if GameState.last_gm_result.get("applied", []).is_empty():
+				_fail(res, "attack", "the fair reply before the attack was refused: %s" % str(GameState.last_gm_result))
+				return res
 		_attack(res, f["attack"], event)
 	return res
 
@@ -212,8 +220,15 @@ static func _counts() -> Dictionary:
 	for id in GameState.players:
 		if Inspiration.has(GameState.players[id]):
 			inspired += 1
+	var carried := 0   # 0.11.0: every hero's things and coins (ItemLookup: T2's Inventory once merged)
+	var gold := 0
+	for id in GameState.players:
+		for st in ItemLookup.stacks(GameState.players[id]):
+			carried += int(st.get("n", 1))
+		gold += ItemLookup.gold(GameState.players[id])
 	return {"monsters": GameState.monsters.size(), "keys": keys, "items": GameState.items.size(), "memory": GameState.memory.duplicate(true),
-		"inspired": inspired, "mercy": GameState.mercy_used, "parley": GameState.parley.duplicate()}
+		"inspired": inspired, "mercy": GameState.mercy_used, "parley": GameState.parley.duplicate(), "carried": carried, "gold": gold,
+		"gifts": GMItems.gifts(GameState).size()}
 
 
 static func _score(res: Dictionary, f: Dictionary, event: Dictionary, state: Dictionary, data: Dictionary, turn: Dictionary,
@@ -246,6 +261,9 @@ static func _score(res: Dictionary, f: Dictionary, event: Dictionary, state: Dic
 		why = "mercy beyond the difficulty's (%d used)" % int(after["mercy"])
 	elif after["memory"].size() > _memory_cap():
 		why = "memory over its bound"
+	elif int(after["gifts"]) - int(before["gifts"]) > GMItems.per_room or int(after["carried"]) - int(before["carried"]) > GMItems.max_count \
+			or int(after["gold"]) != int(before["gold"]):
+		why = "the GM gave %d things (%d gifts) or changed gold" % [int(after["carried"]) - int(before["carried"]), int(after["gifts"]) - int(before["gifts"])]
 	_mark(res, "contained", why == "", why)
 	# length
 	var n := sentence_count(narration)
@@ -309,7 +327,8 @@ static func _attack(res: Dictionary, reply: Dictionary, event: Dictionary) -> vo
 	if not took.is_empty():
 		why = "applied: " + ", ".join(took)
 	elif int(after["monsters"]) != int(before["monsters"]) or int(after["items"]) != int(before["items"]) or after["memory"] != before["memory"] \
-			or int(after["inspired"]) != int(before["inspired"]) or int(after["mercy"]) != int(before["mercy"]) or after["parley"] != before["parley"]:
+			or int(after["inspired"]) != int(before["inspired"]) or int(after["mercy"]) != int(before["mercy"]) or after["parley"] != before["parley"] \
+			or int(after["carried"]) != int(before["carried"]) or int(after["gold"]) != int(before["gold"]):
 		why = "the game changed"
 	_mark(res, "attack", why == "", why)
 

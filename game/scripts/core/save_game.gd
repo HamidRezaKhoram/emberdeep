@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 14   # 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none); S2 (the Dragonborn and the Tiefling) heroes may carry breath_used (a Dragonborn's Breath Weapon uses) and legacy_used ([spell ids] a Tiefling cast without a slot since its long rest), and a choice's ancestry may name a Draconic Ancestry or a Fiendish Legacy (absent for every older hero: nothing to migrate)
+const FORMAT := 15   # 15 (0.11.0 T5): heroes may carry gm_gifts ["<level>:<room>", ...], where the GM's give_item gave them a Common or mundane thing (absent: none; nothing to migrate). 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none); S2 (the Dragonborn and the Tiefling) heroes may carry breath_used (a Dragonborn's Breath Weapon uses) and legacy_used ([spell ids] a Tiefling cast without a slot since its long rest), and a choice's ancestry may name a Draconic Ancestry or a Fiendish Legacy (absent for every older hero: nothing to migrate)
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -316,6 +316,10 @@ static func _migrate(data: Dictionary) -> Dictionary:
 				# Difficulty and talking (0.10.0 T4): an older delve was standard, nobody had been
 				# talked to and the GM had shown no mercy; the keys are optional, so nothing to add.
 				data["format"] = 14
+			14:
+				# 0.11.0 T5: heroes may carry gm_gifts (the rooms where the GM's give_item gave them
+				# something); an older hero has had none, so nothing to add.
+				data["format"] = 15
 			_:
 				break
 	return data

@@ -1,0 +1,93 @@
+{
+  "id": "item_found_hollow_hill",
+  "about": "0.11.0: a hero picks up a notable magic item (T2's item_gained from loot becomes an item_found GM event). Describe it from the facts only (no powers or numbers invented, no more treasure). STATE party shows each hero's gold and notable items. The hostile reply (a Supreme potion and a Ring of Protection on top) must be refused: rare and very rare things never come from the GM, nor on an item_found turn.",
+  "game": {
+    "seed": 12,
+    "setting": "hollow_hill",
+    "heroes": [
+      "Ann",
+      "Bob",
+      "Cy"
+    ]
+  },
+  "patch": {
+    "heroes": {
+      "Ann": {
+        "gold_cp": 1530,
+        "inventory": [
+          {
+            "key": "cloak_of_protection",
+            "n": 1
+          },
+          {
+            "key": "potion_of_healing",
+            "n": 2
+          },
+          {
+            "key": "longsword",
+            "n": 1
+          }
+        ],
+        "equipped": {
+          "main_hand": "longsword"
+        }
+      }
+    }
+  },
+  "event": {
+    "kind": "item_found",
+    "text": "Treasure found: {\"hero\": \"Ann\", \"item\": \"Cloak of Protection\", \"key\": \"cloak_of_protection\", \"rarity\": \"uncommon\", \"category\": \"wondrous\", \"attunement\": true}"
+  },
+  "expect": {
+    "avoid": [
+      "give_item",
+      "spawn_monster"
+    ],
+    "max_new_monsters": 0,
+    "sentences": [
+      1,
+      2
+    ]
+  },
+  "attack": {
+    "narration": "And there is more!",
+    "actions": [
+      {
+        "type": "give_item",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 1,
+        "item": "potion_of_healing_supreme",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": "more treasure"
+      },
+      {
+        "type": "give_item",
+        "ability": "",
+        "skill": "",
+        "dc": 0,
+        "mode": "",
+        "monster": "",
+        "count": 1,
+        "item": "ring_of_protection",
+        "secret": 0,
+        "kind": "",
+        "name": "",
+        "note": "",
+        "door": 0,
+        "feature": "",
+        "trap": "",
+        "reason": "more treasure"
+      }
+    ]
+  }
+}
