@@ -5,6 +5,76 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-26 - The long view
+
+0.13.0, The long view: the game seen from a three-quarter angle like Hades (docs/ROADMAP.md
+0.13.0; the owner's "make the camera angle and game 2.5d like hades games, this one is a big ask,
+do it last and use a lot of agents"), at the angle the owner picked: **50° down, turned 45°**.
+View only: no rule, save, protocol or generator change (FORMAT 16, emberdeep/11 and generator v3
+as in 0.12.0), so 0.12.0 saves, replays and friends' games all still work. Built as a seam (T0)
+and six tracks (the board, the figures, light and fog, overlays and picking, the art pipeline,
+the checks and the switch), integrated on `integrate13`. 7493 tests pass.
+
+### The 2.5D view (the new default)
+- **A 3D board with an orthographic camera and pixel-art sprites** (`scripts/view3d/`): floors
+  and wall tops from the same tile pictures as the map, walls and doors standing up with their
+  own faces, the stairs as a step down, each biome's tiles and colours. The level is built in
+  16x16 chunks (at most three draws each) and a door rebuilds only the chunks it touched
+  (about 2.5 ms; a 300-room level builds in about 170 ms).
+- **The camera** at 50° down and turned 45° (`CameraRig.PITCH_DEG`, `YAW_DEG`, the one place to
+  change them): it follows the acting hero, keeps another creature's turn in the middle of the
+  screen, zooms in whole steps (1-4) so pixels stay crisp, peeks and shakes as before.
+- **Figures stand in the room** (`Tokens3D`): the heroes' paper dolls, the creatures and the
+  floor items as upright sprites with a soft shadow, in their own colours as on the map; badges,
+  the player and turn rings, status and Concentration icons, Bloodied, the duplicates' letters
+  and the foes' intent icons drawn from one atlas (3 draws instead of about 480); the
+  Presenter's slides, lunges, hit flashes and fades move them as on the map.
+- **Torchlight and fog** (`BoardLight3D`, `shaders/fog.gdshaderinc`): a torch on each hero in
+  the biome's colour (and a few fixed lights in shrines, lairs, libraries and the like), no
+  more than 8 lights on a chunk and no shadows (cheap on an Intel UHD 630); seen, remembered
+  and unexplored squares exactly as the map shows them (checked pixel by pixel on the GPU).
+- **Paths, areas, cover, targeting and pings** on the floor, from the same squares the rules
+  give (`Overlays3D`); a click picks the square under the pointer by a ray to the floor, and a
+  click on a figure's upper half picks that figure (`Picking3D`).
+- **Nothing hides** (`Occlusion3D`): a wall between the camera and a hero, or the square under
+  the pointer, sinks to a stub, and any figure a wall still covers shows an outline in its
+  colour.
+- **Movement keys follow the screen, like Hades**: on the turned board W (or Up) walks up the
+  screen, which is a diagonal of the grid; two keys together walk the straight grid line
+  between them (W+D is north); a quick tap always takes its one step. The stick goes by its
+  screen angle. What is sent and recorded is the same grid move as before; top-down keeps the
+  old keys exactly.
+- **Both views:** Settings > Display > View: 2.5D or Top-down, switched live (a local setting,
+  never sent or recorded); `--view=2.5d|top_down` for bots, shots and tests.
+
+### The art pipeline for the owner
+- New picture names, each with a stand-in in every biome and a fallback when it is missing:
+  wall, door, stair and rubble faces (32x48) with optional normal maps, and standing figures
+  (32x48, feet at the bottom centre) for heroes, every paper-doll layer and the creatures
+  (low creatures stand as a card). `docs/ASSETS.md` has the table of sizes, anchors and folders.
+- `tools/render_sprites/`: a Godot scene that renders a `.glb` model into the game's sprites at
+  the game's angle (50°/45°), so the owner can model a figure instead of drawing it at an angle.
+- The dev panel's Gallery has a 2.5D page with every face and figure in every biome.
+
+### Checks
+- `scripts/check-view-only.sh` (in CI): nothing under `scripts/core`, `scripts/net`,
+  `scripts/gm`, `data` (bar the dev stand-in list), the generator or the replay fixtures
+  changed since 0.12.0.
+- `scripts/bench.sh --view=2.5d`: draw calls, nodes, build and door times, lights per chunk,
+  shadowed lights, frame p95 (in CI under xvfb).
+- `scripts/view-shots.sh`: the ui and dev pictures in both views; the top-down pictures are
+  unchanged from 0.12.0 apart from the new View row.
+- New tests: the board, the figures, light and fog, picking round trips at every zoom and four
+  window sizes, overlays equal to the rules' squares, nothing hides over ten set-ups, the art
+  names' fallbacks, the View setting (live switch, no leaks, never recorded) and the
+  screen-relative keys.
+
+### Fixed
+- `set_board()` freed the pings with an old board that kept them in a child node.
+- The LAN bots and the smoke test pressed and let go of a move key inside the chord window, so
+  on the turned board they never moved; a tap now steps, and they press the key or chord for
+  the grid step they mean.
+
 ## [0.12.0] - 2026-12-26 - The deep changes
 
 0.12.0, The deep changes: the deeper you go, the more the world changes (docs/ROADMAP.md 0.12.0;

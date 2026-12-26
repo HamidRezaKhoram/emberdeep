@@ -387,6 +387,8 @@ static func run_dev(dev: DevMode, dir: String) -> void:
 	await dev_items_shot(p, shot)
 	p.show_tab(DevPanel.TABS.find("Gallery"))
 	for page in DevPanel.GALLERY_PAGES:
+		if page == "2.5D":
+			continue   # taken last (below), so the shots after the gallery keep 0.12.0's timing
 		p.show_gallery(page)
 		await shot.call("dev-gallery-%s" % page.to_lower())
 	# the map views: room labels and fog off
@@ -409,6 +411,12 @@ static func run_dev(dev: DevMode, dir: String) -> void:
 		var wait := 0.15 if str(s["event"]["type"]) in ["ranged_attack", "save"] else 0.3
 		await shot.call("fx-%02d-%s" % [i + 1, slug], wait)
 	await biome_shots(dev, shot)
+	# 0.13.0 T5's 2.5D gallery page, last: a new page in the middle moved every later shot's frames
+	p.open()
+	p.show_tab(DevPanel.TABS.find("Gallery"))
+	p.show_gallery("2.5D")
+	await shot.call("dev-gallery-2.5d")
+	p.close()
 	print("DEVSHOTS count=%d dir=%s" % [count[0], dir])
 	tree.quit(0)
 ## 0.12.0 T3: biome-<world>-<id>.png for every biome: the classic dungeon's five and each world's
