@@ -38,6 +38,7 @@ extends RefCounted
 ##   headless bot friends started for it; if they can't join in 30 s, a faked net section,
 ##   and the line says so)
 ##   0.10.0 T1 (scripts/debug/run_shots.gd): omens, end-win, end-wipe (`--ui-shots-only=run`)
+##   0.11.0 T4 (scripts/debug/loot_shots.gd): starting-items, starting-log, loot-new (`--ui-shots-only=loot`)
 
 
 static func run(main: Node, dir: String, scale: float) -> void:
@@ -89,6 +90,10 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		main._start_local()
 		await tree.create_timer(0.5).timeout
 		await SpellShots.run(main, shot)
+		tree.quit(0)
+		return
+	if "--ui-shots-only=loot" in OS.get_cmdline_user_args():   # only starting-items, starting-log, loot-new (LootShots, 0.11.0 T4)
+		await LootShots.run(main, shot)
 		tree.quit(0)
 		return
 	if "--ui-shots-only=run" in OS.get_cmdline_user_args():   # only omens, end-win, end-wipe (RunShots, 0.10.0 T1)
@@ -155,6 +160,9 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	main.credits_screen.scroll.scroll_vertical = 100000
 	await shot.call("credits-bottom")
 	main.credits_screen.close()
+	await LootShots.run(main, shot)   # starting-items, starting-log, loot-new (0.11.0 T4)
+	main._leave_game()
+	main.title.show_main()
 	# a game, with a fresh set of hints (in memory only)
 	main.hints.reset()
 	main.seed_edit.text = "4242"

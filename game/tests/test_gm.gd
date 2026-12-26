@@ -215,7 +215,7 @@ static func _test_threat_clock(t: Node) -> void:
 	var bot := Playtest.new()
 	GameState.new_game(53, ["Ann", "Bob"], 1, [], "saltmill")
 	for i in 900:
-		if GameState.game_over or GameState.dungeon.opened_doors.size() >= b.threat_doors_per_step * 2:
+		if GameState.game_over or GameState.threat >= 2 or GameState.dungeon.opened_doors.size() >= b.threat_doors_per_step * 4:   # (a door that turns out rubble skips its step)
 			break
 		var intent := bot.next_intent()
 		if intent.is_empty():

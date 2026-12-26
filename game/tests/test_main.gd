@@ -91,6 +91,7 @@ func _ready() -> void:
 	await _test_hud_layout()
 	await HudTests.run(self)   # the HUD at the edges: layout, coverage, words, the bar, the story page (0.9.0 T2): tests/test_hud.gd
 	await ChatTests.run(self)   # chat, pings, spectate: rate limits, the GM never hears, replays unchanged (0.10.0 T3): tests/test_chat.gd
+	LootTests.run(self)   # loot tables, curios and world items, rolled starting items, the hoard (0.11.0 T4): tests/test_loot.gd
 	Seams10Tests.run(self)   # 0.10.0 integration: delve_over to the GM and the end screen, the goal, the lobby's options, its chat, spectate beside away seats, keys: tests/test_seams10.gd
 	await _test_keyboard_only()
 	await MouseTests.run(self)   # mouse play and the character sheet: tests/test_mouse.gd
@@ -707,7 +708,8 @@ func _test_potions() -> void:
 	var a: Dictionary = GameState.players[GameState.player_order[0]]
 	var b: Dictionary = GameState.players[GameState.player_order[1]]
 	var starting: Array = Array(GameData.balance.starting_items)
-	check(a["inventory"] == starting and GameState.potion_count(a) == starting.count("a potion of healing") and GameState.potion_count(a) >= 1, "a new hero carries the starting items, potions among them (%s)" % str(a["inventory"]))
+	check(a["inventory"].slice(0, starting.size()) == starting and a["inventory"].size() >= starting.size() + 2 and GameState.potion_count(a) >= starting.count("a potion of healing") and GameState.potion_count(a) >= 1,
+		"a new hero carries the starting items, potions among them, and then a rolled trinket and gear (0.11.0) (%s)" % str(a["inventory"]))
 	b["inventory"] = ["a potion of healing"]   # one each from here on, whatever the starting items are
 	# heal amount: always 2d4+2 (4..10), checked against a twin of the dice, capped at max HP
 	var seen := {}
@@ -2020,7 +2022,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0", "hero": {"class": "fighter", "looks": Looks.default_for("Ann", "human")}}
-	check(Net.PROTOCOL == "emberdeep/9", "protocol is emberdeep/9 (0.10.0: the delve's shape, the run and the threat clock in snapshots (T1); the lobby and reconnect, the hello's client id (T2); chat and pings (T3); the parley intent, difficulty and parley in snapshots (T4))")
+	check(Net.PROTOCOL == "emberdeep/10", "protocol is emberdeep/10 (0.11.0 T4: loot on the floor, rolled starting items, the hoard, the hello's kit_roll; 0.10.0: the delve's shape, the run and the threat clock in snapshots (T1); the lobby and reconnect, the hello's client id (T2); chat and pings (T3); the parley intent, difficulty and parley in snapshots (T4))")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2346,7 +2348,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 14, "save format 14 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11), spells (12), looks (13) and the delve's shape, difficulty and talking (14)")
+	check(SaveGame.FORMAT == 15, "save format 15 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11), spells (12), looks (13), the delve's shape, difficulty and talking (14) and loot and rolled starting items (15)")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

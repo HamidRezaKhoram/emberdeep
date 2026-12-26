@@ -322,13 +322,32 @@
     }
   ],
   "items": [
-    "a dented gold cup",
-    "half of a broken arm-ring",
-    "a sword hilt whose blade has melted away",
-    "a horn of mead, still sweet",
-    "a whalebone game piece",
-    "a rune-stick carved with a riddle",
-    "a seal-skin pouch of sea-glass"
+    {"key": "dented_cup", "name": "a dented gold cup", "text": "Once a cup was taken from a hoard, and nine winters of raids followed. This is not that cup. Probably."},
+    {"key": "half_arm_ring", "name": "half of a broken arm-ring", "text": "Rings were given on oaths, and broken when oaths broke. Someone has the other half."},
+    {"key": "melted_hilt", "name": "a sword hilt whose blade has melted away", "text": "The blade went into something's blood and did not come out. The hilt is still warm."},
+    {"key": "sweet_mead_horn", "name": "a horn of mead, still sweet", "text": "Poured for a guest who never came back to drink it."},
+    {"key": "whalebone_king", "name": "a whalebone game piece", "text": "A king from a board long gone. His side lost, but he is still standing."},
+    {"key": "riddle_stick", "name": "a rune-stick carved with a riddle", "text": "\"I go in the water and come out dry.\" The answer is worn off the other side."},
+    {"key": "sea_glass_pouch", "name": "a seal-skin pouch of sea-glass", "text": "Green and grey and one red piece, rare as luck. A child's treasure, kept a long time."},
+    {"key": "boar_crest", "name": "a little iron boar from a helm's crest", "text": "It watched over a warrior's head. It did not watch hard enough."},
+    {"key": "weedy_comb", "name": "a bone comb with black weed in its teeth", "text": "Whatever combed its hair with this came up out of the mere."},
+    {"key": "knucklebone_die", "name": "a die cut from a horse's knucklebone", "text": "From a barrow full of horse bones. It rolls high for the living and low for the dead."},
+    {"key": "salted_brooch", "name": "a brooch crusted white with mere-salt", "text": "Pinned a cloak once. The cloak, and the shoulder under it, are gone."},
+    {"key": "harp_peg", "name": "a tuning peg from a harper's lyre", "text": "Old Hrapp lost one years ago and still swears at the lyre for it."},
+    {"key": "door_nail", "name": "an iron nail from the hall door", "text": "Worn bright by every hand that pushed the door on a cold night."},
+    {"key": "barrow_ember", "name": "a cold ember from a barrow fire", "text": "Barrow-fire burns on nothing. This one went out when you touched it. Mostly."},
+    {"key": "drowned_mail", "name": "a fistful of rings from drowned mail", "text": "Rusted together in the shape of a hand."},
+    {"key": "wet_tooth", "name": "a mere-wolf's tooth, still wet", "text": "It does not dry. Keep it away from the fire; it hisses."},
+    {"key": "spindle_whorl", "name": "a soapstone spindle-whorl", "text": "Hearth-work, from before the raids. Someone spun wool by the long fire with it."},
+    {"key": "ship_rivet", "name": "a rivet from a king's burial ship", "text": "The ship went into the mound with him. Now and then it creaks."},
+    {"key": "nine_notch_tally", "name": "a tally-stick with nine notches", "text": "Nine winters, nine sleepers carried off. There is room for a tenth."},
+    {"key": "amber_bead", "name": "an amber bead with a fly in it", "text": "Older than the hall, older than the mere. The fly looks surprised."}
+  ],
+  "magic_items": [
+    {"key": "barrow_seax", "name": "The Barrow-Seax", "category": "weapon", "rarity": "uncommon", "attunement": false, "value_gp": 400, "played": false, "as": "weapon_plus_1", "text": "A long knife taken from a seated king's knees. You have a +1 bonus to attack and damage rolls made with it, and it sheds no light, however near the barrow-fire."},
+    {"key": "jarl_mantle", "name": "The Jarl's Fur Mantle", "category": "wondrous", "rarity": "uncommon", "attunement": true, "value_gp": 400, "played": false, "as": "cloak_of_protection", "text": "A bear-fur mantle with a gold pin, given by the ring-giver to her champion. While you wear it you have a +1 bonus to Armor Class and saving throws."},
+    {"key": "long_fire_mead", "name": "Mead of the Long Fire", "category": "potion", "rarity": "uncommon", "attunement": false, "value_gp": 400, "played": false, "as": "potion_of_healing_greater", "text": "Hearthmere's best, brewed for heroes going under the water. You regain 4d4 + 4 Hit Points when you drink it."},
+    {"key": "seated_torc", "name": "Torc of the Seated King", "category": "wondrous", "rarity": "rare", "attunement": true, "value_gp": 4000, "played": false, "text": "A twisted gold torc from a barrow's high seat. While you wear it you can't be Frightened, and the dark holds no dread for you, as it held none for him."}
   ],
   "potion_name": "a horn of the jarl's own mead",
   "npcs": [

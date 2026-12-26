@@ -19,8 +19,9 @@ const TRAPS_PATH := "res://data/srd/traps.json"
 const CONDITIONS_PATH := "res://data/rules/conditions.json"
 const STORYTELLER_PATH := "res://data/rules/storyteller.json"   # Storyteller: event lines, sounds, Heroic Inspiration
 const LOOKS_PATH := "res://data/rules/looks.json"   # Looks: skin, hair, marks, cloaks, heights (0.9.0; cosmetic)
+const LOOT_PATH := "res://data/rules/loot.json"   # Loot: loot tables, starting gear, the classic curios (0.11.0 T4)
 const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH, TRAPS_PATH, CONDITIONS_PATH,
-	STORYTELLER_PATH, LOOKS_PATH]
+	STORYTELLER_PATH, LOOKS_PATH, LOOT_PATH]
 ## One file per setting ("world"): <id>.json (docs/settings/README.md). Every file here is read.
 const SETTINGS_DIR := "res://data/settings/"
 
@@ -106,6 +107,7 @@ static func load_all() -> Array[String]:
 	_load_traps(_Reader.new(raw[TRAPS_PATH], TRAPS_PATH, errors))
 	Storyteller.load_from(_Reader.new(raw[STORYTELLER_PATH], STORYTELLER_PATH, errors))   # before the settings: they use its families
 	_load_settings(setting_raw)
+	Loot.load_from(_Reader.new(raw[LOOT_PATH], LOOT_PATH, errors))   # 0.11.0 T4: loot tables, starting gear, classic curios
 	_check_goal()   # 0.10.0 T1: the lairs name monsters and room kinds that exist
 	for e in errors:
 		push_error("Game data: " + e)
@@ -2378,3 +2380,29 @@ class _Reader:
 			fail(key, "min %d is above max %d" % [v.x, v.y])
 			return default
 		return v
+
+
+# --- STUB (0.11.0 T4): the item catalogue's two lookups, until T1's are merged ----------------
+## STUB, replaced by T1's GameData.item / items_by (items-contract.md): the integrator deletes
+## this block and scripts/core/item_catalogue_stub.gd. World items and curios (keys with "__")
+## come from Loot.world_entry() / Loot.world_entries(); T1's item() should hand those keys to it.
+static func item(key: String) -> Dictionary:
+	ensure_loaded()
+	if "__" in key:
+		return Loot.world_entry(key)
+	return ItemCatalogueStub.item(key)
+
+
+## STUB: every catalogue entry (and world item) whose fields equal the filter's
+## ({category?, rarity?, played?, world?}; world "" = not a world's).
+static func items_by(filter: Dictionary) -> Array:
+	ensure_loaded()
+	var out: Array = []
+	for e in ItemCatalogueStub.all() + Loot.world_entries():
+		var ok := true
+		for k in filter:
+			if str(e.get(k, "")) != str(filter[k]) and not (k == "played" and bool(e.get(k, false)) == bool(filter[k])):
+				ok = false
+		if ok:
+			out.append(e)
+	return out

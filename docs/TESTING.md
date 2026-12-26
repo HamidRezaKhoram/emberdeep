@@ -13,6 +13,7 @@
 | `tests/test_keywords.gd` (in `run-tests.sh`) | 0.9.0 T3: the glossary loads; the roadmap's words and every condition are keywords; every `[[Name]]` in a rule resolves; every keyword colour reads at 4.5:1 on the tooltip panel; whole-word, longest-first matching; a sweep of short and long tooltips over every square near the party in two real fights (conditions on both sides): every keyword resolves to a glossary or condition entry; the short tooltip's order and the long one's rules; `tooltip_more` bound to Alt and pad Y | ~1 s |
 | `scripts/intent-check.sh [--fights=200] [--verbose]` | 0.9.0 T3, the intent icons' pass criterion: bots play seeded fights (`tests/intent_harness.gd`); before each creature's turn the icon the player last saw (the preview before the hero's last input) is compared with what the creature did, read from its turn's events and log lines; each miss is printed with its reason; then the same games run with no preview and must end in the same state hashes | ~35 s |
 | `tests/test_run.gd` (in `run-tests.sh`) | 0.10.0 T1, the delve's shape: run lengths; each world's lair, dread creature (CR 3-4, never in an ordinary room) and escort; the lair on the last level and no stairs there; the win when it falls and the fight ends, the wipe; `delve_over`'s facts; the end screen's totals equal an independent recount of the events for 25 seeded bot runs; the end screen's words; the chronicle across a restart, its world-memory line clamped and validated like `remember`, titles (cosmetic, only a lair's); havens; the omens line; saves (format 14 and the 13 migration), snapshots, and a whole won run replaying to its hash ([above](#whole-runs-0100)) | ~25 s |
+| `tests/test_loot.gd` (in `run-tests.sh`) | 0.11.0 T4, loot and starting items: the 100 curios (a d20 table per world and the classic dungeon's) and the worlds' magic items in the SRD's format; every key loot.json names is a catalogue item; rolled starting items the same for a seed and place, on a peer and in a replay, and every d20 row 2-8 % over 1,000 seeds (gear rows near 10 %); the creator's `kit_roll` and Reroll; rolls deterministic per room and table, world and biome filters, potions about one room in twenty; no Rare thing outside the lair and secret doors from level 3 (rolls at every level, and 20 first levels opened whole); floor items and `room_loot`'s shape; coins and items picked up; the lair's hoard in `delve_over` and on the end screen; the playtest's loot line | ~5 s |
 | `tests/test_difficulty.gd` (in `run-tests.sh`) | 0.10.0 T4: the presets (Standard changes nothing), Story and Grim hooks, saves, snapshots and replays at a difficulty, the GM's mercy, attitudes and talking (each outcome and rule), the GM's parley, `delve_over` | ~2 s |
 | `tests/test_lobby.gd` (in `run-tests.sh`) | 0.10.0 T2: the lobby (seats, ready, options, start only when all are ready), client ids and away seats, saves with friends and continuing them, the lobby screen at four sizes | ~3 s |
 | `tests/test_chat.gd` (in `run-tests.sh`) | 0.10.0 T3: chat and pings (rate limits, the host's checks, never the GM's, never recorded), the Chat tab, the ping mode by keys, pad and mouse, spectating | ~3 s |
@@ -62,7 +63,7 @@ the two: those opportunity attacks). Read-only: the same 63 state hashes with an
 ## Rules regression fixtures
 
 `game/tests/replay_fixtures/` holds 23 replays of seeded bot games (0.10.0 added
-`run_short_won_s1`, a Short run played to its lair and won; the 22 older ones start without a
+`run_short_won_s8`, a Short run played to its lair and won; the 22 older ones start without a
 run length, so they play with no goal, as recorded) (`ReplayFixtures.GAMES` in
 `game/tests/replay_fixtures.gd`: parties of 2 to 6, every class, levels 1-5 set with dev-mode
 `set_level` inputs, the naive and the sensible bot, rests on and off). Each file is an ordinary
@@ -227,8 +228,8 @@ long rest in a haven when one would help (`_haven_rest()`). The 0.10.0 pass crit
 numbers from the raw events, in its own code (`RunTests.recount()`), against the `delve_over`
 event's (RunStats) and the end screen's tiles; it also checks the chronicle across a restart, its
 world-memory line (clamped and validated like `remember`), titles, havens, the omens line, saves,
-snapshots, and that the fixture `run_short_won_s1` (a whole won Short run) replays to its hash.
-`record_fixtures.tscn -- --only=run_short_won_s1` records just that fixture again.
+snapshots, and that the fixture `run_short_won_s8` (a whole won Short run) replays to its hash.
+`record_fixtures.tscn -- --only=run_short_won_s8` records just that fixture again.
 
 ## Multiplayer testing
 

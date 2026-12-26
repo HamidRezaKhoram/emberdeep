@@ -212,8 +212,11 @@ static func _test_world_names(t: Node) -> void:
 	t.check(GameState.monster_display_name("ghoul") == "Ghoul" and GameState.monster_display_name("wolf") == "hound", "a creature the setting doesn't flavor keeps its SRD name")
 	GameData.settings.erase("_partial")
 	GameState.setting_id = WORLD
-	# Items: every item a world room rolls is the setting's, or a real potion.
+	# Items (0.11.0 T4: loot): a world room holds the world's own curios and magic items, the
+	# catalogue's things and coins, never another world's; potions stay real potions.
 	var names := {}
+	var ok := true
+	var own := 0
 	for s in range(1, 30):
 		GameState.new_game(s, ["Ann"], 1, [], WORLD)
 		for p in GameState.dungeon.doors.keys():
@@ -222,8 +225,11 @@ static func _test_world_names(t: Node) -> void:
 				GameState._populate_room(r)
 		for it in GameState.items:
 			names[it["name"]] = true
-	var ok := names.keys().all(func(n): return n in w.items or GameData.consumable_named(n) != null)
-	t.check(ok and names.size() >= 3, "rooms in a world hold its own items, or real potions (%s)" % str(names.keys()))
+			var key := str(it.get("key", ""))
+			ok = ok and (it.has("gold_cp") or (key != "" and (not "__" in key or key.begins_with(WORLD + "__"))))
+			if key.begins_with(WORLD + "__"):
+				own += 1
+	t.check(ok and own >= 3 and names.size() >= 3, "rooms in a world hold its own things, the catalogue's and coins (%d of its own)" % own)
 	t.check(names.has("a potion of healing"), "potions still turn up in a world, still real")
 	t.check(GameState.item_display_name("a potion of healing") == w.potion_name and GameState.item_display_name("a rusted key") == "a rusted key", "a potion shows the world's name; others their own")
 	# Door log and event use the room's world name.

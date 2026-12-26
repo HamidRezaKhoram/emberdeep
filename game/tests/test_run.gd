@@ -578,7 +578,7 @@ static func _test_saves_and_snapshots(t: Node) -> void:
 	var stats := GameState.run_stats.to_dict()
 	var saved := GameState.to_save().duplicate(true)
 	t.check(saved["run_length"] == "short" and saved["run_state"].has("boss") and int(saved["run_stats"]["rooms"]) == int(stats["rooms"]), "saves: the run, its lair and its numbers are saved (format 14)")
-	t.check(SaveGame.FORMAT == 14, "saves: FORMAT 14")
+	t.check(SaveGame.FORMAT >= 14, "saves: FORMAT 14 or later (0.11.0: 15)")
 	var err := GameState.load_save(saved)
 	t.check(err == "" and GameState.state_hash() == h and GameState.dungeon.lair_level and GameState.dungeon.lair_room >= 0, "saves: a run loads back to the same state, the lair level rebuilt (%s)" % err)
 	t.check(JSON.stringify(GameState.run_stats.to_dict()) == JSON.stringify(stats), "saves: the numbers counted so far come back")
@@ -587,7 +587,7 @@ static func _test_saves_and_snapshots(t: Node) -> void:
 	old.erase("run_state")
 	old.erase("run_stats")
 	var mig := SaveGame._migrate({"format": 13, "state": old.duplicate(true)})
-	t.check(int(mig["format"]) == 14 and mig["state"].get("run_length", "x") == "", "saves: a format-13 save migrates to a delve with no goal")
+	t.check(int(mig["format"]) == SaveGame.FORMAT and mig["state"].get("run_length", "x") == "", "saves: a format-13 save migrates to a delve with no goal")
 	# a peer's snapshot
 	var snap := GameState.to_snapshot(true)
 	var keep := [GameState.run_length, GameState.run_state.duplicate(true)]
@@ -595,7 +595,7 @@ static func _test_saves_and_snapshots(t: Node) -> void:
 	GameState.run_state = {}
 	GameState.apply_snapshot(snap, true)
 	t.check(GameState.run_length == keep[0] and GameState.run_state == keep[1] and GameState.dungeon.lair_room >= 0, "snapshots: a peer learns the run and the lair")
-	t.check(Net.PROTOCOL == "emberdeep/9", "snapshots: PROTOCOL emberdeep/9")
+	t.check(Net.PROTOCOL in ["emberdeep/9", "emberdeep/10"], "snapshots: PROTOCOL emberdeep/9 or later (0.11.0: emberdeep/10)")
 	GameState.debug_enabled = false
 
 

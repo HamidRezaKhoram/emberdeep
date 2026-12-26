@@ -94,7 +94,7 @@ static func _test_standard_changes_nothing(t: Node) -> void:
 	t.check(GameState.state_hash() == plain, "difficulty: an explicit standard is the same game as no pick at all")
 	t.check(not rec_plain.has("difficulty") and not GameState.to_save().has("difficulty") and not GameState.to_snapshot(false).has("difficulty"),
 		"difficulty: a standard delve's recording, save and snapshot carry no difficulty (they read as before 0.10.0)")
-	t.check(GameState.players["h1"]["inventory"] == Array(GameData.balance.starting_items), "difficulty: standard heroes carry balance.json's starting items")
+	t.check(GameState.players["h1"]["inventory"].slice(0, GameData.balance.starting_items.size()) == Array(GameData.balance.starting_items), "difficulty: standard heroes carry balance.json's starting items (then their rolled ones, 0.11.0)")
 	t.check(typeof(GameState.players["h1"]["inventory"]) == TYPE_ARRAY and not GameState.players["h1"]["inventory"].is_typed(), "difficulty: an untyped inventory, as before (the hash sees types)")
 	t.check(not GameState.log_entries.any(func(e): return str(e["text"]).begins_with("Difficulty:")), "difficulty: a standard delve logs nothing new")
 	var levels := GameState.party_levels()

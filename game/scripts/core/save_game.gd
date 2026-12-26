@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 14   # 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none); S2 (the Dragonborn and the Tiefling) heroes may carry breath_used (a Dragonborn's Breath Weapon uses) and legacy_used ([spell ids] a Tiefling cast without a slot since its long rest), and a choice's ancestry may name a Draconic Ancestry or a Fiendish Legacy (absent for every older hero: nothing to migrate)
+const FORMAT := 15   # 15 (0.11.0 T4, loot and starting items): floor items may carry key and n (a catalogue or world item, data/rules/loot.json) or gold_cp (coins); heroes may carry rolled ([{key, n}] of the trinket and gear rolled for them) and gold_cp (coins picked up, until T2's inventory); run_state may carry hoard ([{id, key, n} | {id, gold_cp}], the lair's finds); a choice may carry kit_roll (the creator's roll); all optional, so a 14 save loads as it was. 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none); S2 (the Dragonborn and the Tiefling) heroes may carry breath_used (a Dragonborn's Breath Weapon uses) and legacy_used ([spell ids] a Tiefling cast without a slot since its long rest), and a choice's ancestry may name a Draconic Ancestry or a Fiendish Legacy (absent for every older hero: nothing to migrate)
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -316,6 +316,10 @@ static func _migrate(data: Dictionary) -> Dictionary:
 				# Difficulty and talking (0.10.0 T4): an older delve was standard, nobody had been
 				# talked to and the GM had shown no mercy; the keys are optional, so nothing to add.
 				data["format"] = 14
+			14:
+				# Loot and starting items (0.11.0 T4): every new key is optional (floor items by name,
+				# heroes with no rolled items, no hoard), so a 0.10.0 delve goes on as it was.
+				data["format"] = 15
 			_:
 				break
 	return data

@@ -23,6 +23,10 @@ var attack_lines: Array[Label] = []
 var attacks_box: VBoxContainer
 var ability_labels := {}   # ability -> Label ("17 +3")
 var traits_line: Label
+## 0.11.0 T4: "Rolled for you: ..." (Loot.choice_line), the rolled trinket and gear in `world_id`
+## ("random" until the world is known); hidden on a compact card.
+var rolled_line: Label
+var world_id := "random"
 var ui_scale := 1.0
 var _tiles: Array = []     # the tiles' PanelContainers (sized by the scale)
 var compact := false       # true: no looks line or traits
@@ -103,6 +107,11 @@ func _init(is_compact: bool = false) -> void:
 	traits_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	traits_line.visible = not compact
 	col.add_child(traits_line)
+	rolled_line = Label.new()
+	rolled_line.theme_type_variation = "Note"
+	rolled_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rolled_line.visible = not compact
+	col.add_child(rolled_line)
 
 
 func set_ui_scale(s: float) -> void:
@@ -141,6 +150,7 @@ func show_hero(choice: Dictionary, hero_name: String, looks: Dictionary = {}, co
 		var score := int(b["abilities"][a])
 		ability_labels[a].text = "%d %+d" % [score, Rules.ability_modifier(score)]
 	traits_line.text = ", ".join(sp.traits.filter(func(t): return t["played"]).map(func(t): return str(t["name"])))
+	rolled_line.text = Loot.choice_line(ch, world_id)   # 0.11.0 T4
 
 
 func _attack(text: String) -> void:

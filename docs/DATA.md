@@ -11,6 +11,7 @@ To tune the game, edit a file; no code changes needed.
 | `data/rules/heroes.json` | character creation: classes, species, backgrounds, Origin feats, weapons, armor, the standard array ([below](#character-creation)) | SRD 5.2.1 derived |
 | `data/rules/looks.json` | heroes' looks (0.9.0): skin tones (a 12-tone ramp and tones per species), hair colours and styles, beards, marks, cloaks, heights, the doll's size per species ([Looks](#looks)) | cosmetic only, never a number; the ramp after the Monk Skin Tone Scale (CC BY 4.0) |
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
+| `data/rules/loot.json` | 0.11.0: loot tables by depth band (`shallow`, `middle`, `deep`), the `secret` table and the lair's hoard (`lair`): weighted entries of coins, gear, magic items by rarity, the world's trinkets and the world's own magic items, with `world` and `biome` filters; the Rare rule; the starting gear table; the classic dungeon's d20 curios ([below](#loot)) | ours, built on the SRD 5.2.1 Magic Item Rarities; every draw on the dungeon's RNG |
 | `data/srd/skills.json` | skill ids, names and associated abilities | SRD 5.2.1 derived |
 | `data/srd/spells.json` | the curated Cleric and Wizard spells (7 cantrips, 27 of levels 1-3) as data-driven effects, and each caster's slots, cantrips and prepared spells by level ([Spells](#spells)) | SRD 5.2.1 derived |
 | `data/srd/monsters.json` | monster stat blocks (below); `defenses`: each creature's saving throws, damage types, resistances, vulnerabilities, immunities and condition immunities ([below](#damage-types)) | SRD 5.2.1 derived, checked against the SRD; page per entry in `_srd` |
@@ -802,6 +803,37 @@ pass criterion is met over both sizes, not by each.
 A room's group of one kind shares one attitude, rolled by `weights` on the dungeon's RNG for that
 room and kind (never the dice: the same on every peer and in every replay). Tune how often talking
 works with the weights; a kind left out of `creatures` never talks.
+
+## Loot
+
+`data/rules/loot.json` (0.11.0 T4; code: `scripts/core/loot.gd`, `Loot`). The SRD 5.2.1 has no
+treasure tables and no trinket table, so both are ours (DESIGN_NOTES 9.5).
+
+| Key | Meaning |
+|---|---|
+| `rarities`, `rare_from`, `rare_from_level` | the rarities in order; from `rare_from` ("rare") up a thing is Rare and comes up only in the lair's hoard, or behind a secret door from dungeon level `rare_from_level` (3; the first level is 1). A Rare draw anywhere else is made one step down (Uncommon) |
+| `coins` | copper per coin: cp 1, sp 10, ep 50, gp 100, pp 1000 (SRD 5.2.1 Coins). Finds keep coins as `gold_cp` |
+| `starting.gear` | the useful-gear table every new hero rolls once on (uniform rows): `{key, n}` |
+| `tables.<id>` | `{from_depth?, chance, finds, always?, entries}`. A table with `from_depth` is a depth band: a new room rolls on the last band whose `from_depth` is at most its depth. `secret` is rolled once more for a room behind a secret door (`dungeon.json` `doors.secret_item`), `lair` is the lair's hoard. `chance`: the share of rooms that hold anything; `finds`: how many weighted draws (a number or dice); `always`: entries every roll adds |
+| entries | `{kind, weight, ...}`: `coins {dice, unit}`; `item {key \| keys, n?}` (one of the keys, `n` a number or dice); `magic {rarity, category?, played?}` (any catalogue magic item of that rarity, not a world's; `played: true` only those the engine runs, falling back to any); `trinket` (the world's d20 curio table); `world {rarity?}` (the world's own magic items; none in the classic dungeon, where the draw is made on the other entries). Filters on any entry: `world` [setting ids, `classic` for none], `biome` [ids; rooms have no biome until 0.12.0, so such an entry never comes up yet], `min_level` (dungeon level) |
+| `classic_curios` | the classic dungeon's d20 trinket table: `{key, name, text}`, keyed `classic__<key>` |
+
+Every world file's `items` is its own d20 trinket table and `magic_items` its own magic items
+([settings/README.md](settings/README.md)): 100 curios in all, 18 world magic items.
+
+**Rolls.** A room's roll on a table draws on the dungeon's RNG `loot:<room id>:<table>`, and its
+finds are laid on free floor tiles with `loot-place:<room id>` (after the room's creatures, which
+don't change), so a seed lays the same loot on every peer and in every replay. A new hero's
+trinket and gear are rolled on `starting-items:<place in party>` from the delve's seed, or on the
+hero creator's own roll (a choice's `kit_roll`) when the player rolled there. Potions come up
+about as often as before (one room in twenty at every depth, one in six behind a secret door).
+
+**What the tables give:** shallow (depth 0-3) holds something in 50 % of rooms, middle (4-7)
+55 %, deep (8+) 60 %; an Uncommon thing in about 1 room in 10, 1 in 5 and 1 in 4 of them; coins
+(3d6 gp near the top, 6d6 and 10d6 gp deeper) in about a third of the finds; a potion of healing
+in about 1 room in 20 everywhere. The bots' summary line "Loot per hero"
+(`scripts/playtest.sh --runs=standard --seeds=50 --sizes=3,4`) measures what a party picks up
+(DESIGN_NOTES 9.5, "Loot: what the bots find").
 
 ## Fingerprint
 

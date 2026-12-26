@@ -36,7 +36,14 @@ var gm_tone: String
 var room_names: Dictionary = {}        # room kind -> name ("hall" -> "Feasting Hall")
 var room_lines: Dictionary = {}        # room kind -> Array[String], 2+ lines
 var monster_flavor: Dictionary = {}    # monster key -> {name, description, instinct, voice}
-var items: Array[String] = []          # flavor item names
+var items: Array[String] = []          # flavor item names (the curios' names, in table order)
+## 0.11.0 T4: the world's d20 trinket table, row 1 first: [{key: "<world>__<key>", name, text, row}]
+## (`items` in the file: objects {key, name, text?}; a bare name still reads, its key made from it).
+var curios: Array = []
+## 0.11.0 T4: the world's own magic items in the SRD's format: [{key: "<world>__<key>", name,
+## category, rarity, attunement, value_gp, played, as?, text}] (Loot.world_entry() gives the
+## catalogue entry; `as` names an SRD item whose effect it shares, so it plays when that one does).
+var magic_items: Array = []
 var potion_name: String                # display name of the Potion of Healing
 var npcs: Array = []                   # [{name, role, want, fear, voice}]
 var secrets: Array[String] = []
@@ -222,14 +229,39 @@ func _read_monsters(r: GameData._Reader) -> void:
 
 
 func _read_items(r: GameData._Reader) -> void:
-	for item_name in r.strings("items", []):
-		if GameData._consumable_by_name.has(item_name):   # (not consumable_named(): GameData is still loading)
+	var list := r.array("items")
+	if list.is_empty():
+		r.fail("items", "must not be empty")
+	if list.size() > Loot.TABLE_MAX:
+		r.fail("items", "at most %d (a d%d table); the rest are left out" % [Loot.TABLE_MAX, Loot.TABLE_MAX])
+	var keys := {}
+	for i in list.size():
+		var e = list[i]
+		var entry := {}
+		if typeof(e) == TYPE_STRING:
+			entry = {"key": Loot.slug(e), "name": e, "text": ""}
+		elif typeof(e) == TYPE_DICTIONARY:
+			var er := GameData._Reader.new(e, "%s: items[%d]" % [r.path, i], r.errors)
+			entry = {"key": er.str_("key", ""), "name": er.str_("name", ""), "text": str(e.get("text", "")).left(MAX_LINE) if typeof(e.get("text", "")) == TYPE_STRING else ""}
+		var item_name := str(entry.get("name", ""))
+		var key := str(entry.get("key", ""))
+		if item_name == "":
+			r.fail("items", "entry %d has no name" % i)
+		elif GameData._consumable_by_name.has(item_name):   # (not consumable_named(): GameData is still loading)
 			r.fail("items", "'%s' is a consumable's name and would be a real item; use potion_name for its display name" % item_name)
 		elif item_name.length() > MAX_ITEM:
 			r.fail("items", "'%s' is longer than %d characters" % [item_name, MAX_ITEM])
-		else:
+		elif not is_valid_id(key):
+			r.fail("items", "'%s': key '%s' must be lowercase letters, digits and underscores" % [item_name, key])
+		elif keys.has(key):
+			r.fail("items", "key '%s' is repeated" % key)
+		elif curios.size() < Loot.TABLE_MAX:
+			keys[key] = true
 			items.append(item_name)
+			curios.append({"key": "%s__%s" % [id, key], "name": item_name, "text": entry["text"], "row": curios.size() + 1})
 	potion_name = _text(r, "potion_name", "a potion of healing", MAX_ITEM)
+	if r.data.has("magic_items"):
+		magic_items = Loot.read_magic_items(r, id, keys)
 
 
 func _read_people(r: GameData._Reader) -> void:

@@ -322,13 +322,32 @@
     }
   ],
   "items": [
-    "an iron horseshoe nail",
-    "a twist of rowan bound with red thread",
-    "a feast-cake that is still warm",
-    "a silver hound collar with one bell",
-    "a knotted story-cord",
-    "a guest's cup with a name worn off it",
-    "a lock of changeling hair in a locket"
+    {"key": "horseshoe_nail", "name": "an iron horseshoe nail", "text": "Lowmoss sends every delver down with one. The hill-folk see it and remember their manners."},
+    {"key": "rowan_twist", "name": "a twist of rowan bound with red thread", "text": "Cut on a May morning, bound by a grandmother's hand. It smells of rain on a hedge."},
+    {"key": "warm_feast_cake", "name": "a feast-cake that is still warm", "text": "Baked a hundred years ago and still warm. Nobody has been brave enough to eat it."},
+    {"key": "hound_collar", "name": "a silver hound collar with one bell", "text": "Made for a white hound with red ears. The bell rings now and then when nothing moves it."},
+    {"key": "story_cord", "name": "a knotted story-cord", "text": "Every knot is a tale. Untie one and you forget it; the cord does not."},
+    {"key": "guest_cup", "name": "a guest's cup with a name worn off it", "text": "Whoever drank from it stayed. The name has worn away. The guest has not."},
+    {"key": "changeling_locket", "name": "a lock of changeling hair in a locket", "text": "Fine as thistledown, and the wrong colour for any child born in Lowmoss."},
+    {"key": "dew_thimble", "name": "a thimble of dew that never dries", "text": "Morning dew from a morning a century gone. Tip it out and it is full again."},
+    {"key": "ring_pebble", "name": "a pebble from inside a fairy ring", "text": "Warm on one side. Hold it to your ear and far off someone is still fiddling."},
+    {"key": "gilt_invitation", "name": "a gilt invitation with your name on it", "text": "To a feast a hundred years past, in a beautiful hand. You never told anyone here your name."},
+    {"key": "century_candle", "name": "a candle stub that never burns down", "text": "It has been lit since the doors shut. It is exactly as long as it was."},
+    {"key": "green_glove", "name": "a left glove of green kid leather", "text": "Its partner is somewhere in the hill. The fingers keep pointing that way."},
+    {"key": "grain_spoon", "name": "a silver spoon no bigger than a barley grain", "text": "Somebody very small ate very politely with it."},
+    {"key": "truthful_string", "name": "a harp string that hums when lied to", "text": "It hums a little all the time down here. Make of that what you will."},
+    {"key": "lowmoss_crust", "name": "a crust of Lowmoss bread, hard as horn", "text": "Bread from above. The hill-folk will not take it from you, and will not touch you while you hold it out."},
+    {"key": "fogging_mirror", "name": "a hand mirror that fogs without breath", "text": "Someone breathes on it from the other side, slowly, as if asleep."},
+    {"key": "danced_buckle", "name": "a shoe buckle danced thin", "text": "They danced until the shoe wore through. The buckle kept dancing a while longer."},
+    {"key": "ledger_page", "name": "a page torn from a hob's ledger", "text": "Debts in a neat green hand: one name, one laugh, one Tuesday, one first kiss."},
+    {"key": "red_tipped_fur", "name": "a tuft of white fur, red at the tip", "text": "From a hound's ear. The hound will want it back, and hounds of the hill find what they want."},
+    {"key": "wren_feather", "name": "a wren's feather tied in a lover's knot", "text": "A token given and never answered. The knot is still tight."}
+  ],
+  "magic_items": [
+    {"key": "rowan_ward", "name": "Rowan-and-Red Ward", "category": "wondrous", "rarity": "uncommon", "attunement": false, "value_gp": 400, "played": false, "text": "A rowan twist bound with red thread, cut on a May morning. When a charm would take you, the thread snaps instead: once, you succeed on a saving throw against being Charmed. Then it is only wood."},
+    {"key": "hush_slippers", "name": "Hob's Hush-Slippers", "category": "wondrous", "rarity": "uncommon", "attunement": false, "value_gp": 400, "played": false, "as": "boots_of_elvenkind", "text": "Green felt slippers a hob wore to cross the feasting hall unheard. While you wear them, your steps make no sound: Advantage on Dexterity (Stealth) checks."},
+    {"key": "welcome_cup", "name": "Cup of the Welcome Guest", "category": "wondrous", "rarity": "common", "attunement": false, "value_gp": 100, "played": false, "text": "A cup of the Fair Court. Water poured into it becomes sweet mead, and anyone of the hill who sees you drink from it treats you as a guest until you give them cause not to."},
+    {"key": "cauldron_shard", "name": "Shard of the Returning Cauldron", "category": "wondrous", "rarity": "rare", "attunement": true, "value_gp": 4000, "played": false, "text": "A sliver of the cauldron that returns the slain. Once per long rest, when a creature you touch drops to 0 Hit Points, it gets up at once with 1 Hit Point, but it cannot speak until its next long rest."}
   ],
   "potion_name": "a stoppered cup of hill-mead",
   "npcs": [

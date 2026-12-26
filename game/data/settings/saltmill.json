@@ -315,13 +315,33 @@
     }
   ],
   "items": [
-    "a five-stringed harp of pike bone",
-    "a pinch of mill-salt in a twist of bark",
-    "a copper key, the eighth of nine",
-    "a birch-bark scroll tied with red wool",
-    "a rye loaf baked on hot stones",
-    "a bear's tooth on a leather thong",
-    "a coin of new silver, still warm"
+    {"key": "pike_harp", "name": "a five-stringed harp of pike bone", "text": "A small one, a child's practice harp. It plays three notes true and two in disgrace."},
+    {"key": "mill_salt", "name": "a pinch of mill-salt in a twist of bark", "text": "From the mill that grinds three things. Taste it: salt, then bread, then the cold of silver."},
+    {"key": "eighth_key", "name": "a copper key, the eighth of nine", "text": "Seven came before it and one will come after. It is warm when you face the right way."},
+    {"key": "red_wool_scroll", "name": "a birch-bark scroll tied with red wool", "text": "Half a song in an old singer's hand. The other half is in someone's head."},
+    {"key": "stone_rye_loaf", "name": "a rye loaf baked on hot stones", "text": "Dark and sour and heavy as a promise. It will keep until spring."},
+    {"key": "bear_tooth", "name": "a bear's tooth on a leather thong", "text": "One does not name the bear. One wears his tooth and speaks of him kindly."},
+    {"key": "warm_silver_coin", "name": "a coin of new silver, still warm", "text": "Fresh from the mill's third stone. It has no king's face; it has never been anywhere."},
+    {"key": "sauna_whisk", "name": "a birch sauna whisk, still fragrant", "text": "Leaves of a summer that hasn't come yet. Smell it and remember what warm is."},
+    {"key": "bone_needle", "name": "a reindeer-bone needle in a felt case", "text": "For mending mittens, nets and, once, a son."},
+    {"key": "black_swan_feather", "name": "a black swan's feather from the river", "text": "From the bird that swims the river of the dead. Do not wave it about."},
+    {"key": "rake_tine", "name": "a copper tine from a raker's rake", "text": "Broken off in the black river. It points downstream, always."},
+    {"key": "frost_bead", "name": "a glass bead with a frost-flower in it", "text": "The frost has not melted in a hundred summers. It will not start for you."},
+    {"key": "verse_knot", "name": "a cord knotted with the first verse of a song", "text": "A singer knots a song so as not to lose it. Only the first verse; the rest is your job."},
+    {"key": "bog_iron", "name": "a flake of bog-iron as old as iron's tale", "text": "Iron was born of three maidens' milk, the tale says. This bit looks as if it remembers."},
+    {"key": "hare_spoon", "name": "a birchwood spoon carved with a hare", "text": "The hare is running. The spoon has a good long handle for a cold pot."},
+    {"key": "mill_salt_box", "name": "a tiny salt-box shaped like a mill", "text": "Turn the lid and it grinds nothing. A toy, made by someone who missed the real one."},
+    {"key": "lynx_tuft", "name": "a lynx's ear-tuft wrapped in bark", "text": "For quiet feet. The lynx did not get a say."},
+    {"key": "ferry_token", "name": "a ferry token cut from birch bark", "text": "Old Väinö's mark. He'll carry you over for it, if he's still carrying anyone."},
+    {"key": "bear_feast_cake", "name": "a honey-cake kept for the bear-feast", "text": "For the bear, if you meet him. Courtesy first, then the axe."},
+    {"key": "bast_strap", "name": "a snowshoe strap of plaited lime-bast", "text": "Snapped on someone's long walk north. They went on without it."}
+  ],
+  "magic_items": [
+    {"key": "ninth_lock_key", "name": "Key That Sings the Locks", "category": "wondrous", "rarity": "uncommon", "attunement": false, "value_gp": 400, "played": false, "as": "gloves_of_thievery", "text": "A copper key that hums the origin-tale of copper. Locks listen: you have a +5 bonus to checks made with Thieves' Tools and to Dexterity (Sleight of Hand) checks."},
+    {"key": "living_salt", "name": "Salt of the Grinding Mill", "category": "potion", "rarity": "common", "attunement": false, "value_gp": 100, "played": false, "as": "potion_of_healing", "text": "A pinch of the mill's salt in a birch-bark twist, rubbed into a wound with a verse. You regain 2d4 + 2 Hit Points."},
+    {"key": "iron_tale", "name": "Bark-Scroll of the Origin of Iron", "category": "scroll", "rarity": "uncommon", "attunement": false, "value_gp": 400, "played": false, "text": "The whole tale of how iron was born, which a healer must know to close a wound iron made. Read it aloud over a creature that took damage from an iron or steel weapon this hour: it regains 3d8 Hit Points. The bark crumbles after."},
+    {"key": "long_night_mittens", "name": "Mittens of the Long Night", "category": "wondrous", "rarity": "uncommon", "attunement": true, "value_gp": 400, "played": false, "text": "Felt mittens the Northwife's own daughters knitted. While you wear them you have Resistance to Cold damage, and your hands never freeze to iron."},
+    {"key": "great_pike_kantele", "name": "Harp of the Great Pike", "category": "wondrous", "rarity": "rare", "attunement": true, "value_gp": 4000, "played": false, "text": "A five-stringed harp of a giant pike's jawbone. As a Magic action you play it: each creature of your choice within 30 feet that can hear it makes a DC 15 Wisdom saving throw or falls asleep (Unconscious) for 1 minute or until it takes damage. Once per long rest."}
   ],
   "potion_name": "a horn of honey-ale from the sauna house",
   "npcs": [

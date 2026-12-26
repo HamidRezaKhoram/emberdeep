@@ -27,7 +27,7 @@ static func run(main: Node, shot: Callable) -> void:
 	GameState.changed.emit()
 	await shot.call("omens")
 	# end-win and end-wipe: whole Short runs by the bot, shown as the game shows them
-	for pair in [["end-win", 1, ["fighter", "rogue", "cleric"]], ["end-wipe", 5, ["fighter", "cleric", "wizard"]]]:
+	for pair in [["end-win", 8, ["fighter", "rogue", "cleric"]], ["end-wipe", 5, ["fighter", "cleric", "wizard"]]]:   # seed 8 wins since 0.11.0 T4's loot (1 did before)
 		var bot := Playtest.new()
 		bot.run_length = "short"
 		bot.room_goal = 100000
