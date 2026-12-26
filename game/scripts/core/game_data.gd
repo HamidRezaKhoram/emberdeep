@@ -19,8 +19,10 @@ const TRAPS_PATH := "res://data/srd/traps.json"
 const CONDITIONS_PATH := "res://data/rules/conditions.json"
 const STORYTELLER_PATH := "res://data/rules/storyteller.json"   # Storyteller: event lines, sounds, Heroic Inspiration
 const LOOKS_PATH := "res://data/rules/looks.json"   # Looks: skin, hair, marks, cloaks, heights (0.9.0; cosmetic)
+const EQUIPMENT_PATH := "res://data/srd/equipment.json"       # 0.11.0 T1: the SRD 5.2.1 equipment (item catalogue)
+const MAGIC_ITEMS_PATH := "res://data/srd/magic_items.json"   # 0.11.0 T1: the SRD 5.2.1 magic items (item catalogue)
 const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH, TRAPS_PATH, CONDITIONS_PATH,
-	STORYTELLER_PATH, LOOKS_PATH]
+	STORYTELLER_PATH, LOOKS_PATH, EQUIPMENT_PATH, MAGIC_ITEMS_PATH]
 ## One file per setting ("world"): <id>.json (docs/settings/README.md). Every file here is read.
 const SETTINGS_DIR := "res://data/settings/"
 
@@ -54,6 +56,12 @@ const DAMAGE_TYPES: Array[String] = ["acid", "bludgeoning", "cold", "fire", "for
 ## Conditions a stat block may be immune to that Emberdeep doesn't play (cut in DESIGN_NOTES 8.4); kept in the data.
 const UNPLAYED_CONDITIONS: Array[String] = ["charmed", "deafened", "exhaustion", "petrified", "stunned"]
 static var tricks: TrickRules              # Weapon Mastery, Fighting Styles, Divine Orders, sizes (heroes.json; 0.8.0 T3)
+## The item catalogue (0.11.0 T1; ItemCatalogue, docs/DATA.md Items): item key -> read-only entry,
+## in file order (equipment, magic items, then the items worlds register). Read it with item() / items_by().
+static var catalogue: Dictionary = {}
+static var catalogue_order: Array = []
+static var catalogue_counts: Dictionary = {}   # {mundane, magic, played, registered} as last loaded
+static var _catalogue_line := ""
 ## Problems found by the last load, as "file: key: what is wrong". Empty when all is well.
 static var errors: Array[String] = []
 ## SHA-256 of every data file. Saves and replays record it, so a game is only
@@ -104,6 +112,7 @@ static func load_all() -> Array[String]:
 	_load_instincts(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))
 	Parley.load_from(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))   # 0.10.0: who talks (instincts.json talks)
 	_load_traps(_Reader.new(raw[TRAPS_PATH], TRAPS_PATH, errors))
+	_load_catalogue(raw[EQUIPMENT_PATH], raw[MAGIC_ITEMS_PATH])   # 0.11.0 T1: before the settings, which may register their own items
 	Storyteller.load_from(_Reader.new(raw[STORYTELLER_PATH], STORYTELLER_PATH, errors))   # before the settings: they use its families
 	_load_settings(setting_raw)
 	_check_goal()   # 0.10.0 T1: the lairs name monsters and room kinds that exist
@@ -444,6 +453,71 @@ static func parse_cr(text: String) -> float:
 	if t.is_valid_float() and t.to_float() >= 0.0:
 		return t.to_float()
 	return -1.0
+
+
+# --- 0.11.0 T1: the item catalogue (data/srd/equipment.json, magic_items.json; ItemCatalogue) ---
+
+## Any item by key: SRD equipment, SRD magic item, or a world's or the classic dungeon's own
+## ("<world>__<key>", "classic__<key>"). Every entry has key, name, category, rarity ("mundane"
+## for equipment), value_cp, weight_lb, played, source ("equipment" | "magic" | the world id),
+## world ("" for the SRD's) and its file's own fields. {} for an unknown key. Read-only.
+static func item(key: String) -> Dictionary:
+	ensure_loaded()
+	return catalogue.get(key, {})
+
+
+## The items that pass `filter`, in catalogue order (read-only entries). Filter keys:
+## category, rarity, source, world (each a value or a list of values; world "" is the SRD's),
+## played, consumable, priceless, cursed, attunement (needs attunement), magic (bool), and
+## min_value_cp / max_value_cp. An unknown key matches nothing. {} gives every item.
+static func items_by(filter: Dictionary = {}) -> Array:
+	ensure_loaded()
+	var out: Array = []
+	for k in catalogue_order:
+		if ItemCatalogue.matches(catalogue[k], filter):
+			out.append(catalogue[k])
+	return out
+
+
+## The item whose name is `item_name` (any case; a leading "a ", "an " or "the " ignored), or {}.
+static func item_named(item_name: String) -> Dictionary:
+	ensure_loaded()
+	var want := item_name.strip_edges().to_lower()
+	for article in ["a ", "an ", "the "]:
+		if want.begins_with(article):
+			want = want.substr(article.length())
+	for k in catalogue_order:
+		if str(catalogue[k]["name"]).to_lower() == want:
+			return catalogue[k]
+	return {}
+
+
+## Adds a world's (or the classic dungeon's, source "classic") own items to the catalogue, each
+## keyed "<source>__<key>" in the SRD's shape (ItemCatalogue.read_extra). Call it while the data
+## loads (load_all clears them first: a setting's reader, or a loader called from load_all after
+## the catalogue). Returns the problems found, also added to `errors`.
+static func register_items(source: String, entries: Array, where: String = "") -> Array[String]:
+	var errs: Array[String] = []
+	var got := ItemCatalogue.read_extra(source, entries, where if where != "" else "%s items" % source, catalogue, errs)
+	for k in got["order"]:
+		catalogue[k] = got["items"][k]
+		catalogue_order.append(k)
+	catalogue_counts["registered"] = int(catalogue_counts.get("registered", 0)) + got["order"].size()
+	errors.append_array(errs)
+	return errs
+
+
+static func _load_catalogue(equipment, magic) -> void:
+	var got := ItemCatalogue.read(equipment if typeof(equipment) == TYPE_DICTIONARY else {}, magic if typeof(magic) == TYPE_DICTIONARY else {}, errors, EQUIPMENT_PATH, MAGIC_ITEMS_PATH)
+	catalogue = got["items"]
+	catalogue_order = got["order"]
+	catalogue_counts = got["counts"]
+	catalogue_counts["registered"] = 0
+	errors.append_array(ItemCatalogue.check_engine(catalogue, EQUIPMENT_PATH))
+	var line := "Item catalogue: %d mundane, %d magic items (%d played)" % [catalogue_counts["mundane"], catalogue_counts["magic"], catalogue_counts["played"]]
+	if line != _catalogue_line:   # printed once, and again only when a reload changes it
+		print(line)
+		_catalogue_line = line
 
 
 ## A setting by id, or null for "" (the classic dungeon) and unknown ids.

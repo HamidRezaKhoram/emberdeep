@@ -11,6 +11,8 @@ To tune the game, edit a file; no code changes needed.
 | `data/rules/heroes.json` | character creation: classes, species, backgrounds, Origin feats, weapons, armor, the standard array ([below](#character-creation)) | SRD 5.2.1 derived |
 | `data/rules/looks.json` | heroes' looks (0.9.0): skin tones (a 12-tone ramp and tones per species), hair colours and styles, beards, marks, cloaks, heights, the doll's size per species ([Looks](#looks)) | cosmetic only, never a number; the ramp after the Monk Skin Tone Scale (CC BY 4.0) |
 | `data/rules/items.json` | item names rooms can hold; `consumables`: usable items by exact name (`effect: heal`, `amount` dice) | consumables SRD 5.2.1 derived (Potion of Healing 2d4+2) |
+| `data/srd/equipment.json` | the item catalogue's mundane half (0.11.0): the five coins, 38 weapons, 12 armours and the Shield, 37 tools, 80 pieces of adventuring gear, 5 kinds of ammunition, 7 equipment packs, with SRD prices in copper and weights ([Items](#items)) | SRD 5.2.1 derived; page per entry in `_srd`; `text` is ours |
+| `data/srd/magic_items.json` | the item catalogue's magic half (0.11.0): every SRD 5.2.1 magic item, 304 entries with each strength or kind its own key: rarity, category, attunement, value ([Items](#items)) | SRD 5.2.1 derived; page per entry in `_srd`; `text` is ours |
 | `data/srd/skills.json` | skill ids, names and associated abilities | SRD 5.2.1 derived |
 | `data/srd/spells.json` | the curated Cleric and Wizard spells (7 cantrips, 27 of levels 1-3) as data-driven effects, and each caster's slots, cantrips and prepared spells by level ([Spells](#spells)) | SRD 5.2.1 derived |
 | `data/srd/monsters.json` | monster stat blocks (below); `defenses`: each creature's saving throws, damage types, resistances, vulnerabilities, immunities and condition immunities ([below](#damage-types)) | SRD 5.2.1 derived, checked against the SRD; page per entry in `_srd` |
@@ -803,9 +805,96 @@ A room's group of one kind shares one attitude, rolled by `weights` on the dunge
 room and kind (never the dice: the same on every peer and in every replay). Tune how often talking
 works with the weights; a kind left out of `creatures` never talks.
 
+## Items
+
+0.11.0 T1. The **item catalogue** is every item a game can name: the SRD 5.2.1's equipment
+(`data/srd/equipment.json`, 185 entries) and magic items (`data/srd/magic_items.json`, 304), plus
+the items a world or the classic dungeon registers as its own. `ItemCatalogue`
+(`scripts/core/item_catalogue.gd`) reads and checks both files when `GameData` loads
+(before the settings) and prints one line, `Item catalogue: 185 mundane, 304 magic items (24 played)`.
+Code reads it through `GameData`:
+
+| Call | Gives |
+|---|---|
+| `GameData.item(key)` | one item as a read-only Dictionary, `{}` for an unknown key. Every entry has `key`, `name`, `category`, `rarity` (`"mundane"` for equipment), `value_cp`, `weight_lb`, `played`, `source` (`"equipment"`, `"magic"` or the world id), `world` (`""` for the SRD's), and its file's own fields |
+| `GameData.items_by(filter)` | the items passing `filter`, in catalogue order (equipment, magic, then registered, so the same on every peer). Keys: `category`, `rarity`, `source`, `world` (each a value or a list), `played`, `consumable`, `priceless`, `cursed`, `attunement` (needs attunement), `magic` (bool), `min_value_cp`, `max_value_cp`; an unknown key matches nothing; `{}` is everything |
+| `GameData.item_named(name)` | the item of that name (any case, a leading "a", "an", "the" ignored), or `{}`: the bridge from the old flavor-item names |
+| `GameData.register_items(source, entries)` | adds a world's (`source` = its id) or the classic dungeon's (`"classic"`) own items, each keyed `<source>__<key>` in the shapes below (no `_srd` needed; `category` may also be `trinket` or `curio`; `rarity` defaults to `mundane`; value from `value_gp`, `cost_cp` or `value_cp`). Call it while the data loads; `load_all()` clears them first. Returns the problems, also in `GameData.errors` |
+| `GameData.catalogue`, `catalogue_order`, `catalogue_counts` | the tables behind them (`{mundane, magic, played, registered}`) |
+
+Entries are read-only all the way down: copy one (`duplicate(true)`) to change it.
+
+**equipment.json** `items`: `{key, name, category, cost_cp, weight_lb, played, _srd}`, `category`
+one of `coin`, `weapon`, `armor`, `shield`, `tool`, `gear`, `ammunition`, `pack`; and by category:
+
+| Category | Fields |
+|---|---|
+| `coin` | `symbol` (`cp` `sp` `ep` `gp` `pp`); `cost_cp` is its worth (1, 10, 50, 100, 1000); 50 coins weigh a pound |
+| `weapon` | `weapon_kind` (`simple`/`martial`), `attack` (`melee`/`ranged`), `damage` (dice, or a flat `1` for the Blowgun), `damage_type`, `properties` (`ammunition` `finesse` `heavy` `light` `loading` `reach` `thrown` `two_handed` `versatile`), `mastery` (the 0.8.0 Weapon Mastery property), `range` `[normal, long]` in feet (a ranged weapon's, or a thrown weapon's throw), `versatile` (two-handed dice), `ammo` (the ammunition key) |
+| `armor` | `kind` (`light`/`medium`/`heavy`), `ac_base`, `dex_cap` (absent: no cap; `0`: Dexterity doesn't count), `str_req`, `stealth_disadvantage`, `don`, `doff` |
+| `shield` | `ac_bonus` (2) |
+| `tool` | `group` (`artisan`, `other`, `gaming_set`, `musical_instrument`), `ability` |
+| `gear` | `text`; thrown gear has `thrown`, `range`, `damage`, `damage_type`, `save` and `dc` (a number, or `"dex_pb"`: 8 + the thrower's Dexterity modifier and Proficiency Bonus), `area` for 0.11.0's area previews; light sources `light_ft`; the Healer's Kit `uses` |
+| `ammunition` | `count` per bundle, `storage` (the quiver, case or pouch key) |
+| `pack` | `contents` `{item key: count}` |
+
+The engine still plays the kits' weapons and armour from `data/rules/heroes.json` (`weapons`,
+`extra_weapons`, `armor`, `shield_ac`, `weapon_mastery`); the catalogue's entries carry the same
+keys (`leather`, `chain_shirt`, `chain_mail`, `studded_leather`, ...), and the load checks that
+both say the same damage, damage type, Finesse, range, mastery, properties, AC and Dexterity cap,
+and that items.json's Potion of Healing heals what the catalogue says (`ItemCatalogue.check_engine`):
+a disagreement is a load error. So no number the game plays changed, and replays still replay.
+
+**magic_items.json** `items`: `{key, name, category, rarity, attunement, value_gp, played, text, _srd}`,
+`category` one of `armor`, `potion`, `ring`, `rod`, `scroll`, `staff`, `wand`, `weapon`,
+`wondrous`; `rarity` one of `common`, `uncommon`, `rare`, `very_rare`, `legendary`, `artifact`;
+`attunement` `true`, `false` or who may attune (`"by a spellcaster"`, `"by a Paladin"`). A magic
+item that comes in strengths or kinds is one key each: `potion_of_healing`,
+`potion_of_healing_greater` / `_superior` / `_supreme`; `weapon_plus_1..3`, `armor_plus_1..3`,
+`shield_plus_1..3`, `ammunition_plus_1..3`, `wand_of_the_war_mage_plus_1..3`;
+`spell_scroll_cantrip`, `spell_scroll_1..9`; `belt_of_<hill|frost|stone|fire|cloud|storm>_giant_strength`
+and `potion_of_<...>_giant_strength`; `ioun_stone_<kind>`, `figurine_<kind>`, `feather_token_<kind>`,
+`horn_of_valhalla_<silver|brass|bronze|iron>`. Optional numbers for the engine (SRD values):
+`bonus` (+N), `heal` (dice), `temp_hp`, `charges`, `sets_score` (`{ability: score}`), `spell_level`,
+`save_dc`, `attack_bonus`, `damage_bonus`, `darkvision_ft`, `save` and `dc` (an ability and its DC), `emanation_ft`; flags `consumable`, `cursed`,
+`ammunition`, `priceless`; `base` names what it is made from ("any simple or martial").
+
+**Values.** `value_gp` is the SRD 5.2.1's *Magic Item Rarities and Values*: Common 100,
+Uncommon 400, Rare 4,000, Very Rare 40,000, Legendary 200,000 gp, an artifact priceless
+(`value_gp` 0, `priceless: true`: never bought or sold); halved for a consumable (`consumable: true`:
+potions, oils, scrolls, ammunition, dusts, feather tokens), so a Potion of Healing is 50 gp, its
+Greater strength 200. The cantrip and level 1 Spell Scrolls take the Adventuring Gear table's 30
+and 50 gp. `value_cp` is `value_gp` × 100 (equipment: `cost_cp`). The shop sells at `value_cp` and
+buys at half (0.11.0 T3).
+
+**played.** `true` only for what the engine runs: today the 17 weapons of heroes.json, its four
+armours, the Shield, Thieves' Tools and the Potion of Healing (24). Everything else can be found,
+carried, sold and talked about. A track that makes an item work sets its `played` and adds a
+case to `tests/test_items.gd`.
+
+**Not in the SRD.** The ROADMAP names Gloves of Thievery and a Potion of Fire Breath among the
+playable items; neither is in the SRD 5.2.1 (they are in other books), so they are not in the
+catalogue. A world may add an original item of its own in their place.
+
+**Checks** (each a load error, the entry left out): a lower_snake_case key, unique across both
+files; a name; a known category; `played` true or false; `_srd` starting `SRD 5.2.1 p.N` with a
+page of the SRD (1-364); `cost_cp`, `value_gp` and `weight_lb` never negative (a magic item worth 0
+must be a priceless artifact); a valid rarity and attunement; a `text` of 1-300 characters; a
+weapon's kind, attack, dice, damage type, properties and mastery, and a range for a ranged or
+thrown weapon; an armour's kind and AC 10-20; a pack's contents and a weapon's ammo that exist.
+`tests/test_catalogue.gd` also checks the counts (at least 150 mundane, 200 magic; 38 weapons by
+group, 12 armours by kind, 5 coins), each chapter's page range, every value against the table,
+the strengths' keys and numbers, the ROADMAP's playable keys, and that no name or text holds a
+trademark.
+
+`_check: true` marks an entry (30 equipment, 9 magic) whose numbers should be read against the
+SRD 5.2.1 PDF before release: the dataset we checked against disagreed or was unclear. The page
+numbers in `_srd` are estimated from each chapter's order (Equipment pp. 89-99, Magic Items A-Z
+pp. 207-253), like the 0.10.0 lair monsters'; recheck them with the PDF. Sources: [LEGAL.md](LEGAL.md#data-files).
+
 ## Fingerprint
 
-`GameData.fingerprint` is a SHA-256 of all data files, the settings included (their words are
+`GameData.fingerprint` is a SHA-256 of all data files (the item catalogue's two files too, since 0.11.0), the settings included (their words are
 part of a game's state: names, log lines). Saves and replays record it, so a game is only
 reproduced against the rules it was played with.
 
