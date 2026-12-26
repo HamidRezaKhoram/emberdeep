@@ -34,7 +34,8 @@
 #          chat line is in the GM's input, the rules' recording or the game's log
 #   spectate  (0.10.0 T3) the host kills a friend's hero (the dev op): the friend watches a
 #          living hero, keeps getting snapshots, sends no rules intent (its bot keeps pressing
-#          keys) and the ones it forces through the RPC are all refused by the host
+#          keys) and the ones it forces through the RPC are all refused by the host; the host's
+#          heroes are in god mode (the dev op), so they stand to be watched all scenario
 #
 #   scripts/net-scenarios.sh [--port=N] [--repeat=N] [scenario ...]   (default: all; port 24575)
 # Uses UDP port N (and 24566 for the LAN beacon). NET_SCALE=2 doubles the waits (slow networks);
@@ -558,6 +559,10 @@ scenario_spectate() {
   k="$(line host "NETKILL ")"
   echo "  host: $k"
   [[ "$(field "$k" dead)" == "true" ]] || fail "the host could not kill the friend's hero ($k)"
+  # the host's heroes are in god mode (--spectate-kill): someone stands to be watched all along.
+  # Should the party still be wiped, the delve is over and nobody is watched: say so plainly.
+  [[ "$(field "$k" god)" == "true" && "$(field "$k" standing)" -ge 1 ]] 2>/dev/null || fail "no host hero in god mode stood when the friend's hero died ($k)"
+  [[ "$(field "$(line host "NETBOT round=1 ")" game_over)" == "false" ]] || fail "the party was wiped after the kill (game over): no one was left to watch"
   a="$(last ann "NETSPECTATE ")"
   echo "  ann: $a"
   [[ "$(field "$a" dead)" == "true" && "$(field "$a" spectating)" == "true" ]] || fail "the friend is not watching after its hero died ($a)"

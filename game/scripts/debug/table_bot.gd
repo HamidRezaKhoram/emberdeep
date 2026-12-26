@@ -13,8 +13,11 @@ extends Node
 ##                       (the host's gm_chat, recorded_chat and logged_chat: whether any chat line
 ##                       is in the GM's history or story, the rules' recording or the game's log)
 ##                       NETCHATHOST chat_sent=.. chat_refused=.. ping_sent=.. ping_refused=..
-##   --spectate-kill     host: once a friend's hero is in, kills it with the dev op `kill`
-##                       (recorded, so the replay does too): NETKILL hero=hN peer=P
+##   --spectate-kill     host: turns on the dev op `god` at once (heroes take no damage), so the
+##                       host's heroes stand all scenario: someone to watch, no wipe ending the
+##                       delve, and its own `debug` intents never come from a downed hero; once
+##                       a friend's hero is in, kills it with the dev op `kill` (both recorded,
+##                       so the replay does too): NETKILL hero=hN peer=P dead=true standing=N
 ##                       and then NETSPECTATE role=host refused=N down_passed=M
 ##   --spectate-test     friend: once its hero is dead, counts what it sends and gets:
 ##                       NETSPECTATE role=friend dead=true spectating=true watching=hN focus=hN
@@ -129,6 +132,12 @@ func _chat() -> void:
 
 func _kill() -> void:
 	var tree := get_tree()
+	# The host's bot fights on alone after the kill (a party of two level 1 heroes): without god
+	# mode they could fall, the party would be wiped, the delve's end screen would open and
+	# nobody would be left to watch (Spectate.spectating() is false at game over), which made
+	# the scenario fail now and then (more often under load: the kill comes earlier in the bot's
+	# steps, so more of its fights come after it).
+	Net.send_intent({"type": "debug", "op": "god", "on": true, "actor": _me()})
 	var until := Time.get_ticks_msec() + 60000
 	var target := ""
 	while target == "" and Time.get_ticks_msec() < until:
@@ -142,8 +151,8 @@ func _kill() -> void:
 	await tree.create_timer(3.0).timeout   # the friend plays a little first
 	var host_hero := _me()
 	Net.send_intent({"type": "debug", "op": "kill", "target": target, "actor": host_hero})
-	print("NETKILL hero=%s peer=%d dead=%s" % [target, int(GameState.players[target]["owner"]) if GameState.players.has(target) else 0,
-		GameState.players.has(target) and GameState.players[target].get("dead", false)])
+	print("NETKILL hero=%s peer=%d dead=%s standing=%d god=%s" % [target, int(GameState.players[target]["owner"]) if GameState.players.has(target) else 0,
+		GameState.players.has(target) and GameState.players[target].get("dead", false), Spectate.watchable(GameState).size(), GameState.dev.has("god")])
 	_dirty = true
 
 
