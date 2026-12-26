@@ -20,8 +20,9 @@ mean -> palette.floor, the source walls' mean -> palette.wall, as far again -> p
 Pixels with a colour of their own (a door's wood, its gold handle, a trap's red cross) keep it:
 only grey-ish pixels (HSV saturation under 0.3) are mapped, as HeroLooks keeps a layer's colours.
 
-Palettes: game/data/rules/biome_palettes.json (the look's own file; biomes.json's `palette`
-fills in a biome it doesn't list). The colour maths (sRGB <-> Lab, CIEDE2000) is the standard
+Palettes: the biome data itself, one source of truth with the game (Biomes.info / BiomeLook):
+game/data/rules/biomes.json `biomes.<id>.palette` for the shared five and each world file's
+`biomes.<id>.rules.palette` (game/data/settings/*.json) for its own; `dressing` beside them. The colour maths (sRGB <-> Lab, CIEDE2000) is the standard
 library's; Pillow is used only to read and write files from the command line, so
 make-placeholders.py can import this module and stay standard-library only.
 """
@@ -34,7 +35,7 @@ import sys
 from pathlib import Path
 
 GAME = Path(__file__).resolve().parent.parent / "game"
-PALETTES = GAME / "data" / "rules" / "biome_palettes.json"
+SETTINGS = GAME / "data" / "settings"
 BIOMES_JSON = GAME / "data" / "rules" / "biomes.json"
 GENERATED = GAME / "data" / "dev" / "generated.json"
 # The tile names the map draws (MapView.TILE_NAMES) plus the wall sheet and the variants.
@@ -144,19 +145,24 @@ def _mix(a, b, k):
 # --- palettes ------------------------------------------------------------------------------
 
 def palettes():
-    """{biome id: {"palette": {floor, wall, accent, torch, remembered}, "dressing": [...]}}: the
-    look's own file, with biomes.json's palette for any biome it doesn't list."""
+    """{biome id: {"palette": {floor, wall, accent, torch, remembered}, "dressing": [...]}} with
+    hex colours without the '#': biomes.json's shared biomes, then each world file's own (its
+    `rules`); a world's tuning of a shared biome (no `level`) changes only that world, so it is
+    not read here."""
     out = {}
-    if BIOMES_JSON.is_file():
-        data = json.loads(BIOMES_JSON.read_text())
-        entries = data.get("biomes", {})
-        if isinstance(entries, list):
-            entries = {str(e.get("id", "")): e for e in entries if isinstance(e, dict)}
-        for bid, e in entries.items():
-            if isinstance(e, dict) and isinstance(e.get("palette"), dict):
-                out[bid] = {"palette": e["palette"], "dressing": e.get("dressing", [])}
-    own = json.loads(PALETTES.read_text())["biomes"]
-    out.update(own)
+
+    def take(bid, e):
+        if isinstance(e, dict) and isinstance(e.get("palette"), dict):
+            out[bid] = {"palette": {k: str(v).lstrip("#") for k, v in e["palette"].items()},
+                        "dressing": list(e.get("dressing", []))}
+
+    for bid, e in json.loads(BIOMES_JSON.read_text()).get("biomes", {}).items():
+        take(bid, e)
+    for f in sorted(SETTINGS.glob("*.json")):
+        for bid, e in json.loads(f.read_text()).get("biomes", {}).items():
+            rules = e.get("rules", {}) if isinstance(e, dict) else {}
+            if "level" in rules:
+                take(bid, rules)
     return out
 
 
@@ -320,7 +326,7 @@ def main(argv):
     pal = palettes()
     missing = [b for b in wanted if b not in pal]
     if missing:
-        sys.exit("no palette for %s (game/data/rules/biome_palettes.json)" % ", ".join(missing))
+        sys.exit("no palette for %s (game/data/rules/biomes.json, game/data/settings/*.json biomes)" % ", ".join(missing))
     source = {}
     for n in TILES:
         p = GAME / "art" / "tiles" / (n + ".png")

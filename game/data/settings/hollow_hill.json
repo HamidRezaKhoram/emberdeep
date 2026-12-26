@@ -619,7 +619,7 @@
     "root_hollows": {
       "rules": {
         "level": 1,
-        "palette": {"floor": "#80742c", "wall": "#403a16", "accent": "#a7c84a", "torch": "#e6dc8a", "remembered": "#51514a"},
+        "palette": {"floor": "#18221b", "wall": "#46583e", "accent": "#8cc070", "torch": "#d8eb9a", "remembered": "#060e08"},
         "room_weights": {"cavern": 3, "kennel": 2.5, "chamber": 1.5, "well room": 1.5, "library": 0.4, "barracks": 0.5},
         "monster_weights": {"wolf": 5, "giant_centipede": 4, "giant_spider": 4, "stirge": 3, "giant_rat": 3, "kobold_warrior": 3, "swarm_of_insects": 3, "gray_ooze": 2, "goblin": 2},
         "trap_weights": {"hidden_pit": 5, "spiked_pit": 3, "poisoned_needle": 1},
@@ -675,7 +675,7 @@
     "barrows": {
       "rules": {
         "level": 2,
-        "palette": {"floor": "#7a786e", "wall": "#3d3c37", "accent": "#d8cfa8", "torch": "#c8d4ff", "remembered": "#52555c"},
+        "palette": {"floor": "#1a354a", "wall": "#5e7486", "accent": "#d0ccb0", "torch": "#d0dcff", "remembered": "#040a12"},
         "room_weights": {"crypt": 5, "shrine": 2, "hall": 1.5, "kennel": 0.3, "storeroom": 0.6, "library": 0.5},
         "monster_weights": {"skeleton": 6, "zombie": 5, "ghoul": 4, "shadow": 3, "specter": 2, "ghast": 2, "giant_rat": 2, "cultist": 1.5},
         "trap_weights": {"poisoned_needle": 3, "collapsing_roof": 3, "poisoned_darts": 2},
@@ -738,14 +738,14 @@
     "under_court": {
       "rules": {
         "level": 3,
-        "palette": {"floor": "#3f5a73", "wall": "#202d3a", "accent": "#c0d8f0", "torch": "#b8d8ff", "remembered": "#384151"},
+        "palette": {"floor": "#3d2126", "wall": "#7a4a50", "accent": "#e8a0b0", "torch": "#ffc0a0", "remembered": "#10060a"},
         "room_weights": {"hall": 3, "well room": 3, "shrine": 2, "chamber": 1.5, "kennel": 0.5, "cavern": 0.7},
         "monster_weights": {"goblin": 5, "hobgoblin_warrior": 4, "animated_armor": 4, "zombie": 3, "bugbear_warrior": 2, "stirge": 2, "kobold_warrior": 2, "ghast": 1.5, "ogre": 1},
         "trap_weights": {"poisoned_needle": 3, "poisoned_darts": 3, "hidden_pit": 2},
         "door_weights": {"locked": 1.5, "trapped": 1.0},
         "music": "under_court",
         "ambience": "under_court",
-        "dressing": ["puddles", "webs"]
+        "dressing": ["vines", "mushrooms"]
       },
       "name": "The Under-Court",
       "line": "At the bottom of the hill the Court still keeps its old feast, under a sky of roots and silver water. Here the bargains are oldest, the courtesy strictest, and the cauldron waits for the dead.",

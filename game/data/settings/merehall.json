@@ -620,14 +620,14 @@
     "howes": {
       "rules": {
         "level": 1,
-        "palette": {"floor": "#a8862a", "wall": "#544315", "accent": "#ffd25a", "torch": "#ffc868", "remembered": "#635d51"},
+        "palette": {"floor": "#491a28", "wall": "#70484a", "accent": "#ecc450", "torch": "#ffcf70", "remembered": "#10060a"},
         "room_weights": {"crypt": 4, "storeroom": 3, "chamber": 1.5, "shrine": 1.5, "kennel": 0.4, "cavern": 0.6},
         "monster_weights": {"skeleton": 5, "zombie": 5, "ghoul": 3, "animated_armor": 3, "giant_rat": 3, "shadow": 2, "specter": 2, "cultist": 1.5},
         "trap_weights": {"poisoned_needle": 4, "poisoned_darts": 3, "collapsing_roof": 2},
         "door_weights": {"locked": 1.5, "trapped": 1.0},
         "music": "howes",
         "ambience": "howes",
-        "dressing": ["bones", "webs"]
+        "dressing": ["gold", "bones"]
       },
       "name": "The Howes",
       "line": "Under the mere the old kings lie in their howes, mound by mound, each with its hoard and its grudge. The walls are turf and timber gone black, and the gold is never as bright as it should be.",
@@ -676,7 +676,7 @@
     "sea_caves": {
       "rules": {
         "level": 2,
-        "palette": {"floor": "#2e4a5e", "wall": "#17252f", "accent": "#6ad0e0", "torch": "#9fe0ff", "remembered": "#2e3746"},
+        "palette": {"floor": "#061d2d", "wall": "#3a5a6e", "accent": "#7ad0e0", "torch": "#a8e0ff", "remembered": "#020a12"},
         "room_weights": {"cavern": 5, "well room": 3, "kennel": 1, "library": 0.2, "barracks": 0.5, "hall": 0.6},
         "monster_weights": {"giant_crab": 6, "sahuagin": 5, "stirge": 3, "giant_bat": 3, "kobold_warrior": 3, "gray_ooze": 3, "swarm_of_bats": 2, "darkmantle": 2, "zombie": 1.5},
         "trap_weights": {"hidden_pit": 4, "spiked_pit": 2, "collapsing_roof": 2},
@@ -739,7 +739,7 @@
     "drowned_hall": {
       "rules": {
         "level": 3,
-        "palette": {"floor": "#2f5546", "wall": "#182a23", "accent": "#7affb0", "torch": "#8affc8", "remembered": "#2f3b42"},
+        "palette": {"floor": "#113b38", "wall": "#4a6e66", "accent": "#8ae0c0", "torch": "#b8f0d8", "remembered": "#041210"},
         "room_weights": {"hall": 4, "shrine": 2, "crypt": 2, "barracks": 1.5, "kennel": 0.5, "cavern": 0.6},
         "monster_weights": {"skeleton": 5, "zombie": 4, "animated_armor": 4, "ghoul": 3, "shadow": 2, "ghast": 2, "cultist": 2, "specter": 2},
         "trap_weights": {"poisoned_darts": 3, "collapsing_roof": 3, "poisoned_needle": 2},

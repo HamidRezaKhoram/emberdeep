@@ -107,7 +107,9 @@ Each dungeon level is a biome (`Biomes.of(world, level, seed)`; the ids are the 
   `scripts/recolour-biome.py --force` to recolour it for every biome (only files still generated
   are rewritten, never yours). `--check` prints the floors' mean CIEDE2000 between the biomes of
   each world (15 or more) and their luminance (0.04 or less).
-- **Palette:** `data/rules/biome_palettes.json`: `floor`, `wall`, `accent`, `torch` (the heroes'
+- **Palette:** the biome's `palette` in `data/rules/biomes.json` (the shared five) or in its world file's
+  `biomes.<id>.rules` (`data/settings/*.json`, the world's own), one source for the game and the
+  recolour script: `floor`, `wall`, `accent`, `torch` (the heroes'
   torchlight there), `remembered` (the cold overlay on explored tiles out of sight, near-black).
   Keep floors dark: tokens, numbers and markers must stand 3:1 over them (tests/test_biome_look.gd).
 - **Dressing:** `art/dressing/<id>.png` (32x32, variants `_2`, `_3`), drawn on about one floor

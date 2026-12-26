@@ -612,7 +612,7 @@
     "ice_graves": {
       "rules": {
         "level": 1,
-        "palette": {"floor": "#7f98ae", "wall": "#404c57", "accent": "#d8f0ff", "torch": "#c0e4ff", "remembered": "#5e6676"},
+        "palette": {"floor": "#193331", "wall": "#7aa0a8", "accent": "#d8f4ff", "torch": "#c8e8ff", "remembered": "#040e12"},
         "room_weights": {"crypt": 4, "shrine": 2, "hall": 1.5, "kennel": 0.5, "cavern": 1},
         "monster_weights": {"skeleton": 5, "ice_mephit": 5, "zombie": 4, "wolf": 4, "shadow": 3, "specter": 2, "ghoul": 2, "giant_rat": 1.5},
         "trap_weights": {"hidden_pit": 3, "collapsing_roof": 3, "poisoned_needle": 2},
@@ -665,14 +665,14 @@
     "black_river": {
       "rules": {
         "level": 2,
-        "palette": {"floor": "#26262c", "wall": "#131316", "accent": "#5a7088", "torch": "#8aa8c8", "remembered": "#21242f"},
+        "palette": {"floor": "#141d30", "wall": "#3e4660", "accent": "#8890c8", "torch": "#9fb0ff", "remembered": "#03050e"},
         "room_weights": {"well room": 4, "cavern": 4, "crypt": 1.5, "library": 0.3, "barracks": 0.6},
         "monster_weights": {"zombie": 6, "ghoul": 3, "ghast": 3, "wolf": 3, "gray_ooze": 3, "shadow": 2, "giant_crab": 2, "swarm_of_rats": 2},
         "trap_weights": {"hidden_pit": 4, "spiked_pit": 3, "collapsing_roof": 1},
         "door_weights": {"locked": 0.7, "trapped": 1.4},
         "music": "black_river",
         "ambience": "black_river",
-        "dressing": ["puddles", "ice"]
+        "dressing": ["puddles", "coal"]
       },
       "name": "The Black River",
       "line": "Deeper, a river runs through the dark that no map shows, black as pitch and slow as a funeral song. The old songs say it carries the dead, and that mothers come down to its banks with rakes.",
@@ -728,14 +728,14 @@
     "mill_deeps": {
       "rules": {
         "level": 3,
-        "palette": {"floor": "#8e8676", "wall": "#47433b", "accent": "#d8904a", "torch": "#ffc070", "remembered": "#5d5d64"},
+        "palette": {"floor": "#481325", "wall": "#8a6068", "accent": "#f0d0d8", "torch": "#ffd8c8", "remembered": "#0e0408"},
         "room_weights": {"storeroom": 3, "barracks": 3, "hall": 2, "well room": 1.5, "kennel": 0.5, "library": 0.6},
         "monster_weights": {"goblin": 5, "kobold_warrior": 5, "animated_armor": 4, "bugbear_warrior": 3, "hobgoblin_warrior": 3, "giant_rat": 3, "rust_monster": 2, "ogre": 1.5},
         "trap_weights": {"poisoned_needle": 3, "collapsing_roof": 3, "poisoned_darts": 2},
         "door_weights": {"locked": 1.5, "trapped": 1.1},
         "music": "mill_deeps",
         "ambience": "mill_deeps",
-        "dressing": ["ice", "rails"]
+        "dressing": ["salt", "rails"]
       },
       "name": "The Mill Deeps",
       "line": "At the bottom, beside the black river, the mill grinds: salt on one side, grain on the other, coin on the third. Its roots go down into the stone like a tree's, and everything here shakes to its turning.",

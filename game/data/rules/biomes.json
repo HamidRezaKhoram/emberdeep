@@ -13,7 +13,7 @@
     "cellars": {
       "name": "The Cellars",
       "line": "Old stone under an older house: barrel vaults, cold steps and the smell of wine gone to vinegar. Whoever lived above kept their secrets down here.",
-      "palette": {"floor": "#77706a", "wall": "#3c3835", "accent": "#b08a5a", "torch": "#ffb45e", "remembered": "#505059"},
+      "palette": {"floor": "#3c3434", "wall": "#6e6460", "accent": "#c8a070", "torch": "#ffb36b", "remembered": "#0c0a10"},
       "room_weights": {"storeroom": 4, "chamber": 2, "well room": 2, "crypt": 0.5, "cavern": 0.5},
       "monster_weights": {
         "giant_rat": 6,
@@ -31,7 +31,7 @@
       "door_weights": {"locked": 1.4, "trapped": 1.0},
       "music": "cellars",
       "ambience": "cellars",
-      "dressing": ["puddles", "bones"],
+      "dressing": ["puddles", "webs", "bones"],
       "rooms": {
         "storeroom": {
           "name": "Wine Cellar",
@@ -74,7 +74,7 @@
     "overgrown": {
       "name": "The Overgrown Halls",
       "line": "Roots have broken through the walls and moss has taken the floors; a green-gold light comes from nowhere you can find. Something down here grows, and keeps growing.",
-      "palette": {"floor": "#3c7a3c", "wall": "#1e3d1e", "accent": "#9ccf4a", "torch": "#d9e07a", "remembered": "#3b4d48"},
+      "palette": {"floor": "#123e0c", "wall": "#4f6e3a", "accent": "#a6d860", "torch": "#e2f08c", "remembered": "#06140a"},
       "room_weights": {"kennel": 3, "cavern": 3, "well room": 2, "library": 0.4, "barracks": 0.5, "storeroom": 0.6},
       "monster_weights": {
         "wolf": 5,
@@ -95,7 +95,7 @@
       "door_weights": {"locked": 0.6, "trapped": 1.6},
       "music": "overgrown",
       "ambience": "overgrown",
-      "dressing": ["roots", "mushrooms", "puddles"],
+      "dressing": ["roots", "vines", "mushrooms"],
       "rooms": {
         "stair landing": {
           "name": "Root-Choked Landing",
@@ -148,7 +148,7 @@
     "mines": {
       "name": "The Old Mines",
       "line": "Timber props, iron rails and seams of dull ore: somebody dug here for years, then left in a hurry with the lamps still hanging. The dark smells of lamp-oil and wet rock.",
-      "palette": {"floor": "#8a5a2a", "wall": "#452d15", "accent": "#d2873a", "torch": "#ff9a3c", "remembered": "#4f4645"},
+      "palette": {"floor": "#42300a", "wall": "#7a6040", "accent": "#e8982c", "torch": "#ff9a3c", "remembered": "#120c04"},
       "room_weights": {"cavern": 3, "storeroom": 3, "barracks": 3, "well room": 1.5, "library": 0.3, "shrine": 0.7, "crypt": 0.5},
       "monster_weights": {
         "kobold_warrior": 5,
@@ -167,7 +167,7 @@
       "door_weights": {"locked": 1.0, "trapped": 1.6},
       "music": "mines",
       "ambience": "mines",
-      "dressing": ["rails", "puddles"],
+      "dressing": ["rails", "coal", "puddles"],
       "rooms": {
         "stair landing": {
           "name": "Shaft Foot",
@@ -217,7 +217,7 @@
     "crypt": {
       "name": "The Crypt",
       "line": "Below the mines the stone was cut for the dead: niches, sealed doors, names worn off by patient fingers. It is very quiet, and the quiet listens.",
-      "palette": {"floor": "#56627e", "wall": "#2b313f", "accent": "#ddd3b8", "torch": "#a8c4ff", "remembered": "#424758"},
+      "palette": {"floor": "#18303c", "wall": "#607888", "accent": "#b4cede", "torch": "#b8d0ff", "remembered": "#040a12"},
       "room_weights": {"crypt": 5, "shrine": 3, "hall": 1.5, "library": 1.2, "kennel": 0.3, "storeroom": 0.5, "barracks": 0.5},
       "monster_weights": {
         "skeleton": 6,
@@ -290,7 +290,7 @@
     "fungal_deep": {
       "name": "The Fungal Deep",
       "line": "Deepest of all, where the stone gives way to soft things that glow violet in the dark. The air is warm and thick and smells of mushrooms after rain.",
-      "palette": {"floor": "#4d3863", "wall": "#261c32", "accent": "#b878ff", "torch": "#c890ff", "remembered": "#353247"},
+      "palette": {"floor": "#491b5f", "wall": "#6e4a86", "accent": "#5fe0c8", "torch": "#c79cff", "remembered": "#0e0618"},
       "room_weights": {"cavern": 5, "well room": 3, "kennel": 0.5, "library": 0.3, "barracks": 0.5, "hall": 0.7},
       "monster_weights": {
         "gray_ooze": 5,
@@ -307,7 +307,7 @@
       "door_weights": {"locked": 0.5, "trapped": 1.4},
       "music": "fungal_deep",
       "ambience": "fungal_deep",
-      "dressing": ["mushrooms", "webs", "puddles"],
+      "dressing": ["mushrooms", "puddles", "webs"],
       "rooms": {
         "stair landing": {
           "name": "Spore-Lit Landing",

@@ -3,8 +3,9 @@ extends RefCounted
 ## How a biome looks (0.12.0 T3, "The deep changes"; DESIGN_NOTES 9.6). View only: nothing here
 ## changes the game or reads its dice, so saves, replays and state hashes never see it.
 ##
-## - The palette and dressing of each biome: data/rules/biome_palettes.json (the look's own file;
-##   T1's Biomes.info() palette and dressing fill in a biome it doesn't list).
+## - The palette and dressing of each biome: Biomes.info(id, world).palette / .dressing, one source
+##   of truth (data/rules/biomes.json for the shared biomes, each world file's biomes.<id>.rules
+##   for its own; scripts/recolour-biome.py reads the same).
 ## - The tiles: art/regions/<biome>/tiles/, the map's existing override (MapView.cell_for), the
 ##   stand-ins written by scripts/recolour-biome.py (a gradient map of the grey set).
 ## - The biome of a square: its room's `region` (T1's generator), else its level's biome
@@ -20,7 +21,6 @@ extends RefCounted
 ##   (needs_rim(), rim_texture()); numbers and areas keep their own colours (3:1 over the floor
 ##   itself, and their dark outline under the light).
 
-const PATH := "res://data/rules/biome_palettes.json"
 const KEYS: Array[String] = ["floor", "wall", "accent", "torch", "remembered"]
 ## The look with no biome (no map yet, or an id nobody knows): the colours before 0.12.0.
 const NONE := {"floor": Color("3a3442"), "wall": Color("6b6276"), "accent": Color("c9a25a"),
@@ -32,8 +32,6 @@ const DRESSING_DIR := "dressing/"
 ## percentile: the bright part the eye reads, not the outline).
 const TOKEN_PERCENTILE := 0.75
 
-static var _own: Dictionary = {}
-static var _loaded := false
 static var _palettes: Dictionary = {}    # id -> {key: Color}
 static var _token_l: Dictionary = {}     # texture instance id -> luminance
 static var _rims: Dictionary = {}        # texture instance id -> ImageTexture (white silhouette)
@@ -46,18 +44,8 @@ static var _art: AssetLibrary = null
 const FLOOR_PERCENTILE := 0.9
 
 
-static func _load() -> void:
-	if _loaded:
-		return
-	_loaded = true
-	var data = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
-	_own = data.get("biomes", {}) if data is Dictionary else {}
-
-
 ## Forgets the cached palettes and token measures (F8 reload, tests).
 static func clear() -> void:
-	_loaded = false
-	_own = {}
 	_palettes.clear()
 	_token_l.clear()
 	_rims.clear()
@@ -67,17 +55,21 @@ static func clear() -> void:
 	_art = null
 
 
-## Every biome the look knows (its own file's ids, in file order).
+## Every biome a delve can reach (the classic dungeon's, then each world's own), once each.
 static func ids() -> Array:
-	_load()
-	return _own.keys()
+	GameData.ensure_loaded()
+	var out: Array = []
+	var worlds: Array = [""]
+	worlds.append_array(GameData.settings.keys())
+	for w in worlds:
+		for id in Biomes.all_for(str(w)):
+			if not id in out:
+				out.append(id)
+	return out
 
 
-## {palette: {key: hex}, dressing: [ids]} for a biome: the look's file, else Biomes.info().
+## {palette: {key: hex}, dressing: [ids]} for a biome (Biomes.info()); {} fields for "".
 static func entry(id: String, world_id: String = "") -> Dictionary:
-	_load()
-	if _own.has(id):
-		return _own[id]
 	var e := Biomes.info(id, world_id) if id != "" else {}
 	return {"palette": e.get("palette", {}), "dressing": e.get("dressing", [])}
 
