@@ -551,6 +551,123 @@ static func build_biome_page(panel, box: VBoxContainer) -> void:
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
+# --- the 2.5D art (0.13.0 T5) --------------------------------------------------------------------
+
+## The 2.5D page's faces: [{biome ("" the shared tiles/), kind, stem, texture, how}] where how is
+## the file's status (owner, generated, standin) or the fallback that stands in ("tile", "colour").
+static func face_rows(lib: AssetLibrary) -> Array:
+	var out: Array = []
+	for biome in [""] + BiomeLook.ids():
+		for kind in AssetLibrary.FACE_NAMES:
+			var tex := lib.face(kind, str(biome))
+			var how := AssetLibrary.fallback_of(tex)
+			if how == "":
+				how = str(asset_status("res://art/", lib.stem_of(tex))["status"])
+			out.append({"biome": str(biome), "kind": kind, "stem": AssetLibrary.region_stems("tiles/" + str(AssetLibrary.FACE_NAMES[kind]), str(biome))[0],
+				"texture": tex, "how": how})
+	return out
+
+
+## The 2.5D page's standing tokens: [{stem, group, square, texture, source, status}]: every name
+## of AssetLibrary.names_25d() that stands (heroes' layers, the grey hero, each creature with a
+## picture), its square token, the picture the 2.5D board stands, where that comes from
+## (AssetLibrary.standing_source(): tall, standing, card) and the file's status.
+static func standing_rows(lib: AssetLibrary) -> Array:
+	var out: Array = []
+	for n in AssetLibrary.names_25d():
+		if not str(n["group"]).begins_with("Standing"):
+			continue
+		var stem: String = n["stem"]
+		var v := lib.standing_textures(stem)
+		if v.is_empty():
+			continue   # no picture at all (a creature both views draw as a shape)
+		var sq := lib.textures(stem)
+		out.append({"stem": stem, "group": n["group"], "square": sq[0] if not sq.is_empty() else null, "texture": v[0],
+			"source": lib.standing_source(stem), "status": str(asset_status("res://art/", lib.stem_of(v[0]))["status"])})
+	return out
+
+
+## The gallery's 2.5D page (0.13.0 T5, docs/ASSETS.md "The 2.5D art"): every new name with each
+## biome's stand-ins, the fallbacks a board draws when a file is missing, the standing dolls
+## beside their top-down tokens, the standing creatures (stand-in or card) and the normal maps.
+## `panel` is the DevPanel (its row and label helpers).
+static func build_25d_page(panel, box: VBoxContainer) -> void:
+	var lib := AssetLibrary.new("res://art/")
+	panel.note(box, "Faces 32x48 (tiles/<kind>_face.png; each biome's in regions/<biome>/tiles/), standing tokens 32x48, feet at the bottom centre (standing/<name>, or yours under the token's own name), normal maps <name>_n.png. Drawn 1:1; hover for the file and its status. View only.")
+	var rows := face_rows(lib)
+	panel._section(box, "Faces (shared tiles/)")
+	_face_strip(panel, box, rows.filter(func(r): return r["biome"] == ""))
+	var none := AssetLibrary.new("res://art/no_art_here/")
+	panel.note(box, "A face missing: its square tile stretched; then no tile either: drawn in the wall's colour.")
+	var fb: HBoxContainer = panel._row(box)
+	for kind in AssetLibrary.FACE_NAMES:
+		fb.add_child(_picture_box(panel, lib.face_fallback(kind), Vector2(32, 48), "%s missing: %s" % [AssetLibrary.FACE_NAMES[kind], AssetLibrary.fallback_of(lib.face_fallback(kind))]))
+	var fc: HBoxContainer = panel._row(box)
+	for kind in AssetLibrary.FACE_NAMES:
+		fc.add_child(_picture_box(panel, none.face(kind), Vector2(32, 48), "%s and its tile missing: drawn in the wall's colour" % AssetLibrary.FACE_NAMES[kind]))
+	panel._section(box, "Standing heroes (top-down doll, then standing)")
+	var heroes := GridContainer.new()
+	heroes.columns = 4
+	box.add_child(heroes)
+	var i := 0
+	HeroLooks.use_art(lib)
+	for sp in GameData.species:
+		var h := {"name": str(sp), "species": str(sp), "class_id": GameData.classes.keys()[i % GameData.classes.size()], "color": i % 6,
+			"looks": Looks.default_for(str(sp), str(sp))}
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 2)
+		heroes.add_child(pair)
+		pair.add_child(_picture_box(panel, HeroLooks.token(h), Vector2(40, 40), "%s, top-down (HeroLooks.token)" % sp))
+		var st := lib.standing_hero(h)
+		pair.add_child(_picture_box(panel, st, st.get_size() if st != null else Vector2(32, 48), "%s standing (AssetLibrary.standing_hero)" % sp))
+		i += 1
+	var groups := {}
+	for r in standing_rows(lib):
+		if not groups.has(r["group"]):
+			groups[r["group"]] = []
+		groups[r["group"]].append(r)
+	for g in groups:
+		var cards: Array = groups[g].filter(func(r): return r["source"] == "card")
+		panel._section(box, "%s: %d standing, %d square cards" % [g, groups[g].size() - cards.size(), cards.size()])
+		var grid := GridContainer.new()
+		grid.columns = 10
+		box.add_child(grid)
+		for r in groups[g]:
+			grid.add_child(_picture_box(panel, r["texture"], Vector2(32, 48) if r["source"] != "card" else Vector2(32, 32),
+				"%s\n%s, %s" % [r["stem"], r["source"], r["status"]]))
+	panel._section(box, "Normal maps")
+	var nm: HBoxContainer = panel._row(box)
+	for tex in lib.face_textures(DungeonGenerator.Tile.WALL):
+		nm.add_child(_picture_box(panel, tex, Vector2(32, 48), lib.stem_of(tex)))
+		var n := lib.normal_map(tex)
+		nm.add_child(_picture_box(panel, n, Vector2(32, 48), lib.stem_of(n) if n != null else "no normal map"))
+	panel._section(box, "Faces, each biome")
+	for biome in BiomeLook.ids():
+		panel.note(box, str(biome))
+		_face_strip(panel, box, rows.filter(func(r): return r["biome"] == str(biome)))
+
+
+static func _face_strip(panel, box: VBoxContainer, rows: Array) -> void:
+	var row: HBoxContainer = panel._row(box)
+	for r in rows:
+		row.add_child(_picture_box(panel, r["texture"], Vector2(32, 48), "%s\n%s" % [r["stem"], r["how"]]))
+
+
+## A picture at `size` (UI-scaled) on a dark floor-coloured square, pixel-crisp, with a tooltip.
+static func _picture_box(panel, tex: Texture2D, size: Vector2, tip: String) -> Control:
+	var bg := ColorRect.new()
+	bg.color = BiomeLook.NONE["floor"]
+	bg.tooltip_text = tip
+	bg.size_flags_vertical = Control.SIZE_SHRINK_END
+	panel.sized(bg, size)
+	var tr := _picture(tex, false)
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(tr)
+	return bg
+
+
 static func _picture(tex: Texture2D, first_piece: bool) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

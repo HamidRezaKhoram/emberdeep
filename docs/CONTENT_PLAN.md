@@ -84,6 +84,12 @@ Keep IDs lowercase with underscores (`ruined_city`). Code, art and audio files a
 - **One palette** for the whole game, about 16-32 colors. Make it first, as `game/art/palette.png`.
   Every texture uses only those colors, which is what makes art by different hands look like one game.
 - **Light comes from the top-left.** Highlights go on top/left edges, shadows on bottom/right.
+- **0.13.0, the 2.5D view:** standing things are **32 wide x 48 tall**: wall, door, stair and rubble
+  faces (`tiles/<kind>_face.png`) and standing tokens (creatures, heroes, the paper doll's layers)
+  with the **feet on the bottom row's centre**. Floors and wall tops stay the square 32x32 tiles,
+  seen from above. Draw standing things straight on, as the screen shows them (48 whole pixels per
+  32 across). Square tokens still work in the 2.5D view as cards. Optional `<name>_n.png` normal
+  maps let the torches shape them. Or model in 3D and render: `game/tools/render_sprites/`.
 
 ### Tools (free unless noted)
 
@@ -109,6 +115,13 @@ Each step gives you something visible in the game.
    The piece order is in [ASSETS.md](ASSETS.md#wall-autotiles).
    Godot's `TileMapLayer` terrains pick the right piece automatically.
 9. **UI:** panel frame, buttons, portraits, a d20 for the roll animation.
+10. **The 2.5D view (0.13.0):** `tiles/wall_face.png` first (the walls are most of what stands),
+    then `door_closed_face.png` and `door_open_face.png`, then the people and the walking dead as
+    standing tokens (32x48), then the other faces, then biome faces. A wall face for a biome is the
+    same drawing in that biome's colours: paint it in greys in `tiles/` and run
+    `scripts/recolour-biome.py --force`. To skip drawing at an angle, model a figure (Blender,
+    Blockbench: both free) and render it: `game/tools/render_sprites/render.sh --model=x.glb --out=...`
+    ([its README](../game/tools/render_sprites/README.md)).
 
 ### Integration contract: art
 
@@ -127,6 +140,12 @@ game/art/
     hero_<class>.png                          # optional, e.g. hero_fighter.png
   monsters/<monster key>.png                  # giant_rat.png, goblin.png, skeleton.png ...
   items/item.png  items/<item name>.png      # e.g. old_coin.png
+  tiles/wall_face.png  wall_face_2.png ...    # 0.13.0 2.5D: 32x48 faces, also door_closed_face,
+                                             # door_open_face, door_locked_face, door_trapped_face,
+                                             # door_secret_face, stairs_down_face, rubble_face
+  standing/<token name>.png                  # 0.13.0 2.5D: standing tokens 32x48, feet bottom centre
+                                             # (or draw monsters/<key>.png itself 32x48: it wins)
+  <name>_n.png                               # optional normal map beside any picture
   ui/...                                      # not used yet (UI theme comes later)
 ```
 
@@ -136,6 +155,9 @@ Rules the code follows (built; details in [ASSETS.md](ASSETS.md)):
 - `name_2.png`, `name_3.png` … are variants. The game picks one per tile with the map's seed, so a tile looks the same every time you see it.
 - Monster file names must match the `key` in `game/data/srd/monsters.json`.
 - Region folders override the defaults for rooms in that region.
+- 0.13.0: every 2.5D name falls back (a missing face is drawn from the wall's colour or stretched
+  from its square tile, a square token stands as a card) and biome folders override it too; the
+  dev panel's Gallery > 2.5D shows each name with its stand-in or fallback ([ASSETS.md](ASSETS.md#the-25d-art-0130)).
 
 ### Licensing
 

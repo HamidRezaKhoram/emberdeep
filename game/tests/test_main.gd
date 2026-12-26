@@ -106,6 +106,7 @@ func _ready() -> void:
 	await ControlsTests.run(self)   # palette, button pictures, rebinding: tests/test_controls.gd
 	await BoardViewTests.run(self)   # the board seam: the BoardView contract, callers through it, picking round trips (0.13.0 T0): tests/test_board_view.gd
 	BiomeLookTests.run(self)   # how biomes look: palettes, stand-in tiles, the floors told apart, the contrast ladder, dressing, tints (0.12.0 T3): tests/test_biome_look.gd
+	Assets25dTests.run(self)   # the 2.5D art names: faces, standing tokens, normal maps, stand-ins and fallbacks (0.13.0 T5): tests/test_assets_25d.gd
 	ThemeTests.run(self)   # type scale, fonts, contrast, state colours, damage numbers, hit stop (0.9.0 T1): tests/test_theme.gd
 	_test_lighting_classification()
 	_test_light_overlay()

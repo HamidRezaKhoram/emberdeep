@@ -41,6 +41,9 @@ GENERATED = GAME / "data" / "dev" / "generated.json"
 # The tile names the map draws (MapView.TILE_NAMES) plus the wall sheet and the variants.
 TILES = ["floor", "floor_2", "floor_3", "wall", "wall_2", "wall_autotile", "door_closed", "door_open",
          "rubble", "door_locked", "door_trapped", "door_secret", "stairs_down"]
+# 0.13.0 T5: the 2.5D faces (32x48), recoloured the same way; their normal maps (_n) never are.
+FACES = ["wall_face", "wall_face_2", "door_closed_face", "door_open_face", "door_locked_face", "door_trapped_face",
+         "door_secret_face", "stairs_down_face", "rubble_face"]
 # 0.12.0 biome contract: the shared five, then each world's own three.
 WORLDS = {
     "classic": ["cellars", "overgrown", "mines", "crypt", "fungal_deep"],
@@ -328,7 +331,7 @@ def main(argv):
     if missing:
         sys.exit("no palette for %s (game/data/rules/biomes.json, game/data/settings/*.json biomes)" % ", ".join(missing))
     source = {}
-    for n in TILES:
+    for n in TILES + FACES:
         p = GAME / "art" / "tiles" / (n + ".png")
         if p.is_file():
             source[n] = _read(p)
