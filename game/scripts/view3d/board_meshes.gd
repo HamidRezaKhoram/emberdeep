@@ -75,6 +75,9 @@ var _dressing_rect: Dictionary = {}  # "id|biome|variant" -> Rect2 in the atlas,
 var _face_color: Dictionary = {}     # region -> Color: a face drawn with no art takes its wall top's
 var _dress_options: Dictionary = {}  # biome -> its dressing ids
 var _shades: Array = []              # FACE_DIRS' shades (_face_shade), in order
+## Every room of the map in one region (most levels): no per-square lookup of the region.
+var _uniform := false
+var _one_region := ""
 var _floor_mesh: PlaneMesh
 var _face_mesh: QuadMesh
 
@@ -204,9 +207,21 @@ func material(kind: String) -> ShaderMaterial:
 # --- building ---------------------------------------------------------------------------------
 
 func _build_chunks(d: DungeonGenerator, keys: Array) -> void:
+	_check_regions(d)
 	for ch in keys:
 		_build_chunk(d, ch)
 	atlas.commit()
+
+
+## Whether every room is in the level's biome (BoardView._region_at then gives it everywhere).
+func _check_regions(d: DungeonGenerator) -> void:
+	_uniform = true
+	_one_region = level_biome
+	for r in d.rooms:
+		var reg := str(r.get("region", ""))
+		if reg != "" and reg != level_biome:
+			_uniform = false
+			return
 
 
 ## One chunk: its squares' quads by kind, each kind one MultiMesh (the chunk's nodes reused).
@@ -273,7 +288,7 @@ func _square(d: DungeonGenerator, p: Vector2i, bufs: Array) -> void:
 	var t := d.get_tile(p)
 	if not BoardView.TILE_NAMES.has(t):
 		return
-	var region := BoardView._region_at(d, p, level_biome)
+	var region := _one_region if _uniform else BoardView._region_at(d, p, level_biome)
 	var x := float(p.x)
 	var z := float(p.y)
 	if STANDING.has(t):

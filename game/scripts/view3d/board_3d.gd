@@ -492,13 +492,12 @@ func drawn_in_view() -> Dictionary:
 	for ch in meshes.chunks:
 		if ch.x >= lo.x and ch.x <= hi.x and ch.y >= lo.y and ch.y <= hi.y:
 			n += (meshes.chunks[ch] as Dictionary).size()
-	var sprites := 0
-	for s in _sprites:
-		if s.visible:
-			sprites += 1
+	var sprites := 0   # every visible sprite of the board (the plain ones or T2's)
 	var lights := 0
-	for l in _torches:
-		if l.visible:
+	for node in world.find_children("*", "", true, false):
+		if node is SpriteBase3D and (node as Node3D).is_visible_in_tree():
+			sprites += 1
+		elif node is Light3D and (node as Node3D).is_visible_in_tree():
 			lights += 1
 	return {"meshes": n, "sprites": sprites, "lights": lights}
 

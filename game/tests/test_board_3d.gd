@@ -55,8 +55,11 @@ static func _test_contract(t: Node) -> void:
 	t.check(problems.is_empty(), "board 3d: Board3D.new() implements the whole BoardView contract (missing: %s)" % ", ".join(problems))
 	t.check(b.world is Node3D and b.rig is Camera3D and b.rig.projection == Camera3D.PROJECTION_ORTHOGONAL and b.overlay is Node2D and b.meshes is BoardMeshes,
 		"board 3d: made with .new(), it has its world, its orthographic camera, its screen-space overlay and its meshes")
-	t.check(b.parts().is_empty() and b.tokens_3d == null and b.light_3d == null and b.overlays_3d == null and b.picking == null and b.occlusion == null,
-		"board 3d: alone (no part of T2-T4 in this build) every slot is empty and the plain versions draw")
+	if b.parts().is_empty():
+		t.check(b.tokens_3d == null and b.light_3d == null and b.overlays_3d == null and b.picking == null and b.occlusion == null,
+			"board 3d: alone (no part of T2-T4 in this build) every slot is empty and the plain versions draw")
+	else:
+		t.check(b.parts().all(func(part): return part.has_method("attach")), "board 3d: every part in its slot has attach(board, world, camera, overlay)")
 	b.free()
 
 
@@ -102,9 +105,11 @@ static func _test_tree(t: Node) -> void:
 	# the overlay: an attached node goes in it, the plain overlays draw
 	var ping := Node2D.new()
 	b2.attach_overlay(ping)
-	b2.path_preview = {"path": [GameState.players[GameState.player_order[0]]["pos"] + Vector2i(1, 0)], "reach": 1, "goal": null, "kind": "move"}
+	var next: Vector2i = GameState.players[GameState.player_order[0]]["pos"] + Vector2i(1, 0)
+	b2.path_preview = {"path": [next], "reach": 1, "goal": next, "kind": "move"}
 	await t._settle()
-	t.check(ping.get_parent() == b2.overlay, "board 3d: attach_overlay() puts a node in the screen-space overlay")
+	t.check(ping.get_parent() == b2.overlay or (b2.overlays_3d != null and b2.is_ancestor_of(ping)),
+		"board 3d: attach_overlay() puts a node in the screen-space overlay (or T4's floor canvas)")
 	b2.path_preview = {}
 	flat.queue_free()
 	b.queue_free()
@@ -227,6 +232,11 @@ static func _test_round_trip(t: Node) -> void:
 	var d := _map(321, 6)
 	var hero_id: String = GameState.player_order[0]
 	var hero_at: Vector2i = GameState.players[hero_id]["pos"]
+	var figures := {}
+	for id in GameState.players:
+		figures[GameState.players[id]["pos"]] = true
+	for id in GameState.monsters:
+		figures[GameState.monsters[id]["pos"]] = true
 	var checked := 0
 	var bad: PackedStringArray = []
 	var pixels_bad: PackedStringArray = []
@@ -264,12 +274,17 @@ static func _test_round_trip(t: Node) -> void:
 						continue
 					checked += 1
 					on_screen += 1
-					if b.screen_to_tile(s) != p or not b.point_to_screen(Vector2(p)).is_equal_approx(s) \
+					# T4's picking: a point on a figure's upper half picks the figure's square
+					var picked := b.screen_to_tile(s)
+					if picked != p and b.picking != null and figures.has(picked):
+						continue
+					if picked != p or not b.point_to_screen(Vector2(p)).is_equal_approx(s) \
 							or not b.local_to_point(b.point_to_local(Vector2(p) + Vector2(0.25, -0.25))).is_equal_approx(Vector2(p) + Vector2(0.25, -0.25)):
 						if bad.size() < 5:
 							bad.append("%s at x%.0f %s" % [p, z, size])
 					for c in [Vector2(-0.49, -0.49), Vector2(0.49, 0.49), Vector2(0.49, -0.49)]:
-						if b.screen_to_tile(b.point_to_screen(Vector2(p) + c)) != p and bad.size() < 5:
+						var pc := b.screen_to_tile(b.point_to_screen(Vector2(p) + c))
+						if pc != p and not (b.picking != null and figures.has(pc)) and bad.size() < 5:
 							bad.append("corner %s of %s at x%.0f %s" % [c, p, z, size])
 			# every square on screen is inside visible_tiles (its corners too)
 			for c in [Vector2.ZERO, Vector2(size.x - 1, 0), Vector2(0, size.y - 1), Vector2(size) - Vector2.ONE]:
