@@ -5,6 +5,10 @@ extends UiScreen
 ## only stops this player's input. Leaving asks first when it costs something: a host
 ## closes the table for every friend; a local game loses what wasn't quick-saved.
 ## A friend who joined just leaves (back to the title).
+##
+## 0.9.0 T4: the new style: a narrow card in the middle, the heading in the book type, one
+## status line, the ways out as big buttons in the 20 px label style (Resume first, Leave set
+## apart at the bottom) and a caption naming the key that closes it.
 
 signal resume_requested
 signal settings_requested
@@ -18,6 +22,7 @@ var resume_button: Button
 var settings_button: Button
 var credits_button: Button
 var leave_button: Button
+var keys_label: Label
 var confirm_box: VBoxContainer
 var confirm_label: Label
 var confirm_leave: Button
@@ -39,7 +44,8 @@ func _init() -> void:
 	var panel := PanelContainer.new()
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	sized(box, Vector2(360, 0))
+	box.add_theme_constant_override("separation", 10)
+	sized(box, Vector2(380, 0))
 	panel.add_child(box)
 	heading = label(box, "A moment by the fire", "Heading")
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -47,12 +53,17 @@ func _init() -> void:
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	buttons = VBoxContainer.new()
 	box.add_child(buttons)
-	resume_button = button(buttons, "Resume", func(): resume_requested.emit(), "Primary")
-	settings_button = button(buttons, "Settings", func(): settings_requested.emit())
-	credits_button = button(buttons, "Credits", func(): credits_requested.emit())
-	leave_button = button(buttons, "Leave game", _on_leave)
+	resume_button = button(buttons, "Resume", func(): resume_requested.emit(), "LargePrimary")
+	settings_button = button(buttons, "Settings", func(): settings_requested.emit(), "Large")
+	credits_button = button(buttons, "Credits", func(): credits_requested.emit(), "Large")
+	var gap := Control.new()
+	sized(gap, Vector2(0, 8))
+	buttons.add_child(gap)
+	leave_button = button(buttons, "Leave game", _on_leave, "Large")
 	for b in [resume_button, settings_button, credits_button, leave_button]:
-		sized(b, Vector2(0, 40))
+		sized(b, Vector2(0, 48))
+	keys_label = label(box, "Esc or B: back to the table", "Caption")
+	keys_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	confirm_box = VBoxContainer.new()
 	box.add_child(confirm_box)
 	confirm_label = note(confirm_box, "", "Label")
@@ -60,10 +71,10 @@ func _init() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	confirm_box.add_child(row)
-	confirm_stay = button(row, "Stay", _cancel_confirm)
-	confirm_leave = button(row, "Leave", func(): leave_requested.emit(), "Primary")
+	confirm_stay = button(row, "Stay", _cancel_confirm, "LargePrimary")
+	confirm_leave = button(row, "Leave", func(): leave_requested.emit(), "Large")
 	for b in [confirm_stay, confirm_leave]:
-		sized(b, Vector2(140, 40))
+		sized(b, Vector2(160, 48))
 	visible = false
 
 

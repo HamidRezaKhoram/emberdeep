@@ -1,47 +1,86 @@
 class_name HeroCreator
 extends UiScreen
-## Character creation by hand (roadmap M1; SRD 5.2.1 Character Creation, level 1),
-## opened from the title's "Your hero" card with Customize. The card picks class,
-## species and background; this screen picks the rest:
+## Character creation by hand, in steps (roadmap M1; 0.9.0 T4, DESIGN_NOTES 9.3 "Menus";
+## SRD 5.2.1 Character Creation, level 1), opened from the play and host page's hero card.
 ##
-##   Ability scores  the class's suggestion, the standard array in your own order, or
-##                   point buy (27 points, 8 to 15) with the points left shown live;
-##                   then the background's increase (+2/+1 or +1/+1/+1 of its three)
-##   Skills          the class's picks (checkboxes, at most its count), the species'
-##                   pick (Keen Senses, Skillful), Versatile's Origin feat and, with
-##                   Skilled, its three skills; a Rogue's two Expertise skills
-##   Gear            the class's starting-equipment options (gold buys nothing yet)
-##   Preview         HP, AC, attacks, skills, from Character.build() of the choice
+##   steps (along the top; LB/RB on a pad, PgUp/PgDn on keys, a click, or Back and Next):
+##     Looks       LooksPicker (T5): skin, hair, beard, mark, cloak, height; Randomise
+##     Species     a card per species (its Speed and traits); a Goliath's Giant Ancestry
+##     Class       a card per class; the Fighting Style or Divine Order; the starting kit
+##     Background  a card per background (its skills, the abilities it raises, its feat)
+##     Abilities   the class's suggestion, the standard array or point buy (27 points, 8 to
+##                 15) as minus and plus buttons with their cost; the background's increase
+##     Skills      the class's picks, the species' pick, Versatile's Origin feat, Skilled's
+##                 skills, a Rogue's Expertise
+##     Spells      a Cleric's or Wizard's cantrips, spellbook and prepared spells (skipped,
+##                 and dimmed in the steps, for a class without spells)
+##     Done        everything the hero will be, in words (preview())
+##   the hero card (HeroCard) on the left on every step: the doll, the key numbers, the
+##   abilities, live; Quick build (the class's suggested build, the looks kept) and Done on
+##   every step.
 ##
-## Every widget writes a raw choice that goes through Character.choice(), the same
-## clamp a friend's hello gets, and the widgets are then set from what it kept: what
-## you see is always what you get. Anything left on "picked for you" is the suggested
-## build's pick. Done hands the choice back (`done`); Back and Esc (or B) drop the edits
-## (`closed`); "Quick build" hands back {class, species, background} alone. The looks
-## (0.9.0: LooksPicker, the "Looks" card) ride along in what Done and Quick build hand back
-## (`looks`); `current` holds the rules' choice only.
+## Every widget writes a raw choice that goes through Character.choice(), the same clamp a
+## friend's hello gets, and the widgets are then set from what it kept: what you see is always
+## what you get. Anything left on "picked for you" is the suggested build's pick. A new class
+## starts from its suggestion (its skills and kits differ) with the species and background
+## kept; a new species or background keeps what still fits. Done hands the choice back
+## (`done`, with `looks`); Cancel, Esc or B drop the edits (`closed`); Quick build hands back
+## {class, species, background, looks}. `current` holds the rules' choice only.
 
 signal done(choice: Dictionary)
 signal closed
 
 const PICKED := "Picked for you"
-const METHOD_LABELS := [["", "Class suggestion (standard array)"], ["array", "Standard array, your order"], ["pointbuy", "Point buy (27 points)"]]
+## [id, label, the one line under the steps]
+const STEPS := [
+	["looks", "Looks", "How your hero looks to the table. Only looks: never a number."],
+	["species", "Species", "Your people: their Speed and traits."],
+	["class", "Class", "What you do in a fight, and what you carry into the deep."],
+	["background", "Background", "Who you were before the delve: two skills, three abilities to raise, a feat."],
+	["abilities", "Abilities", "Your six ability scores, then your background's increase."],
+	["skills", "Skills", "Your trained skills: each adds your Proficiency Bonus to its checks."],
+	["spells", "Spells", "Cantrips you cast at will and the level 1 spells you prepare."],
+	["done", "Done", "Your hero, all of it. Done keeps them; Back changes something."],
+]
+const METHODS := [["", "Suggested"], ["array", "Standard array"], ["pointbuy", "Point buy"]]
+const METHOD_TIPS := {"": "The class's own assignment of the standard array (15, 14, 13, 12, 10, 8).",
+	"array": "Give each ability one of 15, 14, 13, 12, 10, 8 in your own order: minus and plus swap with the ability that has the next score.",
+	"pointbuy": "27 points to spend, every score from 8 to 15: 8 costs nothing, 13 costs 5, 14 costs 7, 15 costs 9."}
+const HERO_WIDTH := 300.0
+const CARD_MIN := 210.0   # a species, class or background card's least width at scale 1
 
 var current: Dictionary = {}   # the clamped choice being edited
+var step := 0
+var hero_name := ""
+var hero_color := 0
 var panel: PanelContainer
 var scroll: ScrollContainer
-var flow: HFlowContainer
 var heading: Label
-var subheading: Label
-var method_option: OptionButton
+var subheading: Label          # the step's one line
+var step_row: HFlowContainer
+var step_buttons: Array[Button] = []
+var pages: Array[Control] = []
+var hero_card: HeroCard
+var hero_scroll: ScrollContainer
+# species, class, background
+var species_cards := {}        # id -> ChoiceCard
+var class_cards := {}
+var background_cards := {}
+var card_grids: Array[GridContainer] = []
+# abilities
+var method_buttons := {}       # method id -> Button
 var points_label: Label
-var score_options := {}     # ability -> OptionButton
-var final_labels := {}      # ability -> Label ("+2 = 17 (+3)")
+var score_labels := {}         # ability -> Label (the base score)
+var minus_buttons := {}        # ability -> Button
+var plus_buttons := {}         # ability -> Button
+var final_labels := {}         # ability -> Label ("+2 = 17 (+3)")
 var increase_option: OptionButton
+# skills
 var skills_note: Label
-var skill_checks := {}      # skill id -> CheckBox (the class's list)
+var skill_checks := {}         # skill id -> CheckBox (the class's list)
 var skill_count_label: Label
 var skill_grid: GridContainer
+var skills_row: GridContainer
 var species_box: VBoxContainer
 var species_pickers: Array = []   # OptionButtons
 var feat_box: VBoxContainer
@@ -49,23 +88,27 @@ var feat_option: OptionButton
 var feat_skill_pickers: Array = []
 var expertise_box: VBoxContainer
 var expertise_pickers: Array = []
+# class step: kit and calling
 var equipment_option: OptionButton
 var equipment_note: Label
 ## 0.8.0 T3: a Fighter's Fighting Style or a Cleric's Divine Order (hidden for other classes)
 var calling_label: Label
 var calling_option: OptionButton
 var calling_key := ""   # "style", "order" or ""
-var spells_card: Control                 # a Cleric's or Wizard's spells (0.8.0); hidden for others
+var spells_card: Control                 # the Spells page (0.8.0)
 var spells_box: VBoxContainer
+var spells_none: Label                   # "Fighters cast no spells" (the step is skipped)
 var spell_checks := {"cantrips": {}, "spellbook": {}, "spells": {}}   # part -> spell id -> CheckBox
-var looks_picker: LooksPicker           # 0.9.0 T5: how the hero looks (T4 moves it to the Looks step)
-var ancestry_box: VBoxContainer          # a Goliath's Giant Ancestry (hidden for other species)
+var looks_picker: LooksPicker           # 0.9.0 T5, on the Looks step
+var ancestry_box: VBoxContainer          # a Goliath's Giant Ancestry (Species step; hidden for other species)
 var ancestry_option: OptionButton
 var preview_label: Label
 var quick_button: Button
-var back_button: Button
+var cancel_button: Button
+var back_button: Button                  # the step before
+var next_button: Button                  # the step after
 var done_button: Button
-var cards: Array = []
+var cards: Array = []                    # the pages (layout tests)
 var _syncing := false
 
 
@@ -84,33 +127,80 @@ func _init() -> void:
 	var header := HBoxContainer.new()
 	outer.add_child(header)
 	heading = label(header, "Make your hero", "Heading")
-	subheading = note(header, "")
-	subheading.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	subheading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	step_row = HFlowContainer.new()
+	step_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	step_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	step_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	step_row.add_theme_constant_override("h_separation", 6)
+	step_row.add_theme_constant_override("v_separation", 6)
+	header.add_child(step_row)
+	for i in STEPS.size():
+		var b := Button.new()
+		b.text = "%d %s" % [i + 1, STEPS[i][1]]
+		b.theme_type_variation = "Step"
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE   # LB/RB and PgUp/PgDn walk the steps; a click jumps
+		b.pressed.connect(func(): show_step(i))
+		step_row.add_child(b)
+		step_buttons.append(b)
+	cancel_button = button(header, "Cancel", close, "Small")
+	cancel_button.tooltip_text = "Drop the changes and go back (Esc, or B on a pad)."
+	cancel_button.focus_mode = Control.FOCUS_NONE   # Esc or B does the same
+	cancel_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var help_row := HBoxContainer.new()
+	outer.add_child(help_row)
+	subheading = note(help_row, "")
+	var keys := label(help_row, "Steps: LB / RB or PgUp / PgDn", "Caption")
+	keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 14)
+	outer.add_child(body)
+	hero_scroll = ScrollContainer.new()   # a short window at a big scale: the card scrolls, the steps stay
+	hero_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hero_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sized(hero_scroll, Vector2(HERO_WIDTH, 0))
+	body.add_child(hero_scroll)
+	hero_card = HeroCard.new(false)
+	hero_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	ui_scale_changed.connect(hero_card.set_ui_scale)
+	hero_scroll.add_child(hero_card)
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	outer.add_child(scroll)
-	flow = HFlowContainer.new()
-	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(flow)
-	_build_looks(flow)
-	_build_scores(flow)
-	_build_skills(flow)
-	_build_spells(flow)
-	_build_gear(flow)
-	_build_preview(flow)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	var stack := VBoxContainer.new()
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(stack)
+	_build_looks(_page(stack))
+	_build_species(_page(stack))
+	_build_class(_page(stack))
+	_build_background(_page(stack))
+	_build_scores(_page(stack))
+	_build_skills(_page(stack))
+	_build_spells(_page(stack))
+	_build_done(_page(stack))
 	var footer := HBoxContainer.new()
-	footer.alignment = BoxContainer.ALIGNMENT_END
 	outer.add_child(footer)
 	quick_button = button(footer, "Quick build", _quick)
-	quick_button.tooltip_text = "Forget the hand-picked parts: the class's suggested build."
-	back_button = button(footer, "Back", close)
-	done_button = button(footer, "Done", _done, "Primary")
-	sized(quick_button, Vector2(150, 40))
-	sized(back_button, Vector2(120, 40))
-	sized(done_button, Vector2(160, 40))
+	quick_button.tooltip_text = "Forget the hand-picked parts: the class's suggested build (your looks stay), and back to the table."
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(gap)
+	back_button = button(footer, "‹ Back", func(): show_step(_neighbour(-1)))
+	next_button = button(footer, "Next ›", func(): show_step(_neighbour(1)))
+	done_button = button(footer, "Done", _done)
+	done_button.tooltip_text = "Keep this hero (what you left is picked for you)."
+	sized(quick_button, Vector2(130, 44))
+	sized(back_button, Vector2(110, 44))
+	sized(next_button, Vector2(120, 44))
+	sized(done_button, Vector2(120, 44))
+	for b in [quick_button, back_button, next_button]:
+		b.theme_type_variation = "Large"
+	done_button.theme_type_variation = "Large"
 	resized.connect(_fit)
 	ui_scale_changed.connect(func(_s): _fit())
 	visible = false
@@ -118,12 +208,23 @@ func _init() -> void:
 
 # --- building -------------------------------------------------------------------------
 
-func _card(parent: Control, title: String) -> VBoxContainer:
-	var box := card(parent, title, 360)
+## One step's page: a bare panel (no frame: the step is the page) in the scrolling stack.
+func _page(stack: Control) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.theme_type_variation = "Bare"
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stack.add_child(p)
+	pages.append(p)
+	cards.append(p)
+	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cards.append(box.get_parent())
+	p.add_child(box)
 	return box
+
+
+## A section heading inside a page.
+func _section(parent: Control, text: String) -> Label:
+	return label(parent, text, "Subheading")
 
 
 func _option(parent: Control) -> OptionButton:
@@ -135,80 +236,199 @@ func _option(parent: Control) -> OptionButton:
 	return o
 
 
-## 0.9.0 T5: the looks picker (LooksPicker) in a card of its own, and the species' choice
-## (a Goliath's Giant Ancestry) under it.
-func _build_looks(parent: Control) -> void:
-	var box := _card(parent, "Looks")
-	box.get_parent().custom_minimum_size.x = 0
+func _grid(parent: Control) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 3
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 10)
+	parent.add_child(g)
+	card_grids.append(g)
+	return g
+
+
+## A card per entry [id, title, [lines], tooltip] in `grid`, one picked at a time.
+func _choice_cards(grid: GridContainer, entries: Array, on_pick: Callable) -> Dictionary:
+	var group := ButtonGroup.new()
+	var out := {}
+	for e in entries:
+		var c := ChoiceCard.new(str(e[0]), str(e[1]), e[2], group)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.tooltip_text = str(e[3]) if e.size() > 3 else ""
+		c.picked.connect(func(id: String):
+			if not _syncing:
+				on_pick.call(id))
+		grid.add_child(c)
+		out[str(e[0])] = c
+	return out
+
+
+## 0.9.0 T5: the looks picker; the hero card beside it shows the doll and the looks line,
+## so the picker's own preview is hidden here.
+func _build_looks(box: VBoxContainer) -> void:
 	looks_picker = LooksPicker.new()
+	looks_picker.preview.visible = false
+	looks_picker.description.visible = false
 	box.add_child(looks_picker)
 	ui_scale_changed.connect(looks_picker.set_ui_scale)
+	looks_picker.looks_changed.connect(func(_l): _show_hero())
+
+
+func _build_species(box: VBoxContainer) -> void:
+	var entries: Array = []
+	for id in GameData.species:
+		var sp: GameData.SpeciesSpec = GameData.species[id]
+		var played: Array = sp.traits.filter(func(t): return t["played"]).map(func(t): return str(t["name"]))
+		entries.append([id, sp.name, ["Speed %d ft" % sp.speed, " · ".join(played)], SpeciesTraits.traits_line({"species": id})])
+	species_cards = _choice_cards(_grid(box), entries, _pick_species)
 	ancestry_box = VBoxContainer.new()
 	box.add_child(ancestry_box)
-	label(ancestry_box, "Giant Ancestry (Goliath)")
+	_section(ancestry_box, "Giant Ancestry")
+	note(ancestry_box, "A boon from your giant forebears, used a few times between long rests.")
 	ancestry_option = _option(ancestry_box)
 	ancestry_option.item_selected.connect(func(_i): _changed())
 
 
-func _build_scores(parent: Control) -> void:
-	var box := _card(parent, "Ability scores")
-	label(box, "Method")
-	method_option = _option(box)
-	for m in METHOD_LABELS:
-		method_option.add_item(m[1])
-		method_option.set_item_metadata(method_option.item_count - 1, m[0])
-	method_option.item_selected.connect(func(_i): _on_method())
-	points_label = note(box, "")
+func _build_class(box: VBoxContainer) -> void:
+	var entries: Array = []
+	for id in GameData.classes:
+		var c: GameData.HeroClass = GameData.classes[id]
+		var best: Array = c.ability_priority.slice(0, 2).map(func(a): return str(Rules.ABILITY_NAMES[a]))
+		entries.append([id, c.name, ["Hit die d%d · %s" % [c.hit_die, " and ".join(best)], _first_sentence(c.note)], c.note])
+	class_cards = _choice_cards(_grid(box), entries, _pick_class)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	var left := column(row)
+	calling_label = _section(left, "")
+	calling_option = _option(left)
+	calling_option.item_selected.connect(func(_i): _changed())
+	var right := column(row)
+	_section(right, "Starting equipment")
+	equipment_option = _option(right)
+	equipment_option.item_selected.connect(func(_i): _changed())
+	equipment_note = note(box, "")
+
+
+func _build_background(box: VBoxContainer) -> void:
+	var entries: Array = []
+	for id in GameData.backgrounds:
+		var bg: GameData.BackgroundSpec = GameData.backgrounds[id]
+		var feat: String = GameData.feats[bg.feat].name if GameData.feats.has(bg.feat) else ""
+		entries.append([id, bg.name, [", ".join(bg.skills.map(func(s): return GameData.skill(s).name)),
+			"Raises %s" % ", ".join(bg.abilities.map(func(a): return str(Rules.ABILITY_NAMES[a]).left(3))),
+			"Feat: %s" % feat]])
+	background_cards = _choice_cards(_grid(box), entries, _pick_background)
+
+
+func _build_scores(box: VBoxContainer) -> void:
+	var methods := HBoxContainer.new()
+	box.add_child(methods)
+	var group := ButtonGroup.new()
+	for m in METHODS:
+		var b := Button.new()
+		b.text = m[1]
+		b.toggle_mode = true
+		b.button_group = group
+		b.theme_type_variation = "Step"
+		b.focus_mode = Control.FOCUS_ALL
+		b.tooltip_text = METHOD_TIPS[m[0]]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sized(b, Vector2(0, 40))
+		var mid: String = m[0]
+		b.toggled.connect(func(on: bool):
+			if on and not _syncing:
+				set_method(mid))
+		methods.add_child(b)
+		method_buttons[mid] = b
+	points_label = note(box, "", "Body")
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 5
 	box.add_child(grid)
 	for a in Rules.ABILITIES:
 		var l := label(grid, Rules.ABILITY_NAMES[a])
-		sized(l, Vector2(110, 0))
-		var o := _option(grid)
-		sized(o, Vector2(96, 0))
-		o.item_selected.connect(func(i): _on_score(a, int(o.get_item_metadata(i))))
-		score_options[a] = o
+		sized(l, Vector2(120, 0))
+		var minus := button(grid, "−", func(): _step_score(a, -1))
+		var value := label(grid, "", "BannerLabel")
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sized(value, Vector2(44, 0))
+		var plus := button(grid, "+", func(): _step_score(a, 1))
+		for b in [minus, plus]:
+			sized(b, Vector2(96, 36))
+		minus_buttons[a] = minus
+		plus_buttons[a] = plus
+		score_labels[a] = value
 		final_labels[a] = label(grid, "")
 		final_labels[a].size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label(box, "Background increase")
+	_section(box, "Background increase")
 	increase_option = _option(box)
 	increase_option.item_selected.connect(func(_i): _changed())
+	# the focus walks the grid as it reads: the methods, then down each column of minus and plus
+	for i in Rules.ABILITIES.size():
+		var a: String = Rules.ABILITIES[i]
+		for pair in [[minus_buttons, method_buttons[""]], [plus_buttons, method_buttons["pointbuy"]]]:
+			var b: Button = pair[0][a]
+			var up: Control = pair[1] if i == 0 else pair[0][Rules.ABILITIES[i - 1]]
+			var down: Control = increase_option if i == Rules.ABILITIES.size() - 1 else pair[0][Rules.ABILITIES[i + 1]]
+			b.focus_neighbor_top = b.get_path_to(up)
+			b.focus_neighbor_bottom = b.get_path_to(down)
+		minus_buttons[a].focus_neighbor_right = minus_buttons[a].get_path_to(plus_buttons[a])
+		plus_buttons[a].focus_neighbor_left = plus_buttons[a].get_path_to(minus_buttons[a])
+	for m in method_buttons:
+		method_buttons[m].focus_neighbor_bottom = method_buttons[m].get_path_to(minus_buttons[Rules.ABILITIES[0]] if m != "pointbuy" else plus_buttons[Rules.ABILITIES[0]])
 	note(box, "Your background raises one of its three abilities by 2 and another by 1, or all three by 1 (never above 20).")
 
 
-func _build_skills(parent: Control) -> void:
-	var box := _card(parent, "Skills")
-	skills_note = note(box, "")
-	skill_count_label = label(box, "")
+func _build_skills(box: VBoxContainer) -> void:
+	var row := GridContainer.new()   # two columns when they fit (_fit), else one
+	row.columns = 2
+	row.add_theme_constant_override("h_separation", 24)
+	box.add_child(row)
+	skills_row = row
+	var left := column(row)
+	skill_count_label = _section(left, "")
+	skills_note = note(left, "")
 	skill_grid = GridContainer.new()
 	skill_grid.columns = 2
-	box.add_child(skill_grid)
+	left.add_child(skill_grid)
+	var right := column(row)
 	species_box = VBoxContainer.new()
-	box.add_child(species_box)
+	right.add_child(species_box)
 	feat_box = VBoxContainer.new()
-	box.add_child(feat_box)
+	right.add_child(feat_box)
 	expertise_box = VBoxContainer.new()
-	box.add_child(expertise_box)
+	right.add_child(expertise_box)
 
 
-func _build_spells(parent: Control) -> void:
-	spells_box = _card(parent, "Spells")
-	spells_card = spells_box.get_parent()
+func _build_spells(box: VBoxContainer) -> void:
+	spells_box = box
+	spells_card = box.get_parent()
+	spells_none = note(box, "")
+
+
+func _build_done(box: VBoxContainer) -> void:
+	_section(box, "Your hero")
+	preview_label = note(box, "", "Body")
+	note(box, "Done keeps this hero for the table; you can come back and change them before you begin.")
 
 
 ## The spell checkboxes for the class (Spellcasting.clamp_choice() keeps what is allowed):
 ## cantrips, a Wizard's spellbook, the level 1 spells prepared.
 func _rebuild_spells(ch: Dictionary) -> void:
 	for c in spells_box.get_children():
-		if c is Label and c.text == "Spells":
+		if c == spells_none:
 			continue
 		c.queue_free()
 		spells_box.remove_child(c)
 	for part in spell_checks:
 		spell_checks[part] = {}
 	var c := GameData.caster(str(ch["class"]))
-	spells_card.visible = c != null
+	var cname: String = GameData.classes[ch["class"]].name
+	spells_none.visible = c == null
+	spells_none.text = "%ss cast no spells, so this step is skipped." % cname
+	var chip := step_buttons[_index("spells")]
+	chip.disabled = c == null
+	chip.tooltip_text = "" if c != null else "%ss cast no spells." % cname
 	if c == null:
 		return
 	var first: Array = Spellcasting.class_list(c.id, false).filter(func(id): return GameData.spell(id).level <= c.max_spell_level(1))
@@ -217,9 +437,9 @@ func _rebuild_spells(ch: Dictionary) -> void:
 		parts.append(["spellbook", "Spellbook: %d level 1 spells" % c.spellbook, first])
 	parts.append(["spells", "Prepared: %d level 1 spells (%d slots; a long rest brings them back)" % [c.prepared_at(1), c.slots_at(1)[0]], first])
 	for p in parts:
-		label(spells_box, p[1])
+		_section(spells_box, p[1])
 		var grid := GridContainer.new()
-		grid.columns = 2
+		grid.columns = 3
 		spells_box.add_child(grid)
 		for id in p[2]:
 			var cb := CheckBox.new()
@@ -230,27 +450,11 @@ func _rebuild_spells(ch: Dictionary) -> void:
 			spell_checks[p[0]][id] = cb
 
 
-func _build_gear(parent: Control) -> void:
-	var box := _card(parent, "Starting equipment")
-	equipment_option = _option(box)
-	equipment_option.item_selected.connect(func(_i): _changed())
-	equipment_note = note(box, "")
-	calling_label = label(box, "")
-	calling_option = _option(box)
-	calling_option.item_selected.connect(func(_i): _changed())
-
-
-func _build_preview(parent: Control) -> void:
-	var box := _card(parent, "Your hero")
-	preview_label = note(box, "", "Label")
-
-
 ## Widgets that depend on the class, species and background (skill lists, pickers,
-## kits), rebuilt each time the screen opens.
+## kits), rebuilt when the screen opens and when one of the three changes.
 func _rebuild_for(ch: Dictionary) -> void:
 	var cls: GameData.HeroClass = GameData.classes[ch["class"]]
 	var sp: GameData.SpeciesSpec = GameData.species[ch["species"]]
-	var bg: GameData.BackgroundSpec = GameData.backgrounds[ch["background"]]
 	var grid := skill_grid
 	for c in grid.get_children():
 		c.queue_free()
@@ -262,20 +466,19 @@ func _rebuild_for(ch: Dictionary) -> void:
 		cb.toggled.connect(func(_on): _changed())
 		grid.add_child(cb)
 		skill_checks[s] = cb
-	skills_note.text = "From your background (%s): %s." % [bg.name, ", ".join(bg.skills.map(func(s): return GameData.skill(s).name))]
 	species_pickers = _pickers(species_box, "%s: choose %d more (%s)" % [sp.name, sp.skill_count, "any skill" if sp.skill_choices.size() >= GameData.skills.size() else ", ".join(sp.skill_choices.map(func(s): return GameData.skill(s).name))], sp.skill_count)
 	for c in feat_box.get_children():
 		c.queue_free()
 		feat_box.remove_child(c)
 	feat_option = null
 	if not sp.feat_choices.is_empty():
-		label(feat_box, "%s: Versatile (an Origin feat)" % sp.name)
+		note(feat_box, "%s: Versatile (an Origin feat)" % sp.name, "Body")
 		feat_option = _option(feat_box)
 		for f in sp.feat_choices:
 			feat_option.add_item(GameData.feats[f].name + (" (suggested)" if f == sp.feat else ""))
 			feat_option.set_item_metadata(feat_option.item_count - 1, f)
 		feat_option.item_selected.connect(func(_i): _changed())
-	looks_picker.set_hero(str(ch["species"]), str(ch["class"]), 0, "")
+	looks_picker.set_hero(str(ch["species"]), str(ch["class"]), hero_color, hero_name)
 	ancestry_option.clear()
 	for id in SpeciesTraits.ancestry_choices(str(ch["species"])):
 		var a: Dictionary = sp.ancestries[id]
@@ -299,14 +502,12 @@ func _rebuild_for(ch: Dictionary) -> void:
 	if calling_key != "":
 		var table: Dictionary = GameData.tricks.class_styles if calling_key == "style" else GameData.tricks.class_orders
 		var specs: Dictionary = GameData.tricks.styles if calling_key == "style" else GameData.tricks.orders
-		calling_label.text = "Fighting Style (level 1)" if calling_key == "style" else "Divine Order (level 1)"
+		calling_label.text = "Fighting Style" if calling_key == "style" else "Divine Order"
 		for id in table[cls.id]["choices"]:
-			calling_option.add_item("%s%s: %s" % [specs[id]["name"], " (suggested)" if id == table[cls.id]["default"] else "", specs[id]["rule"]])
+			calling_option.add_item("%s%s" % [specs[id]["name"], " (suggested)" if id == table[cls.id]["default"] else ""])
 			calling_option.set_item_metadata(calling_option.item_count - 1, id)
-	calling_label.visible = calling_key != ""
-	calling_option.visible = calling_key != ""
-	for o in score_options.values():
-		o.clear()
+			calling_option.set_item_tooltip(calling_option.item_count - 1, str(specs[id]["rule"]))
+	calling_label.get_parent().visible = calling_key != ""
 
 
 ## Skilled's picks: one picker per skill a feat gives (the feat may change while open).
@@ -324,7 +525,7 @@ func _rebuild_feat_skills(ch: Dictionary) -> void:
 	for i in extra:
 		var row := HBoxContainer.new()
 		feat_box.add_child(row)
-		sized(label(row, "Skilled %d" % (i + 1)), Vector2(110, 0))
+		sized(label(row, "Skilled %d" % (i + 1)), Vector2(100, 0))
 		var o := _option(row)
 		o.item_selected.connect(func(_i): _changed())
 		feat_skill_pickers.append(o)
@@ -339,7 +540,7 @@ func _pickers(box: VBoxContainer, title: String, count: int) -> Array:
 	var out: Array = []
 	if count <= 0:
 		return out
-	label(box, title)
+	note(box, title, "Body")
 	for i in count:
 		var o := _option(box)
 		o.item_selected.connect(func(_i): _changed())
@@ -347,18 +548,22 @@ func _pickers(box: VBoxContainer, title: String, count: int) -> Array:
 	return out
 
 
-# --- opening and closing ---------------------------------------------------------------
+# --- opening, closing and steps ----------------------------------------------------------
 
-func open(choice: Dictionary) -> void:
+## Opens on `start_step` (an index or a STEPS id) with `choice` (its `looks` too); the hero
+## card shows `name` in player colour `color`.
+func open(choice: Dictionary, start_step: Variant = 0, name: String = "", color: int = 0) -> void:
+	hero_name = name
+	hero_color = color
 	current = Character.choice(choice)
-	_rebuild_for(current)
+	looks_picker.set_hero(str(current["species"]), str(current["class"]), hero_color, hero_name)
 	looks_picker.set_looks(choice.get("looks"))   # 0.9.0: unknown parts take the defaults; kept beside `current`
+	_rebuild_for(current)
 	heading.text = "Make your hero"
 	_sync()
 	visible = true
 	_fit()
-	focus_first([method_option])
-	_scroll_to_top.call_deferred()
+	show_step(_index(str(start_step)) if typeof(start_step) == TYPE_STRING else int(start_step))
 
 
 func close() -> void:
@@ -379,42 +584,162 @@ func _quick() -> void:
 		"looks": looks_picker.get_looks()})   # the build is suggested again; the looks stay
 
 
+static func _index(id: String) -> int:
+	for i in STEPS.size():
+		if STEPS[i][0] == id:
+			return i
+	return 0
+
+
+func step_id() -> String:
+	return str(STEPS[step][0])
+
+
+## Whether step `i` has anything to pick (Spells only for a caster).
+func step_open(i: int) -> bool:
+	return not (STEPS[i][0] == "spells" and GameData.caster(str(current.get("class", ""))) == null)
+
+
+## The open step `by` steps on from this one (skipping closed ones), or this one at an end.
+func _neighbour(by: int) -> int:
+	var i := step + by
+	while i >= 0 and i < STEPS.size() and not step_open(i):
+		i += by
+	return i if i >= 0 and i < STEPS.size() else step
+
+
+## Shows step `i` (a closed one shows the next open step) and focuses its first control.
+func show_step(i: int) -> void:
+	i = clampi(i, 0, STEPS.size() - 1)
+	if not step_open(i):
+		i = clampi(i + 1, 0, STEPS.size() - 1)
+	step = i
+	for k in pages.size():
+		pages[k].visible = k == i
+	_update_steps()
+	if not visible:
+		return
+	_scroll_to_top.call_deferred()
+	focus_first(_focusables(pages[i]) + [next_button, done_button])
+
+
+func _update_steps() -> void:
+	for k in step_buttons.size():
+		step_buttons[k].set_pressed_no_signal(k == step)
+	subheading.text = STEPS[step][2]
+	back_button.disabled = _neighbour(-1) == step
+	next_button.visible = _neighbour(1) != step
+	done_button.theme_type_variation = "LargePrimary" if step_id() == "done" else "Large"
+
+
+## The focusable controls of a page, in tree order; on a card step the picked card first.
+func _focusables(root: Node) -> Array:
+	var out: Array = []
+	var picked: Array = []
+	for n in root.find_children("*", "Control", true, false):
+		var c := n as Control
+		if c.focus_mode != Control.FOCUS_NONE and c.is_visible_in_tree() and not (c is BaseButton and c.disabled):
+			out.append(c)
+			if c is ChoiceCard and c.button_pressed:
+				picked.append(c)
+	return picked + out
+
+
 func _scroll_to_top() -> void:
 	await get_tree().process_frame
 	scroll.scroll_vertical = 0
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_visible_in_tree() and UiScreen.is_back(event):
+	if not is_visible_in_tree():
+		return
+	if UiScreen.is_back(event):
 		close()
+		get_viewport().set_input_as_handled()
+		return
+	var by := 0
+	if event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			by = -1
+		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			by = 1
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_PAGEUP:
+			by = -1
+		elif event.keycode == KEY_PAGEDOWN:
+			by = 1
+	if by != 0:
+		show_step(_neighbour(by))
 		get_viewport().set_input_as_handled()
 
 
-## The panel is at most 1100 px wide (at scale 1), centred; the cards sit two (or
-## more) to a row when each gets 360 px, else one above the other.
+## The panel is at most 1180 px wide (at scale 1), centred; the hero card on the left, the
+## step on the right; cards in as many columns as fit (each at least CARD_MIN).
 func _fit() -> void:
-	var margin := 20.0 * ui_scale
-	var width := minf(1100.0 * ui_scale, size.x - 2 * margin)
+	var margin := 16.0 * ui_scale
+	var width := minf(1180.0 * ui_scale, size.x - 2 * margin)
 	var side := maxf(margin, (size.x - width) / 2.0)
 	var top := minf(margin, size.y * 0.03)
 	panel.offset_left = side
 	panel.offset_right = -side
 	panel.offset_top = top
 	panel.offset_bottom = -top
-	var room := size.x - 2 * side - 2 * 14.0 * ui_scale - 16.0 * ui_scale   # panel margins and a scroll bar
-	var gap := float(flow.get_theme_constant("h_separation"))
-	var per_row := clampi(floori((room + gap) / (360.0 * ui_scale + gap)), 1, 2)
-	var w := floorf((room - gap * (per_row - 1)) / per_row) - 2.0
-	for c in cards:
-		c.custom_minimum_size.x = maxf(0.0, w)
+	# a narrow window at a big scale: the step keeps its room, the hero card steps aside
+	var room := width - 2 * 14.0 * ui_scale
+	var hero_w := HERO_WIDTH * ui_scale
+	var show_card := room - hero_w >= 560.0 * ui_scale
+	hero_scroll.visible = show_card
+	var page_w := room - (hero_w + 14.0 * ui_scale if show_card else 0.0) - 14.0 * ui_scale   # a scroll bar
+	skills_row.columns = 2 if page_w >= 760.0 * ui_scale else 1
+	skill_grid.columns = 2 if page_w >= 520.0 * ui_scale else 1
+	var gap := 10.0 * ui_scale
+	for g in card_grids:
+		g.columns = clampi(floori((page_w + gap) / (CARD_MIN * ui_scale + gap)), 1, 4)
+		var w := floorf((page_w - gap * (g.columns - 1)) / g.columns) - 1.0
+		for c in g.get_children():
+			c.custom_minimum_size.x = maxf(0.0, w)
 
 
 # --- the choice -------------------------------------------------------------------------
 
-func _on_method() -> void:
+func _pick_species(id: String) -> void:
+	var raw := current.duplicate(true)
+	raw["species"] = id
+	raw.erase("ancestry")
+	_reset(Character.choice(raw))
+
+
+func _pick_class(id: String) -> void:
+	_reset(Character.choice(Character.suggested(id).merged({"species": current["species"], "background": current["background"]}, true)))
+
+
+func _pick_background(id: String) -> void:
+	var raw := current.duplicate(true)
+	raw["background"] = id
+	_reset(Character.choice(raw))
+
+
+## Picks a species, class or background as a click on its card would ("species", "orc").
+func pick(kind: String, id: String) -> void:
+	match kind:
+		"species": _pick_species(id)
+		"class": _pick_class(id)
+		"background": _pick_background(id)
+
+
+## The class, species or background changed: rebuild what depends on them, keep the step.
+func _reset(ch: Dictionary) -> void:
+	current = ch
+	_rebuild_for(current)
+	_sync()
+	_fit()
+	_update_steps()
+
+
+## "" (the class's suggestion), "array" or "pointbuy".
+func set_method(m: String) -> void:
 	if _syncing:
 		return
-	var m := str(method_option.get_item_metadata(method_option.selected))
 	if m == "":
 		current.erase("method")
 		current.erase("scores")
@@ -427,6 +752,35 @@ func _on_method() -> void:
 		current["scores"] = scores
 		current["method"] = m
 	_changed()
+
+
+## Minus (-1) or plus (+1) on an ability: point buy steps the score by one; the array
+## swaps it with the ability that has the next score up or down.
+func _step_score(a: String, by: int) -> void:
+	var to := next_score(a, by)
+	if to >= 0:
+		_on_score(a, to)
+
+
+## The score `a` would take with minus (-1) or plus (+1) now, or -1 when the button does nothing.
+func next_score(a: String, by: int) -> int:
+	var method := str(current.get("method", ""))
+	var base := Character.base_scores(current)
+	var v := int(base[a])
+	if method == "pointbuy":
+		var costs: Dictionary = GameData.heroes.point_costs
+		var to := v + by
+		if not costs.has(to):
+			return -1
+		if Character.point_cost(base) - int(costs[v]) + int(costs[to]) > GameData.heroes.point_buy_budget:
+			return -1
+		return to
+	if method == "array":
+		var values: Array = GameData.heroes.standard_array.duplicate()
+		values.sort()
+		var i := values.find(v) + by
+		return int(values[i]) if i >= 0 and i < values.size() else -1
+	return -1
 
 
 func _on_score(a: String, value: int) -> void:
@@ -442,7 +796,7 @@ func _on_score(a: String, value: int) -> void:
 	if current.get("method") == "pointbuy":
 		var cost := Character.point_cost(scores)
 		if cost < 0 or cost > GameData.heroes.point_buy_budget:
-			_sync()   # over the budget: the score stays (the menu greys such scores out)
+			_sync()   # over the budget: the score stays (plus is dimmed for such scores)
 			return
 	current["scores"] = scores
 	_changed()
@@ -497,17 +851,23 @@ func _picked(pickers: Array) -> Array:
 	return out
 
 
-## Sets every widget from `current` (the clamped choice) and updates the preview.
+func _show_hero() -> void:
+	hero_card.show_hero(current, hero_name, looks_picker.get_looks(), hero_color)
+
+
+## Sets every widget from `current` (the clamped choice) and updates the hero card.
 func _sync() -> void:
 	_syncing = true
 	var ch := current
 	var cls: GameData.HeroClass = GameData.classes[ch["class"]]
 	var sp: GameData.SpeciesSpec = GameData.species[ch["species"]]
 	var bg: GameData.BackgroundSpec = GameData.backgrounds[ch["background"]]
+	for pair in [[species_cards, "species"], [class_cards, "class"], [background_cards, "background"]]:
+		for id in pair[0]:
+			pair[0][id].set_picked(id == str(ch[pair[1]]))
 	var method := str(ch.get("method", ""))
-	for i in method_option.item_count:
-		if str(method_option.get_item_metadata(i)) == method:
-			method_option.select(i)
+	for m in method_buttons:
+		method_buttons[m].set_pressed_no_signal(m == method)
 	# scores
 	var base := Character.base_scores(ch)
 	var fin := Character.final_abilities(ch)
@@ -515,35 +875,32 @@ func _sync() -> void:
 	var costs: Dictionary = GameData.heroes.point_costs
 	var spent := Character.point_cost(base)
 	for a in Rules.ABILITIES:
-		var o: OptionButton = score_options[a]
-		o.clear()
-		var values: Array = []
-		if method == "pointbuy":
-			values = costs.keys()
-			values.sort()
-			values.reverse()
-		else:
-			values = GameData.heroes.standard_array.duplicate()
-			values.sort()
-			values.reverse()
-		for v in values:
-			o.add_item(("%d (%d pt)" % [v, int(costs[v])]) if method == "pointbuy" else str(v))
-			o.set_item_metadata(o.item_count - 1, int(v))
-			if method == "pointbuy" and spent - int(costs.get(int(base[a]), 0)) + int(costs[v]) > GameData.heroes.point_buy_budget:
-				o.set_item_disabled(o.item_count - 1, true)
-			if int(v) == int(base[a]):
-				o.select(o.item_count - 1)
-		o.disabled = method == ""
-		o.focus_mode = Control.FOCUS_NONE if o.disabled else Control.FOCUS_ALL
+		score_labels[a].text = str(int(base[a]))
+		for pair in [[minus_buttons[a], -1], [plus_buttons[a], 1]]:
+			var b: Button = pair[0]
+			var to := next_score(a, pair[1])
+			b.disabled = to < 0
+			b.focus_mode = Control.FOCUS_NONE if method == "" else Control.FOCUS_ALL
+			var sign := "−" if pair[1] < 0 else "+"
+			if method == "pointbuy" and to >= 0:
+				var delta := absi(int(costs[to]) - int(costs[int(base[a])]))
+				b.text = "%s %d pt" % [sign, delta]
+				b.tooltip_text = "%d: %d points in all" % [to, int(costs[to])]
+			elif method == "array" and to >= 0:
+				b.text = "%s %d" % [sign, to]
+				b.tooltip_text = "Swap with the ability that has %d" % to
+			else:
+				b.text = sign
+				b.tooltip_text = "Pick Standard array or Point buy to change the scores." if method == "" else ""
 		var d := int(inc.get(a, 0))
 		final_labels[a].text = "%s= %d (%+d)" % [("+%d " % d) if d > 0 else "", int(fin[a]), Rules.ability_modifier(int(fin[a]))]
 	match method:
 		"pointbuy":
 			points_label.text = "Points left: %d of %d. Scores 8 to 15; 14 costs 7, 15 costs 9." % [GameData.heroes.point_buy_budget - spent, GameData.heroes.point_buy_budget]
 		"array":
-			points_label.text = "Give each ability one of 15, 14, 13, 12, 10, 8; picking a taken score swaps the two."
+			points_label.text = "Give each ability one of 15, 14, 13, 12, 10, 8: minus and plus swap two scores."
 		_:
-			points_label.text = "The %s's suggested assignment of the standard array." % cls.name
+			points_label.text = "The %s's suggested scores. Pick Standard array or Point buy to change them." % cls.name
 	increase_option.clear()
 	increase_option.add_item("Best for a %s (picked for you)" % cls.name)
 	increase_option.set_item_metadata(0, null)
@@ -571,7 +928,9 @@ func _sync() -> void:
 		cb.text = GameData.skill(s).name + (" (background)" if s in bg.skills else "")
 	known.append_array(picks)
 	var left := cls.skill_count - picks.size()
-	skill_count_label.text = "%s: choose %d%s" % [cls.name, cls.skill_count, (" (%d left: picked for you if you leave them)" % left) if left > 0 else ""]
+	skill_count_label.text = "%s: choose %d" % [cls.name, cls.skill_count]
+	skills_note.text = "From your background (%s): %s.%s" % [bg.name, ", ".join(bg.skills.map(func(s): return GameData.skill(s).name)),
+		(" %d left: picked for you if you leave them." % left) if left > 0 else ""]
 	known = _fill(species_pickers, ch.get("species_skills", []), sp.skill_choices, known)
 	if feat_option:
 		var want := str(ch.get("feat", sp.feat))
@@ -598,9 +957,8 @@ func _sync() -> void:
 				ancestry_option.select(i)
 	_sync_spells(b)
 	preview_label.text = preview(ch)
-	# the header keeps the key numbers in view while the cards scroll
-	subheading.text = "%s, %s · HP %d · AC %d · %s %+d" % [Character.title(b), bg.name, b["hp"], b["ac"], str(b["weapon"]).capitalize(), b["attack_bonus"]]
 	_syncing = false
+	_show_hero()
 
 
 ## The spell checkboxes from the hero the choice builds: what it knows is ticked; a full list
@@ -644,6 +1002,11 @@ func _fill(pickers: Array, picks: Array, from: Array, known: Array) -> Array:
 			if s == mine:
 				o.select(o.item_count - 1)
 	return out
+
+
+static func _first_sentence(text: String) -> String:
+	var i := text.find(". ")
+	return text.left(i + 1) if i > 0 else text
 
 
 static func _kit_text(k: GameData.Kit) -> String:

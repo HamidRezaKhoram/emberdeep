@@ -452,33 +452,32 @@ static func _test_creator_screen(t: Node) -> void:
 	title.open_creator()
 	var c := title.creator
 	await t._settle()
-	t.check(c.visible and not title.margin.visible and t.get_viewport().gui_get_focus_owner() == c.method_option, "Customize opens the creator over the page, Method focused")
-	t.check(c.score_options["str"].disabled and c.points_label.text.contains("suggested"), "on the class suggestion the scores can't be changed")
-	c.method_option.select(2)
-	c._on_method()
+	t.check(c.visible and not title.margin.visible and c.step_id() == "looks" and t.get_viewport().gui_get_focus_owner() == c.looks_picker.options["skin"],
+		"Make your hero opens the creator over the page on its first step, Looks, the first list focused")
+	c.show_step(HeroCreator._index("abilities"))
+	t.check(c.plus_buttons["str"].disabled and c.minus_buttons["str"].disabled and c.points_label.text.contains("suggested"), "on the class suggestion the scores can't be changed")
+	c.method_buttons["pointbuy"].button_pressed = true   # a click on Point buy
 	t.check(c.current["method"] == "pointbuy" and c.points_label.text.begins_with("Points left: 0 of 27"), "point buy starts from the suggested scores: 27 points spent")
-	var o: OptionButton = c.score_options["str"]
-	var fifteen_free := false
-	for i in o.item_count:
-		if int(o.get_item_metadata(i)) == 15:
-			fifteen_free = not o.is_item_disabled(i)
-	var dex: OptionButton = c.score_options["dex"]
-	var dex15_disabled := false
-	for i in dex.item_count:
-		if int(dex.get_item_metadata(i)) == 15:
-			dex15_disabled = dex.is_item_disabled(i)
-	t.check(fifteen_free and dex15_disabled, "a score you can't afford is greyed out (Dex 15 with 0 points left)")
-	c._on_score("str", 13)
-	t.check(c.points_label.text.begins_with("Points left: 4 of 27"), "Str 15 -> 13 gives 4 points back (%s)" % c.points_label.text)
+	t.check(c.plus_buttons["str"].disabled and c.plus_buttons["dex"].disabled and not c.minus_buttons["str"].disabled and c.minus_buttons["str"].text == "− 2 pt",
+		"with 0 points left plus is greyed out (Str is at 15, Dex 15 costs 2 more); minus shows the points it gives back (%s)" % c.minus_buttons["str"].text)
+	c.minus_buttons["str"].pressed.emit()
+	c.minus_buttons["str"].pressed.emit()
+	t.check(int(c.current["scores"]["str"]) == 13 and c.points_label.text.begins_with("Points left: 4 of 27") and c.score_labels["str"].text == "13", "minus twice: Str 15 -> 13 gives 4 points back (%s)" % c.points_label.text)
+	t.check(c.plus_buttons["dex"].text == "+ 2 pt" and c.minus_buttons["int"].disabled, "plus shows its cost; 8 has no minus")
 	c._on_score("dex", 15)
 	c._on_score("con", 15)
 	t.check(c.current["scores"]["dex"] == 15 and c.current["scores"]["con"] == 13, "an unaffordable score is refused and the screen keeps the old one")
-	c.method_option.select(1)
-	c._on_method()
+	c.method_buttons["array"].button_pressed = true
 	c._on_score("str", 15)
 	var arr: Array = c.current["scores"].values()
 	arr.sort()
 	t.check(c.current["method"] == "array" and arr == [8, 10, 12, 13, 14, 15], "standard array: a taken score swaps, so the six stay the array")
+	var was_dex := int(c.current["scores"]["dex"])
+	var up := c.next_score("dex", 1)
+	c.plus_buttons["dex"].pressed.emit()
+	arr = c.current["scores"].values()
+	arr.sort()
+	t.check(int(c.current["scores"]["dex"]) == up and up > was_dex and arr == [8, 10, 12, 13, 14, 15], "standard array: plus swaps with the next score up, still the array")
 	# skills: the Fighter's two, then the rest greys out
 	c.skill_checks["history"].button_pressed = true
 	c.skill_checks["insight"].button_pressed = true
@@ -497,11 +496,9 @@ static func _test_creator_screen(t: Node) -> void:
 	await t._settle()
 	t.check(not c.visible and title.margin.visible and title.my_choice() == expect and title.build_label.text.begins_with("Your build: "), "Done: back on the page, the card shows the hand-picked build")
 	t.check(not title.quick_build_button.disabled and t.get_viewport().gui_get_focus_owner() == title.customize_button, "focus back on Customize; Quick build is offered")
-	title.background_option.select(0)   # Acolyte: Soldier's skill picks still fit, the increase does not
-	title.background_option.item_selected.emit(0)
+	title.pick_background("acolyte")   # Acolyte: Soldier's skill picks still fit, the increase does not
 	t.check(title.my_choice()["background"] == "acolyte" and title.my_choice().get("equipment") == "b" and not title.my_choice().has("increase"), "a new background keeps what still fits")
-	title.class_option.select(1)
-	title.class_option.item_selected.emit(1)
+	title.pick_class("rogue")
 	t.check(not Character.is_custom(title.my_choice()) and title.my_choice() == Character.suggested("rogue"), "a new class starts from its suggestion")
 	title.select_choice(expect)
 	title.open_creator()
@@ -549,25 +546,32 @@ static func _test_creator_layout(t: Node) -> void:
 			var where := "%dx%d x%.2f" % [size.x, size.y, scale]
 			if not t._inside(c.panel.get_global_rect(), area):
 				bad.append("panel at " + where)
-			for b in [c.quick_button, c.back_button, c.done_button]:
-				if not t._inside(b.get_global_rect(), area):
-					bad.append("%s at %s" % [b.text, where])
 			var inner := c.scroll.get_global_rect()
-			for card in c.cards:
-				var r: Rect2 = card.get_global_rect()
-				if r.position.x < inner.position.x - 1 or r.end.x > inner.end.x + 1:
-					bad.append("a card overflows sideways at " + where)
-			var focusables: Array = [c.method_option, c.increase_option, c.equipment_option]
-			focusables.append_array(c.skill_checks.values())
-			focusables.append_array(c.species_pickers + c.feat_skill_pickers + c.expertise_pickers)
-			for f in focusables:
-				c.scroll.ensure_control_visible(f)
-				await t.get_tree().process_frame
-				if not t._inside(f.get_global_rect(), inner.grow(2)):
-					bad.append("can't scroll to a control at " + where)
-					break
-			if scale == 1.0 and size == UI_SIZES[0] and c.cards[0].get_global_rect().position.y != c.cards[1].get_global_rect().position.y:
-				bad.append("at 1280x720 the scores and skills cards should sit side by side")
+			for i in HeroCreator.STEPS.size():
+				if not c.step_open(i):
+					continue
+				c.show_step(i)
+				await t._settle()
+				inner = c.scroll.get_global_rect()
+				for card in c.cards:
+					var r: Rect2 = card.get_global_rect()
+					if card.visible and (r.position.x < inner.position.x - 1 or r.end.x > inner.end.x + 1):
+						bad.append("step %s overflows sideways at %s" % [HeroCreator.STEPS[i][0], where])
+				for f in c._focusables(c.pages[i]):
+					c.scroll.ensure_control_visible(f)
+					await t.get_tree().process_frame
+					if not t._inside(f.get_global_rect(), inner.grow(2)):
+						bad.append("can't scroll to a control of step %s at %s" % [HeroCreator.STEPS[i][0], where])
+						break
+				for b in [c.quick_button, c.back_button, c.next_button, c.done_button]:
+					if b.visible and not t._inside(b.get_global_rect(), area):
+						bad.append("%s off screen on step %s at %s" % [b.text, HeroCreator.STEPS[i][0], where])
+			if scale == 1.0 and size == UI_SIZES[0]:
+				c.show_step(HeroCreator._index("species"))
+				await t._settle()
+				var cards: Array = c.species_cards.values()
+				if not c.hero_card.is_visible_in_tree() or cards[0].get_global_rect().position.y != cards[2].get_global_rect().position.y:
+					bad.append("at 1280x720 the hero card shows beside the step, the species cards three to a row")
 			frame.queue_free()
 	t.check(bad.is_empty(), "the hero creator fits every window size and UI scale %s" % str(bad.slice(0, 6)))
 
@@ -583,24 +587,29 @@ static func _test_creator_keyboard(t: Node) -> void:
 	main.title.select_choice({"class": "fighter", "species": "human", "background": "soldier"})
 	main.title.focus_first([main.title.customize_button])
 	await t._settle()
-	t.check(t._focused_text() == "Customize...", "the hero card's Customize button takes the focus")
+	t.check(t._focused_text() == "Make your hero...", "the hero card's Make your hero button takes the focus")
 	await t._press(KEY_ENTER)
-	t.check(main.title.creator.visible and t.get_viewport().gui_get_focus_owner() == main.title.creator.method_option, "Enter opens the creator on Method")
+	var c: HeroCreator = main.title.creator
+	t.check(c.visible and c.step_id() == "looks" and t.get_viewport().gui_get_focus_owner() == c.looks_picker.options["skin"], "Enter opens the creator on Looks")
 	await t._press(KEY_ESCAPE)
-	t.check(not main.title.creator.visible and main.title.mode == "play" and t._focused_text() == "Customize...", "Esc in the creator goes back to the hero card (not the title)")
+	t.check(not c.visible and main.title.mode == "play" and t._focused_text() == "Make your hero...", "Esc in the creator goes back to the hero card (not the title)")
 	await t._press(KEY_ENTER)
-	await t._press(KEY_ENTER)   # open the Method list
-	await t._press(KEY_DOWN)
-	await t._press(KEY_DOWN)
+	for i in 4:
+		await t._press(KEY_PAGEDOWN)   # Looks -> Species -> Class -> Background -> Abilities
+	t.check(c.step_id() == "abilities" and t.get_viewport().gui_get_focus_owner() == c.method_buttons[""], "PgDn walks the steps: Abilities, its first button focused (%s)" % c.step_id())
+	await t._press(KEY_RIGHT)
+	await t._press(KEY_RIGHT)
 	await t._press(KEY_ENTER)   # Point buy
-	t.check(main.title.creator.current.get("method") == "pointbuy", "the Method list works by keys: point buy (%s)" % str(main.title.creator.current.get("method")))
-	await t._press(KEY_DOWN)    # Strength's score
-	t.check(t.get_viewport().gui_get_focus_owner() == main.title.creator.score_options["str"], "Down moves to Strength's score")
+	t.check(main.title.creator.current.get("method") == "pointbuy", "the method buttons work by keys: point buy (%s)" % str(main.title.creator.current.get("method")))
+	for i in 4:   # Strength's minus: down from the method buttons, left from its plus
+		var f := t.get_viewport().gui_get_focus_owner()
+		if f == c.minus_buttons["str"]:
+			break
+		await t._press(KEY_LEFT if f == c.plus_buttons["str"] else KEY_DOWN)
+	t.check(t.get_viewport().gui_get_focus_owner() == c.minus_buttons["str"], "Down moves to Strength's minus (%s)" % t._focused_text())
 	await t._press(KEY_ENTER)
-	await t._press(KEY_DOWN)
-	await t._press(KEY_DOWN)
 	await t._press(KEY_ENTER)   # 15 -> 13
-	t.check(int(main.title.creator.current["scores"]["str"]) == 13, "a score picked by keys (Str 13: %s)" % str(main.title.creator.current["scores"]["str"]))
+	t.check(int(main.title.creator.current["scores"]["str"]) == 13, "a score lowered by keys (Str 13: %s)" % str(main.title.creator.current["scores"]["str"]))
 	main.title.creator.done_button.grab_focus()
 	await t._settle()
 	await t._press(KEY_ENTER)

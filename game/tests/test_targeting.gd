@@ -714,10 +714,7 @@ static func _test_real_spells_in_the_game(t: Node) -> void:
 	await t._settle()
 	main.seed_edit.text = "4243"
 	main.heroes_spin.value = 1
-	var opt: OptionButton = main.title.class_option
-	for i in opt.item_count:
-		if str(opt.get_item_metadata(i)) == "wizard":
-			opt.select(i)
+	main.title.pick_class("wizard")
 	main._start_local()
 	await t._settle()
 	var id: String = main._acting_id()

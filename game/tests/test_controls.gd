@@ -432,7 +432,13 @@ static func _test_rebind_by_pad(t: Node) -> void:
 	main._open_settings(false)
 	await t._settle()
 	var st: SettingsScreen = main.settings_screen
-	for i in 80:   # the D-pad down through Settings to Change controls
+	for i in 12:   # 0.9.0: the D-pad down the sections to Controls, right into it, down to Change controls
+		if _focus_text(t) == "Controls":
+			break
+		await _pad(t, JOY_BUTTON_DPAD_DOWN)
+	t.check(_focus_text(t) == "Controls" and st.section == "controls", "the D-pad down the column shows Settings > Controls (%s)" % st.section)
+	await _pad(t, JOY_BUTTON_DPAD_RIGHT)
+	for i in 80:
 		if _focus_text(t) == "Change controls…":
 			break
 		await _pad(t, JOY_BUTTON_DPAD_DOWN)

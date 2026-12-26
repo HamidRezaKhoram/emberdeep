@@ -8,24 +8,41 @@ extends UiScreen
 ## `model()`, which reads the hero and Character / Rules, so tests check the sheet against
 ## the rules for every class (tests/test_main.gd `_test_char_sheet`).
 ##
-## Keyboard and controller: the arrow keys / D-pad move between the buttons (Previous and
-## Next hero, Close, each Use), Enter / A presses, Esc / B or the sheet key again closes.
+## 0.9.0 T4 (DESIGN_NOTES 9.3 "Menus"): it fits 1280x720 at UI scale 1 without scrolling
+## (tests/test_menus.gd): a header (the paper doll, name, level, class, background, the looks
+## line, the XP bar to the next level, Long rest and the hero buttons), the six abilities as a
+## strip of tiles with their saves, then three columns: defence (with conditions, their rules
+## in the tooltip) and attacks; features (with their uses left, which 0.9.0's party frames no
+## longer show) and spells; what the hero carries (potions with Use) and skills, the trained
+## ones first. At big UI scales on small windows the columns scroll.
+##
+## Keyboard and controller: the arrow keys / D-pad move between the buttons (Long rest,
+## Previous and Next hero, Close, each Use), Enter / A presses, Esc / B or the sheet key again closes.
 
 signal use_requested(hero_id: String, item_index: int, target: String)
-## The Rest card's Long rest button (main.gd sends the long_rest intent).
+## The Long rest button (main.gd sends the long_rest intent).
 signal long_rest_requested(hero_id: String)
 signal closed
 
-const WIDTH := 980.0       # the panel at UI scale 1, at most (a margin all round)
-const CARD_WIDTH := 300.0
+const WIDTH := 1200.0      # the panel at UI scale 1, at most (a margin all round)
+const COLUMNS := 3
+const TILE_MIN := 100.0   # a tile of the strip at scale 1, at least
+const FEATURES_IN_COLUMN := 7   # a hero with no spells and more features than this: some go beside the attacks
 
 var hero_id := ""
 var panel: PanelContainer
 var scroll: ScrollContainer
-var flow: HFlowContainer
+var body: VBoxContainer      # what scrolls (on a small window at a big scale): the strip and the columns
+var flow: HBoxContainer      # the three columns
+var columns: Array[VBoxContainer] = []
+var strip: GridContainer     # the abilities and the defences, one row (two or three on a narrow window at a big scale)
 var title_label: Label
 var portrait: TextureRect   # the paper doll (HeroLooks)
 var sub_label: Label
+var xp_bar: ProgressBar
+var xp_label: Label
+var status_label: Label
+var rest_button: Button
 var prev_button: Button
 var next_button: Button
 var close_button: Button
@@ -47,28 +64,58 @@ func _init() -> void:
 	panel = PanelContainer.new()
 	add_child(panel)
 	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 6)
 	panel.add_child(outer)
 	var header := HBoxContainer.new()
 	outer.add_child(header)
 	portrait = HeroLooks.make_rect(48)   # 0.9.0: the hero's paper doll
 	header.add_child(portrait)
 	var names := column(header)
+	names.add_theme_constant_override("separation", 0)
 	title_label = label(names, "", "Heading")
-	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	sub_label = note(names, "")
+	var xp_row := HBoxContainer.new()
+	names.add_child(xp_row)
+	xp_bar = ProgressBar.new()
+	xp_bar.show_percentage = false
+	xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sized(xp_bar, Vector2(160, 10))
+	xp_row.add_child(xp_bar)
+	xp_label = label(xp_row, "", "Caption")
+	xp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	xp_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	status_label = note(names, "", "Status")   # conditions and resistances, their rules in the tooltip
+	rest_button = button(header, "Long rest", func(): long_rest_requested.emit(hero_id), "Small")
 	prev_button = button(header, "‹ Hero", func(): _step(-1), "Small")
 	next_button = button(header, "Hero ›", func(): _step(1), "Small")
 	close_button = button(header, "Close", close, "Small")
-	for b in [prev_button, next_button, close_button]:
+	for b in [rest_button, prev_button, next_button, close_button]:
 		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer.add_child(scroll)
-	flow = HFlowContainer.new()
+	body = VBoxContainer.new()   # the strip and the columns: at 1280x720 and scale 1 nothing to scroll
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 6)
+	scroll.add_child(body)
+	strip = GridContainer.new()
+	strip.columns = 11
+	strip.add_theme_constant_override("h_separation", 6)
+	strip.add_theme_constant_override("v_separation", 6)
+	body.add_child(strip)
+	flow = HBoxContainer.new()
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(flow)
+	flow.add_theme_constant_override("separation", 10)
+	body.add_child(flow)
+	for i in COLUMNS:
+		var c := VBoxContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_constant_override("separation", 8)
+		flow.add_child(c)
+		columns.append(c)
 	resized.connect(_fit)
 	ui_scale_changed.connect(func(_s): _fit())
 	visible = false
@@ -78,18 +125,26 @@ func _fit() -> void:
 	var margin := 24.0 * ui_scale
 	var width := minf(WIDTH * ui_scale, size.x - 2 * margin)
 	var side := maxf(margin, (size.x - width) / 2.0)
-	var top := minf(margin, size.y * 0.04)
+	var top := minf(margin, size.y * 0.03)
 	panel.offset_left = side
 	panel.offset_right = size.x - side
 	panel.offset_top = top
 	panel.offset_bottom = size.y - top
-	# cards share the width: as many columns as fit, never wider than the panel
-	var inner := width - 40.0 * ui_scale
-	var cols := maxi(1, floori(inner / (CARD_WIDTH * ui_scale)))
-	var w := floorf(inner / cols) - 10.0 * ui_scale
+	# three columns when each gets 260 px (at scale 1), else one (a narrow window at a big scale)
+	var inner := width - 2 * 14.0 * ui_scale - 12.0 * ui_scale
+	var wide := inner >= COLUMNS * 260.0 * ui_scale
 	for c in _cards:
 		if is_instance_valid(c):
-			c.custom_minimum_size.x = maxf(120.0, w)
+			var col: int = c.get_meta("column", 0)
+			var want: VBoxContainer = columns[col] if wide else columns[0]
+			if c.get_parent() != want:
+				c.reparent(want, false)
+	for i in COLUMNS:
+		columns[i].visible = wide or i == 0
+	# the strip's tiles stay wide enough for their numbers ("38 / 38", "save +5 ●")
+	var tiles := maxi(1, strip.get_child_count())
+	var per := floori((inner + 6.0 * ui_scale) / (TILE_MIN * ui_scale + 6.0 * ui_scale))
+	strip.columns = tiles if per >= tiles else (6 if per >= 6 else maxi(1, mini(per, 4)))
 
 
 func open(id: String) -> void:
@@ -153,25 +208,47 @@ func refresh() -> void:
 		hero_id = str(GameState.player_order[0])
 	var had_focus := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var focus_index := use_buttons.find(had_focus)
-	var m := model(GameState.players[hero_id])
+	var h: Dictionary = GameState.players[hero_id]
+	var m := model(h)
 	title_label.text = m["title"]
-	sub_label.text = m["subtitle"] + ("\n" + m["looks"] if m.get("looks", "") != "" else "")
-	portrait.texture = HeroLooks.token(GameState.players[hero_id]) if GameState.players[hero_id].has("looks") else null
+	var bg_line: String = str(m["subtitle"]).get_slice("  ·  ", 0)   # the class's note is in the tooltip: its features are listed below
+	sub_label.text = bg_line + ("  ·  " + m["looks"] if m.get("looks", "") != "" else "")
+	sub_label.tooltip_text = m["subtitle"]
+	sub_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	portrait.texture = HeroLooks.token(h) if h.has("looks") else null
+	var xp: Dictionary = m["xp"]
+	xp_bar.min_value = int(xp["from"])
+	xp_bar.max_value = maxi(int(xp["to"]), int(xp["from"]) + 1)
+	xp_bar.value = int(xp["xp"]) if int(xp["to"]) >= 0 else xp_bar.max_value
+	xp_label.text = xp["text"]
 	prev_button.visible = GameState.player_order.size() > 1
 	next_button.visible = prev_button.visible
-	for c in flow.get_children():
-		flow.remove_child(c)
+	rest_button.visible = m["mine"]
+	rest_button.disabled = m["long_rest"] != ""
+	rest_button.tooltip_text = m["long_rest"] if m["long_rest"] != "" else "A long rest brings back all HP, Hit Point Dice and spell slots: once per level of the deep, at the landing or by the stairs down; something may come out of the dark."
+	for c in strip.get_children():
+		strip.remove_child(c)
 		c.queue_free()
+	for col in columns:
+		for c in col.get_children():
+			col.remove_child(c)
+			c.queue_free()
 	_cards.clear()
 	use_buttons.clear()
-	_abilities_card(m)
-	_defence_card(m)
-	_attacks_card(m)
-	_features_card(m)
-	_spells_card(m)
-	_inventory_card(m)
-	_skills_card(m)
-	_rest_card(m)
+	_abilities_strip(m)
+	_attacks_card(m, 0)
+	_spells_card(m, 0)
+	if m["spells"].is_empty() and m["features"].size() > FEATURES_IN_COLUMN:
+		# no spells: the first features beside the attacks, the rest in the middle column
+		_features_card(m, 0, m["features"].slice(0, m["features"].size() - FEATURES_IN_COLUMN), "Features")
+		_features_card(m, 1, m["features"].slice(m["features"].size() - FEATURES_IN_COLUMN), "More features")
+	else:
+		_features_card(m, 1, m["features"], "Features")
+	_inventory_card(m, 2)
+	_skills_card(m, 2)
+	_status_line(m)
+	if m["mine"]:
+		use_buttons.append(rest_button)   # after the potions: the sheet opens on a Use
 	_fit()
 	if focus_index >= 0:
 		var usable := use_buttons.filter(func(b): return not b.disabled)
@@ -181,97 +258,164 @@ func refresh() -> void:
 			close_button.grab_focus.call_deferred()
 
 
-func _card(heading: String) -> VBoxContainer:
+func _card(heading: String, col: int) -> VBoxContainer:
 	var c := PanelContainer.new()
 	c.theme_type_variation = "Card"
-	flow.add_child(c)
+	c.set_meta("column", col)
+	columns[col].add_child(c)
 	_cards.append(c)
 	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
 	c.add_child(box)
 	label(box, heading, "Subheading")
 	return box
 
 
-func _pair(parent: Control, left: String, right: String, left_variation: String = "") -> void:
+func _pair(parent: Control, left: String, right: String, left_variation: String = "", tip: String = "") -> HBoxContainer:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
 	var l := label(row, left, left_variation)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var r := label(row, right)
+	var r := label(row, right, left_variation)
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if right.length() > 18:   # a long value ("6500 XP (the highest level played)") wraps beside its name, never the name letter by letter
 		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r.size_flags_stretch_ratio = 1.6
 		r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if tip != "":
+		for c in [l, r]:
+			c.tooltip_text = tip
+			c.mouse_filter = Control.MOUSE_FILTER_PASS
+	return row
 
 
-func _abilities_card(m: Dictionary) -> void:
-	var box := _card("Abilities")
+## The numbers that matter most as one strip of tiles: the six abilities (score and modifier
+## large, the save under it, ● proficient), the Proficiency Bonus, then Armor Class, Hit
+## Points (and Hit Point Dice), Initiative and Speed.
+func _abilities_strip(m: Dictionary) -> void:
 	for a in m["abilities"]:
 		var sv: Dictionary = m["saves"][a["id"]]
-		_pair(box, "%s  %d" % [a["name"], a["score"]], "%+d   save %+d%s" % [a["mod"], sv["bonus"], " ●" if sv["proficient"] else "  "])
-	note(box, "Proficiency Bonus %+d  ·  ● proficient saving throw" % m["proficiency"])
-
-
-func _defence_card(m: Dictionary) -> void:
-	var box := _card("Defence")
+		_tile(str(a["id"]).to_upper(), "%d %+d" % [a["score"], a["mod"]], "save %+d%s" % [sv["bonus"], " ●" if sv["proficient"] else ""],
+			"%s %d: modifier %+d; saving throw %+d%s." % [a["name"], a["score"], a["mod"], sv["bonus"], " (proficient: + Proficiency Bonus)" if sv["proficient"] else ""])
+	_tile("PROF", "%+d" % m["proficiency"], "● saves", "Your Proficiency Bonus: added to trained skills, proficient saves and attacks.")
+	var d := {}
 	for pair in m["defence"]:
-		_pair(box, pair[0], pair[1])
-	for line in m.get("conditions", []):
-		note(box, line).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d[pair[0]] = pair[1]
+	_tile("AC", str(d.get("Armor Class", "")), "armor", "Armor Class: what a foe's attack roll must reach to hit you.")
+	_tile("HP", str(d.get("Hit Points", "")), "dice %s" % str(d.get("Hit Point Dice", "")).get_slice(" (", 0).replace(" of ", "/"),
+		"Hit Points %s; Hit Point Dice %s (spent on a short rest)." % [d.get("Hit Points", ""), d.get("Hit Point Dice", "")])
+	_tile("INIT", str(d.get("Initiative", "")), "initiative", "Initiative: added to your roll for the turn order.")
+	_tile("SPEED", str(d.get("Speed", "")).get_slice(" (", 0), str(d.get("Speed", "")).get_slice(" (", 1).trim_suffix(")"), "Speed: how far you move on your turn.")
 
 
-func _attacks_card(m: Dictionary) -> void:
-	var box := _card("Attacks")
+func _tile(cap: String, big: String, small: String, tip: String) -> void:
+	var t := PanelContainer.new()
+	t.theme_type_variation = "Card"
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.tooltip_text = tip
+	strip.add_child(t)
+	var b := VBoxContainer.new()
+	b.add_theme_constant_override("separation", 0)
+	t.add_child(b)
+	for pair in [[cap, "Caption"], [big, "BannerLabel"], [small, "Caption"]]:
+		var l := label(b, pair[0], pair[1])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+
+## What the strip doesn't show: resistances and conditions (each condition's rule in its tooltip).
+const IN_STRIP := ["Armor Class", "Hit Points", "Hit Point Dice", "Speed", "Initiative", "Experience"]
+
+
+## What the strip doesn't show, in one line under the name: the hero's state (dying, stable),
+## resistances and each condition with how long it lasts (their rules in the tooltip).
+func _status_line(m: Dictionary) -> void:
+	var bits: Array = []
+	for pair in m["defence"]:
+		if pair[0] in IN_STRIP:
+			continue
+		match str(pair[0]):
+			"Condition": bits.append(str(pair[1]).capitalize())
+			"Resistance": bits.append("Resists %s" % pair[1])
+			_: bits.append("%s (%s)" % [pair[0], pair[1]])
+	status_label.text = " · ".join(bits)
+	status_label.visible = not bits.is_empty()
+	status_label.tooltip_text = "\n".join(m.get("conditions", []))
+	status_label.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+func _attacks_card(m: Dictionary, col: int) -> void:
+	var box := _card("Attacks", col)
 	for a in m["attacks"]:
-		_pair(box, a["name"], a["odds"])
-		note(box, a["detail"])
+		_pair(box, a["name"], a["odds"], "", a["detail"])
+		var short := str(a["detail"]).get_slice(";", 0).get_slice(" (", 0)   # the whole line in the tooltip
+		var l := note(box, short)
+		l.tooltip_text = a["detail"]
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
-func _features_card(m: Dictionary) -> void:
-	var box := _card("Features")
-	for f in m["features"]:
-		note(box, f, "Label").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+func _features_card(_m: Dictionary, col: int, list: Array, heading: String) -> void:
+	var box := _card(heading, col)
+	for f in list:
+		var text := str(f)
+		var name := text.get_slice(":", 0) if ":" in text else text
+		var rest := text.substr(name.length() + 1).strip_edges() if ":" in text else ""
+		var r := RichTextLabel.new()
+		r.bbcode_enabled = true
+		r.fit_content = true
+		r.scroll_active = false
+		r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		r.focus_mode = Control.FOCUS_NONE
+		r.theme_type_variation = UiTheme.variation("secondary", true)
+		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.text = "[color=#%s][b]%s[/b][/color]%s" % [UiTheme.INK.to_html(false), name.replace("[", "[lb]"), (": " + rest.replace("[", "[lb]")) if rest != "" else ""]
+		r.tooltip_text = text
+		box.add_child(r)
 
 
-## A caster's spells (0.8.0): slots, Concentration, cantrips and prepared spells with their numbers.
-func _spells_card(m: Dictionary) -> void:
+## A caster's spells (0.8.0): slots, the save DC and attack, Concentration, then each spell's
+## name and level (its numbers in the tooltip).
+func _spells_card(m: Dictionary, col: int) -> void:
 	if m["spells"].is_empty():
 		return
 	var sp: Dictionary = m["spells"]
-	var box := _card("Spells")
+	var box := _card("Spells", col)
 	_pair(box, "Spell slots", sp["slots"])
 	_pair(box, "Save DC, attack", "%d, %+d" % [sp["dc"], sp["attack"]])
 	if sp["concentration"] != "":
-		note(box, "Concentrating on %s" % sp["concentration"], "Label")
-	for e in sp["list"]:
-		note(box, e, "Note").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note(box, "Concentrating on %s" % sp["concentration"], "Body")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("v_separation", 0)
+	box.add_child(grid)
+	for e in sp["items"]:
+		var l := label(grid, "%s  · %s" % [e["name"], e["level"]], "Note")
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.tooltip_text = e["tip"]
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
-## A long rest for the party (once per level of the deep, at the landing or the stairs down).
-func _rest_card(m: Dictionary) -> void:
-	var box := _card("Rest")
-	note(box, "A long rest brings back all HP, Hit Point Dice and spell slots: once per level of the deep, at the landing or by the stairs down; something may come out of the dark.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if m["mine"]:
-		var b := button(box, "Long rest", func(): long_rest_requested.emit(hero_id), "Small")
-		b.disabled = m["long_rest"] != ""
-		b.tooltip_text = m["long_rest"]
-		use_buttons.append(b)
-		if m["long_rest"] != "":
-			note(box, m["long_rest"]).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+## Skills in two columns, the trained ones first (body), the rest after (secondary).
+func _skills_card(m: Dictionary, col: int) -> void:
+	var box := _card("Skills", col)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 0)
+	box.add_child(grid)
+	var ordered: Array = m["skills"].filter(func(s): return s["trained"]) + m["skills"].filter(func(s): return not s["trained"])
+	for s in ordered:
+		var mark := " ◆" if s["expert"] else (" ●" if s["trained"] else "")
+		var row := _pair(grid, str(s["name"]).get_slice(" (", 0) + mark, "%+d" % s["bonus"], "" if s["trained"] else "Note",
+			"%s: %+d%s" % [s["name"], s["bonus"], " (expert: twice your Proficiency Bonus)" if s["expert"] else (" (trained: + Proficiency Bonus)" if s["trained"] else "")])
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note(box, "● trained (+ Proficiency Bonus) · ◆ expert (twice that)", "Caption")
 
 
-func _skills_card(m: Dictionary) -> void:
-	var box := _card("Skills")
-	for s in m["skills"]:
-		var mark := "  (expert)" if s["expert"] else ("  (trained)" if s["trained"] else "")
-		_pair(box, s["name"] + mark, "%+d" % s["bonus"], "" if s["trained"] else "Note")
-	note(box, "Trained: + Proficiency Bonus; expert: twice that.")
-
-
-func _inventory_card(m: Dictionary) -> void:
-	var box := _card("Carried")
+func _inventory_card(m: Dictionary, col: int) -> void:
+	var box := _card("Carried", col)
 	if m["inventory"].is_empty():
 		note(box, "Nothing yet.")
 	for it in m["inventory"]:
@@ -286,8 +430,10 @@ func _inventory_card(m: Dictionary) -> void:
 			b.disabled = it["why_not"] != ""
 			b.tooltip_text = it["why_not"]
 			use_buttons.append(b)
-		if it["usable"] and it["why_not"] != "" and m["mine"]:
-			note(box, it["why_not"])
+			if it["why_not"] != "":
+				l.tooltip_text = it["why_not"]
+				l.mouse_filter = Control.MOUSE_FILTER_PASS
+				note(box, it["why_not"], "Caption")
 
 
 # --- the numbers ----------------------------------------------------------------------
@@ -328,6 +474,9 @@ func model(h: Dictionary) -> Dictionary:
 		["Initiative", "%+d" % Character.initiative_bonus(h)],
 	]
 	var next := Character.next_level_xp(h)
+	var from := Character.xp_for_level(level)
+	out["xp"] = {"xp": int(h.get("xp", 0)), "from": from, "to": next,
+		"text": ("%d / %d XP to level %d" % [int(h.get("xp", 0)), next, level + 1]) if next >= 0 else "%d XP: the highest level played" % int(h.get("xp", 0))}
 	defence.append(["Experience", ("%d of %d XP for level %d" % [int(h.get("xp", 0)), next, level + 1]) if next >= 0 else "%d XP (the highest level played)" % int(h.get("xp", 0))])
 	var cond := GameState.hero_condition(h)
 	if cond != "ok":
@@ -411,9 +560,12 @@ func model(h: Dictionary) -> Dictionary:
 	if Spellcasting.is_caster(h):
 		var sum := Spellcasting.summary(h)
 		var list: Array = []
+		var items: Array = []
 		for id in Spellcasting.known(h):
 			list.append(Spellcasting.describe(h, id))
-		out["spells"] = {"slots": sum["slots"], "concentration": sum["concentration"], "dc": Spellcasting.save_dc(h), "attack": Spellcasting.attack_bonus(h), "list": list}
+			var spec := GameData.spell(id)
+			items.append({"id": id, "name": spec.name, "level": "cantrip" if spec.level == 0 else "level %d" % spec.level, "tip": Spellcasting.describe(h, id)})
+		out["spells"] = {"slots": sum["slots"], "concentration": sum["concentration"], "dc": Spellcasting.save_dc(h), "attack": Spellcasting.attack_bonus(h), "list": list, "items": items}
 	out["long_rest"] = Spellcasting.long_rest_problem(GameState) if GameState.dungeon != null else "No delve yet."
 	return out
 

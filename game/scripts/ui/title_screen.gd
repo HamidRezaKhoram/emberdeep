@@ -4,17 +4,22 @@ extends UiScreen
 ##
 ##   main page:  Continue (when there is a quick save) · Play here · Host for friends ·
 ##               Join a friend · Settings | Credits (one row) · Quit
-##   sub page:   "Your hero" card (name, class, species, background, Customize / Quick
-##               build; shared by all three)
-##               + "The table" card (Play / Host: heroes on this screen, seed, game master)
-##               or "Find a table" card (Join: games on your network, an address)
+##   sub page (0.9.0 T4, DESIGN_NOTES 9.3 "Menus"):
+##               the hero card on the left (HeroCard: the live paper doll, name, species,
+##               class, background and key numbers; a button per part that opens the
+##               creator on that step; Make your hero; Quick build; shared by all three)
+##               + for Play and Host: the world cards (Random, Classic and each world: its
+##               name, tone and what it is based on) and "The table" (heroes on this
+##               screen, seed, game master)
+##               + for Join: "Find a table" (games on your network, an address)
 ##
 ## main.gd owns what the buttons do (it connects the signals) and keeps its old names
 ## for the fields (name_edit, heroes_spin, seed_edit, provider_option, ip_edit,
-## lan_list, menu_status, class/species/background options), so command-line sessions
-## and tests drive the same widgets. New options for a new game go in `game_options`
-## (shown for Play and Host). Customize opens the HeroCreator (hero_creator.gd) over
-## the page: character creation by hand.
+## lan_list, menu_status), so command-line sessions and tests drive the same widgets. The
+## hero is picked with select_choice() (and pick_class/species/background()), the world with
+## select_world() / world_choice(). New options for a new game go in `game_options` (shown
+## for Play and Host). The hero card's buttons open the HeroCreator (hero_creator.gd) over
+## the page: character creation by hand, in steps.
 
 signal play_requested
 signal host_requested
@@ -25,15 +30,18 @@ signal credits_requested
 signal quit_requested
 
 const TAGLINE := "Pull up a stool by the fire. The deep is still being written."
+const HERO_CARD_WIDTH := 380.0
+const TABLE_WIDTH := 740.0
 
 var cfg: ConfigFile
 var mode := ""   # "" (main page), "play", "host" or "join"
 
 # hero card
 var name_edit: LineEdit
-var class_option: OptionButton
-var species_option: OptionButton
-var background_option: OptionButton
+var hero_view: HeroCard
+var part_buttons := {}       # creator step id ("looks", "species", "class", "background") -> Button
+## The hero's class, species and background (ids); the rest of the build is `custom`.
+var choice_ids := {"class": "", "species": "", "background": ""}
 var build_label: Label
 var customize_button: Button
 var looks: Dictionary = {}   # 0.9.0: how the hero looks (Looks), remembered in settings ([player] looks); {}: the hero's defaults
@@ -42,9 +50,15 @@ var creator: HeroCreator
 ## The hand-picked parts of the hero (Character.CUSTOM_KEYS), or {} for the quick
 ## (suggested) build; remembered in settings as [player] build.
 var custom: Dictionary = {}
+var _opened_from: Variant = 0   # the step the creator opened on (focus goes back to its button)
 # the table (play and host)
 var game_card: Control
 var hero_card: Control
+var table_column: VBoxContainer   # the world card above the table card
+var world_card: Control
+var world_grid: GridContainer
+var world_cards := {}            # "random", "" (classic) or a setting id -> ChoiceCard
+var world_id := "random"
 var game_options: VBoxContainer
 var heroes_spin: SpinBox
 var seed_edit: LineEdit
@@ -139,7 +153,7 @@ func _build_main_page(col: VBoxContainer) -> void:
 	main_page.add_theme_constant_override("separation", 6)
 	ui_scale_changed.connect(func(sc: float): main_page.add_theme_constant_override("separation", roundi(6 * sc)))
 	col.add_child(main_page)
-	continue_button = button(main_page, "Continue", func(): continue_requested.emit(), "Primary")
+	continue_button = button(main_page, "Continue", func(): continue_requested.emit(), "LargePrimary")
 	continue_button.tooltip_text = "Pick up your quick save (F5 saves during a game)."
 	play_button = button(main_page, "Play here", func(): show_sub("play"))
 	play_button.tooltip_text = "Alone, or hot-seat: up to four heroes take turns on this screen."
@@ -153,11 +167,13 @@ func _build_main_page(col: VBoxContainer) -> void:
 	credits_button = button(row, "Credits", func(): credits_requested.emit())
 	credits_button.tooltip_text = "Who made the game, the rules it uses, and the licenses."
 	quit_button = button(main_page, "Quit", func(): quit_requested.emit())
+	for b in [play_button, host_button, join_button, settings_button, credits_button, quit_button]:
+		b.theme_type_variation = "Large"   # 0.9.0 T4: the ways in in the 20 px label style
 	for b in [continue_button, play_button, host_button, join_button, quit_button]:
-		sized(b, Vector2(320, 36))
+		sized(b, Vector2(340, 44))
 	for b in [settings_button, credits_button]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sized(b, Vector2(150, 36))
+		sized(b, Vector2(166, 44))
 
 
 func _build_sub_page(col: VBoxContainer) -> void:
@@ -181,51 +197,98 @@ func _build_sub_page(col: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	sub_page.add_child(row)
-	back_button = button(row, "Back", show_main)
-	start_button = button(row, "", _on_start, "Primary")
-	sized(back_button, Vector2(140, 40))
-	sized(start_button, Vector2(240, 40))
+	back_button = button(row, "Back", show_main, "Large")
+	start_button = button(row, "", _on_start, "LargePrimary")
+	sized(back_button, Vector2(150, 44))
+	sized(start_button, Vector2(260, 44))
 
 
-## Class, species and background (SRD 5.2.1, level 1), remembered in settings
-## ([player] class, species, background). Picking a class also picks its suggested
-## species and background; change them after. The line below shows the hero you get.
+## The hero card (0.9.0 T4): the live hero (HeroCard: doll, name, species, class, background,
+## key numbers), the name, a button per creator step that changes a part (Looks, Species,
+## Class, Background), Make your hero (the creator from its first step) and Quick build.
+## Remembered in settings ([player] class, species, background, build, looks).
 func _build_hero_card(flow: Control) -> void:
-	var box := card(flow, "Your hero", 420)
-	hero_card = box.get_parent()
-	name_edit = labeled(box, "Your name", LineEdit.new())
+	hero_view = HeroCard.new()
+	hero_card = hero_view
+	ui_scale_changed.connect(hero_view.set_ui_scale)
+	sized(hero_view, Vector2(HERO_CARD_WIDTH, 0))
+	flow.add_child(hero_view)
+	var box := hero_view.body
+	var name_row := HBoxContainer.new()
+	box.add_child(name_row)
+	box.move_child(name_row, 0)
+	label(name_row, "Your name")
+	name_edit = LineEdit.new()
+	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_row.add_child(name_edit)
 	name_edit.text = str(cfg.get_value("player", "name"))
 	name_edit.max_length = 24
-	var row := HBoxContainer.new()
-	box.add_child(row)
-	class_option = _picker(row, "Class", GameData.classes)
-	species_option = _picker(row, "Species", GameData.species)
-	background_option = _picker(row, "Background", GameData.backgrounds)
+	name_edit.text_changed.connect(func(_t): update_build_label())
+	var parts := GridContainer.new()
+	parts.columns = 2
+	box.add_child(parts)
+	for step in ["looks", "species", "class", "background"]:
+		var b := button(parts, "", open_creator.bind(step), "Small")
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		part_buttons[step] = b
 	var build_row := HBoxContainer.new()
 	box.add_child(build_row)
-	customize_button = button(build_row, "Customize...", open_creator)
-	customize_button.tooltip_text = "Character creation by hand: ability scores (standard array or point buy), the background's increase, skills, gear."
+	customize_button = button(build_row, "Make your hero...", open_creator.bind(0))
+	customize_button.tooltip_text = "Character creation by hand, step by step: looks, species, class, background, ability scores (standard array or point buy), skills, spells."
 	quick_build_button = button(build_row, "Quick build", func(): select_choice(Character.suggested(my_choice()["class"]).merged(
 		{"species": my_choice()["species"], "background": my_choice()["background"]}, true)))
-	quick_build_button.tooltip_text = "The class's suggested build for this class, species and background."
+	quick_build_button.tooltip_text = "The class's suggested build for this species and background (your looks stay)."
 	for b in [customize_button, quick_build_button]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	build_label = note(box, "")
-	sized(build_label, Vector2(0, 52))
 	var saved_looks = cfg.get_value("player", "looks", {})
 	looks = saved_looks if typeof(saved_looks) == TYPE_DICTIONARY and Looks.problem(saved_looks) == "" else {}
 	var saved = cfg.get_value("player", "build", {})
 	select_choice(Character.choice((saved if typeof(saved) == TYPE_DICTIONARY else {}).merged({"class": cfg.get_value("player", "class", ""),
 		"species": cfg.get_value("player", "species", ""), "background": cfg.get_value("player", "background", "")}, true)))
-	# A new class starts from its suggestion (its skills and kits differ); a new species
-	# or background keeps what still fits of a hand-picked build.
-	class_option.item_selected.connect(func(_i): select_choice(Character.suggested(my_choice()["class"])))
-	species_option.item_selected.connect(func(_i): select_choice(my_choice()))
-	background_option.item_selected.connect(func(_i): select_choice(my_choice()))
+
+
+## The worlds (0.9.0 T4): a card each, with its name, a line of its tone and what it is based
+## on; Random (picked from the seed) and Classic (the plain dungeon) are cards too. The pick is
+## remembered as [world] setting (main.gd saves it).
+func _build_world_card(parent: Control) -> void:
+	var box := card(parent, "World", 0)
+	world_card = box.get_parent()
+	world_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	world_grid = GridContainer.new()
+	world_grid.columns = 3
+	world_grid.add_theme_constant_override("h_separation", 10)
+	world_grid.add_theme_constant_override("v_separation", 10)
+	box.add_child(world_grid)
+	var group := ButtonGroup.new()
+	var entries: Array = [["random", "Random", ["A world picked from the seed"], "A random world each delve, picked from the seed."],
+		["", "Classic", ["The plain old dungeon", "No world's names or tales"], "The plain old dungeon: the SRD's own names."]]
+	var ids: Array = GameData.settings.keys()
+	ids.sort()
+	for id in ids:
+		var w: WorldSetting = GameData.settings[id]
+		var lines: Array = [", ".join(w.tone.slice(0, 3))]
+		if not w.sources.is_empty():
+			lines.append("Based on %s" % str(w.sources[0]["title"]))
+		entries.append([id, w.name, lines, w.blurb])
+	for e in entries:
+		var c := ChoiceCard.new(str(e[0]), str(e[1]), e[2], group)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.tooltip_text = str(e[3])
+		if c.lines.size() > 1:
+			c.lines[1].theme_type_variation = "Caption"
+		world_grid.add_child(c)
+		world_cards[str(e[0])] = c
+	select_world(str(cfg.get_value("world", "setting", "random")))
 
 
 func _build_game_card(flow: Control) -> void:
-	game_options = card(flow, "The table", 420)
+	table_column = VBoxContainer.new()
+	flow.add_child(table_column)
+	_build_world_card(table_column)
+	game_options = card(table_column, "The table", 0)
 	game_card = game_options.get_parent()
 	var row := HBoxContainer.new()
 	game_options.add_child(row)
@@ -236,9 +299,11 @@ func _build_game_card(flow: Control) -> void:
 	heroes_spin.value = 1
 	seed_edit = labeled(column(row), "World seed", LineEdit.new())
 	seed_edit.placeholder_text = "blank = a new world"
-	provider_option = labeled(game_options, "Game master", OptionButton.new())
+	var gm := column(row)
+	provider_option = labeled(gm, "Game master", OptionButton.new())
 	provider_option.fit_to_longest_item = false   # the card sets the width, not the longest name
 	provider_option.clip_text = true
+	gm.size_flags_stretch_ratio = 1.6
 	for p in SettingsScreen.PROVIDERS:
 		provider_option.add_item(p["label"])
 	provider_option.select(maxi(0, SettingsScreen.provider_index(str(cfg.get_value("gm", "provider")))))
@@ -262,28 +327,27 @@ func _build_join_card(flow: Control) -> void:
 	ip_edit.text_submitted.connect(func(t): join_requested.emit(t.strip_edges()))
 
 
-## The cards sit side by side when two of at least 340 px (at scale 1) fit, else one
-## above the other; the flow container is as wide as what it holds.
+## The hero card (HERO_CARD_WIDTH) and the table (worlds and options, up to TABLE_WIDTH) sit
+## side by side when the table gets at least 420 px (at scale 1), else one above the other;
+## the world cards in as many columns (up to 3) as get 200 px each.
 func _fit_flow() -> void:
 	var s := ui_scale
 	var gap := float(flow.get_theme_constant("h_separation"))
 	var room := size.x - 2 * 24.0 * s - 24.0   # margins and a scroll bar
-	var each := floorf((room - gap - 4.0) / 2.0)
-	var two := each >= 340.0 * s
-	var w := minf(420.0 * s, each) if two else minf(420.0 * s, room)
-	for c in [hero_card, game_card, join_card]:
-		c.custom_minimum_size.x = w
-	flow.custom_minimum_size.x = (2 * w + gap + 4.0) if two else w + 4.0   # a little slack: the flow wraps at its exact width
-
-
-func _picker(row: HBoxContainer, text: String, entries: Dictionary) -> OptionButton:
-	var option: OptionButton = labeled(column(row), text, OptionButton.new())
-	option.fit_to_longest_item = false
-	option.clip_text = true
-	for id in entries:
-		option.add_item(entries[id].name)
-		option.set_item_metadata(option.item_count - 1, id)
-	return option
+	var hero_w := minf(HERO_CARD_WIDTH * s, room)
+	var right := minf(TABLE_WIDTH * s, room - hero_w - gap - 4.0)
+	var two := right >= 420.0 * s
+	if not two:
+		right = minf(TABLE_WIDTH * s, room)
+	hero_card.custom_minimum_size.x = hero_w
+	for c in [table_column, join_card]:
+		c.custom_minimum_size.x = right
+	var inner := right - 2 * 12.0 * s
+	world_grid.columns = clampi(floori((inner + 10.0 * s) / (200.0 * s + 10.0 * s)), 1, 3)
+	var each := floorf((inner - 10.0 * s * (world_grid.columns - 1)) / world_grid.columns) - 1.0
+	for c in world_grid.get_children():
+		c.custom_minimum_size.x = maxf(0.0, each)
+	flow.custom_minimum_size.x = (hero_w + gap + right + 4.0) if two else maxf(hero_w, right) + 4.0   # a little slack: the flow wraps at its exact width
 
 
 # --- pages ------------------------------------------------------------------------
@@ -292,6 +356,7 @@ func show_main() -> void:
 	mode = ""
 	main_page.visible = true
 	sub_page.visible = false
+	title_label.visible = true
 	continue_button.visible = SaveGame.exists(SaveGame.QUICK)
 	_fit_height()
 	if visible:
@@ -303,11 +368,11 @@ func show_sub(which: String) -> void:
 	mode = which
 	main_page.visible = false
 	sub_page.visible = true
-	title_label.theme_type_variation = "TitleSmall"   # room for the cards
+	title_label.visible = false   # room for the cards: the page's own title says where you are
 	tagline.visible = false
 	title_gap.visible = false
 	version_label.visible = true
-	game_card.visible = which != "join"
+	table_column.visible = which != "join"
 	join_card.visible = which == "join"
 	host_note.visible = which == "host"
 	match which:
@@ -333,6 +398,7 @@ func _fit_height() -> void:
 	if mode != "":
 		return
 	title_label.theme_type_variation = "Title"
+	title_label.visible = true
 	for c in [tagline, title_gap, version_label]:
 		c.visible = true
 	var room := size.y - 2 * margin.get_theme_constant("margin_top")
@@ -340,6 +406,8 @@ func _fit_height() -> void:
 		title_label.theme_type_variation = "TitleSmall"
 		for c in [tagline, title_gap, version_label]:
 			c.visible = false
+	if title_label.get_parent().get_combined_minimum_size().y > room:
+		title_label.visible = false   # a short window at a big scale: the ways in come first
 
 
 ## Scrolls the focused control into view once the page has its layout (big UI scales
@@ -387,15 +455,12 @@ func reopen(status: String = "") -> void:
 
 # --- hero -------------------------------------------------------------------------
 
-## Shows `choice` (clamped first): its class, species and background in the pickers,
-## its hand-picked parts (if any) as the build.
+## Shows `choice` (clamped first): its class, species and background, its hand-picked
+## parts (if any) as the build, its looks (if it has any).
 func select_choice(choice: Dictionary) -> void:
 	var ch := Character.choice(choice)
-	for pair in [[class_option, "class"], [species_option, "species"], [background_option, "background"]]:
-		var option: OptionButton = pair[0]
-		for i in option.item_count:
-			if str(option.get_item_metadata(i)) == str(ch[pair[1]]):
-				option.select(i)
+	for k in choice_ids:
+		choice_ids[k] = str(ch[k])
 	custom = {}
 	for k in Character.CUSTOM_KEYS:
 		if ch.has(k):
@@ -405,14 +470,25 @@ func select_choice(choice: Dictionary) -> void:
 	update_build_label()
 
 
+## A new class starts from its suggestion (its skills and kits differ, and so do its
+## suggested species and background); a new species or background keeps what still fits of
+## a hand-picked build.
+func pick_class(id: String) -> void:
+	select_choice(Character.suggested(id))
+
+
+func pick_species(id: String) -> void:
+	select_choice(my_choice().merged({"species": id}, true))
+
+
+func pick_background(id: String) -> void:
+	select_choice(my_choice().merged({"background": id}, true))
+
+
 ## The hero this player picked: {class, species, background} and any hand-picked
 ## parts (Character.choice(): what the host will build from our hello).
 func my_choice() -> Dictionary:
-	return Character.choice(custom.merged({
-		"class": class_option.get_item_metadata(class_option.selected),
-		"species": species_option.get_item_metadata(species_option.selected),
-		"background": background_option.get_item_metadata(background_option.selected),
-	}, true))
+	return Character.choice(custom.merged(choice_ids, true))
 
 
 ## The hero to play (0.9.0): my_choice() and the looks picked ({}: the hero's defaults), as
@@ -421,18 +497,37 @@ func my_hero() -> Dictionary:
 	return Character.choice(my_choice().merged({"looks": looks}, true)) if not looks.is_empty() else my_choice()
 
 
+## The hero card from the choice: the doll and numbers, a button per part, the build's line.
 func update_build_label() -> void:
 	var ch := my_choice()
-	build_label.text = ("Your build: " if Character.is_custom(ch) else "Quick build: ") + Character.describe(ch)
-	quick_build_button.disabled = not Character.is_custom(ch)
+	var mine := Character.is_custom(ch)
+	var cls: GameData.HeroClass = GameData.classes[ch["class"]]
+	build_label.text = ("Your build: hand-picked (%s)." % _method_words(ch)) if mine else ("Quick build: the %s's suggested scores, skills and kit." % cls.name)
+	quick_build_button.disabled = not mine
+	hero_view.show_hero(ch, name_edit.text.strip_edges(), looks, 0)
+	part_buttons["looks"].text = "Looks ›"
+	part_buttons["species"].text = "Species: %s ›" % GameData.species[ch["species"]].name
+	part_buttons["class"].text = "Class: %s ›" % cls.name
+	part_buttons["background"].text = "Background: %s ›" % GameData.backgrounds[ch["background"]].name
+	for step in part_buttons:
+		part_buttons[step].tooltip_text = "Change it in the hero creator (%s step)." % step
 
 
-## Character creation by hand, over this page; Done keeps it, Back or Esc drops it.
-func open_creator() -> void:
+static func _method_words(ch: Dictionary) -> String:
+	match str(ch.get("method", "")):
+		"pointbuy": return "point buy"
+		"array": return "standard array"
+	return "the suggested scores"
+
+
+## Character creation by hand, over this page, on `at` (a step index or id: "looks",
+## "species", "class", "background"...); Done keeps it, Cancel or Esc drops it.
+func open_creator(at: Variant = 0) -> void:
 	margin.visible = false
 	creator.theme = theme
 	creator.set_ui_scale(ui_scale)
-	creator.open(my_hero())
+	creator.open(my_hero(), at, name_edit.text.strip_edges(), 0)
+	_opened_from = at
 
 
 func _on_creator_done(ch: Dictionary) -> void:
@@ -442,8 +537,29 @@ func _on_creator_done(ch: Dictionary) -> void:
 
 func _on_creator_closed() -> void:
 	margin.visible = true
-	focus_first([customize_button])
+	var back: Control = part_buttons.get(str(_opened_from), customize_button) if typeof(_opened_from) == TYPE_STRING else customize_button
+	focus_first([back, customize_button])
 	_show_focused.call_deferred()
+
+
+# --- worlds -----------------------------------------------------------------------
+
+## Picks the world card for "random", "classic" (or ""), or a setting id (unknown: Random).
+func select_world(want: String) -> void:
+	var id := "" if want == "classic" else want
+	if not world_cards.has(id):
+		id = "random"
+	world_id = id
+	for k in world_cards:
+		world_cards[k].set_picked(k == id)
+
+
+## "random", "" (the classic dungeon) or a setting id: the world the delve uses.
+func world_choice() -> String:
+	for k in world_cards:
+		if world_cards[k].button_pressed:
+			world_id = k
+	return world_id
 
 
 func _update_provider_note() -> void:

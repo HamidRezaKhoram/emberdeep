@@ -18,6 +18,28 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 - **Damage numbers** 20 px bold with an outline (crits 26); a critical hit holds the picture for
   60 ms and shakes the camera a little, both off with reduce motion.
 
+### 0.9.0 T4: menus
+
+- **Play here and Host as cards:** the live hero card (the paper doll, name, species, class,
+  background, HP, AC, Speed, Initiative, attacks and abilities, from the same build the game
+  makes), a button per part that opens the creator on that step, and the worlds as cards (each
+  world's name, a line of its tone and what it is based on; Random and Classic too) instead of
+  dropdowns. The ways in on the title and the pause menu are big 20 px buttons.
+- **The hero creator in steps:** Looks, Species, Class, Background, Abilities, Skills, Spells,
+  Done along the top, the hero always beside the step, Quick build and Done on every step, Next
+  and Back, LB/RB or PgUp/PgDn between steps; species, classes and backgrounds as cards; point
+  buy and the standard array as minus and plus buttons with their cost on them; T5's looks
+  picker on Looks and the Giant Ancestry on Species. A hero made step by step is the hero the
+  same choices always made (`tests/test_menus.gd`).
+- **Settings in sections** (Game master, Privacy, Display, Accessibility, Sound, Controls,
+  Network) in a column, every option with a one-line description under it and the long text in
+  its tooltip; the column follows the focus, LB/RB step through it.
+- **The character sheet fits 1280x720** at UI scale 1 with nothing to scroll: the abilities,
+  Proficiency, AC, HP, Initiative and Speed as one strip; XP as a bar, conditions in a line under
+  the name; attacks and spells, features with their uses left, what you carry (potions with
+  Use) and skills, trained first. XP, potions and features are here now that the party frames
+  leave them out.
+
 ### 0.9.0 T3: tooltips, keywords, intents
 
 - **Intent icons** over each foe in sight in a fight (the idea is Slay the Spire's, the art our

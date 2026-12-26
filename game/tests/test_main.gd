@@ -79,6 +79,7 @@ func _ready() -> void:
 	IntegrationTests.run(self)   # the 0.8.0 tracks together (conditions, spells, traits, the spell UI, the storyteller): tests/test_integration.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
 	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd
+	await MenuTests.run(self)   # the menus: play card, creator steps, settings sections, the sheet that fits, pause (0.9.0 T4): tests/test_menus.gd
 	_test_hints()
 	_test_hud_party_text()
 	_test_theme_check_icons()
@@ -2750,10 +2751,10 @@ func _test_keyboard_only() -> void:
 	main.cfg.set_value("ui", "reduce_motion", was)
 	main._on_setting_changed("ui", "reduce_motion")
 	check(main.map_view.reduce_motion == was and main.dice_roller.reduce_motion == was, "and turns back off")
-	var seed_row: Node = main.title.seed_edit.get_parent().get_parent()
-	check(main.world_option.get_parent() == main.title.game_options and seed_row.get_parent() == main.title.game_options
-		and main.world_option.get_index() == seed_row.get_index() + 2 and main.world_option.get_index() < main.title.provider_option.get_index(),
-		"the World picker sits in the title's table card, under the seed and above the game master")
+	# 0.9.0 T4: the worlds are cards above the table card (Random, Classic and every world)
+	check(main.title.world_cards.size() == GameData.settings.size() + 2 and main.title.world_card.get_parent() == main.title.table_column
+		and main.title.world_card.get_index() < main.title.game_card.get_index() and main.title.world_cards.has("random") and main.title.world_cards.has(""),
+		"the World cards sit above the title's table card: Random, Classic and each world")
 	await _press(KEY_ESCAPE)
 	await _press(KEY_DOWN)
 	await _press(KEY_DOWN)
