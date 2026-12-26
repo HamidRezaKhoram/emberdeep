@@ -55,6 +55,16 @@ The mouse's path preview floods from the hero once per state change (capped at
 is over the map and no walk is under way; every newly hovered square is then a walk back along the
 flood. A mouse move inside the same square costs nothing (the plan is cached).
 
+The screen follows the state at most twice a frame (`main.gd` `_on_game_changed`): the first
+`GameState.changed` in a frame refreshes the HUD, map and sheet at once, and any more in that frame
+are folded into one refresh at its end. A refresh costs about 3 ms with 0.9.0's party frames and
+action bar (1.2 ms on 0.8.1), and a host can take many intents in one frame. One refresh per intent
+made `net-scenarios.sh spam` flaky (3 of 20 runs failed): the cheating friend's ~14,000 intents cost the
+host about 13 s of HUD rebuilds in a 23 s round. Its frames stretched, it polled ENet too seldom, and its
+UDP receive buffer overflowed. The kernel dropped 800-2,100 datagrams a run, the honest friend's among
+them. Friends' views then stalled for seconds and they printed a stale `NETBOT`, or the honest friend
+timed out. Folded, the host drops 0-150 a run and the scenario takes 33 s instead of 45 s.
+
 ### The rules' hot path after 0.8.0
 
 The integrated 0.8.0 build missed the 0.8.0 target of 0.040 ms a creature turn (0.7.0: 0.036 ms

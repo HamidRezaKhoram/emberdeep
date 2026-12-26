@@ -55,6 +55,9 @@ var tooltip: MapTooltip
 var _tooltip_more := false   # tooltip_more held: the long tooltip (MapTooltip.long_text)
 var sheet: CharSheet
 var _mouse_screen := Vector2(-1, -1)   # where the pointer was last seen over the map
+var _refreshed_frame := -1     # the process frame of the last refresh GameState.changed asked for
+var _refresh_queued := false   # more changes came in that frame: one more refresh at its end
+var state_refreshes := 0       # times the screen has followed the state (tests/test_hud.gd)
 
 # menu widgets (inside the TitleScreen)
 var menu: Control
@@ -129,7 +132,7 @@ func _ready() -> void:
 	perf.apply_settings(cfg)
 	_apply_ui_scale()
 	GameState.log_added.connect(_on_log)
-	GameState.changed.connect(_on_state_changed)
+	GameState.changed.connect(_on_game_changed)
 	GameState.game_event.connect(_on_event_for_hints)
 	Net.status.connect(func(t): menu_status.text = t)
 	Net.lan_game_found.connect(_on_lan_found)
@@ -1088,9 +1091,32 @@ func _on_say(text: String) -> void:
 		Net.send_intent({"type": "say", "text": text, "actor": _acting_id()})
 
 
+## GameState.changed: the first change in a frame refreshes the screen at once (a key press
+## shows straight away); any more in the same frame are folded into one refresh at the end of
+## it. A refresh rebuilds the HUD (about 3 ms with 0.9.0's party frames and action bar), and
+## a host can take many intents in one frame: a burst after a lag spike, or a client that
+## floods it. One refresh per intent let a flood of ~14,000 (scripts/net-scenarios.sh spam)
+## cost the host ~13 s of a 23 s round, so it polled ENet too seldom, its UDP receive buffer
+## overflowed and dropped the other friend's packets, and friends' views stalled for seconds.
+func _on_game_changed() -> void:
+	var frame := Engine.get_process_frames()
+	if frame != _refreshed_frame:
+		_refreshed_frame = frame
+		_on_state_changed()
+	elif not _refresh_queued:
+		_refresh_queued = true
+		_refresh_end_of_frame.call_deferred()
+
+
+func _refresh_end_of_frame() -> void:
+	_refresh_queued = false
+	_on_state_changed()
+
+
 func _on_state_changed() -> void:
 	if not in_game:
 		return
+	state_refreshes += 1
 	mouse.invalidate()
 	if sheet.visible:
 		sheet.refresh()

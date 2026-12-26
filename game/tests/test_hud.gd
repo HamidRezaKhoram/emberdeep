@@ -550,6 +550,27 @@ static func _test_in_the_game(t: Node) -> void:
 	await t._settle()
 	var hud: Hud = main.hud
 	var size: Vector2 = hud.size
+	# fifty changes in one frame: one refresh then and one at its end, showing the last (a host
+	# used to rebuild the HUD once per intent, so a flooding friend starved its network:
+	# scripts/net-scenarios.sh spam; main._on_game_changed)
+	var first: Dictionary = GameState.players[GameState.player_order[0]]
+	var hp0 := int(first["hp"])
+	var before: int = main.state_refreshes
+	for i in 50:
+		first["hp"] = hp0 - 1 - i % 3
+		GameState.changed.emit()
+	var now: int = main.state_refreshes - before
+	await t.get_tree().process_frame
+	var after: int = main.state_refreshes - before
+	var shown := -1
+	for c in hud.party_frames.cards():
+		if str(c.entry.get("id", "")) == str(first["id"]):
+			shown = int(c.entry["hp"])
+	t.check(now <= 1 and after >= 1 and after <= 2 and shown == hp0 - 1 - 49 % 3,
+		"50 changes in a frame: %d refresh(es) at once, %d by its end (at most 1 and 2), the party shows HP %d (want %d)" % [now, after, shown, hp0 - 1 - 49 % 3])
+	first["hp"] = hp0
+	GameState.changed.emit()
+	await t._settle()
 	t.check(hud.where_label.text.contains("Level 1") and hud.where_panel.visible, "where you are: %s" % hud.where_label.text)
 	t.check(main.log_label.entries().any(func(e): return e["kind"] == "chapter"), "the story page opened a chapter for the first room")
 	# exploring: the first hint, a callout above the bar, clear of the map's middle

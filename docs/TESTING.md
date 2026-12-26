@@ -259,7 +259,10 @@ failure. Removing the ownership check from `GameState.handle_intent` makes the s
 fail with the first offending intent; letting clients send snapshots makes the host fail.
 
 Every scenario has run at least three times in a row before being added; run
-`scripts/net-scenarios.sh --repeat=5` after touching `Net`, intents or the snapshot.
+`scripts/net-scenarios.sh --repeat=5` after touching `Net`, intents or the snapshot. Run
+`spam --repeat=20` after making the HUD's refresh heavier too: the host refreshes at most twice a frame
+however many intents arrive, and when it refreshed once per intent the flood starved ENet and the
+scenario failed 3 times in 20 ([PERFORMANCE.md](PERFORMANCE.md#budgets)).
 
 ### The long soak
 
