@@ -7,7 +7,7 @@ var failures := 0
 
 
 func _ready() -> void:
-	UiTheme.set_ui_font("atkinson")   # the game's UI font, as main.gd sets it from [ui] font
+	UiTheme.set_ui_font("opensans")   # the game's default UI font (0.10.0), as main.gd sets it from [ui] font
 	_test_game_data()
 	_test_monster_stat_blocks()
 	_test_encounter_budget()

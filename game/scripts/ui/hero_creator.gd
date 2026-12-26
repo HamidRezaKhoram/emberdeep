@@ -692,6 +692,13 @@ func _fit() -> void:
 	var page_w := room - (hero_w + 14.0 * ui_scale if show_card else 0.0) - 14.0 * ui_scale   # a scroll bar
 	skills_row.columns = 2 if page_w >= 760.0 * ui_scale else 1
 	skill_grid.columns = 2 if page_w >= 520.0 * ui_scale else 1
+	# 0.10.0 (Open Sans is wider): when the steps would wrap to a second row beside the title,
+	# the title steps aside so a short window keeps the room for the step's cards
+	var steps_w := 6.0 * ui_scale * (step_buttons.size() - 1)
+	for b in step_buttons:
+		steps_w += b.get_combined_minimum_size().x
+	var header_sep := 2.0 * float(get_theme_constant("separation", "HBoxContainer"))
+	heading.visible = room - cancel_button.get_combined_minimum_size().x - header_sep - heading.get_combined_minimum_size().x >= steps_w
 	var gap := 10.0 * ui_scale
 	for g in card_grids:
 		g.columns = clampi(floori((page_w + gap) / (CARD_MIN * ui_scale + gap)), 1, 4)

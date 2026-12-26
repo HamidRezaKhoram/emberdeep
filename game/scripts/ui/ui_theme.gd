@@ -24,8 +24,8 @@ extends RefCounted
 ##
 ## Plus a few named looks kept from 0.7.0 that are styles in a colour: `subheading` (20, sans
 ## bold, candle), `status` (14, sans, ember), `tagline` (22, IM FELL roman: part of the title's
-## lock-up). The sans is the player's choice, Settings > Display > UI font: Atkinson
-## Hyperlegible (default; Braille Institute, SIL OFL 1.1) or Open Sans (SIL OFL 1.1). IM FELL
+## lock-up). The sans is the player's choice, Settings > Display > UI font: Open Sans
+## (default since 0.10.0; SIL OFL 1.1) or Atkinson Hyperlegible (Braille Institute, SIL OFL 1.1). IM FELL
 ## (SIL OFL 1.1) is only for titles, headings of 28 px or more and the GM's voice.
 ##
 ##     UiTheme.theme(scale) -> Theme                 the shared Theme at that scale, built once
@@ -42,7 +42,7 @@ extends RefCounted
 ##     UiTheme.draw_text(ci, pos, text, style, width, color, align, outline := 0)
 ##                                                    for _draw() code: the style's font and size
 ##                                                    (damage numbers pass an outline)
-##     UiTheme.set_ui_font(id) / UiTheme.apply(cfg)  "atkinson" | "opensans" ([ui] font); also
+##     UiTheme.set_ui_font(id) / UiTheme.apply(cfg)  "opensans" | "atkinson" ([ui] font); also
 ##                                                    makes it ThemeDB.fallback_font, so draw
 ##                                                    code using the fallback font follows
 ##     UiTheme.contrast(a, b) -> float               the WCAG 2 contrast ratio of two colours
@@ -60,9 +60,12 @@ const STORY_ITALIC_FONT := "res://ui/fonts/IMFeENit28P.ttf"  # italic: GM narrat
 
 ## The UI fonts the player can pick (Settings > Display > UI font), in menu order: [id, label].
 const UI_FONTS := [
-	["atkinson", "Atkinson Hyperlegible"],
 	["opensans", "Open Sans"],
+	["atkinson", "Atkinson Hyperlegible"],
 ]
+## The UI font when settings name none (or one this build doesn't know): Open Sans since
+## 0.10.0 (Atkinson Hyperlegible in 0.9.0; Settings.migrate_font).
+const DEFAULT_UI_FONT := "opensans"
 const ATKINSON := {
 	"regular": "res://ui/fonts/AtkinsonHyperlegible-Regular.ttf",
 	"bold": "res://ui/fonts/AtkinsonHyperlegible-Bold.ttf",
@@ -73,6 +76,11 @@ const ATKINSON := {
 ## engine's built-in Open Sans that the game used before 0.9.0, bold is ExtraBold (800).
 const OPEN_SANS := "res://ui/fonts/OpenSans-Variable.ttf"
 const OPEN_SANS_WEIGHTS := {"regular": 600, "bold": 800, "italic": 600, "bold_italic": 800}
+## 0.10.0, Open Sans the default: its line box is 1.36 em (23 px at 16 px, Atkinson's 21), its
+## ascent made for accents over capitals. One pixel off the top of every line (FontVariation
+## spacing_top) brings 14 px text to Atkinson's 19 px line and leaves every glyph whole, so the
+## screens laid out for Atkinson in 0.9.0 keep their fit (tests/test_menus.gd, test_hud.gd).
+const OPEN_SANS_TRIM := -1
 
 const INK := Color("efe3c8")          # parchment text
 const MUTED := Color("b3a68c")        # notes, hints of hints
@@ -159,8 +167,8 @@ static var STYLES := {
 
 ## The player's UI scale now (main.gd sets it with the theme; size() reads it by default).
 static var scale := 1.0
-## The player's UI font: "atkinson" or "opensans".
-static var ui_font_id := "atkinson"
+## The player's UI font: "opensans" or "atkinson".
+static var ui_font_id := DEFAULT_UI_FONT
 
 static var _fonts: Dictionary = {}
 static var _themes: Dictionary = {}   # "font@scale" -> Theme
@@ -206,6 +214,7 @@ static func sans(weight: String = "regular", id: String = "") -> Font:
 		if weight.ends_with("italic"):
 			fv.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.2, 1), Vector2.ZERO)   # Open Sans has no italic axis: a slant
 		fv.fallbacks = [_engine_font]
+		fv.spacing_top = OPEN_SANS_TRIM   # 0.10.0: Open Sans' tall line box trimmed to Atkinson's (see OPEN_SANS_TRIM)
 	else:
 		fv.base_font = font(str(ATKINSON.get(weight, ATKINSON["regular"])))
 		fv.fallbacks = [sans(weight, "opensans"), _engine_font]   # arrows, dots and symbols Atkinson lacks
@@ -253,19 +262,19 @@ static func draw_text(ci: CanvasItem, pos: Vector2, text: String, style: String,
 	ci.draw_string(f, pos, text, align, width, fs, c)
 
 
-## Picks the UI font ("atkinson" or "opensans"; anything else: Atkinson Hyperlegible) and makes
+## Picks the UI font ("opensans" or "atkinson"; anything else: Open Sans) and makes
 ## it the engine's fallback font, so code that draws with ThemeDB.fallback_font follows too.
 ## Themes from theme() are rebuilt on the next call.
 static func set_ui_font(id: String) -> void:
 	if _engine_font == null:
 		_engine_font = ThemeDB.fallback_font
-	ui_font_id = id if font_index(id) >= 0 else "atkinson"
+	ui_font_id = id if font_index(id) >= 0 else DEFAULT_UI_FONT
 	ThemeDB.fallback_font = sans("regular")
 
 
-## Reads [ui] font from settings (missing or unknown: Atkinson Hyperlegible).
+## Reads [ui] font from settings (missing or unknown: Open Sans).
 static func apply(cfg: ConfigFile) -> void:
-	set_ui_font(str(cfg.get_value("ui", "font", "atkinson")) if cfg else "atkinson")
+	set_ui_font(str(cfg.get_value("ui", "font", DEFAULT_UI_FONT)) if cfg else DEFAULT_UI_FONT)
 
 
 static func font_index(id: String) -> int:

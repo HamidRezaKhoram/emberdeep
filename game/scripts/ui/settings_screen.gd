@@ -380,11 +380,13 @@ func _build_display(content: Control) -> void:
 		cfg.set_value("ui", "scale", snappedf(x, 0.01))
 		_scale_timer.start(),   # applied when the slider rests, so it doesn't resize under the pointer
 		"1.25 to 1.5 suits a Steam Deck or a TV across the room.")
-	font_option = _row(box, "UI font", OptionButton.new(), "Atkinson Hyperlegible tells l, I and 1 apart; Open Sans is the plainer one.",
-		"Atkinson Hyperlegible is made to be told apart letter by letter (l, I and 1 differ); Open Sans is the plainer choice. Titles and the story keep their book type.")
+	font_option = _row(box, "UI font", OptionButton.new(), "Open Sans is the plain one; Atkinson Hyperlegible tells l, I and 1 apart.",
+		"Open Sans, the default, is the plain choice; Atkinson Hyperlegible is made to be told apart letter by letter (l, I and 1 differ). Titles and the story keep their book type.")
 	for f in UiTheme.UI_FONTS:
 		font_option.add_item(f[1])
-	font_option.item_selected.connect(func(i: int): _put("ui", "font", UiTheme.UI_FONTS[i][0]))
+	font_option.item_selected.connect(func(i: int):
+		_put("ui", "font_chosen", true)   # a pick of the player's: never migrated (Settings.migrate_font)
+		_put("ui", "font", UiTheme.UI_FONTS[i][0]))
 	show_fps_check = _check(box, "Show FPS", "Frames a second, frame time and memory, small in a corner of the map.")
 	show_fps_check.toggled.connect(func(on: bool): _put("ui", "show_fps", on))
 	fight.add_display(self, box, _put)
@@ -557,7 +559,7 @@ func _load_values() -> void:
 	repeat_interval_slider.value = float(cfg.get_value("controls", "move_repeat_interval"))
 	click_to_move_check.button_pressed = bool(cfg.get_value("controls", "click_to_move", true))
 	colours_option.select(Palette.mode_index(str(cfg.get_value("ui", "colours", "default"))))
-	font_option.select(maxi(0, UiTheme.font_index(str(cfg.get_value("ui", "font", "atkinson")))))
+	font_option.select(maxi(0, UiTheme.font_index(str(cfg.get_value("ui", "font", UiTheme.DEFAULT_UI_FONT)))))
 	glyphs_option.select(Glyphs.overrides_index(str(cfg.get_value("controls", "glyphs", "auto"))))
 	fight.load_values(cfg)
 	port_spin.value = Settings.net_port(cfg)

@@ -27,7 +27,8 @@ const DEFAULTS := {
 		"scale": 1.0,                   # text and HUD size, 0.75 to 2.0 (e.g. 1.25 on a Steam Deck)
 		"reduce_motion": false,         # no screen shake, tumbling dice, flicker or typed-out text
 		"colours": "default",           # hero colours: default (Okabe-Ito), deuteranopia, protanopia, tritanopia
-		"font": "atkinson",             # the UI font: atkinson (Atkinson Hyperlegible) or opensans (Open Sans)
+		"font": "opensans",             # the UI font: opensans (Open Sans, the default since 0.10.0) or atkinson (Atkinson Hyperlegible)
+		"font_chosen": false,           # true once the player picks a font in Settings > Display (0.10.0: see migrate_font)
 		"follow_turns": true,           # in a fight the view eases to whoever acts
 		"show_fps": false,              # the compact performance readout (FPS, frame ms, MB) in a corner of the map
 	},
@@ -58,11 +59,26 @@ const DEFAULTS := {
 static func load_config(path: String = PATH) -> ConfigFile:
 	var cfg := ConfigFile.new()
 	cfg.load(path)  # a missing file is fine: defaults fill in below
+	migrate_font(cfg)
 	for section in DEFAULTS:
 		for key in DEFAULTS[section]:
 			if not cfg.has_section_key(section, key):
 				cfg.set_value(section, key, DEFAULTS[section][key])
 	return cfg
+
+
+## 0.10.0: Open Sans became the default UI font (it was Atkinson Hyperlegible in 0.9.0). A
+## file from before 0.10.0 holds [ui] font = "atkinson" whether the player picked it or the
+## game wrote its default (every save writes every key), so the two can't be told apart:
+## such a file switches to Open Sans once. Files written since carry [ui] font_chosen, and a
+## pick in Settings sets it true, so a later choice of Atkinson is never overridden. True
+## when the font was switched.
+static func migrate_font(cfg: ConfigFile) -> bool:
+	if cfg.has_section_key("ui", "font_chosen") or str(cfg.get_value("ui", "font", "")) != "atkinson":
+		return false
+	cfg.set_value("ui", "font", "opensans")
+	cfg.set_value("ui", "font_chosen", false)
+	return true
 
 
 static func ui_scale(cfg: ConfigFile) -> float:

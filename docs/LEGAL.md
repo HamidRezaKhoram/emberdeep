@@ -249,12 +249,13 @@ their Reserved Font Names stay, and listed in `CREDITS.md` and on the Credits sc
 
 - **Atkinson Hyperlegible** (Regular, Bold, Italic, Bold Italic, version 1.006) by the Braille
   Institute of America (designed with Applied Design Works), from Google Fonts' repository
-  (`google/fonts`, `ofl/atkinsonhyperlegible`; `OFL-AtkinsonHyperlegible.txt`): all interface
-  text by default.
+  (`google/fonts`, `ofl/atkinsonhyperlegible`; `OFL-AtkinsonHyperlegible.txt`): interface text
+  when chosen in Settings > Display > UI font (the default in 0.9.0).
 - **Open Sans** (the variable font, weight and width axes) by The Open Sans Project Authors, from
   `google/fonts`, `ofl/opensans` (`OFL-OpenSans.txt`; renamed `OpenSans-Variable.ttf`, a file
-  name, not a font name): the other choice in Settings > Display > UI font, and the fallback for
-  symbols Atkinson Hyperlegible lacks.
+  name, not a font name): all interface text by default since 0.10.0, and the fallback for
+  symbols Atkinson Hyperlegible lacks. The game draws it with one pixel less line spacing (a
+  FontVariation setting at run time; the font file itself is unmodified).
 - **IM FELL English** (Roman, Italic) and **IM FELL English SC** by Igino Marini, from Google
   Fonts (`OFL.txt`): titles, headings of 28 px or more and the game master's voice.
 

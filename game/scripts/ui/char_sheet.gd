@@ -51,6 +51,7 @@ var use_buttons: Array[Button] = []
 var is_mine: Callable = func(_id: String) -> bool: return true
 var _cards: Array = []
 var _stick_down := false   # the sheet's stick binding is pushed (a push that opened the sheet doesn't close it)
+var _balance_turn := 0      # the latest refresh's _balance (an older one waiting a frame gives way)
 
 
 func _init() -> void:
@@ -250,6 +251,7 @@ func refresh() -> void:
 	if m["mine"]:
 		use_buttons.append(rest_button)   # after the potions: the sheet opens on a Use
 	_fit()
+	_queue_balance()
 	if focus_index >= 0:
 		var usable := use_buttons.filter(func(b): return not b.disabled)
 		if not usable.is_empty():
@@ -357,6 +359,7 @@ func _attacks_card(m: Dictionary, col: int) -> void:
 
 func _features_card(_m: Dictionary, col: int, list: Array, heading: String) -> void:
 	var box := _card(heading, col)
+	box.get_parent().set_meta("features", true)
 	for f in list:
 		var text := str(f)
 		var name := text.get_slice(":", 0) if ":" in text else text
@@ -372,6 +375,68 @@ func _features_card(_m: Dictionary, col: int, list: Array, heading: String) -> v
 		r.text = "[color=#%s][b]%s[/b][/color]%s" % [UiTheme.INK.to_html(false), name.replace("[", "[lb]"), (": " + rest.replace("[", "[lb]")) if rest != "" else ""]
 		r.tooltip_text = text
 		box.add_child(r)
+
+
+## 0.10.0: once laid out (a frame after a refresh or a resize), a features card that makes the
+## sheet taller than its room (Open Sans is wider than Atkinson Hyperlegible; the newer species
+## have more lines) gives its last features to a "More features" card in the shortest other
+## column, one at a time, while that column still fits. One column (a narrow window at
+## a big scale) scrolls instead.
+func _queue_balance() -> void:
+	_balance_turn += 1
+	var turn := _balance_turn
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if turn == _balance_turn and is_inside_tree() and visible:
+		_balance()
+
+
+func _balance() -> void:
+	if not columns[COLUMNS - 1].visible:
+		return
+	var over := body.get_combined_minimum_size().y - scroll.size.y
+	if over <= 0.5:
+		return
+	var tallest := 0
+	for i in COLUMNS:
+		if columns[i].get_combined_minimum_size().y > columns[tallest].get_combined_minimum_size().y:
+			tallest = i
+	var card: Control = null
+	for c in columns[tallest].get_children():
+		if c.has_meta("features"):
+			card = c
+	if card == null:
+		return
+	var box: VBoxContainer = card.get_child(0)
+	var items: Array = box.get_children().filter(func(n): return n is RichTextLabel)
+	var target := -1
+	for i in COLUMNS:
+		if i != tallest and (target < 0 or columns[i].get_combined_minimum_size().y < columns[target].get_combined_minimum_size().y):
+			target = i
+	var sep := float(box.get_theme_constant("separation"))
+	var col_sep := float(columns[target].get_theme_constant("separation"))
+	var head := card.get_combined_minimum_size().y
+	for r in items:
+		head -= (r as Control).get_combined_minimum_size().y + sep
+	var others := body.get_combined_minimum_size().y - columns[tallest].get_combined_minimum_size().y
+	var room := scroll.size.y - others   # how tall a column may stand
+	var low := columns[target].get_combined_minimum_size().y + col_sep + head
+	var moving: Array = []
+	for i in range(items.size() - 1, 0, -1):   # the first feature always stays
+		if over <= 0.5:
+			break
+		var hgt: float = (items[i] as Control).get_combined_minimum_size().y + sep
+		if low + hgt > room:
+			break
+		moving.push_front(items[i])
+		low += hgt
+		over -= hgt
+	if moving.is_empty():
+		return
+	var more := _card("More features", target)
+	for r in moving:
+		r.reparent(more, false)
 
 
 ## A caster's spells (0.8.0): slots, the save DC and attack, Concentration, then each spell's

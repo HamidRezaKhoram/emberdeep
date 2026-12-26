@@ -189,9 +189,10 @@ static func _test_fonts(t: Node) -> void:
 	t.check(serif.is_empty(), "fonts: IM FELL only for titles, headings of 28 px or more and the GM's voice (and the title's tagline) %s" % str(serif))
 	t.check(UiTheme.font("body") != UiTheme.font("heading") and UiTheme.font("heading") == UiTheme.font(UiTheme.HEADING_FONT)
 		and UiTheme.font("story") == UiTheme.font(UiTheme.STORY_ITALIC_FONT), "fonts: body text is the sans, headings and the GM's voice IM FELL")
+	t.check(UiTheme.DEFAULT_UI_FONT == "opensans" and UiTheme.UI_FONTS[0][0] == "opensans", "fonts: the default UI font is Open Sans, first in the list (0.10.0)")
 	UiTheme.set_ui_font("atkinson")
 	var body := UiTheme.font("body") as FontVariation
-	t.check(body != null and (body.base_font as FontFile).font_name.begins_with("Atkinson Hyperlegible"), "fonts: the default UI font is Atkinson Hyperlegible (%s)" % ((body.base_font as FontFile).font_name if body else "none"))
+	t.check(body != null and (body.base_font as FontFile).font_name.begins_with("Atkinson Hyperlegible"), "fonts: Atkinson Hyperlegible is the other choice (%s)" % ((body.base_font as FontFile).font_name if body else "none"))
 	t.check(UiTheme.font("label") != UiTheme.font("body") and ((UiTheme.font("label") as FontVariation).base_font as FontFile).font_style & TextServer.FONT_BOLD != 0, "fonts: label and damage numbers are bold")
 	# the symbols the UI writes in text come with the fonts (the sheet's "●" comes from the
 	# system's fonts, as before 0.9.0: no bundled font has it; key arrows are drawn, Glyphs)
@@ -207,33 +208,53 @@ static func _test_fonts(t: Node) -> void:
 	var w_atk := body.get_string_size("Hob of the Hollow 12", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	UiTheme.set_ui_font("opensans")
 	var os := UiTheme.font("body") as FontVariation
-	t.check((os.base_font as FontFile).font_name == "Open Sans" and os.variation_opentype.size() == 1, "fonts: Open Sans is the other choice, a weight of the variable font")
+	t.check((os.base_font as FontFile).font_name == "Open Sans" and os.variation_opentype.size() == 1, "fonts: Open Sans, the default, is a weight of the variable font")
 	t.check(os.get_string_size("Hob of the Hollow 12", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > 0.0 and w_atk > 0.0, "fonts: both measure text")
-	UiTheme.set_ui_font("atkinson")
 
 
 ## Settings > Display > UI font: saved as [ui] font, read back, unknown values fall back.
 static func _test_ui_font_setting(t: Node) -> void:
 	var cfg := Settings.load_config("user://test_theme_missing.cfg")
-	t.check(str(cfg.get_value("ui", "font")) == "atkinson", "UI font: Atkinson Hyperlegible by default")
+	t.check(str(cfg.get_value("ui", "font")) == "opensans" and cfg.get_value("ui", "font_chosen") == false, "UI font: Open Sans by default (0.10.0), not a pick of the player's")
+	# 0.10.0 migration: a 0.9.0 file holds the old default (written by the game or picked: the
+	# two can't be told apart) and switches once; a pick made since is kept
+	var old := ConfigFile.new()
+	old.set_value("ui", "font", "atkinson")
+	old.save("user://test_theme_090.cfg")
+	var migrated := Settings.load_config("user://test_theme_090.cfg")
+	t.check(str(migrated.get_value("ui", "font")) == "opensans" and migrated.get_value("ui", "font_chosen") == false, "UI font: a 0.9.0 file with Atkinson switches to Open Sans once")
+	migrated.set_value("ui", "font", "atkinson")
+	migrated.set_value("ui", "font_chosen", true)
+	Settings.save_config(migrated, "user://test_theme_090.cfg")
+	var kept := Settings.load_config("user://test_theme_090.cfg")
+	t.check(str(kept.get_value("ui", "font")) == "atkinson", "UI font: Atkinson picked in Settings after the switch is kept")
+	var unpicked := ConfigFile.new()
+	unpicked.set_value("ui", "font", "atkinson")
+	unpicked.set_value("ui", "font_chosen", false)
+	t.check(not Settings.migrate_font(unpicked) and str(unpicked.get_value("ui", "font")) == "atkinson", "UI font: a file written since 0.10.0 is never migrated again")
+	var os_old := ConfigFile.new()
+	os_old.set_value("ui", "font", "opensans")
+	t.check(not Settings.migrate_font(os_old) and not os_old.has_section_key("ui", "font_chosen"), "UI font: a 0.9.0 pick of Open Sans stays as it is")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_theme_090.cfg"))
 	cfg.set_value("ui", "font", "opensans")
 	UiTheme.apply(cfg)
 	t.check(UiTheme.ui_font_id == "opensans" and ThemeDB.fallback_font == UiTheme.sans("regular"), "UI font: [ui] font=opensans picks Open Sans, also as the fallback font draw code uses")
 	cfg.set_value("ui", "font", "comic")
 	UiTheme.apply(cfg)
-	t.check(UiTheme.ui_font_id == "atkinson", "UI font: an unknown font falls back to Atkinson Hyperlegible")
+	t.check(UiTheme.ui_font_id == "opensans", "UI font: an unknown font falls back to Open Sans")
 	UiTheme.apply(null)
-	t.check(UiTheme.ui_font_id == "atkinson" and ThemeDB.fallback_font == UiTheme.sans("regular"), "UI font: no settings, Atkinson Hyperlegible")
+	t.check(UiTheme.ui_font_id == "opensans" and ThemeDB.fallback_font == UiTheme.sans("regular"), "UI font: no settings, Open Sans")
 	var screen := SettingsScreen.new(cfg)
 	t.add_child(screen)
 	screen.open(false)
 	var seen: Array = []
 	screen.changed.connect(func(section, key): seen.append("%s/%s" % [section, key]))
-	t.check(screen.font_option != null and screen.font_option.item_count == UiTheme.UI_FONTS.size() and screen.font_option.get_item_text(1) == "Open Sans",
-		"UI font: Settings > Display offers Atkinson Hyperlegible and Open Sans")
+	t.check(screen.font_option != null and screen.font_option.item_count == UiTheme.UI_FONTS.size() and screen.font_option.get_item_text(0) == "Open Sans"
+		and screen.font_option.get_item_text(1) == "Atkinson Hyperlegible", "UI font: Settings > Display offers Open Sans (first, the default) and Atkinson Hyperlegible")
 	screen.font_option.select(1)
 	screen.font_option.item_selected.emit(1)
-	t.check(str(cfg.get_value("ui", "font")) == "opensans" and seen.has("ui/font"), "UI font: picking Open Sans saves [ui] font and reports it, so it applies live")
+	t.check(str(cfg.get_value("ui", "font")) == "atkinson" and cfg.get_value("ui", "font_chosen") == true and seen.has("ui/font"),
+		"UI font: picking Atkinson saves [ui] font as the player's own pick and reports it, so it applies live")
 	screen.queue_free()
 
 

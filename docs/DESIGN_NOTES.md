@@ -1115,6 +1115,11 @@ or more and the GM's voice; a hyperlegible sans for everything else: **Atkinson 
 scale 1.0: 12 (minimum: captions, key glyph labels), 14 (secondary), 16 (body), 20 (numbers that
 matter, buttons), 28 (headings), 48-72 (titles). Numbers use tabular figures. Sentence case
 everywhere but the title; small caps only in headings.
+*0.10.0:* the owner asked for Open Sans, so it is the default again and Atkinson Hyperlegible the
+other choice (Settings > Display > UI font; a 0.9.0 settings file switches once, ARCHITECTURE
+"UI theme"). Open Sans is about 8 % wider and its line box 1-2 px taller; a pixel off the top of
+its lines and the creator's title stepping aside when the steps would wrap keep every 0.9.0
+layout test passing.
 
 **Colour system.** Panels keep the dark wood (`#1d1712` at 90 % over the map) with a brass edge;
 ink and muted text as today. Meaning has one colour each, always with a second cue (shape or

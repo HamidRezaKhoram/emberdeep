@@ -7,8 +7,8 @@ The rules content (SRD 5.2.1) and design sources are in [docs/LEGAL.md](docs/LEG
 
 | Font | Author | Source | License | Used for |
 |---|---|---|---|---|
-| Atkinson Hyperlegible (Regular, Bold, Italic, Bold Italic) | the Braille Institute of America (Applied Design Works, Elliott Scott, Megan Eiswerth, Linus Boman, Theodore Petrosky) | [Google Fonts](https://fonts.google.com/specimen/Atkinson+Hyperlegible) (`google/fonts`, `ofl/atkinsonhyperlegible`) | SIL Open Font License 1.1 (`game/ui/fonts/OFL-AtkinsonHyperlegible.txt`) | all interface text (the default) |
-| Open Sans (variable: weight and width) | The Open Sans Project Authors | [Google Fonts](https://fonts.google.com/specimen/Open+Sans) (`google/fonts`, `ofl/opensans`) | SIL Open Font License 1.1 (`game/ui/fonts/OFL-OpenSans.txt`) | interface text when chosen in Settings > Display > UI font; symbols Atkinson Hyperlegible lacks |
+| Atkinson Hyperlegible (Regular, Bold, Italic, Bold Italic) | the Braille Institute of America (Applied Design Works, Elliott Scott, Megan Eiswerth, Linus Boman, Theodore Petrosky) | [Google Fonts](https://fonts.google.com/specimen/Atkinson+Hyperlegible) (`google/fonts`, `ofl/atkinsonhyperlegible`) | SIL Open Font License 1.1 (`game/ui/fonts/OFL-AtkinsonHyperlegible.txt`) | interface text when chosen in Settings > Display > UI font (the default in 0.9.0) |
+| Open Sans (variable: weight and width) | The Open Sans Project Authors | [Google Fonts](https://fonts.google.com/specimen/Open+Sans) (`google/fonts`, `ofl/opensans`) | SIL Open Font License 1.1 (`game/ui/fonts/OFL-OpenSans.txt`) | all interface text (the default since 0.10.0); symbols Atkinson Hyperlegible lacks |
 | IM FELL English (Roman, Italic), IM FELL English SC | Igino Marini | [Google Fonts](https://fonts.google.com/specimen/IM+Fell+English) (`google/fonts`, `ofl/imfellenglish`, `ofl/imfellenglishsc`) | SIL Open Font License 1.1 (`game/ui/fonts/OFL.txt`) | titles, headings of 28 px or more, the game master's narration |
 
 Godot's own default font, also Open Sans (The Open Sans Project Authors), is compiled into the

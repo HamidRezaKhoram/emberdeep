@@ -346,9 +346,15 @@ then reaches them with one theme assignment.
 | `damage` | 20 | sans bold, outlined | the event's | damage and heal numbers over the map (crits 26) |
 | `subheading`, `status`, `tagline` | 20, 14, 22 | sans bold, sans, IM FELL roman | `CANDLE`, ember, `MUTED` | 0.7.0's looks, kept |
 
-The sans is the player's pick, Settings > Display > UI font (`[ui] font`): `atkinson` (Atkinson
-Hyperlegible, the default) or `opensans` (Open Sans at SemiBold, as the engine's built-in font
-before 0.9.0). Atkinson falls back to Open Sans, then the engine's font, for symbols it lacks.
+The sans is the player's pick, Settings > Display > UI font (`[ui] font`): `opensans` (Open Sans at
+SemiBold, as the engine's built-in font before 0.9.0; the default since 0.10.0,
+`UiTheme.DEFAULT_UI_FONT`) or `atkinson` (Atkinson Hyperlegible, the default in 0.9.0). Open Sans'
+line box is trimmed by one pixel at the top (`UiTheme.OPEN_SANS_TRIM`, FontVariation
+`spacing_top`), so its lines stand as tall as Atkinson's and the screens laid out in 0.9.0 still
+fit. A settings file from before 0.10.0 holding `font = "atkinson"` switches to Open Sans once
+(`Settings.migrate_font()`: the game wrote every key on save, so its default and a pick can't be
+told apart); files since carry `font_chosen`, true once the player picks in Settings, and are
+never migrated again. Atkinson falls back to Open Sans, then the engine's font, for symbols it lacks.
 `UiTheme.set_ui_font()` also makes it `ThemeDB.fallback_font`, so `_draw()` code that uses the
 fallback font follows the choice. IM FELL only for titles, headings of 28 px or more and the GM's
 voice (plus the title screen's tagline, part of the title).
@@ -464,7 +470,7 @@ both off with reduce motion and both view only (the presenter only reads events)
 | `game/scripts/ui/map_tooltip.gd` | `MapTooltip`: the note beside the pointer over the map (never takes the mouse, stays clear of the story page). |
 | `game/scripts/ui/hints.gd` | `Hints`: first-run hints (move, attack, end turn, potion, talk, switch hero): which one applies now, done once per profile (`[hints]` in `settings.cfg`). Pure logic, tested headless. |
 | `game/scripts/debug/ui_shots.gd` | `UiShots` (debug builds): `--ui-shots=DIR` saves a picture of every screen. See [DEBUG.md](DEBUG.md). |
-| `game/ui/fonts/` | Atkinson Hyperlegible (4 weights) and Open Sans (variable): all UI text, the player's pick; IM FELL English: titles, headings, GM narration. All SIL Open Font License 1.1 (`OFL-AtkinsonHyperlegible.txt`, `OFL-OpenSans.txt`, `OFL.txt` for IM FELL). |
+| `game/ui/fonts/` | Open Sans (variable, the default) and Atkinson Hyperlegible (4 weights): all UI text, the player's pick; IM FELL English: titles, headings, GM narration. All SIL Open Font License 1.1 (`OFL-AtkinsonHyperlegible.txt`, `OFL-OpenSans.txt`, `OFL.txt` for IM FELL). |
 | `game/scripts/input/` | `InputBindings` (actions from `data/input/bindings.json` + player overrides), `MoveRepeater` (held-move repeat on the game clock). See [INPUT.md](INPUT.md). |
 | `game/data/rules/*.json` | Balance, dungeon generation, hero classes, items. |
 | `game/data/srd/monsters.json` | Stat blocks from SRD 5.2.1, simplified to one attack each ([DATA.md](DATA.md#monsters)). |
