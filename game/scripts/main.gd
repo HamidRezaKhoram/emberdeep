@@ -884,6 +884,14 @@ func _apply_reduce_motion() -> void:
 ## calls it with a new MapView or 2.5D board): `b` adopts the old board's Presenter, art and
 ## settings, takes its place in the tree and its overlays (the pings), and every caller is
 ## pointed at it. View only.
+## 0.13.0 T4: the point the map tooltip keeps clear of: the acting hero's figure where the
+## board draws it (its middle: on the 2.5D board a standing figure reaches well above its
+## square), else its square's centre.
+func _tooltip_avoid(id: String) -> Vector2:
+	var at = board.token_anchor(id, "center")
+	return at if at != null else board.tile_to_screen(GameState.players[id]["pos"])
+
+
 func set_board(b: BoardView) -> void:
 	var old := board
 	b.adopt(old)
@@ -1606,7 +1614,7 @@ func _refresh_mouse() -> void:
 		var first := mouse.describe(id, mouse.hover).get_slice("\n", 0) if mouse.visible_monster_at(mouse.hover) != "" else ""
 		text = (first + "\n" if first != "" else "") + "Click: %s here  ·  right-click: put it away" % ((("use " if spells.cast.entry.has("item_key") else "") if spells.cast.entry.has("item_key") or spells.cast.entry.has("throw_key") else "cast ") + str(spells.cast.entry.get("name", "")))
 		tooltip.area_right = get_viewport().get_visible_rect().size.x - hud.side_width
-		tooltip.avoid = board.tile_to_screen(GameState.players[id]["pos"])
+		tooltip.avoid = _tooltip_avoid(id)
 		tooltip.show_at(_mouse_screen, text)
 		_set_cursor("aim")
 		return
@@ -1626,7 +1634,7 @@ func _refresh_mouse() -> void:
 			lines.append("Click or right-click: put the aim away")
 		text = "\n".join(lines)
 	tooltip.area_right = get_viewport().get_visible_rect().size.x - hud.side_width
-	tooltip.avoid = board.tile_to_screen(GameState.players[id]["pos"])
+	tooltip.avoid = _tooltip_avoid(id)
 	tooltip.show_at(_mouse_screen, text)
 	if hud.examine.visible:
 		tooltip.visible = false   # the examine panel says it all (and more), never under a note

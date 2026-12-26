@@ -667,44 +667,12 @@ class _EffectsLayer:
 			# UiTheme's damage style: bold, with a dark outline so numbers read on lit and dark tiles alike
 			UiTheme.draw_text(self, pos, text, "damage", width, col, HORIZONTAL_ALIGNMENT_CENTER, maxi(4, size / 4), size)
 
-	## The squares in reach and sight, the line to the target, brackets on it.
-	func _draw_targeting(t: Dictionary, half: Vector2) -> void:
-		var origin: Vector2i = t["origin"]
+	## The squares in reach and sight, the line to the target, brackets on it (AreaPreview's
+	## draw_targeting: the 2.5D board's floor overlay draws the same, 0.13.0 T4).
+	func _draw_targeting(t: Dictionary, _half: Vector2) -> void:
 		var reach := BoardView.targeting_squares(t, view.light.seen)   # the squares both views mark
-		for p in reach[0]:
-			var cell := Rect2(Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-2)
-			draw_rect(cell, Color(1.0, 0.85, 0.45, 0.12))
-			draw_rect(cell, Color(1.0, 0.85, 0.45, 0.35), false, 1.0)
-		for p in reach[1]:
-			draw_rect(Rect2(Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-2), Color(0.85, 0.6, 0.35, 0.18), false, 1.0)
-		for p in t.get("targets", []):   # foes in reach: a square ring (foes' shape, Palette)
-			draw_rect(Rect2(Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-1), Color(Palette.TARGET, 0.55), false, 1.5)
-		if t.has("selected"):
-			var sel: Vector2i = t["selected"]
-			# from where the hero is drawn (its walk may still be playing), not only where it stands
-			var drawn = view.presenter.position_of(str(t.get("actor", "")), origin)
-			var a: Vector2 = (Vector2(drawn) if drawn != null else Vector2(origin)) * TILE + half
-			var b := Vector2(sel) * TILE + half
-			var disadv := int(t.get("mode", 0)) < 0
-			var col := Palette.TARGET_DISADV if disadv else Palette.TARGET
-			if disadv:   # Disadvantage: a dotted line and a hatched square, not only a colour
-				draw_dashed_line(a, b, Color(col, 0.85), 2.0, 2.5, true)
-				var cell := Rect2(Vector2(sel) * TILE, Vector2(TILE, TILE))
-				for k in range(-TILE, TILE, 6):
-					var p0 := cell.position + Vector2(maxf(0, k), maxf(0, -k))
-					var p1 := cell.position + Vector2(minf(TILE, k + TILE), minf(TILE, TILE - k))
-					draw_line(p0, p1, Color(col, 0.45), 1.5)
-			else:
-				draw_dashed_line(a, b, Color(col, 0.8), 2.0, 6.0, true)
-			if int(t.get("cover", 0)) > 0:   # behind cover: a shield with its +2 or +5 (Palette "cover")
-				AreaPreview.draw_cover_mark(self, Rect2(Vector2(sel) * TILE, Vector2(TILE, TILE)), int(t["cover"]), TILE)
-			var rc := Rect2(Vector2(sel) * TILE, Vector2(TILE, TILE)).grow(3)
-			var arm := 9.0
-			for corner in [rc.position, Vector2(rc.end.x, rc.position.y), rc.end, Vector2(rc.position.x, rc.end.y)]:
-				var sx := 1.0 if corner.x == rc.position.x else -1.0
-				var sy := 1.0 if corner.y == rc.position.y else -1.0
-				draw_line(corner, corner + Vector2(arm * sx, 0), col, 3.0)
-				draw_line(corner, corner + Vector2(0, arm * sy), col, 3.0)
+		var drawn = view.presenter.position_of(str(t.get("actor", "")), t["origin"])
+		AreaPreview.draw_targeting(self, t, reach, Vector2(drawn) if drawn != null else Vector2(t["origin"]), TILE)
 
 	## An arrow (a short line with a head), a fire bolt (a glowing ball with a trail) or a
 	## falling flame (a column of light), at its point along the way.
