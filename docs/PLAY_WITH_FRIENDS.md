@@ -19,9 +19,16 @@ a message saying which versions met.
 1. On the title screen choose **Host for friends**. Type your name, pick your hero (class,
    species, background), optionally a world, a seed and a game master, and how many heroes sit
    at your screen ("Heroes on this screen", for a couch group; each extra hero takes the next class).
-2. Click **Open the table**.
-3. The hosting line (top-left, under where you are) says what friends should type, e.g.
-   `Hosting on port 24565 · friends join at 192.168.1.20 (0 friends connected)`.
+2. Click **Open the table**. Your table (the lobby) opens: your hero's card, marked **Host**, and
+   on the right the delve's choices, which only you make and everyone sees: the world, the run
+   length, the difficulty, the game master, and **If a friend drops** (their turns pass, or your
+   game plays them while they're gone).
+3. The line under the heading says what friends should type, e.g.
+   `Hosting on port 24565 · friends join at 192.168.1.20 (0 friends connected)` (in the game it is
+   the hosting line, top-left).
+4. Friends sit down at your table with their hero cards and press **I'm ready**. **Start the
+   delve** works once everyone is ready (it says whom it waits for). You can start alone; friends
+   who come later still join, straight into the game.
 4. Allow the game through your firewall if asked. It uses **UDP 24565** (game) and **UDP 24566**
    (so others see the game in their list).
 
@@ -32,8 +39,10 @@ a message saying which versions met.
 2. Double-click the host's table under **Games on your network**, or type the host's address in
    **Or type the host's address** (e.g. `192.168.1.20`, or `192.168.1.20:25000` for another port)
    and press Enter (or click **Join**).
-3. You appear next to the party. If nothing happens after about 12 seconds, the menu says what
-   to check: the address, that the host's game is open, and the host's firewall.
+3. You sit down at the host's table: everyone's hero cards and the host's choices. Press
+   **I'm ready** when you are; the host starts the delve. (If the delve has already started, you
+   join it at once.) If nothing happens after about 12 seconds, the menu says what to check: the
+   address, that the host's game is open, and the host's firewall.
 
 ## Playing
 
@@ -43,8 +52,27 @@ a message saying which versions met.
   to a dying ally next to you). Enter talks to the game master; everyone sees the story.
 - If the whole party falls, the **host** presses R and everyone still connected starts a new
   delve together.
-- If the host closes the game, friends go back to the menu. A friend who leaves loses their hero;
-  the others play on. Up to 6 heroes in a party (`max_party` in `game/data/rules/balance.json`).
+- If the host closes the game, friends go back to the menu. Up to 6 heroes in a party (`max_party`
+  in `game/data/rules/balance.json`).
+
+## Dropping out and coming back
+
+- **If your game crashes or your connection drops**, your hero waits for you for **10 minutes**,
+  marked away: its turns pass, or the host's game plays it (the host's choice in the lobby). Start
+  the game again and join **from the same computer under the same name**: you get the same hero
+  back, with the same XP, items, hit points and conditions. After 10 minutes it leaves the party
+  and you'd join as a new hero.
+- Nobody else can take your hero: someone joining under your name from another computer is turned
+  away while it waits for you.
+
+## Saving and coming back another evening
+
+- **The host saves** with **F5** (out of a fight), and the game autosaves on each new level.
+- Next time, the host chooses **Host for friends** > **Continue with friends**, picks the save
+  (each shows its world, level and party) and opens the table. Friends join **from the same
+  computer under the same name** and take back their heroes; their cards say which. A hero whose
+  friend doesn't come waits (its turns pass, or the host's game plays it), and that friend can
+  still join later. A new friend sits down for a new hero.
 
 ## If something goes wrong
 
@@ -79,6 +107,8 @@ the host forwards UDP 24565 on their router and friends join by the host's publi
 machine, plays two delves, and checks that every copy sees the same party, map and state; that a
 wrong version is refused; and that friends return to the menu when the host quits. It runs in CI.
 `scripts/net-scenarios.sh` adds a full party of six, a friend whose game crashes on their turn and
-who comes back, a friend joining mid-fight and a cheating friend; `scripts/net-soak.sh` runs it all
+who comes back, a friend joining mid-fight, cheating friends, the lobby (start only when everyone
+is ready), reconnect (the same hero back after a crash) and save and resume (everyone quits, the
+host continues the save and the friends take back their heroes); `scripts/net-soak.sh` runs it all
 with lag and packet loss, and `scripts/soak.sh` plays an hour with friends joining, leaving and
-crashing ([TESTING.md](TESTING.md)). See [NETWORKING.md](NETWORKING.md) for the protocol.
+crashing (`--stay`: through the lobby, coming back as the same heroes, saving and continuing) ([TESTING.md](TESTING.md)). See [NETWORKING.md](NETWORKING.md) for the protocol.

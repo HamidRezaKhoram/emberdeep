@@ -37,12 +37,15 @@ the other one.
 
 | # | Who | Do | Expect | ✓ |
 |---|---|---|---|---|
-| 1.1 | Host | Title > **Host for friends**. Name, a class (Fighter), keep the world on Random, game master **Offline storyteller**, 1 hero on this screen. **Open the table**. | A game starts. The hosting line (top-left, under where you are) says `Hosting on port 24565 · friends join at <address> (0 friends connected)`. | |
+| 1.1 | Host | Title > **Host for friends**. Name, a class (Fighter), keep the world on Random, game master **Offline storyteller**, 1 hero on this screen. **Open the table**. | The table (the lobby) opens: your hero card marked **Host**, the delve's options on the right, and under the heading `Hosting on port 24565 · friends join at <address> (0 friends connected)`. | |
 | 1.2 | Host | If the system asks about the firewall (Windows always does the first time; macOS if its firewall is on), **allow on private networks**. | No more questions. | |
 | 1.3 | Friend | Title > **Join a friend**. Name, a class (Wizard). | Within a second or two the host's table shows under **Games on your network**: `<host name>'s table · 1/6 heroes · <address>`. | |
-| 1.4 | Friend | Pick it from the list (double-click, or select it and **Join**). | Both screens show both heroes. The host's line says `(1 friend connected)`. | |
+| 1.4 | Friend | Pick it from the list (double-click, or select it and **Join**). | The Friend sits down at the host's table: both screens show both hero cards (the Friend's with its looks), the Friend's marked **Not ready yet**. The host's **Start the delve** is greyed and says it waits for the Friend. | |
+| 1.4a | Host | Change **Difficulty**, **Run length** and **If a friend drops** in the lobby. | The Friend's screen shows the new choices in words at once. | |
+| 1.4b | Friend | Press **I'm ready**. | Both screens mark the Friend **Ready**; the host's **Start the delve** lights up. | |
+| 1.4c | Host | **Start the delve**. | Both games start together, in the same room. The host's line says `(1 friend connected)`. | |
 | 1.5 | Both | Walk around a little each. | Each sees the other move, the same rooms open, the same narration. | |
-| 1.6 | Friend | Esc > **Leave game** > Leave. Then **Join a friend**, and this time type the address from the host's hosting line (top-left) into **Or type the host's address** and press Enter. | Joins again by IP, with a fresh hero. | |
+| 1.6 | Friend | Esc > **Leave game** > Leave. Then **Join a friend**, and this time type the address from the host's hosting line (top-left) into **Or type the host's address** and press Enter. | Joins again by IP, under the same name: the **same hero** comes back (same XP, items and HP), straight into the game (no lobby once the delve has started). | |
 
 If the list stays empty in 1.3 but joining by address works, the network blocks broadcasts (UDP
 24566): note it, that's fine. If neither works, check the host's firewall (UDP 24565 in) and that
@@ -63,9 +66,11 @@ host once.
 |---|---|---|---|---|
 | 3.1 | Both | Open doors until a fight starts. | A banner says whose turn it is. Only the hero whose turn it is can act; the other player's keys do nothing until their turn comes. Space ends a turn. | |
 | 3.2 | Both | Fight it out: walk into a creature to attack. | The dice roller shows each roll on both screens; hits, misses and damage match on both. | |
-| 3.3 | Friend | **Join mid-fight**: the Friend leaves (Esc > Leave game) during a fight and joins again while it goes on. | The new hero joins the fight and gets a turn in the order. | |
-| 3.4 | Friend | **Drop and rejoin**: during a fight, on the Friend's own turn, pull the network cable or turn Wi-Fi off for 20 seconds, then back on. | Within about 15 s the host's game passes the turn on and plays on. The Friend's game goes back to the title saying the connection dropped. The Friend joins again and gets a fresh hero at full health. | |
-| 3.5 | Friend | Kill the game outright on its turn (Windows: Task Manager > End task; macOS: Force Quit; Linux: `kill -9`). Restart it and join. | Same as 3.4. | |
+| 3.3 | Friend | **Join mid-fight**: the Friend joins again **under another name** while a fight goes on. | The new hero joins the fight and gets a turn in the order (the old one waits, away, and leaves the party after 10 minutes). | |
+| 3.4 | Friend | **Drop and rejoin**: during a fight, on the Friend's own turn, pull the network cable or turn Wi-Fi off for 20 seconds, then back on. | Within about 15 s the host's game marks the Friend's hero away (the log says so), passes its turns and plays on. The Friend's game goes back to the title saying the connection dropped. The Friend joins again under the same name and gets **the same hero** back: same XP, level, items, HP and conditions. | |
+| 3.5 | Friend | Kill the game outright on its turn (Windows: Task Manager > End task; macOS: Force Quit; Linux: `kill -9`). Restart it and join (same name). | Same as 3.4. Rejoining before the host has noticed works too: the hero comes back at once. | |
+| 3.5a | Host | Set **If a friend drops** to **My game plays them** (before starting), then repeat 3.4 and wait a few turns before the Friend comes back. | While away, the Friend's hero fights on its own on the host's game (moves, attacks, drinks a potion when hurt). | |
+| 3.5b | Friend | While away, ask someone at the Friend's computer to start a second copy (or use another computer) and join under the **Friend's name**. | Refused: "A hero named … is kept for the friend who played them on another computer." | |
 | 3.6 | Either | When a hero is hurt: **Q** drinks a potion (controller RB). Next to a dying ally, Q gives it to them. | Hit points go up on both screens; the potion count goes down. | |
 | 3.7 | Either | Out of a fight, with no creature near: **Z** takes a short rest (controller LB). | Hit Point Dice are spent and hit points come back, on both screens. Refused (with a line saying why) in a fight or with a creature near. | |
 | 3.8 | Either | **Enter** and type something to the game master. | Both see the line and the answer. | |
@@ -73,6 +78,18 @@ host once.
 | 3.10 | Both | Over the session, play each class once: **Fighter, Rogue, Wizard, Cleric** (pick it before joining or hosting). | Each class's attack and numbers look right; nothing odd in the party frames or the action bar. | |
 | 3.11 | Host | Raise **Heroes on this screen** to 2 or 3 before opening the table (hot-seat on the host). Tab switches heroes. | The friend still joins; up to 6 heroes in all; a 7th is refused with "The party is full". | |
 | 3.12 | Either | Esc > **Settings** and change the text size and a volume mid-game; Esc > **Credits** and scroll to the end. | Applies at once; the game goes on behind the menu for the other player. | |
+
+## 3b. Save and come back (0.10.0)
+
+| # | Who | Do | Expect | ✓ |
+|---|---|---|---|---|
+| 3b.1 | Host | Out of a fight, press **F5**. In a fight, press F5 again. | "Saved." out of a fight; in a fight "With friends, saves are made out of a fight". | |
+| 3b.2 | Both | Take the stairs down. | On the host, an autosave is made (no line in the story; the console says `AUTOSAVE level=2 ok`). | |
+| 3b.3 | Both | Both quit the game. The host starts again: **Host for friends** > **Continue with friends**. | The saved delves are listed with their world, level and party (each hero's class and level) and how many heroes friends can take back. | |
+| 3b.4 | Host | Pick the save, **Continue with friends**. | The table opens: the host's heroes as cards, a dim card per friend's hero saying "Waiting for their friend", and the save under **Continuing**. The world is the save's. | |
+| 3b.5 | Friend | Join under the same name as before. | The Friend's card says "Takes back <hero>, level N …"; **Continuing** says who is back. | |
+| 3b.6 | Friend | **I'm ready**; the host starts. | The delve goes on where it was saved: the same room, the Friend's hero with the same XP, items, HP and conditions. Both screens agree. | |
+| 3b.7 | Host | Continue a save again, but start without the Friend. | The Friend's hero waits (its turns pass, or the host's game plays it); the Friend can join later and takes it back. | |
 
 ## 4. What to look at while playing
 

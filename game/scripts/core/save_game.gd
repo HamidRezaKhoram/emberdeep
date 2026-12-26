@@ -15,6 +15,8 @@ const FORMAT := 13
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
+## 0.10.0 T2: the host's save on each new level of a delve with friends (main.gd).
+const AUTO := "autosave"
 
 
 static func path_for(slot: String) -> String:
@@ -53,13 +55,52 @@ static func write(slot: String, extra: Dictionary = {}) -> String:
 	return ""
 
 
+## 0.10.0 T2 (Host > Continue with friends): every save in `dir`, newest first, as
+## {slot, saved_at, level (1 = the first), world (a setting id or ""), rooms, party: [{id, name,
+## title, level, friend}], friends (how many heroes a friend may come back for), error}. A save
+## that can't be loaded is listed with its error (and no party). Friends' seats: Net.saved_seats().
+static func list_saves(dir: String = DIR) -> Array:
+	var out: Array = []
+	var d := DirAccess.open(dir)
+	if d == null:
+		return out
+	for f in d.get_files():
+		if not f.ends_with(EXT):
+			continue
+		var slot := f.trim_suffix(EXT)
+		var r := read_path(dir.path_join(f))
+		var e := {"slot": slot, "saved_at": "", "level": 0, "world": "", "rooms": 0, "party": [], "friends": 0, "error": str(r["error"])}
+		if r["error"] == "":
+			var data: Dictionary = r["data"]
+			var st: Dictionary = data["state"]
+			var seats := Net.saved_seats(data)
+			e["saved_at"] = str(data.get("saved_at", ""))
+			e["level"] = int(st.get("level", 0)) + 1 if typeof(st.get("level")) in [TYPE_INT, TYPE_FLOAT] else 1
+			e["world"] = str(st.get("setting", ""))
+			e["rooms"] = (st.get("opened_doors", []) as Array).size() + 1
+			for id in st["player_order"]:
+				var h = st["players"].get(id)
+				if typeof(h) != TYPE_DICTIONARY:
+					continue
+				e["party"].append({"id": str(id), "name": str(h.get("name", "?")).left(24), "title": Character.title(h),
+					"level": int(h.get("level", 1)), "friend": seats.has(id)})
+			e["friends"] = seats.size()
+		out.append(e)
+	out.sort_custom(func(a, b): return str(a["saved_at"]) > str(b["saved_at"]) if a["saved_at"] != b["saved_at"] else str(a["slot"]) < str(b["slot"]))
+	return out
+
+
 ## Reads and checks a save without touching the game.
 ## Returns {error: String, warnings: Array[String], data: Dictionary}.
 static func read(slot: String) -> Dictionary:
+	return read_path(path_for(slot), slot)
+
+
+## read() of the file at `path` (list_saves() reads every file of a folder).
+static func read_path(path: String, slot: String = "") -> Dictionary:
 	var out := {"error": "", "warnings": [] as Array[String], "data": {}}
-	var path := path_for(slot)
 	if not FileAccess.file_exists(path):
-		out["error"] = "no save named '%s'" % slot
+		out["error"] = "no save named '%s'" % (slot if slot != "" else path.get_file().trim_suffix(EXT))
 		return out
 	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null:

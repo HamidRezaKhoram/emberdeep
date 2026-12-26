@@ -98,11 +98,15 @@ static func spam_intents(me: int, step: int) -> Array:
 
 ## May this intent change the game at this moment? The rules a host must enforce,
 ## written down independently of GameState: only the sender's own hero, never a
-## debug op from a friend, only "say" once the game is over, nothing but a real
+## debug op from a friend (and no intent at all for a hero whose player is away, but the
+## host's), only "say" once the game is over, nothing but a real
 ## one-step move, and in a fight only on that hero's turn.
 static func may_change(sender: int, intent: Dictionary) -> bool:
 	var actor := str(intent.get("actor", ""))
-	if not GameState.players.has(actor) or int(GameState.players[actor]["owner"]) != sender:
+	if not GameState.players.has(actor):
+		return false
+	var away: bool = GameState.players[actor].get("away", false)   # 0.10.0: an away hero is the host's alone
+	if (sender != 1) if away else (int(GameState.players[actor]["owner"]) != sender):
 		return false
 	var kind := str(intent.get("type", ""))
 	if kind == "debug":
@@ -158,8 +162,9 @@ static func spam_check(rec: Dictionary) -> Dictionary:
 	return out
 
 
-## Calls a friend must not be able to make: the host-only RPCs, a second hello, and
-## an intent that isn't a Dictionary. Godot refuses the first ones (they are
+## Calls a friend must not be able to make: the host-only RPCs (a snapshot, a refusal, a
+## lobby view), a second hello, a ready mark once the delve has started, and an intent that
+## isn't a Dictionary. Godot refuses the first ones (they are
 ## "authority" RPCs) and the typed parameter refuses the last; the replay check
 ## then proves the host's state still comes only from its recorded inputs.
 static func rogue_rpcs() -> void:
@@ -170,3 +175,6 @@ static func rogue_rpcs() -> void:
 	Net._rpc_rejected.rpc_id(1, "you are not the host")
 	Net._rpc_hello.rpc_id(1, {"name": "Second Hello", "proto": Net.PROTOCOL, "version": Net.my_version()})
 	Net._rpc_intent.rpc_id(1, "not a dictionary")
+	# 0.10.0 T2: a lobby view is the host's to send; a ready mark after the start changes nothing
+	Net._rpc_lobby.rpc_id(1, {"seats": [], "options": {"difficulty": "story"}})
+	Net._rpc_ready.rpc_id(1, true)

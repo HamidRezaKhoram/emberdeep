@@ -2,6 +2,7 @@ extends Node
 ## Entry scene and the coordinator of the UI. The screens are built in code, one file
 ## each under scripts/ui/ (docs/ARCHITECTURE.md, "UI"):
 ##   TitleScreen (title_screen.gd)    name, tagline, Play / Host / Join / Continue / Settings / Credits / Quit
+##   LobbyScreen (lobby_screen.gd)    0.10.0: the table before the delve: hero cards, ready marks, the host's options
 ##   SettingsScreen (settings_screen.gd)  GM provider and privacy, volumes, UI scale, hints, controls, port
 ##   PauseMenu (pause_menu.gd)        Esc in a game: Resume, Settings, Credits, Leave game
 ##   CreditsScreen (credits_screen.gd)  attributions and licenses (from the title and the pause menu)
@@ -38,6 +39,7 @@ var host_addresses: Array = []   # while hosting: what friends can type (read on
 
 # screens (scripts/ui/)
 var title: TitleScreen
+var lobby_screen: LobbyScreen   # 0.10.0 T2: the table before the delve (host and friends)
 var settings_screen: SettingsScreen
 var credits_screen: CreditsScreen
 var pause_menu: PauseMenu
@@ -138,6 +140,9 @@ func _ready() -> void:
 	Net.lan_game_found.connect(_on_lan_found)
 	Net.joined.connect(_show_game)
 	Net.disconnected.connect(_return_to_menu)
+	Net.lobby_entered.connect(_on_lobby_entered)
+	Net.lobby_changed.connect(_on_lobby_changed)
+	GameState.game_event.connect(_autosave_on_level)
 	Net.start_discovery()
 	if OS.is_debug_build():
 		debug = DebugTools.new()
@@ -198,7 +203,8 @@ func _build_menu(ui: CanvasLayer) -> void:
 	menu_status = title.menu_status
 	continue_button = title.continue_button
 	title.play_requested.connect(_start_local)
-	title.host_requested.connect(_host_lan)
+	title.host_requested.connect(_open_table)   # 0.10.0 T2: the lobby first (`--host` on the command line still starts at once)
+	title.host_continue_requested.connect(func(slot: String): _open_table(slot))
 	title.join_requested.connect(_join)
 	title.continue_requested.connect(_continue)
 	title.settings_requested.connect(_open_settings.bind(false))
@@ -230,6 +236,13 @@ func _build_overlays(ui: CanvasLayer) -> void:
 	ui.add_child(settings_screen)
 	settings_screen.changed.connect(_on_setting_changed)
 	settings_screen.closed.connect(_on_settings_closed)
+	lobby_screen = LobbyScreen.new()   # 0.10.0 T2: over the title, under settings
+	ui.add_child(lobby_screen)
+	ui.move_child(lobby_screen, title.get_index() + 1)
+	lobby_screen.start_requested.connect(_start_lobby_delve)
+	lobby_screen.leave_requested.connect(_leave_lobby)
+	lobby_screen.ready_changed.connect(func(on: bool): Net.set_ready(on))
+	lobby_screen.option_changed.connect(_on_lobby_option)
 	credits_screen = CreditsScreen.new()
 	ui.add_child(credits_screen)
 	credits_screen.closed.connect(_on_credits_closed)
@@ -483,6 +496,140 @@ func _host_lan() -> void:
 	_show_game()
 
 
+# --- the lobby, reconnect and saves with friends (0.10.0 T2; docs/NETWORKING.md "Lobby") ---
+
+## Host for friends > Open the table, or Continue with friends (`slot`: a saved delve): hosting
+## starts and the lobby opens; the delve starts from it (_start_lobby_delve()).
+func _open_table(slot: String = "") -> void:
+	_save_menu_choices()
+	var resume := {}
+	if slot != "":
+		var r := SaveGame.read_path(title.saves_dir.path_join(slot + SaveGame.EXT), slot)   # the folder the title lists
+		if r["error"] != "":
+			menu_status.text = "Could not continue that delve: " + str(r["error"])
+			return
+		resume = r["data"]
+	if Net.host(name_edit.text, _net_port()) != OK:
+		return
+	host_addresses = Net.lan_addresses().slice(0, 2)
+	var names := _local_hero_names()
+	var choices := Character.party_choices(_my_choice(), names.size())
+	var heroes: Array = []
+	for i in names.size():
+		heroes.append({"name": names[i], "hero": choices[i]})
+	title.visible = false
+	Net.open_lobby(heroes, _lobby_options(), resume, slot)
+
+
+## The lobby's first options: the title's world and game master, [net] away, and every
+## LobbyScreen.OPTIONS slot from [delve] <key> (LobbyScreen.default_options()).
+func _lobby_options() -> Dictionary:
+	var o := LobbyScreen.default_options(cfg)
+	o["world"] = _world_choice()
+	o["gm"] = PROVIDERS[maxi(0, provider_option.selected)]
+	var away := str(cfg.get_value("net", "away", Net.away_mode))
+	o["away"] = away if away in Net.AWAY_MODES else "pass"
+	return o
+
+
+func _on_lobby_entered() -> void:
+	title.visible = false
+	menu_status.text = ""
+
+
+func _on_lobby_changed(view: Dictionary) -> void:
+	if view.is_empty() or in_game:
+		return
+	if Net.is_hosting():
+		lobby_screen.set_address(_hosting_line())
+		lobby_screen.show_lobby(view, true, 1)
+	elif Net.is_online():
+		lobby_screen.set_address("")
+		lobby_screen.show_lobby(view, false, Net.local_peer_id())
+	_bot_lobby_line(view)
+
+
+## The host changed one of the delve's options in the lobby: everyone sees it; it is kept in
+## settings for next time ([world] setting, [gm] provider, [net] away, [delve] <key>).
+func _on_lobby_option(key: String, value: String) -> void:
+	if not Net.set_lobby_option(key, value):
+		return
+	match key:
+		"world":
+			title.select_world(value if value != "" else "classic")
+			cfg.set_value("world", "setting", value)
+		"gm":
+			provider_option.select(maxi(0, PROVIDERS.find(value)))
+			cfg.set_value("gm", "provider", value)
+		"away":
+			cfg.set_value("net", "away", value)
+		_:
+			cfg.set_value("delve", key, value)
+	if save_choices:
+		Settings.save_config(cfg)
+
+
+func _leave_lobby() -> void:
+	var hosting := Net.is_hosting()
+	Net.leave()
+	_return_to_menu("You closed the table." if hosting else "You left the table.")
+
+
+## Host: Start the delve (only when every friend is ready): a new delve for the lobby's party,
+## or the saved delve continued with each friend in their own hero. False if not yet.
+func _start_lobby_delve() -> bool:
+	if not Net.is_hosting() or not Net.can_start():
+		return false
+	_start_gm()
+	if not Net.lobby_resume.is_empty():
+		var extra: Dictionary = Net.lobby_resume.get("extra", {}) if typeof(Net.lobby_resume.get("extra")) == TYPE_DICTIONARY else {}
+		var err := Net.start_resumed()
+		if err != "":
+			Net.leave()
+			_return_to_menu("Could not continue the delve: " + err)
+			return false
+		if gm:
+			gm.history = extra.get("gm_history", [])
+			gm.story = extra.get("gm_story", [])
+		_show_game()
+		return true
+	var world := str(Net.lobby_options.get("world", _world_choice()))
+	var party := Net.lobby_party()
+	# 0.10.0 T1 / T4: the run length and difficulty the host picked are Net.lobby_options["run_length"]
+	# and Net.lobby_options["difficulty"] (LobbyScreen.OPTIONS ids): hand them to the new delve here.
+	Net.close_lobby()
+	GameState.new_game_with_party(seed_edit.text.to_int(), party, world)
+	_show_game()
+	return true
+
+
+## What a save holds besides the rules: the GM's conversation and, when hosting, the seats
+## friends may come back to (Net.save_seats()).
+func _save_extra() -> Dictionary:
+	var extra := {"gm_history": gm.history if gm else [], "gm_story": gm.story if gm else []}
+	if Net.is_hosting():
+		extra["seats"] = Net.save_seats()
+	return extra
+
+
+## F5: a quick save (the host's or a local game's). With friends, only out of a fight.
+func _quick_save() -> void:
+	if Net.is_hosting() and GameState.mode == "combat":
+		GameState.add_log("system", "With friends, saves are made out of a fight: finish it first.")
+		return
+	var err := SaveGame.write(SaveGame.QUICK, _save_extra())
+	GameState.add_log("system", "Saved." if err.is_empty() else "Could not save: " + err)
+
+
+## The host autosaves on each new level of a delve with friends (SaveGame.AUTO; Host > Continue
+## with friends lists it). No log line: the log is part of the game, and this is not an input.
+func _autosave_on_level(ev: Dictionary) -> void:
+	if ev.get("type") == "descend" and Net.is_hosting():
+		(func():
+			var err := SaveGame.write(SaveGame.AUTO, _save_extra())
+			print("AUTOSAVE level=%d %s" % [GameState.dungeon_level + 1, "ok" if err == "" else err])).call_deferred()
+
+
 ## Host, after a party wipe: a new delve with everyone still here. Our heroes come
 ## back, and each connected friend gets a fresh hero with the same name.
 func _restart_online() -> void:
@@ -517,6 +664,7 @@ func _return_to_menu(reason: String) -> void:
 	pause_menu.close()
 	settings_screen.visible = false
 	credits_screen.visible = false
+	lobby_screen.close()
 	log_label.clear_entries()
 	_chapter_room = []
 	title.clear_lan_games()   # stale entries; live hosts re-announce within a second
@@ -603,7 +751,7 @@ func _apply_ui_scale() -> void:
 	UiTheme.apply(cfg)   # the UI font (settings [ui] font), also the fallback font draw code uses
 	UiTheme.scale = ui_scale
 	var theme := UiTheme.theme(ui_scale)
-	for screen in [title, hud, sheet, pause_menu, settings_screen, credits_screen]:
+	for screen in [title, lobby_screen, hud, sheet, pause_menu, settings_screen, credits_screen]:
 		screen.theme = theme
 		screen.set_ui_scale(ui_scale)
 	tooltip.theme = theme
@@ -631,6 +779,7 @@ func _apply_reduce_motion() -> void:
 func _show_game() -> void:
 	in_game = true
 	title.visible = false
+	lobby_screen.close()
 	settings_screen.visible = false
 	credits_screen.visible = false
 	pause_menu.close()
@@ -812,8 +961,7 @@ func _do_action(action: String) -> void:
 			else:
 				_start_local()
 		"quick_save":
-			var err := SaveGame.write(SaveGame.QUICK, {"gm_history": gm.history if gm else [], "gm_story": gm.story if gm else []})
-			GameState.add_log("system", "Saved." if err.is_empty() else "Could not save: " + err)
+			_quick_save()
 		"quick_load":
 			_load_quicksave()
 		"save_replay":
@@ -1132,7 +1280,7 @@ func _on_state_changed() -> void:
 		var marker := ">" if id == acting else " "
 		var cond := GameState.hero_condition(h)
 		lines.append("%s %s (%s)  HP %d/%d  AC %d  Potions %d%s" % [marker, h["name"], Character.title(h), h["hp"], h["max_hp"], h["ac"], GameState.potion_count(h), "" if cond == "ok" else "  (" + cond + ")"])
-		party.append({"name": h["name"], "title": Character.title(h), "hp": h["hp"], "max_hp": h["max_hp"], "ac": h["ac"],
+		party.append({"name": str(h["name"]) + ("  · away" if h.get("away", false) else ""), "title": Character.title(h), "hp": h["hp"], "max_hp": h["max_hp"], "ac": h["ac"],
 			"potions": GameState.potion_count(h), "potion_name": potion_name, "hit_dice": int(h.get("hit_dice", -1)),
 			"second_wind": int(h.get("second_wind", 0)) if Character.second_wind_max(h) > 0 else -1, "second_wind_max": Character.second_wind_max(h),
 			"level": int(h.get("level", 1)), "xp": int(h.get("xp", 0)), "xp_next": Character.next_level_xp(h), "uses": _feature_uses(h),
@@ -1596,6 +1744,19 @@ func _quick_net(args: PackedStringArray) -> void:
 				_bot_mouse = true
 			elif a.begins_with("--bad-looks="):   # 0.9.0: a cheating client's hello (scripts/net-scenarios.sh looks)
 				Net.hello_tamper = a.trim_prefix("--bad-looks=")
+			elif a.begins_with("--client-id="):   # 0.10.0 T2: another install on this machine (net-scenarios.sh)
+				Net.client_id_override = a.trim_prefix("--client-id=")
+			elif a.begins_with("--away-minutes="):
+				Net.away_minutes = maxf(0.0, a.trim_prefix("--away-minutes=").to_float())
+			elif a == "--away-bot":
+				cfg.set_value("net", "away", "bot")   # in memory: command-line sessions never save settings
+				Net.away_mode = "bot"
+			elif a.begins_with("--ready-after="):
+				_bot_ready_after = a.trim_prefix("--ready-after=").to_float()
+			elif a.begins_with("--gift="):
+				_bot_gift = a.trim_prefix("--gift=")
+			elif a.begins_with("--save-to="):
+				_bot_save_to = a.trim_prefix("--save-to=")
 	for a in args:
 		if a.begins_with("--name="):
 			name_edit.text = a.trim_prefix("--name=")
@@ -1617,6 +1778,12 @@ func _quick_net(args: PackedStringArray) -> void:
 			bot = 300
 		elif a.begins_with("--bot="):
 			bot = a.trim_prefix("--bot=").to_int()
+	var lobby := "--lobby" in args
+	var resume := ""
+	for a in args:
+		if a.begins_with("--resume="):
+			resume = a.trim_prefix("--resume=")
+			lobby = true
 	if not host and join.is_empty():
 		return
 	save_choices = false
@@ -1626,7 +1793,14 @@ func _quick_net(args: PackedStringArray) -> void:
 	if bot >= 0:
 		Net.disconnected.connect(_bot_back_in_menu)
 	if host:
-		_host_lan()
+		if bot >= 0:
+			Net.seat_changed.connect(_bot_print_seat)
+			if _bot_gift != "":
+				GameState.game_event.connect(_bot_gift_on_join)
+		if lobby:
+			_open_table(resume)
+		else:
+			_host_lan()
 		if not Net.is_hosting():
 			print("NETBOT error=could not host: %s" % menu_status.text)
 			get_tree().quit(1)
@@ -1639,6 +1813,12 @@ func _quick_net(args: PackedStringArray) -> void:
 				_bot_seen_drop = true
 				_bot_print_peer.call_deferred("left", "", id))
 	else:
+		if _bot_ready_after >= 0.0:
+			Net.lobby_entered.connect(func():
+				await get_tree().create_timer(_bot_ready_after).timeout
+				if Net.is_online() and not in_game:
+					print("NETLOBBY ready peer=%d" % Net.local_peer_id())
+					Net.set_ready(true))
 		_join(join)
 		if not Net.is_online():
 			print("NETMENU in_game=false reason=%s" % menu_status.text)
@@ -1649,6 +1829,8 @@ func _quick_net(args: PackedStringArray) -> void:
 			NetBot.rogue_rpcs()
 	if bot < 0:
 		return
+	if host and lobby:
+		await _bot_lobby_start(wait_friends)
 	if host and wait_friends > 0:
 		var until := Time.get_ticks_msec() + 30000
 		while Net.accepted_peers().size() < wait_friends and Time.get_ticks_msec() < until:
@@ -1674,6 +1856,9 @@ func _quick_net(args: PackedStringArray) -> void:
 		await _bot_settle()
 		_print_netbot(r + 1)
 		seen_map = GameState.map_version
+	if host and _bot_save_to != "":
+		await get_tree().create_timer(hold).timeout   # every friend has printed its NETBOT before the save changes anything
+		_bot_save()
 	if host:
 		await get_tree().create_timer(hold).timeout
 		for l in PerfCounters.netbytes_lines():   # payload bytes per friend (scripts/net-test.sh)
@@ -1683,6 +1868,11 @@ func _quick_net(args: PackedStringArray) -> void:
 
 
 var _bot_last_change := 0
+# 0.10.0 T2 test flags (debug builds; scripts/net-scenarios.sh lobby, save_resume, reconnect):
+var _bot_ready_after := -1.0   # `--ready-after=S` (friend): mark ready S s after sitting down in the lobby
+var _bot_gift := ""            # `--gift=NAME` (host): when NAME's hero joins, 900 XP and a potion (dev ops)
+var _bot_save_to := ""         # `--save-to=SLOT` (host): after the last round, out of a fight, save to SLOT
+var _bot_lobby_refused := false
 var _bot_shot := ""    # `--shot=file.png`: a screenshot per round (needs a window, not --headless)
 var _bot_delves := 0   # "reset" events seen: new delves started (a client misses the one before it joined)
 # Test scenarios (debug builds only; docs/DEBUG.md, scripts/net-scenarios.sh):
@@ -1699,6 +1889,102 @@ var _bot_seen_drop := false
 var _bot_mouse := false       # `--bot-mouse`: the bot walks to doors and strikes foes by clicking (click-to-move over the network)
 var _bot_mouse_clicks := 0
 var _bot_mouse_steps := 0     # steps its click-to-move walks took that landed
+
+
+## `--lobby` / `--resume=SLOT` (host bot): waits (at most 60 s) for `want` friends to sit down,
+## then tries to start every 0.2 s; the first try while someone isn't ready is refused and
+## printed (NETLOBBY refused missing=...), the start too (NETLOBBY start ...).
+func _bot_lobby_start(want: int) -> void:
+	var until := Time.get_ticks_msec() + 60000
+	while Net.lobby_open and Time.get_ticks_msec() < until:
+		if Net._seat_order.size() >= want:
+			var view := Net.lobby_view()
+			var ready := _bot_ready_count(view)
+			if Net.can_start():
+				print("NETLOBBY start seats=%d ready=%d/%d hash=%s" % [view["seats"].size(), ready, view["seats"].size(), Net.lobby_hash(view)])
+				_start_lobby_delve()
+				return
+			if not _bot_lobby_refused:
+				_bot_lobby_refused = true
+				var started := _start_lobby_delve()
+				print("NETLOBBY refused=%s missing=%s ready=%d/%d" % [not started, ",".join(Net.lobby_missing()), ready, view["seats"].size()])
+		await get_tree().create_timer(0.2).timeout
+	if Net.lobby_open:
+		print("NETLOBBY timeout seats=%d missing=%s" % [Net._seat_order.size(), ",".join(Net.lobby_missing())])
+		_start_lobby_delve()   # still refused while someone isn't ready: the scenario fails on it
+
+
+static func _bot_ready_count(view: Dictionary) -> int:
+	return view.get("seats", []).filter(func(s): return s.get("host", false) or s.get("ready", false)).size()
+
+
+## Every peer of a bot session: a line per lobby view (seats, ready marks, the cards' hash).
+func _bot_lobby_line(view: Dictionary) -> void:
+	if not _bot_mode():
+		return
+	var names: Array = view.get("seats", []).map(func(s): return "%s%s" % [str(s.get("name", "?")).replace(" ", "_"), "+" if s.get("host", false) or s.get("ready", false) else "-"])
+	print("NETLOBBY view peer=%d seats=%d ready=%d/%d hash=%s cards=[%s]" % [Net.local_peer_id(), view.get("seats", []).size(), _bot_ready_count(view),
+		view.get("seats", []).size(), Net.lobby_hash(view), "|".join(names)])
+
+
+func _bot_mode() -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a == "--bot" or a.begins_with("--bot="):
+			return true
+	return false
+
+
+## The host bot's line when a hero changes hands (Net.seat_changed): away, back, claimed from a save.
+func _bot_print_seat(hero_id: String, owner: int, away: bool) -> void:
+	(func():
+		if GameState.players.has(hero_id):
+			print("NETSEAT %s owner=%d %s" % ["away" if away else "back", owner, _bot_hero_line(hero_id)])).call_deferred()
+
+
+## One hero as the scenarios compare it: id, name, XP, level, HP, items, conditions.
+func _bot_hero_line(id: String) -> String:
+	var h: Dictionary = GameState.players[id]
+	var conds: Array = h.get("conditions", []).map(func(c): return str(c.get("id", "?")))
+	return "hero=%s name=%s xp=%d level=%d hp=%d/%d items=%s conditions=%s away=%s" % [id, str(h["name"]).replace(" ", "_"), int(h.get("xp", 0)),
+		int(h.get("level", 1)), int(h["hp"]), int(h["max_hp"]), "+".join(h["inventory"].map(func(i): return str(i).replace(" ", "_"))) if not h["inventory"].is_empty() else "-",
+		"+".join(conds) if not conds.is_empty() else "-", h.get("away", false)]
+
+
+## `--gift=NAME` (host bot): when a hero named NAME joins, the host's dev ops give it 900 XP and
+## a potion (recorded debug inputs), so XP and items to come back to are not those of a new hero.
+func _bot_gift_on_join(ev: Dictionary) -> void:
+	if ev.get("type") != "spawned" or not GameState.players.has(str(ev.get("actor", ""))):
+		return
+	var id := str(ev["actor"])
+	if str(GameState.players[id]["name"]) != _bot_gift or int(GameState.players[id]["owner"]) == 1:
+		return
+	(func():
+		var mine := ""
+		for hid in GameState.player_order:
+			if int(GameState.players[hid]["owner"]) == 1:
+				mine = hid
+				break
+		if mine == "" or not GameState.players.has(id):
+			return
+		GameState.handle_intent(1, {"type": "debug", "op": "set_xp", "actor": mine, "target": id, "xp": 900})
+		GameState.handle_intent(1, {"type": "debug", "op": "give", "actor": mine, "target": id, "item": "a potion of healing"})
+		print("NETGIFT %s" % _bot_hero_line(id))).call_deferred()
+
+
+## `--save-to=SLOT` (host bot): out of a fight (the dev op `clear` ends one) the host saves, as F5
+## does, and prints NETSAVE and a NETSEAT line per hero (what the friends must get back).
+func _bot_save() -> void:
+	var me: String = _own_heroes()[0] if not _own_heroes().is_empty() else ""
+	if GameState.game_over and GameState.debug_enabled:   # a wiped party: back on their feet first (dev op revive)
+		for id in GameState.player_order.duplicate():
+			GameState.handle_intent(1, {"type": "debug", "op": "revive", "actor": me, "target": id})
+	if GameState.mode == "combat" and GameState.debug_enabled:
+		GameState.handle_intent(1, {"type": "debug", "op": "clear", "actor": me})
+	var err := SaveGame.write(_bot_save_to, _save_extra())
+	print("NETSAVE slot=%s error=%s mode=%s seats=%d state=%s file=%s" % [_bot_save_to, err.replace(" ", "_") if err != "" else "-", GameState.mode, Net.save_seats().size(),
+		GameState.state_hash(), ProjectSettings.globalize_path(SaveGame.path_for(_bot_save_to))])
+	for id in GameState.player_order:
+		print("NETSEAT saved owner=%d %s" % [int(GameState.players[id]["owner"]), _bot_hero_line(id)])
 
 
 func _bot_count_delves(ev: Dictionary) -> void:
@@ -1857,11 +2143,13 @@ func _bot_print_peer(what: String, hero_id: String, peer: int) -> void:
 			GameState.mode, GameState.initiative.has(hero_id), GameState.player_order.size()])
 	else:
 		var left := 0
+		var away := 0
 		for id in GameState.player_order:
 			if int(GameState.players[id]["owner"]) == peer:
 				left += 1
-		print("NETPEER left peer=%d heroes_left=%d mode=%s turn=%s turn_owner=%d round=%d party=%d bot_steps_left=%d view=%s" % [
-			peer, left, GameState.mode, cur if cur != "" else "-", turn_owner, GameState.round_num, GameState.player_order.size(), _bot_steps_left, GameState.view_hash()])
+				away += 1 if GameState.players[id].get("away", false) else 0
+		print("NETPEER left peer=%d away=%d heroes_left=%d mode=%s turn=%s turn_owner=%d round=%d party=%d bot_steps_left=%d view=%s" % [
+			peer, away, left, GameState.mode, cur if cur != "" else "-", turn_owner, GameState.round_num, GameState.player_order.size(), _bot_steps_left, GameState.view_hash()])
 
 
 ## Waits until no state change for 2 s (every bot has stopped and the last snapshot

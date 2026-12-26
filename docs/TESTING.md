@@ -244,7 +244,10 @@ snapshots. That makes the checks above cheap:
 | state agreement | `GameState.view_hash()` on every peer (clients have no dice, so not `state_hash()`) | same view hash, party (names and owners), rooms, mode on every peer, every round |
 | deterministic replay ("playback of the server recording") | the host saves its recording each round (`--record`); `-- --replay=file` replays it | replay hash = the host's live `state_hash()`; any change that bypassed a recorded input fails this |
 | big party, many sessions | `net-scenarios.sh party`: 2 hot-seat heroes + 4 friends = 6, three delves; a 7th is refused | agreement each delve; "The party is full (6 of 6 heroes)." |
-| chaos: crash on your turn, rejoin | `net-scenarios.sh drop`: the friend's bot kills its own process (`--drop-on-turn=crash`) on its turn in a fight | the host notices within 15 s, the turn passes to someone still there, play goes on (the host's bot waits out the friend's turn with `--await-drop` instead of spending its steps, and must have 50 or more left); the friend rejoins with a fresh, full-health hero; agreement; replay |
+| chaos: crash on your turn, rejoin | `net-scenarios.sh drop`: the friend's bot kills its own process (`--drop-on-turn=crash`) on its turn in a fight; no seat is kept (`--away-minutes=0`) | the host notices within 15 s, the turn passes to someone still there, play goes on (the host's bot waits out the friend's turn with `--await-drop` instead of spending its steps, and must have 50 or more left); the friend rejoins with a fresh, full-health hero; agreement; replay |
+| lobby (0.10.0) | `net-scenarios.sh lobby`: the host opens the table (`--lobby`); Ann (an Orc with looks of her own) marks ready after 1 s, Bob after 6 s (`--ready-after`); Cid joins after the start | the host's first try to start is refused while Bob isn't ready; the start comes with every seat ready; every peer's last lobby view with everyone ready has the same cards (`Host+`, `Ann+`, `Bob+`) and the same hash; Ann's looks reach her hero; Cid gets a hero; agreement; replay |
+| reconnect (0.10.0) | `net-scenarios.sh reconnect`: Ann (`--client-id`, given 900 XP and a potion by the host's dev ops, `--gift`) is killed on her turn in a fight; Mal joins under Ann's name from another client id; Ann rejoins | the host keeps Ann's hero away (`NETSEAT away`), the turn passes; Mal is refused ("kept for the friend…"); Ann's new connection gets the same hero id, XP, level and items (`NETSEAT back`); one hero named Ann only; agreement; replay |
+| save and resume (0.10.0) | `net-scenarios.sh save_resume`: the host and two friends play, the host saves out of a fight (`--save-to`), everyone quits; a new host continues it (`--resume`), Mal tries Ann's name from another client id, Ann and Bob rejoin with their client ids and get ready | the save holds both friends' seats; Mal is refused; Ann and Bob take back the hero ids, XP, level, items, HP and conditions the save held; nobody waits; every peer agrees and the party is the saved one; the continued delve's recording (a `save` start) replays |
 | join in progress | `net-scenarios.sh late`: the host holds its first fight (`--hold-combat-for=1`) until a friend joins | the friend's hero is in the initiative; agreement; replay |
 | looks (0.9.0) | `net-scenarios.sh looks`: Ann joins as an Orc with looks of their own (`--looks=JSON`); Eve, Mal and Xan send hellos whose looks name an unknown skin, carry none, or add a part (`--bad-looks=unknown|missing|extra`) | the host builds Ann with exactly those looks, every peer prints the same `looks=` and `tokens=` (the hash of the dolls it draws); each bad hello is refused with a reason about looks and gets no hero; replay |
 | adversarial client | `net-scenarios.sh spam`: a friend (`--spam`) sends ~4000 bad intents (other heroes, out of turn, malformed, debug ops, unknown types) and host-only RPCs (a fake snapshot, a refusal, a second hello, a non-Dictionary intent) | `--replay=file --spam-check` steps the recording and proves that no tagged intent the rules must refuse changed the state hash; the party has no extra hero; Godot refused the host-only RPCs |
@@ -266,7 +269,7 @@ scenario failed 3 times in 20 ([PERFORMANCE.md](PERFORMANCE.md#budgets)).
 
 ### The long soak
 
-`scripts/soak.sh [--minutes=60] [--port=25400] [--seed=7] [--steps=150] [--friends=3] [--out=DIR] [--perf-log=FILE]`
+`scripts/soak.sh [--minutes=60] [--port=25400] [--seed=7] [--steps=150] [--friends=3] [--out=DIR] [--perf-log=FILE] [--stay [--save-every=8]]`
 is the "no crash in an hour" check of [ROADMAP.md](ROADMAP.md) G9. Short scenarios find wrong
 answers; a long run finds what only time shows: memory that grows, a rare desync, a state the
 rules never meant to reach after the fortieth join. It runs the real game, headless, as one host
@@ -282,9 +285,14 @@ seeded by `--seed`:
 | join | 45 % while fewer than `--friends` friends besides Ann (always when none): a new friend with a random class, often mid-fight | in the game at once, a hero of its own, a place in the initiative if a fight is on |
 | new delve | after every wipe, and every 6 checkpoints | everyone still connected keeps a hero |
 | wrong version | every 20 checkpoints | refused with "Version mismatch" |
+| lobby (`--stay`) | at the start: Ann, F1 and F2 sit down and mark ready; the host starts from the lobby | the start comes with every seat ready |
+| come back (`--stay`) | after every crash and every clean leave: the friend's hero stays away until the next pause between checkpoints, when the friend rejoins from the same client id and name | the party counts the away heroes (the host's `away=` agrees); the hero taken back has the same id, XP, level and items |
+| save and continue (`--stay`) | every `--save-every` checkpoints: the host saves (out of a fight) and quits, the friends go back to the menu and quit, a new host continues the save from the lobby and every friend rejoins and gets ready | the old host's recording replays; each friend takes back the hero the save held; the checkpoints go on with the new host |
 
 At every checkpoint every friend must agree with the host on rooms, mode, game over, map
-version, view hash and party, and the party must have one hero per peer. At the end of every
+version, view hash and party, and the party must have one hero per peer (and, with `--stay`, one
+per friend whose hero is away). Without `--stay` the host keeps no seats (`--away-minutes=0`), as
+before 0.10.0. At the end of every
 delve the host's recording (`host-K.replay`) must replay to its live state hash. At the end no
 log may hold a script error or crash, every process must exit 0, and the host's static memory
 must level off: after a warm-up (the first fifth of the checkpoints), the mean of the last fifth

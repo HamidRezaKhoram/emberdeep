@@ -5,6 +5,21 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+### 0.10.0 T2: the lobby, reconnect and saves with friends
+- **The lobby:** Host for friends > Open the table opens the table before the delve: a hero card
+  per seat (with its looks), ready marks, and the host's choices shown to everyone (world, run
+  length, difficulty, game master, If a friend drops). Start the delve only once every friend is
+  ready; friends who come later still join. A place for the chat panel (`chat_slot`).
+- **Reconnect:** a friend who drops keeps their hero for 10 minutes, away (their turns pass, or the
+  host's game plays them); rejoining from the same computer under the same name brings back the
+  same hero with its XP, items, HP and conditions. Another computer can't take it under that name.
+- **Saves with friends:** the host saves out of a fight and autosaves on each new level; Host for
+  friends > Continue with friends lists the saves with their party; friends take back their heroes,
+  and a hero whose friend doesn't come waits.
+- PROTOCOL emberdeep/9 (the hello's client id, `_rpc_lobby`, `_rpc_ready`, heroes' `away`); save
+  FORMAT unchanged (friends' seats in `extra.seats`). New scenarios `lobby`, `reconnect`,
+  `save_resume`; `scripts/soak.sh --stay`.
+
 ## [0.9.0] - 2026-12-26 - A clear table
 
 The UI redesign and heroes with their own look (docs/ROADMAP.md 0.9.0), in five tracks: type and

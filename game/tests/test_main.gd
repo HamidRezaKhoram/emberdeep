@@ -75,6 +75,7 @@ func _ready() -> void:
 	StoryTests.run(self)   # Heroic Inspiration, the GM's inspire, world lines, STATE, sounds (0.8.0 T5): tests/test_story.gd
 	IntentTests.run(self)   # intent preview and icons, the honesty check (0.9.0 T3): tests/test_intents.gd
 	SpeciesTests.run(self)   # the Gnome, Goliath and Orc, Temporary Hit Points, folk lines, the bots' mix (0.9.0 T5): tests/test_species.gd
+	await LobbyTests.run(self)   # the lobby, reconnect, saves with friends (0.10.0 T2): tests/test_lobby.gd
 	await LooksTests.run(self)   # looks: data, hello checks, saves, replays, the paper doll, the picker (0.9.0 T5): tests/test_looks.gd
 	IntegrationTests.run(self)   # the 0.8.0 tracks together (conditions, spells, traits, the spell UI, the storyteller): tests/test_integration.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
@@ -2015,7 +2016,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0", "hero": {"class": "fighter", "looks": Looks.default_for("Ann", "human")}}
-	check(Net.PROTOCOL == "emberdeep/8", "protocol is emberdeep/8 (0.9.0: species and looks; the hello's hero carries looks)")
+	check(Net.PROTOCOL == "emberdeep/9", "protocol is emberdeep/9 (0.10.0 T2: the lobby and reconnect; the hello carries the client id)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")

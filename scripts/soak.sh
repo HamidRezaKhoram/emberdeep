@@ -7,7 +7,7 @@
 # hash; no process may report a script error or die on its own; and the host's memory must
 # level off (the curve is printed at the end and written to memory.csv).
 #
-#   scripts/soak.sh [--minutes=N] [--port=N] [--seed=N] [--steps=N] [--friends=N] [--out=DIR] [--perf-log=FILE]
+#   scripts/soak.sh [--minutes=N] [--port=N] [--seed=N] [--steps=N] [--friends=N] [--out=DIR] [--perf-log=FILE] [--stay [--save-every=N]]
 #
 #   --minutes=N  how long to play (default 60; under 10 the memory curve is reported, not judged)
 #   --port=N     UDP game port (default 25400; the LAN beacon uses 24566 as always)
@@ -20,6 +20,13 @@
 #   --perf-log=FILE  the host writes PerfCounters' CSV (a row a second, docs/DEBUG.md) to FILE;
 #                at the end it must have a row for every second of the soak, and the summary
 #                prints its memory slope per hour after the warm-up (flat: under 1 MB/h)
+#   --stay       (0.10.0) friends who stay: the delve starts from the lobby (Ann, F1 and F2 sit
+#                down and mark ready), a friend who crashes or leaves keeps their hero "away" and
+#                rejoins between checkpoints from the same install (client id) and name as the
+#                same hero (same id, XP, level, items), and every --save-every=N checkpoints
+#                (default 8) the host saves, everyone quits, a new host continues the save in the
+#                lobby and every friend rejoins and takes back their hero. Without it, a friend
+#                who drops is gone at once (--away-minutes=0), as before 0.10.0.
 # NET_SCALE=2 doubles the waits. Prints "soak: ok (...)" or "soak: FAILED" and exits 0 or 1.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -34,6 +41,8 @@ STEPS=150
 MAXF=3
 OUT=""
 PERF=""
+STAY=0
+SAVE_EVERY=8
 for a in "$@"; do
   case "$a" in
     --minutes=*) MINUTES="${a#--minutes=}" ;;
@@ -43,8 +52,10 @@ for a in "$@"; do
     --friends=*) MAXF="${a#--friends=}" ;;
     --out=*) OUT="${a#--out=}" ;;
     --perf-log=*) PERF="${a#--perf-log=}" ;;
-    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
-    *) echo "usage: $0 [--minutes=N] [--port=N] [--seed=N] [--steps=N] [--friends=N] [--out=DIR] [--perf-log=FILE]" >&2; exit 2 ;;
+    --stay) STAY=1 ;;
+    --save-every=*) SAVE_EVERY="${a#--save-every=}" ;;
+    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+    *) echo "usage: $0 [--minutes=N] [--port=N] [--seed=N] [--steps=N] [--friends=N] [--out=DIR] [--perf-log=FILE] [--stay [--save-every=N]]" >&2; exit 2 ;;
   esac
 done
 SCALE="${NET_SCALE:-1}"
@@ -63,7 +74,7 @@ RANDOM=$SEED         # the chaos is reproducible for a seed (timing still varies
 KEEP=0
 if [[ -n "$OUT" ]]; then
   mkdir -p "$OUT"; DIR="$(cd "$OUT" && pwd)"; KEEP=1
-  rm -f "$DIR"/*.log "$DIR"/go-* "$DIR"/check-* "$DIR"/restart-* "$DIR"/*.played-* "$DIR"/*.checked-* "$DIR"/*.leave "$DIR"/stop "$DIR"/*.replay
+  rm -f "$DIR"/*.log "$DIR"/go-* "$DIR"/check-* "$DIR"/restart-* "$DIR"/*.played-* "$DIR"/*.checked-* "$DIR"/*.leave "$DIR"/stop "$DIR"/*.replay "$DIR"/save-* "$DIR"/*.saved-*
 else
   DIR="$(mktemp -d)"
 fi
@@ -110,6 +121,10 @@ more_lines() { [[ "$(count "$1" "$2")" -gt "$3" ]]; }
 all_files() { local n; for n in $2; do [[ -f "$DIR/$n.$1" ]] || return 1; done; }
 gone() { ! alive "$1"; }
 
+# cid NAME: the client id of NAME's "install" (one per friend; Net.client_id())
+cid() { printf '%s' "$1" | md5sum | cut -c1-32; }
+AWAY=""        # --stay: friends whose game crashed or who left, their heroes away until they rejoin
+RECLAIMS=0; RESUMES=0
 LIVE=""        # friends in the game now, Ann first
 NEXT=1         # number of the next friend F<n>
 JOINS=0; JOINS_FIGHT=0; LEAVES=0; CRASHES=0; REFUSED=0; DELVES=1; WIPES=0; REPLAYS=0
@@ -121,7 +136,7 @@ peer_of() { field "$(line "$1" "SOAKREADY ")" peer; }
 join() {
   local name="$1" before
   before="$(count host "NETPEER joined ")"
-  start "$name" --join="127.0.0.1:$PORT" --name="$name" --bot="$STEPS" --soak="$DIR" --soak-from="$2" \
+  start "$name" --join="127.0.0.1:$PORT" --name="$name" --bot="$STEPS" --soak="$DIR" --soak-from="$2" --client-id="$(cid "$name")" \
     --class="$(echo fighter rogue wizard cleric | cut -d' ' -f$((RANDOM % 4 + 1)))"
   wait_until 40 has_line "$name" "SOAKREADY " || die "$name could not join"
   wait_until 20 more_lines host "NETPEER joined " "$before" || die "the host gave $name no hero"
@@ -144,6 +159,38 @@ dropped() {
   LIVE="$(for n in $LIVE; do [[ "$n" == "$name" ]] || echo -n "$n "; done)"
   wait_until 40 has_line host "NETPEER left peer=$p " || fail "the host never noticed $name ($how) leave"
   say "$how $name (peer $p): $(line host "NETPEER left peer=$p " | cut -d' ' -f3-6)"
+}
+
+# --stay: rejoin NAME FROM_K: a friend whose hero is away comes back from the same install and
+# name and must get the same hero back (the host's NETSEAT back line against its NETSEAT away line)
+# (rejoin_start NAME FROM_K [ARG] starts it; rejoin_check NAME SEATLOG checks the hero it got
+# against the last NETSEAT away/saved line for NAME in SEATLOG, the host's log by default)
+rejoin_start() {
+  local name="$1"
+  if [[ -f "$DIR/$name.log" ]]; then mv "$DIR/$name.log" "$DIR/$name.k$2.log"; ALL="$ALL $name.k$2"; fi
+  start "$name" --join="127.0.0.1:$PORT" --name="$name" --bot="$STEPS" --soak="$DIR" --soak-from="$2" --client-id="$(cid "$name")" ${3:+$3} \
+    --class="$(echo fighter rogue wizard cleric | cut -d' ' -f$((RANDOM % 4 + 1)))"
+  ALL="$(echo "$ALL" | tr ' ' '\n' | awk 'NF && !seen[$0]++' | tr '\n' ' ')"
+}
+rejoin() {
+  local before
+  before="$(count host "NETSEAT back ")"
+  rejoin_start "$1" "$2"
+  wait_until 20 more_lines host "NETSEAT back " "$before" || die "$1 did not get their hero back"
+  rejoin_check "$1" "$DIR/host.log"
+}
+rejoin_check() {
+  local name="$1" was b
+  wait_until 60 has_line "$name" "SOAKREADY " || die "$name could not rejoin"
+  was="$(grep -E "^NETSEAT (away|saved) .* name=$name " "$2" | tail -n 1)"
+  wait_until 20 bash -c "grep -qE '^NETSEAT back .* name=$name ' '$DIR/host.log'" || die "$name did not get their hero back"
+  b="$(grep -E "^NETSEAT back .* name=$name " "$DIR/host.log" | tail -n 1)"
+  [[ -n "$b" && -n "$was" ]] || die "no seat lines for $name"
+  for key in hero xp level items; do
+    [[ "$(field "$b" $key)" == "$(field "$was" $key)" ]] || fail "$name came back with another $key ($(field "$b" $key), was $(field "$was" $key))"
+  done
+  RECLAIMS=$((RECLAIMS + 1))
+  say "back  $name (peer $(peer_of "$name")): $(field "$b" hero), $(field "$b" xp) XP, level $(field "$b" level)"
 }
 
 REPLAY_CAP=()
@@ -181,12 +228,32 @@ finish_report() {
 T0=$SECONDS
 DEADLINE=$((SECONDS + MINUTES * 60))
 say "soak: $MINUTES min on port $PORT, seed $SEED, $STEPS steps per checkpoint, up to $((MAXF + 1)) friends; logs in $DIR"
-start host --host --port="$PORT" --seed="$SEED" --heroes=1 --name=Host --class=fighter --bot="$STEPS" --soak="$DIR" ${PERF_ARGS[@]+"${PERF_ARGS[@]}"}
-wait_until 30 has_line host "SOAKREADY " || die "the host did not start"
-# With a perf log the minutes count from the host being up, so its log can cover them all.
-if [[ -n "$PERF" ]]; then DEADLINE=$((SECONDS + MINUTES * 60 + 1)); fi
-join Ann 1
-while [[ $(others | wc -l) -lt $((MAXF < 2 ? MAXF : 2)) ]]; do join "F$NEXT" 1; NEXT=$((NEXT + 1)); done
+HOST_ARGS=(--host --port="$PORT" --seed="$SEED" --heroes=1 --name=Host --class=fighter --bot="$STEPS" --soak="$DIR")
+if [[ $STAY -eq 1 ]]; then
+  # The lobby: Ann and the first friends sit down and mark ready; the host starts once all are.
+  FIRST="Ann"; for i in $(seq 1 $((MAXF < 2 ? MAXF : 2))); do FIRST="$FIRST F$i"; done
+  start host "${HOST_ARGS[@]}" --lobby --wait-friends="$(echo $FIRST | wc -w)" ${PERF_ARGS[@]+"${PERF_ARGS[@]}"}
+  wait_until 30 has_line host "NETLOBBY view " || die "the host did not open the table"
+  if [[ -n "$PERF" ]]; then DEADLINE=$((SECONDS + MINUTES * 60 + 1)); fi
+  for n in $FIRST; do
+    start "$n" --join="127.0.0.1:$PORT" --name="$n" --bot="$STEPS" --soak="$DIR" --soak-from=1 --client-id="$(cid "$n")" --ready-after=1 \
+      --class="$(echo fighter rogue wizard cleric | cut -d' ' -f$((RANDOM % 4 + 1)))"
+  done
+  wait_until 90 has_line host "SOAKREADY " || die "the host never started the delve from the lobby"
+  for n in $FIRST; do wait_until 40 has_line "$n" "SOAKREADY " || die "$n never got into the delve from the lobby"; done
+  st="$(line host "NETLOBBY start ")"
+  rd="$(field "$st" ready)"
+  [[ -n "$rd" && "${rd%/*}" == "${rd#*/}" ]] || fail "the lobby started with someone not ready ($st)"
+  LIVE="$FIRST"; JOINS=$((JOINS + $(echo $FIRST | wc -w))); NEXT=$(($(echo $FIRST | wc -w)))
+  say "lobby: $(echo $FIRST | wc -w) friends sat down and got ready; the host started ($st)"
+else
+  start host "${HOST_ARGS[@]}" --away-minutes=0 ${PERF_ARGS[@]+"${PERF_ARGS[@]}"}
+  wait_until 30 has_line host "SOAKREADY " || die "the host did not start"
+  # With a perf log the minutes count from the host being up, so its log can cover them all.
+  if [[ -n "$PERF" ]]; then DEADLINE=$((SECONDS + MINUTES * 60 + 1)); fi
+  join Ann 1
+  while [[ $(others | wc -l) -lt $((MAXF < 2 ? MAXF : 2)) ]]; do join "F$NEXT" 1; NEXT=$((NEXT + 1)); done
+fi
 
 K=1
 DELVE_START=1
@@ -201,6 +268,15 @@ while true; do
     wait "$(eval "echo \$PID_$victim")" 2>/dev/null || true
     CRASHES=$((CRASHES + 1))
     dropped "$victim" crash
+    if [[ $STAY -eq 1 ]]; then
+      wait_until 20 has_line host "NETSEAT away owner=$(peer_of "$victim") " || fail "the host kept no seat for $victim"
+      AWAY="$AWAY $victim"
+    fi
+  fi
+  SAVING=0
+  if [[ $STAY -eq 1 && $SAVE_EVERY -gt 0 && $((K % SAVE_EVERY)) -eq 0 && $((SECONDS + 120)) -lt $DEADLINE ]]; then
+    echo "soak-$PORT" >"$DIR/save-$K"   # the host saves after this checkpoint and quits
+    SAVING=1
   fi
   wait_until 240 all_files "played-$K" "host $LIVE" || die "checkpoint $K: not every peer finished playing"
   touch "$DIR/check-$K"
@@ -220,7 +296,10 @@ while true; do
     [[ "$(party "$l")" == "$(party "$h")" ]] || fail "checkpoint $K: $n and the host disagree on the party"
   done
   heroes=$(party "$h" | tr '|' '\n' | grep -c . || true)
-  [[ "$heroes" -eq $(($(echo $LIVE | wc -w) + 1)) ]] || fail "checkpoint $K: party of $heroes, expected $(($(echo $LIVE | wc -w) + 1)) [$(party "$h")]"
+  away_n="$(echo $AWAY | wc -w)"
+  [[ "$heroes" -eq $(($(echo $LIVE | wc -w) + 1 + away_n)) ]] || fail "checkpoint $K: party of $heroes, expected $(($(echo $LIVE | wc -w) + 1 + away_n)) [$(party "$h")]"
+  ha="$(field "$h" away)"
+  [[ "${ha%%:*}" == "$away_n" || -z "$ha" ]] || fail "checkpoint $K: the host has ${ha%%:*} heroes away, expected $away_n ($ha vs$AWAY)"
   a="$(line Ann "SOAK k=$K ")"
   mb() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1048576 }'; }
   echo "$(((SECONDS - T0) / 60)),$K,$DELVES,$(mb "$(field "$h" mem)"),$(rss_mb host),$(field "$h" objects),$(field "$h" nodes),$(field "$h" orphans),$(field "$h" resources),$(mb "$(field "$a" mem)"),$(rss_mb Ann),$(echo $LIVE | wc -w)" >>"$MEM"
@@ -231,10 +310,29 @@ while true; do
   [[ "$(field "$h" game_over)" == "true" ]] && { end_delve=1; WIPES=$((WIPES + 1)); }
   [[ $((K - DELVE_START + 1)) -ge $DELVE_MAX ]] && end_delve=1
   [[ $SECONDS -ge $DEADLINE ]] && end_delve=1
-  if [[ $end_delve -eq 1 ]]; then verify_replay "$K"; fi
+  if [[ $end_delve -eq 1 || $SAVING -eq 1 ]]; then verify_replay "$K"; fi   # a save ends that host's recording too
   if [[ $KEEP -eq 0 || $end_delve -eq 0 ]]; then rm -f "$DIR/host-$K.replay"; fi
   [[ $SECONDS -lt $DEADLINE ]] || break
 
+  # --stay: the host saved and quit; everyone quits; a new host continues the save and all rejoin.
+  if [[ $SAVING -eq 1 ]]; then
+    wait_until 30 all_files "saved-$K" "host" || die "checkpoint $K: the host did not save"
+    sv="$(line host "NETSAVE ")"
+    [[ "$(field "$sv" error)" == "-" ]] || die "checkpoint $K: the host's save failed ($sv)"
+    for n in host $LIVE; do wait_until 40 gone "$n" || die "$n did not quit when the host did"; done
+    mv "$DIR/host.log" "$DIR/host.k$K.log"; ALL="$ALL host.k$K"
+    start host "${HOST_ARGS[@]}" --resume="soak-$PORT" --soak-from=$((K + 1)) --wait-friends="$(echo $LIVE $AWAY | wc -w)"
+    wait_until 30 has_line host "NETLOBBY view " || die "the host could not continue the save"
+    for n in $LIVE $AWAY; do rejoin_start "$n" $((K + 1)) --ready-after=1; done   # all sit down; the host starts once all are ready
+    wait_until 90 has_line host "SOAKREADY " || die "the continued delve did not start"
+    for n in $LIVE $AWAY; do rejoin_check "$n" "$DIR/host.k$K.log"; done   # each got back the hero the save held
+    LIVE="$LIVE $AWAY"; AWAY=""
+    RESUMES=$((RESUMES + 1))
+    say "resume: the host saved at checkpoint $K, everyone quit, the save was continued and $(echo $LIVE | wc -w) friends took back their heroes"
+  fi
+  # --stay: friends whose hero is away come back as that hero.
+  for n in $AWAY; do rejoin "$n" $((K + 1)); LIVE="$LIVE $n"; done
+  AWAY=""
   # Between checkpoints: clean leaves, new friends (often mid-fight), now and then a wrong version.
   if [[ -n "$(others)" && $((RANDOM % 100)) -lt 15 ]]; then
     n="$(pick)"
@@ -242,6 +340,11 @@ while true; do
     wait_until 30 gone "$n" || fail "$n did not quit after leaving"
     LEAVES=$((LEAVES + 1))
     dropped "$n" leave
+    if [[ $STAY -eq 1 ]]; then   # a friend who left keeps the seat too, and comes back for it
+      wait_until 20 has_line host "NETSEAT away owner=$(peer_of "$n") " || fail "the host kept no seat for $n"
+      rm -f "$DIR/$n.leave"
+      rejoin "$n" $((K + 1)); LIVE="$LIVE $n"
+    fi
   fi
   if [[ $(others | wc -l) -lt $MAXF && ( $(others | wc -l) -eq 0 || $((RANDOM % 100)) -lt 45 ) ]]; then
     join "F$NEXT" $((K + 1)); NEXT=$((NEXT + 1))
@@ -316,13 +419,17 @@ if [[ -n "$PERF" ]]; then
     read -r pv ps pr ps0 ps1 pr0 pr1 <<<"$perf"
     echo "  perf log: $rows rows and the header in $PERF ($want seconds of soak)"
     echo "  perf log memory after warm-up: static $ps0 -> $ps1 MB, slope $ps MB/h; RSS $pr0 -> $pr1 MB, slope $pr MB/h: $pv (flat: under 1 MB/h)"
-    [[ $rows -ge $want ]] || fail "the perf log has $rows rows, fewer than the soak's $want seconds"
+    if [[ $RESUMES -eq 0 ]]; then
+      [[ $rows -ge $want ]] || fail "the perf log has $rows rows, fewer than the soak's $want seconds"
+    else
+      echo "  perf log: --stay continued a save $RESUMES time(s); the log covers the first host only"
+    fi
     PERF_NOTE=", perf log $rows rows, memory slope ${ps} MB/h static, ${pr} MB/h RSS ($pv)"
   fi
 fi
 
 echo
-SUMMARY="$((SECONDS - T0)) s, $K checkpoints, $DELVES delves ($WIPES wipes), $REPLAYS replays verified, $JOINS joins ($JOINS_FIGHT mid-fight), $LEAVES leaves, $CRASHES crashes, $REFUSED wrong versions refused$PERF_NOTE"
+SUMMARY="$((SECONDS - T0)) s, $K checkpoints, $DELVES delves ($WIPES wipes), $REPLAYS replays verified, $JOINS joins ($JOINS_FIGHT mid-fight), $LEAVES leaves, $CRASHES crashes, $REFUSED wrong versions refused$([[ $STAY -eq 1 ]] && echo ", the lobby, $RECLAIMS heroes taken back after a drop or a resume, $RESUMES saves continued")$PERF_NOTE"
 if [[ $FAILS -gt 0 ]]; then
   KEEP=1
   echo "soak: FAILED, $FAILS failure(s): $SUMMARY; logs kept in $DIR" >&2
