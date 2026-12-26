@@ -442,6 +442,9 @@ static func resolve_setting(choice: String, gen: DungeonGenerator) -> String:
 ## A room's name in this delve's setting ("Feasting Hall"), or its kind in the classic dungeon.
 func room_name(room: Dictionary) -> String:
 	var w := world()
+	var in_biome := BiomeWords.room_name(w, str(room.get("region", "")), str(room["kind"]))   # 0.12.0 T2: the biome's name for it (T1's region)
+	if in_biome != "":
+		return in_biome
 	return w.room_name(str(room["kind"])) if w != null else str(room["kind"])
 
 

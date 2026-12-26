@@ -554,5 +554,253 @@
     "tiefling": "Tieflings are called horn-bearers on this coast; the harper says one once outsang the dead in the barrows, and the benches have been kind to them since."
   },
   "_peddler_note": "0.11.0 T3: who trades at the stair landings (scripts/core/shop.gd); our own words.",
-  "peddler": {"name": "Ottar Salt-Hand", "line": "A shore-trader sets down a sea-chest and throws back its lid: \"Gold for gear and gear for gold. Buy well; the mere takes the rest.\""}
+  "peddler": {"name": "Ottar Salt-Hand", "line": "A shore-trader sets down a sea-chest and throws back its lid: \"Gold for gear and gear for gold. Buy well; the mere takes the rest.\""},
+  "_biomes_note": "0.12.0: this world's own biomes, one per dungeon level (rules.level), each with its rules (T1: scripts/world/biomes.gd, the weights, palette, music, ambience, dressing; data/rules/biomes.json says what each field means) and its words beside them (T2: name, line, rooms, offline). Below its own three: overgrown or mines by the seed, then fungal_deep (biomes.json).",
+  "biomes": {
+    "howes": {
+      "name": "The Howes",
+      "line": "Under the mere the old kings lie in their howes, mound by mound, each with its hoard and its grudge. The walls are turf and timber gone black, and the gold is never as bright as it should be.",
+      "rooms": {
+        "crypt": {
+          "name": "King's Howe",
+          "lines": [
+            "A chamber of black timber under a roof of turf, and in it a king seated on his chair, sword across his knees, gold heaped about his feet.",
+            "The dead man in the howe wears a ring on every finger. His head is bowed as if he listens for footsteps, and the dust on his shoulders lies undisturbed."
+          ]
+        },
+        "storeroom": {
+          "name": "Grave-Hoard",
+          "lines": [
+            "Gold lies heaped in the dark: arm-rings, cups, a helm with boars on it. It does not shine; it waits.",
+            "Chests of tarred oak, their lids nailed down with iron. Somebody cut a curse into each lid, and the curses are short and plain."
+          ]
+        },
+        "hall": {
+          "name": "Hall of Grave-Ships",
+          "lines": [
+            "A long hall where ships lie buried in the floor, only their prows showing, carved into beasts with open mouths.",
+            "Oars stand along the walls of this hall like spears, and every blade has a name burned into it."
+          ]
+        },
+        "shrine": {
+          "name": "Boast-Stone",
+          "lines": [
+            "A tall grey stone with boasts cut into it, one under another, each in a different hand. The last line is unfinished.",
+            "Before the stone stands a cup on a ledge, and a smell of old mead. Here heroes said what they would do, and the stone remembers whether they did."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "The stair lets you into the Howes, where the kings lie in their mounds under the mere. The air is cold and smells of tar and turned earth, and somewhere water drips onto gold.",
+          "Mound after mound, each with a door of black timber: the Howes. Every king here was greedy in life, and death, cold as it is, did not cure it.",
+          "You come among the Howes, cold and still. Far above, the harp in the hall still plays, very faint; down here the dead are listening to it too."
+        ],
+        "room": [
+          "Water seeps from the turf ceiling and drips, slow as a death-count, onto the stones.",
+          "A broken arm-ring lies in the damp dirt, half of a gift given long ago."
+        ]
+      }
+    },
+    "sea_caves": {
+      "name": "The Sea-Caves",
+      "line": "Below the howes the mere runs out to the sea through caves the waves cut before there were kings. It is wet and blue-black here, loud with water, and the fire that burns on the pools is not for warming.",
+      "rooms": {
+        "stair landing": {
+          "name": "Tide-Stair Foot",
+          "lines": [
+            "The stair ends on wet rock where the sea comes and goes. Kelp hangs from the steps you came down; it was not there a moment ago.",
+            "A boat lies upturned on the landing, its planks black with tar. Someone carved a name on its keel, and the sea wore half of it away."
+          ]
+        },
+        "cavern": {
+          "name": "Wave-Cut Cave",
+          "lines": [
+            "A cave hollowed by waves, its walls ridged like the roof of a whale's mouth. The sea booms somewhere below and the floor shivers with it.",
+            "Blue-black rock, wet and gleaming, and a roof so high your light can't find it. The waves' echo sounds like a crowd far off."
+          ]
+        },
+        "well room": {
+          "name": "Brine Pool",
+          "lines": [
+            "A pool of black sea-water in a ring of stones, and on its surface a fire burns, low and blue, where fire cannot burn.",
+            "The pool rises and falls with the tide outside. At its lowest you can see steps going down into it."
+          ]
+        },
+        "kennel": {
+          "name": "Seal-Rock Den",
+          "lines": [
+            "A shelf of rock above the water, littered with bones and fish-scales and the smell of something that sleeps wet.",
+            "Claw marks score the rock in long lines, deep enough to lay a finger in."
+          ]
+        },
+        "storeroom": {
+          "name": "Wreck-Hoard",
+          "lines": [
+            "Ship's planks, broken chests and a figurehead with her eyes worn smooth: the sea brought it all here and stacked it like a hoard.",
+            "Coins lie green with salt among coils of rotten rope. The sea is a ring-giver too, and it does not care who wins."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "Down to where the mere meets the sea: the Sea-Caves, wet and blue-black and booming. Salt spray stings your lips, and a fire burns on the water where no fire can live.",
+          "The air turns cold and salt. You are in the Sea-Caves now, cut by the waves before there were kings, and the water talks to itself in every passage.",
+          "You come down into the Sea-Caves. The rock is slick and wet, the roar of the sea is everywhere, and the old tale says this is the way to the hall of the mere's mother."
+        ],
+        "room": [
+          "Sea-water runs ankle-deep across the floor, cold enough to ache.",
+          "A strand of kelp hangs from the roof, dripping, as if the sea had reached in and drawn back."
+        ]
+      }
+    },
+    "drowned_hall": {
+      "name": "The Drowned Hall",
+      "line": "At the bottom of the sea-caves stands a hall raised in daylight that sank with all its people. Its hearths still burn under the water, and its benches are still full.",
+      "rooms": {
+        "stair landing": {
+          "name": "Hall-Stair Foot",
+          "lines": [
+            "The stair comes down beside a great door of oak, swollen and green, that stands open the width of a man.",
+            "Water stands knee-deep on the landing, black and still, and in it is the reflection of a hall lit for a feast."
+          ]
+        },
+        "hall": {
+          "name": "Hall of Drowned Benches",
+          "lines": [
+            "A mead-hall under the deep, its roof-beams furred with weed, its long hearth burning green under the water. The benches are full, and nobody on them breathes.",
+            "Gold-woven hangings sway on the walls like weed in a current. At the high seat a cup stands ready for whoever is bold enough to drink."
+          ]
+        },
+        "chamber": {
+          "name": "Sunken Bower",
+          "lines": [
+            "A small room where a queen slept, her bed hung with cloth that floats. A comb lies on the pillow, a long dark hair still in it.",
+            "A chest at the bed's foot stands open, and inside, folded, is a cloak that is still dry."
+          ]
+        },
+        "barracks": {
+          "name": "Sleeping-Benches",
+          "lines": [
+            "Benches where the hall's thanes slept, their shields hung above them, every shield split.",
+            "Swords lie on the benches beside sleepers who are only bones in mail. They lie as if they meant to wake."
+          ]
+        },
+        "shrine": {
+          "name": "Hearth Under the Wave",
+          "lines": [
+            "A ring of stones under a roof of water, and in it a fire burning green and steady. Its warmth is real; so is the cold around it.",
+            "Oath-rings hang on pegs about the hearth, one for every thane who swore here and drowned."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come down into the Drowned Hall. Its hearths burn green under the water, its benches are full of the patient dead, and at the high seat a cup is waiting.",
+          "The sea-caves end at a door of swollen oak. Beyond lies the Drowned Hall, raised in daylight and sunk with all its folk, and its feast has gone cold but not out.",
+          "Here is the bottom of the tale: the Drowned Hall, where the harp from above can still just be heard, and every shape at the benches turns its head, slowly, to see who has come."
+        ],
+        "room": [
+          "Weed sways from the roof-beams in a cold current you cannot feel.",
+          "A drinking horn rolls across the floor with a hollow sound, though nothing pushed it."
+        ]
+      }
+    },
+    "overgrown": {
+      "rules": {},
+      "name": "The Ash-Roots",
+      "line": "Under the drowned hall run the roots of the great ash the first king planted. Moss and pale leaves grow on them in a long green dusk, and the old tale says the roots drink from the well of fate.",
+      "rooms": {
+        "stair landing": {
+          "name": "Root-Stair Foot",
+          "lines": [
+            "The stair ends against a root as broad as a hall's wall, and steps have been cut up and over it.",
+            "Moss lies thick on the landing, and in it, pressed deep, is the print of a great bare foot."
+          ]
+        },
+        "cavern": {
+          "name": "Root-Cave",
+          "lines": [
+            "A cave whose roof is all root, the bark cut with runes from end to end.",
+            "Green dusk seeps down between the roots, and somewhere water falls into deep water, drop by drop."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come down among the Ash-Roots, green and dim and enormous, each root broader than a longship. Water drips and trickles along them toward some deeper well.",
+          "Moss, pale leaves and the long dusk of the Ash-Roots: the great tree's feet are here, and the air smells of sap and wet bark.",
+          "Down into the Ash-Roots, where the first king's tree drinks from the damp dark. Runes are cut in the bark, old and deep, and some of them are names."
+        ],
+        "room": [
+          "Runes are cut into a root here, worn soft by moss.",
+          "Pale leaves drift down from nowhere, soft as moths, and settle on your shoulders."
+        ]
+      }
+    },
+    "mines": {
+      "rules": {},
+      "name": "The Hoard-Diggings",
+      "line": "Deep under the mere, long-dead kings set thralls to dig the gold that filled their howes. The galleries remain: props gone black, rails rusted red, and gold still in the rock, dull and patient.",
+      "rooms": {
+        "stair landing": {
+          "name": "Digging-Stair Foot",
+          "lines": [
+            "The stair ends in a dug gallery, its props of black oak each marked with a digger's rune.",
+            "A cart lies on its side at the stair's foot, its load of ore spilled and never gathered."
+          ]
+        },
+        "cavern": {
+          "name": "Gold-Seam Gallery",
+          "lines": [
+            "A gallery that follows a seam of gold, cut wide and low, the floor ridged where thralls knelt.",
+            "Tally-marks score the wall by the hundred. At the end of the last row someone has carved a small ship."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come into the Hoard-Diggings, where thralls dug gold for kings who never paid them. The props creak, the rails run off into the dark, and the walls glitter faintly as your light passes.",
+          "Pick-marks, black timber and the smell of wet iron: the Hoard-Diggings. Every crumb of gold the old kings owned was cut from rock like this.",
+          "Down into the Hoard-Diggings, cold and wet. Somewhere a pick is still ringing, slow and steady, though nobody has worked here since the hall drowned."
+        ],
+        "room": [
+          "A thrall's collar lies open on the floor, its chain rusted through.",
+          "A thin seam of gold runs through the rock, dull as an old promise."
+        ]
+      }
+    },
+    "fungal_deep": {
+      "rules": {},
+      "name": "The Rot-Lights",
+      "line": "Deepest of all, below the drowned and the dug, soft things grow that glow like rotten wood. The sea's dead come here last, and the Rot-Lights take them back, slowly and without hurry.",
+      "rooms": {
+        "stair landing": {
+          "name": "Rot-Stair Foot",
+          "lines": [
+            "The stair ends on a floor soft as old wool, lit violet from below by the things that grow in it.",
+            "Shields lean against the wall at the stair's foot, grown over with glowing caps, as if their owners set them down to rest."
+          ]
+        },
+        "cavern": {
+          "name": "Ember-Cap Cave",
+          "lines": [
+            "A cave lit by caps that glow like banked embers, red at the gills and violet at the rim.",
+            "Spores drift through the cave like sparks from a hearth, and settle, and glow."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come down into the Rot-Lights. Pale caps glow violet along every wall, and the air is warm and wet and smells of old wood and the sea.",
+          "The Rot-Lights burn without heat, and the air is warm only with rot: mushrooms as tall as shields glow like the embers of a fire that went out long ago.",
+          "Down to the very bottom, where the Rot-Lights glow. Nothing here hurries; the soft things on the walls have all the time the old kings lost."
+        ],
+        "room": [
+          "A rotted shield lies in the moss, and caps glow violet through the holes in it.",
+          "Your breath steams in the violet light, and the light pulses slowly back."
+        ]
+      }
+    }
+  }
 }

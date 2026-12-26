@@ -1798,17 +1798,21 @@ func _own_heroes() -> Array:
 	return GameState.player_order.filter(func(id): return int(GameState.players[id]["owner"]) == Net.local_peer_id())
 
 
-## Where the party is, top-left: the world and the level ("The Hollow Hill  ·  Level 2").
+## Where the party is, top-left: the world, the level and its biome ("The Hollow Hill  ·  Level 2
+## ·  The Barrows"; 0.12.0 T2: BiomeWords).
 func _where_text() -> String:
 	if GameState.dungeon == null:
 		return ""
 	var w := GameState.world()
 	var of := Run.levels_of(GameState.run_length)   # 0.10.0 T1: "Level 2 of 3" in a run with a goal
-	return "%s  ·  Level %d%s" % [w.name if w != null else "The deep", GameState.dungeon_level + 1, (" of %d" % of) if of > 0 else ""]
+	var biome := BiomeWords.biome_name(w, BiomeWords.level_biome(w.id if w != null else "", GameState.dungeon_level + 1, GameState.world_seed))
+	return "%s  ·  Level %d%s%s" % [w.name if w != null else "The deep", GameState.dungeon_level + 1, (" of %d" % of) if of > 0 else "",
+		("  ·  " + biome) if biome != "" else ""]
 
 
 ## A chapter heading on the story page when the acting hero walks into a room it hadn't stood
-## in last (the room's name in this world's words).
+## in last (the room's name in this world's words); the first on a level names the level and its
+## biome ("Level 2 · The Root Hollows", 0.12.0: BiomeWords.heading()).
 func _note_chapter(acting: String) -> void:
 	if not GameState.players.has(acting) or GameState.dungeon == null:
 		return
@@ -1818,8 +1822,9 @@ func _note_chapter(acting: String) -> void:
 	var key := [GameState.dungeon_level, rid]
 	if key == _chapter_room:
 		return
+	var first_of_level := _chapter_room.is_empty() or int(_chapter_room[0]) != GameState.dungeon_level
 	_chapter_room = key
-	log_label.chapter(GameState.room_name(GameState.dungeon.rooms[rid]))
+	log_label.chapter(BiomeWords.heading(GameState, rid, first_of_level))
 
 
 ## E (pad left stick): on the stairs, take the party down; anywhere else, search the room.

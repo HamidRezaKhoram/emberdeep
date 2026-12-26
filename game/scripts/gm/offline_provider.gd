@@ -94,7 +94,17 @@ static func _narrate(event: Dictionary, world: WorldSetting, gen: DungeonGenerat
 			var l = facts.get("lair", false)   # true, or T1's {dread_creature, wants} (0.10.0 integration)
 			var in_lair: bool = (typeof(l) == TYPE_BOOL and l) or (typeof(l) == TYPE_DICTIONARY and not l.is_empty())
 			var lair := (pick(_lines("lair", world), _event_rng(gen, "lair", text, salt)) + " ") if in_lair else ""
-			return lair + room_line(facts, world, gen) + creatures_line(facts.get("creatures", []))
+			var creatures: Array = facts.get("creatures", []) if typeof(facts.get("creatures")) == TYPE_ARRAY else []
+			var change := BiomeWords.change_of(event, world, gen)
+			if not change.is_empty():   # 0.12.0: down the stairs into another biome: its line stands for the landing's
+				return lair + biome_enter_line(change, world, gen, text, salt) + creatures_line(creatures)
+			var line := room_line(facts, world, gen)
+			if _delve_start(facts, gen) and creatures.is_empty():   # 0.12.0: the delve's first room names its biome
+				line += " " + biome_enter_line({"to": BiomeWords.biome_of_room(gen, 0, world.id if world != null else "")}, world, gen, text, salt)
+			return lair + line + creatures_line(creatures)
+		"biome_changed":
+			var change := BiomeWords.change_of(event, world, gen)
+			return biome_enter_line(change, world, gen, text, salt) if not change.is_empty() else "The deep changes around you."
 		"check_result", "combat_over", "short_rest", "level_up":
 			return pick(_lines(kind, world), _event_rng(gen, kind, text, salt))
 		"delve_over":
@@ -144,14 +154,54 @@ static func item_line(kind: String, text: String, world: WorldSetting, gen: Dung
 	return line.left(1).to_upper() + line.substr(1) if line != "" else "You find something worth keeping."
 
 
-## The room's description: the setting's lines for its kind (one picked by the room's
-## RNG), else the classic line.
+## The room's description: its biome's lines for its kind (0.12.0, BiomeWords), else the
+## setting's lines for its kind, else the classic line (one picked by the room's RNG); a one-
+## sentence line of the setting or the classic dungeon gets one of the biome's own `room` lines
+## after it (its own RNG), so every room feels of its biome. Not the entrance, landing or lair.
 static func room_line(facts: Dictionary, world: WorldSetting, gen: DungeonGenerator) -> String:
 	var kind := str(facts.get("kind", ""))
+	var rid := int(facts.get("room_id", 0))
+	var rng := gen.rng_for("room_text:%d" % rid) if gen != null else RandomNumberGenerator.new()
+	var biome := BiomeWords.biome_of_room(gen, rid, world.id if world != null else "") if gen != null else ""
+	var own := BiomeWords.room_lines(world, biome, kind)
+	if not own.is_empty():
+		return pick(own, rng)
+	var line := str(ROOM_LINES.get(kind, "You step into the unknown."))
 	if world != null and world.room_lines.has(kind):
-		var rng := gen.rng_for("room_text:%d" % int(facts.get("room_id", 0))) if gen != null else RandomNumberGenerator.new()
-		return pick(world.room_lines[kind], rng)
-	return str(ROOM_LINES.get(kind, "You step into the unknown."))
+		line = pick(world.room_lines[kind], rng)
+	var ambient := BiomeWords.lines(world, biome, "room")
+	var quiet: Array = [GameData.dungeon.start_kind, GameData.dungeon.landing_kind, GameData.dungeon.lair_kind]
+	var l = facts.get("lair", false)
+	var in_lair: bool = (typeof(l) == TYPE_BOOL and l) or (typeof(l) == TYPE_DICTIONARY and not l.is_empty())
+	if not ambient.is_empty() and not kind in quiet and not in_lair and sentences(line) <= 1:
+		line += " " + pick(ambient, gen.rng_for("room_ambient:%d" % rid))
+	return line
+
+
+## The biome's line for coming into it (0.12.0; `change`: {to, from?, level?}): one of its
+## `biome_enter` lines (each names it), picked by an RNG keyed on the event; a plain one naming it
+## for a biome with none.
+static func biome_enter_line(change: Dictionary, world: WorldSetting, gen: DungeonGenerator, text: String, salt: int) -> String:
+	var to := str(change.get("to", ""))
+	var lines := BiomeWords.lines(world, to, "biome_enter")
+	if lines.is_empty():
+		return "The deep changes: you have come into %s." % BiomeWords.biome_name(world, to) if to != "" else "The deep changes around you."
+	return pick(lines, _event_rng(gen, "biome_enter:" + to, text, salt))
+
+
+## The delve's own first room (the entrance of level 1), not a room met later.
+static func _delve_start(facts: Dictionary, gen: DungeonGenerator) -> bool:
+	return gen != null and gen.level == 0 and int(facts.get("room_id", -1)) == 0 and not facts.has("arrived_by") \
+		and str(facts.get("kind", "")) == GameData.dungeon.start_kind
+
+
+## Sentences in a line: runs of . ! ? before a space or the end (the eval's count, roughly).
+static func sentences(text: String) -> int:
+	var t := text.strip_edges()
+	if t == "":
+		return 0
+	var n := RegEx.create_from_string("[.!?]+[\"')\\]]*(\\s|$)").search_all(t).size()
+	return maxi(n, 1)
 
 
 ## " You are not alone: a hill-hound and one more like it, asleep." for creature

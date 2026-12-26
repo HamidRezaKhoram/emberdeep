@@ -542,5 +542,253 @@
     "tiefling": "Tieflings keep the lamp-shop at the shaft head; the children dare each other to count their horns, and the goblins mutter that they glow in the dark."
   },
   "_peddler_note": "0.11.0 T3: who trades at the stair landings (scripts/core/shop.gd); our own words.",
-  "peddler": {"name": "Pip Lanternbag", "line": "A miner's pedlar rattles a tray of pasties and pickaxe heads: \"Hot pasties, cold steel, and a rhyme thrown in for luck. Mind the stairs, they bite!\""}
+  "peddler": {"name": "Pip Lanternbag", "line": "A miner's pedlar rattles a tray of pasties and pickaxe heads: \"Hot pasties, cold steel, and a rhyme thrown in for luck. Mind the stairs, they bite!\""},
+  "_biomes_note": "0.12.0: this world's own biomes, one per dungeon level (rules.level), each with its rules (T1: scripts/world/biomes.gd, the weights, palette, music, ambience, dressing; data/rules/biomes.json says what each field means) and its words beside them (T2: name, line, rooms, offline). Below its own three: overgrown or mines by the seed, then fungal_deep (biomes.json).",
+  "biomes": {
+    "old_workings": {
+      "name": "The Old Workings",
+      "line": "The first galleries of the mine, worked out long ago and half remembered: chalk marks, broken lamps, a tin cup on a nail. The miners still tell stories about this level, and not all of them are cheerful.",
+      "rooms": {
+        "chamber": {
+          "name": "Snap-Time Gallery",
+          "lines": [
+            "A little side gallery where miners ate their dinners: an upturned bucket for a table, a tin cup on a nail, crumbs the mice have not found yet.",
+            "Somebody chalked a song on the wall here, three verses and a chorus. The last verse has been scrubbed out by a small hand."
+          ]
+        },
+        "storeroom": {
+          "name": "Tool Store",
+          "lines": [
+            "Picks, shovels and wedges hang in rows, each on its own nail, each with a name burned into the handle.",
+            "A barrel of lamp-oil, a box of candles, and a sign that says COUNT THEM in large, cross letters."
+          ]
+        },
+        "library": {
+          "name": "Foreman's Office",
+          "lines": [
+            "A plank desk, a stool, a ledger of shifts and pay. The last page lists a shift that went down, and its column for coming up is empty.",
+            "Maps of the workings are pinned to the wall, each deeper than the last; the deepest is drawn in another hand, with a compass whose arms are too short."
+          ]
+        },
+        "cavern": {
+          "name": "Echo Stope",
+          "lines": [
+            "A great hollow where the ore came out in one piece, leaving a cave as tall as a church. Your footsteps come back a little late, and a little too many.",
+            "Ladders climb the walls of the stope into the dark, some of them missing rungs at very unhelpful heights."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "The lamp-rack falls behind and you are in the Old Workings, where the miners dug before anyone now living. The air tastes of pennies and candle-smoke, and somewhere a pick is tapping, very softly.",
+          "Chalk marks, tin cups, a pasty crust on a ledge: the Old Workings are homely, at first. Then the tapping starts somewhere ahead, and stops when you hold your breath to listen.",
+          "Into the Old Workings, worked out, half forgotten and cold. The miners up top say you should whistle down here to keep your spirits up, and to keep other things down."
+        ],
+        "room": [
+          "A chalk arrow on the damp wall points back the way you came, and someone has added a smaller arrow pointing on.",
+          "Water finds its way down the old pick-marks, drip by drip, and somewhere it is finding a great deal of it."
+        ]
+      }
+    },
+    "warrens": {
+      "name": "The Goblin Warrens",
+      "line": "Below the old workings the goblins have their own country: low tunnels, boastful carvings, kitchens that smell of boiled boots. It is cramped and warm and full of whispers, and every door is a little too small.",
+      "rooms": {
+        "stair landing": {
+          "name": "Short-Step Landing",
+          "lines": [
+            "The stair ends in a landing cut for goblin feet, the steps so short you have to take them two at a time.",
+            "Somebody has painted a welcome on the landing wall in goblin fashion: a miner falling down a hole, and lots of laughing faces."
+          ]
+        },
+        "hall": {
+          "name": "Boasting Hall",
+          "lines": [
+            "A low hall hung with trophies: miners' helmets, a kettle, one boot. Each has a label claiming it was won in a terrible battle.",
+            "Benches circle a stone where goblins stand to boast. The stone is worn into a dip by the stamping of very proud feet."
+          ]
+        },
+        "barracks": {
+          "name": "Snoring Burrows",
+          "lines": [
+            "Burrows dug into the walls, each lined with stolen socks and stuffed with old snores.",
+            "Hammocks of sacking hang in rows, still swinging. Whoever was in them has only just got up, and not in a good mood."
+          ]
+        },
+        "kennel": {
+          "name": "Goblin Pets' Run",
+          "lines": [
+            "A run fenced with old pit-props, for the goblins' pets: things that were once cats and dogs and are now a good deal more of both.",
+            "Chewed bones, a dish of something grey, and a sign that seems to say DO NOT FEED THE HEROES TO IT, or possibly DO."
+          ]
+        },
+        "storeroom": {
+          "name": "Goblin Larder",
+          "lines": [
+            "Hams of something unknown hang from the roof beside strings of mushrooms and stolen pasties, every one labelled OURS.",
+            "A great pot of boot soup simmers on a low fire, and the smell will stay in your clothes for a week."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "Down into the Goblin Warrens, where the ceilings drop and the doors shrink and the walls are carved with rude pictures of miners. Somewhere ahead, a small voice is practising a boast.",
+          "It gets warmer and lower and smellier: the Goblin Warrens. Small feet patter off into the dark, and a voice whispers, not quite quietly enough, that you have very big boots.",
+          "You come down into the Goblin Warrens. Everything is a little too small and a little too smug, and far off someone is arguing, in a whisper, about whose turn it is to be king."
+        ],
+        "room": [
+          "An unflattering drawing of you is already scratched on the wall, and somebody nearby is trying not to snigger out loud; you hear it anyway.",
+          "Somewhere close, a small pot boils over with a hiss and somebody swears about it."
+        ]
+      }
+    },
+    "sump": {
+      "name": "The Sump",
+      "line": "At the bottom of the mine the water gathers: flooded drifts, black pools, pumps the goblins have turned to their own purpose. Here they hold the water back, for now, and plan the day they let it go.",
+      "rooms": {
+        "stair landing": {
+          "name": "Pump-Shaft Landing",
+          "lines": [
+            "The stair ends on a wet landing beside the pump-shaft, where a great iron arm rises and falls, rises and falls, out of the dark.",
+            "Water runs down the steps behind you and away across the landing, in a hurry to get somewhere lower."
+          ]
+        },
+        "well room": {
+          "name": "Pump Pool",
+          "lines": [
+            "A black pool, deep and still, with pipes going down into it and pipes coming up, all of them dripping.",
+            "The pool's edge is marked with chalk lines, one above another. The water is above the newest."
+          ]
+        },
+        "cavern": {
+          "name": "Flooded Drift",
+          "lines": [
+            "An old drift flooded to the waist, its props sticking out of the water like the masts of sunk ships.",
+            "Your light finds a miner's helmet floating upside down, turning slowly, a candle still stuck in it."
+          ]
+        },
+        "hall": {
+          "name": "Sluice Hall",
+          "lines": [
+            "A long hall built across the water like a dam, its wall full of sluice-gates, each chained and padlocked and labelled NOT YET.",
+            "Wheels for the sluices stand along the hall, and one of them has been oiled very recently."
+          ]
+        },
+        "library": {
+          "name": "Plotting Room",
+          "lines": [
+            "A table covered by a map of the whole mine, every gallery marked, and a line of blue chalk drawn through every one.",
+            "Plans are pinned to the wall: drawings of water, of miners running, of small figures laughing. The drawings are not good, but they are clear."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "Down into the Sump, where the whole mountain's water gathers in the dark. The pumps groan, the pools are black and cold, and all of it is held back with a few chains and a great deal of spite.",
+          "The air turns wet and cold and the floor turns to water: the Sump. Somewhere close an iron arm rises and falls, and every stroke is a little slower than the last.",
+          "You come down into the Sump. The water is very still and very cold and very high, and on the wall someone has chalked a line, and the water is already past it."
+        ],
+        "room": [
+          "Water seeps up between the stones underfoot, cold as a key.",
+          "A pipe somewhere knocks three times in the cold, like someone asking to be let in."
+        ]
+      }
+    },
+    "overgrown": {
+      "rules": {},
+      "name": "The Garden Drifts",
+      "line": "Below the sump, where old water ran and drained away, the drifts have gone green: moss to the knee, ferns in the pick-marks and a soft light from the walls. The miners call it the Garden, and never say who planted it.",
+      "rooms": {
+        "stair landing": {
+          "name": "Mossy Shaft Foot",
+          "lines": [
+            "The shaft ends in a landing soft with moss, the old ladders furred green to the top.",
+            "A miner's lamp hangs on a hook, grown over with ivy, still burning."
+          ]
+        },
+        "cavern": {
+          "name": "Fern Stope",
+          "lines": [
+            "A tall stope gone green from floor to roof, ferns hanging off the ledges like curtains.",
+            "Water trickles down the walls through the moss, and the sound of it is almost a tune."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come down into the Garden Drifts, and the mine turns green: moss to the knee, ferns in the old pick-marks, and a light like a lamp left on in a far kitchen window.",
+          "Nobody planted the Garden Drifts, the miners say, and nobody weeds them. Yet the moss grows in tidy rows, and somewhere there is a smell of roses.",
+          "Down into the Garden Drifts, where roots have found the old galleries and filled them. A thread of light runs along the damp wall, fine as spider-silk, leading on."
+        ],
+        "room": [
+          "Ferns grow out of the damp old pick-marks, each frond in a neat little curl.",
+          "A rose grows in a crack in the rock, out of all reason, white and smelling of somebody's grandmother."
+        ]
+      }
+    },
+    "mines": {
+      "rules": {},
+      "name": "The Singing Seams",
+      "line": "Below the sump the first miners drove shafts deeper than anyone digs now, after a seam of silver that sang. The props are black, the rails run off into nothing, and the lamps on the walls were left lit.",
+      "rooms": {
+        "stair landing": {
+          "name": "Old Shaft Foot",
+          "lines": [
+            "The stair ends at the bottom of a shaft so old the ladders are of wood gone black and hard as iron.",
+            "A cage hangs at the shaft's foot, its rope frayed to a few strands, its door politely open."
+          ]
+        },
+        "cavern": {
+          "name": "Silver Stope",
+          "lines": [
+            "A great hollow where the silver was taken out, its walls still veined bright and humming.",
+            "Wedges and hammers lie where they were dropped, all at once, as if the whole shift heard something and ran."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come down into the Singing Seams, the oldest workings of all. Silver runs in the rock, and when your light touches it, it hums, very faintly, like a kettle about to boil.",
+          "Rails into the dark, props black with age and lamps still lit on their hooks: the Singing Seams, where the first miners followed the silver down and down.",
+          "Down into the Singing Seams. The goblins never come here: the silver in the walls sings, and goblins cannot bear a song."
+        ],
+        "room": [
+          "A seam of silver hums when your light falls on it, and stops when it moves on.",
+          "A lamp hangs on a hook in the wall, lit and warm, though no one has worked here for a hundred years."
+        ]
+      }
+    },
+    "fungal_deep": {
+      "rules": {},
+      "name": "The Dreaming Deep",
+      "line": "Under everything, where even the goblins don't go, the rock gives way to soft things that glow. The Dreaming Deep is warm and quiet and violet, and the goblins' oldest story says the mountain dreams here.",
+      "rooms": {
+        "stair landing": {
+          "name": "Glow-Shaft Foot",
+          "lines": [
+            "The shaft ends on a floor of soft violet light, the ladder's rungs grown over with little glowing caps.",
+            "Somebody has left a lunch-tin at the shaft's foot; mushrooms grow out of it, glowing, very pleased with themselves."
+          ]
+        },
+        "cavern": {
+          "name": "Night-Light Cave",
+          "lines": [
+            "A cave lit violet and green by caps as big as umbrellas, their gills breathing out a glittering dust.",
+            "The floor is soft and warm, and a path has been trodden through the glowing caps by small, careful feet."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come down into the Dreaming Deep, where the mountain dreams, the goblins say. Caps and stalks glow violet in the dark, and the air is warm as a kitchen.",
+          "Soft, glowing and very quiet: the Dreaming Deep, below even the goblins' fear. A thread of light runs off ahead, fine as silk, toward something that hums.",
+          "Down into the Dreaming Deep, warm and soft underfoot. The mushrooms here grow as tall as miners, and they all turn, ever so slowly, to look at your lamp."
+        ],
+        "room": [
+          "Violet caps glow along the walls like a row of night-lights, and the air is warm and still.",
+          "Spores drift in your lamplight, glittering, and smell faintly of toast."
+        ]
+      }
+    }
+  }
 }

@@ -53,6 +53,7 @@ File: `game/data/settings/<id>.json`. `<id>` is lowercase with underscores and m
 | `folk` | object, optional | 0.9.0: how this world sees each species: `{species id: one line}` (ids of `data/rules/heroes.json`, at most 300 characters), for the GM's STATE (`party[].folk`) and the creator. The shipped worlds have a line for every species (`tests/test_species.gd`) |
 | `lair` | object, optional | 0.10.0: the delve's heart on its last level (`scripts/core/run.gd`): `{creature, name, title, words, felled, escort, won, lost}`. `creature` a `monsters.json` key with `lair: true` (an SRD 5.2.1 stat block of CR 3-4); `name` what the world calls it (no article; its `monster_flavor` name too); `title` (at most 24 characters) what a hero who lived through its fall is called next time (cosmetic); `words` what it says when the party first sees it; `felled` a line when it falls; `escort` monster keys its escort is drawn from (when they fit the depth's CR cap); `won` and `lost` the offline closing paragraphs of the end screen. Every list non-empty. The shipped worlds: the Green Hag (Hollow Hill), the Wight (Hearthmere), the Winter Wolf (the Saltmill), the Hobgoblin Captain (Spindlefell); the classic dungeon's is `dungeon.json` `goal.classic_lair` (the Owlbear) |
 | `havens` | object, optional | 0.10.0: `{kinds: [room kinds], lines: [..]}`: in a run with a goal, a room of these kinds is a haven (a long rest may be taken there, and is broken less often: `dungeon.json` `goal.haven_interrupt_chance`); when one opens, one of `lines` warms the story and the GM's room facts say `haven`. Not the lair or a kind the engine lacks |
+| `biomes` | object, optional | 0.12.0: the world's biomes, one per dungeon level, by id (lower_snake_case; the biome contract's: its own three, then `overgrown` or `mines` by the seed, then `fungal_deep`). Each holds T1's `rules` (scripts/world/biomes.gd: level, palette, weights, music, ambience, dressing; `{}` for a shared biome the world doesn't tune) and T2's words beside them: `name` (at most 40 characters, "The Root Hollows"), `line` (one or two sentences: what the biome is, for the GM's STATE `location.biome`), `rooms` (`{room kind: {name, lines}}`: the biome's own name and 2+ lines for the kinds it shows most; other kinds keep the world's `room_kinds`), `offline` (`biome_enter`: 3+ lines for coming into it, each naming it, told on the stairs and on the delve's first room; `room`: 2+ one-sentence lines of its air, added after a one-sentence room line). The world's own biomes need `name`, `line` and `biome_enter`; its words for a shared biome may say only some (the rest are the classic dungeon's, `data/rules/biome_words.json`, but a world's rooms are never named the classic way). See "Biomes" below |
 | `event_lines` | object, optional | 0.8.0: the storyteller's lines for conditions, spells, concentration, creature traits and Heroic Inspiration, keyed by a line family of `data/rules/storyteller.json` (`condition_on`, `condition_off`, `cast`, `concentration_broken`, `trait`, `inspired`, `inspiration_used`) or a family refined by one id (`condition_on.paralyzed`, `cast.evocation`, `cast.fireball`, `trait.pack_tactics`): lists of lines, the most specific key with lines wins. Placeholders: `{name}` (a hero's name, or "the" and a creature's name), and the family's own (`{condition}`, `{spell}`, `{trait}`) shown as words. Told now and then (each event's `chance`), never numbers. The shipped worlds have every family, the six common conditions and five schools |
 
 Rules for the data:
@@ -125,3 +126,42 @@ that differs from its file name is left out.
 log and the shop write the name as it stands, so a common noun takes its article: "a peddler"),
 and how they greet the party (one line, at most 300 characters, our own words in the world's
 voice). Left out or broken: the classic dungeon's (`data/rules/shop.json` `peddler`).
+
+## Biomes (0.12.0 T2, the worlds' words)
+
+The deeper a delve goes, the more the world changes: each dungeon level is a **biome** (DESIGN_NOTES
+9.6), chosen by `Biomes.of(world, level, seed)` (T1, pure), and every room carries it as its
+`region`. The rules (palette, room and creature weights, music) are T1's; these are the words:
+
+| World | Level 1 | Level 2 | Level 3 | Level 4 (seed: overgrown or mines) | Level 5+ |
+|---|---|---|---|---|---|
+| Classic dungeon | The Cellars | The Overgrown Halls | The Old Mines | The Crypt | The Fungal Deep |
+| The Hollow Hill | The Root Hollows | The Barrows | The Under-Court | The Wildwood or The Iron Seams | The Pale Garden |
+| Hearthmere | The Howes | The Sea-Caves | The Drowned Hall | The Ash-Roots or The Hoard-Diggings | The Rot-Lights |
+| The Saltmill | The Ice Graves | The Black River | The Mill Deeps | The Sown Wood or The Copper Workings | The Lantern Bog |
+| Spindlefell | The Old Workings | The Goblin Warrens | The Sump | The Garden Drifts or The Singing Seams | The Dreaming Deep |
+
+- **Where the words live:** a world's under `biomes.<id>` of its file (above); the classic dungeon's
+  (the five shared biomes) in `game/data/rules/biome_words.json` `biomes.<id>`, the same shape as
+  T1's `data/rules/biomes.json` `biomes.<id>` so the two merge by key (words found in biomes.json
+  are read too; biome_words.json's win). Read by `BiomeWords` (`game/scripts/gm/biome_words.gd`).
+- **What a player sees:** the story page opens each level with a heading, "Level 2 · The Root
+  Hollows"; coming down the stairs into another biome, the narration names it (offline: one of its
+  `biome_enter` lines, in place of the landing's line); the delve's first room is followed by its
+  biome's line; rooms are named and described the biome's way where it names their kind
+  ("Ann opens a door: Red Seam Gallery."), else the world's.
+- **The GM:** STATE `location.biome` is `{id, name, line}`; on the stairs' arrival into a new biome
+  it adds `from` (the biome left above), and `gm_system.md` ("The deep changes") asks the GM to
+  name the change. A `biome_changed` GM event (`GameMaster.biome_changed_event()`, T1's
+  `{from, to, level}`) is narrated the same way if raised.
+- **Voices:** the Hollow Hill's biomes take their feel from the Mabinogion and the Irish fairy
+  tales (the hill's guests who never left, the cauldron, hounds white with red ears); Hearthmere's
+  from Beowulf and the Grettir saga (howes and their greedy kings, the hall under the water, fire
+  that burns on the mere); the Saltmill's from the Kalevala (the singers, the black river of the
+  dead and the mother with her rake, the sower of the trees, the field of snakes); Spindlefell's
+  from The Princess and the Goblin (the miners' old workings, the goblins' warrens and their plot
+  to flood the mine, a thread of light). Every line is ours.
+- **Tests:** `game/tests/test_biome_words.gd` (every world has words for every biome in
+  `Biomes.all_for(world)`, no creatures or other worlds' names in them, STATE, the stairs, the
+  heading), `scripts/gm-eval.sh --fixtures='biome*'` (the eval's `biom` column).
+

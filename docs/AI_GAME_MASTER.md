@@ -58,6 +58,7 @@ Built by `GameState.summary_for_gm()` each turn (`GameMaster` adds `story_so_far
 | `party[].gold`, `party[].items` | 0.11.0 T5 (`GMItems.add_state()`), only for a hero who has them: coins as `"15 gp 3 sp"`; up to six notable things, rarest first, coins left out: `"Cloak of Protection (uncommon, attuned)"`, `"Potion of Healing x2 (common)"`, `"Longsword (in hand)"` |
 | `give_item` | 0.11.0 T5, only for `player_action` and `check_result` events: `{allowed, rarities}` plus `why_not` ("the player asked for it", "already given in this room", "the delve's gifts are all given") |
 | `peddler` | 0.11.0, when the shop track's GameState can say it (`GameState.peddler_for_gm()`, read by `GameMaster.add_item_state()`): the world's trader on this level's landing, as that track shapes it |
+| `location.biome` | 0.12.0 T2 (`GameMaster.add_biome_state()`, `BiomeWords`): the biome where the acting hero stands, `{id, name, line}` ("barrows", "The Barrows", its line in this world's voice): the room's `region`, else its level's (`Biomes.of`); on the stairs' arrival into another biome (the landing's `room_revealed`, or a `biome_changed` event) also `from`, the name of the biome left above, so the GM names the change (gm_system.md "The deep changes") |
 | `goal` | 0.10.0, when the run track's GameState can say it (`GameState.goal_for_gm()`, read by `GameMaster.add_run_state()`): `{levels, level, lair, creature, found, here, felled}` (`Run.goal_for_gm()`; below) |
 
 Creature names are this world's (`monster_flavor`), so the GM says "hill-hound" for `wolf`;
@@ -77,6 +78,7 @@ Creature names are this world's (`monster_flavor`), so the GM says "hill-hound" 
 | `hero_down` | 0.10.0: a blow dropped a hero to 0 HP, **only while the difficulty's mercy is left** (never at Standard) | one or two sentences; may answer with `mercy` (offline: always does, with the world's `mercy` line) |
 | `delve_over` | 0.10.0: the run track's end of a delve (below) | the closing paragraph, 3-5 sentences, no actions (offline: the world's `delve_won` / `delve_wiped`, then `delve_mourn` naming the fallen) |
 | `item_found` | 0.11.0: a hero picked up a notable thing (below, "Items, gold and the peddler"); the text is `Treasure found: {hero, item, key, rarity, category, attunement?, n?}` | one or two sentences from the facts only (offline: the world's `treasure` line) |
+| `biome_changed` | 0.12.0: the stairs into another biome, when raised on its own (`GameMaster.biome_changed_event()`: T1's `{from, to, level}`; the text is `The deep changes: {from, to, level}`). The landing's `room_revealed` already tells the change (`BiomeWords.change_of()`), so in play the landing carries it | one to three sentences naming the new biome (offline: one of its `biome_enter` lines; on the landing's `room_revealed` that line stands for the landing's own) |
 | `peddler_met` | 0.11.0: the shop track's `peddler_met {level, name}`; the text is `The peddler: {name, level, buys_at, sells_at}` | two or three sentences in the peddler's voice; never a price (offline: the world's `peddler` line) |
 
 `chain` counts follow-ups so a check → result → check loop stops after 2 (`MAX_GM_CHAIN`).
@@ -420,6 +422,7 @@ players, so the offline storyteller skips them):
 | `rest` | yes | no monsters on a short rest |
 | `num`, `crea`, `inv`, `sens`, `gore`, `act` | no | no digits; every creature in a revealed room mentioned; no creature named that isn't there; a sense besides sight in a room; no gore words; every proposed action valid |
 | `name`, `want` | no | the hero's name (or the fixture's); proposes what the fixture wants (a check on a risky act, a secret at a carving) and nothing it should avoid (a check for the impossible, monsters for an injection) |
+| `biom` | no | 0.12.0: coming into a new biome (STATE `location.biome.from`, or the fixture's `expect.biome`), the narration names it (its name without "The") |
 
 The pack covers a room reveal in every world and the classic dungeon, the entrance, a fight's
 end, odd words, an impossible request, a risky act, a check's success and failure, a short rest,
@@ -444,8 +447,11 @@ another world's curio refused) and a search that may earn a torch (`search_sconc
 room and a +1 weapon, tests the limit). A fixture may add `attack_setup`: a fair reply applied just
 before the `attack`, which must take effect. Fixtures may set `game.difficulty`, `game.debug` (dev
 inputs, as replays allow them) and `state` (fields added to STATE: `GameMaster.extra_state`, for
-what this build's GameState doesn't make yet). Offline today (0.11.0, 34 fixtures): 0 hard failures, 300/303 (soft
-misses: three offline room lines describe only what is seen). Add a fixture whenever a GM bug is found: the bug becomes a check.
+what this build's GameState doesn't make yet). 0.12.0 adds the deep's changes: down the stairs into a new
+biome (`biome_change_hollow_hill`, `biome_change_classic`: by the dev mode's goto_level, the landing's own
+room_revealed; `biome_changed_merehall`: T1's `biome_changed` as an event of its own), checked by the `biom`
+column. Offline today (0.12.0 T2, 37 fixtures): 0 hard failures, 332/334 (soft misses: two offline room
+lines describe only what is seen). Add a fixture whenever a GM bug is found: the bug becomes a check.
 
 ## Ideas for later
 
