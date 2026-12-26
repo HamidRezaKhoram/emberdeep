@@ -20,8 +20,8 @@ static func run(main: Node, shot: Callable) -> void:
 	main.provider_option.select(0)
 	main._start_local()
 	await tree.create_timer(0.6).timeout
-	UiShots.hover(main, GameState.players[main._acting_id()]["pos"])
-	await shot.call("hud-explore")
+	_away(main)
+	await _take(main, shot, "hud-explore")
 	# the fight of twelve, the Fighter's turn, the hints done (a player who knows the game)
 	for id in Hints.ORDER:
 		main.hints.mark_done(id)
@@ -29,7 +29,7 @@ static func run(main: Node, shot: Callable) -> void:
 	main._on_state_changed()
 	await tree.create_timer(0.8).timeout
 	_away(main)
-	await shot.call("hud-combat")
+	await _take(main, shot, "hud-combat")
 	# the Wizard's turn: spells in the bar; a dimmed button's tooltip (Help: no foe within 5 ft)
 	var iso := str(GameState.player_order[3])
 	SpellShots.make_caster(GameState.players[iso])
@@ -48,7 +48,7 @@ static func run(main: Node, shot: Callable) -> void:
 		ev.global_position = ev.position
 		main.get_viewport().push_input(ev, true)
 		await tree.create_timer(1.1).timeout
-	await shot.call("actionbar")
+	await _take(main, shot, "actionbar")
 	_away(main)
 	# the pad: Xbox pictures, the focus walked onto the potion with RB
 	Glyphs._set_device("xbox", "xbox")
@@ -58,7 +58,7 @@ static func run(main: Node, shot: Callable) -> void:
 	var to := list.find(bar.button_of("use_item"))
 	for i in maxi(1, to + 1):
 		bar.walk(1)
-	await shot.call("actionbar-pad")
+	await _take(main, shot, "actionbar-pad")
 	bar.unfocus()
 	Glyphs._set_device("keyboard", "xbox")
 	main.hud.refresh_glyphs()
@@ -66,8 +66,15 @@ static func run(main: Node, shot: Callable) -> void:
 	main.hud.story_page.set_folded(true)
 	GameState.add_log("gm", "Somewhere below, a door slams, and the goblins laugh.")
 	main._on_state_changed()
-	await shot.call("story-folded")
+	await _take(main, shot, "story-folded")
 	main.hud.story_page.set_folded(false)
+
+
+## The picture with the story's line typed whole (not caught mid-word).
+static func _take(main: Node, shot: Callable, name: String) -> void:
+	main.hud.log_label.finish()
+	await main.get_tree().process_frame
+	await shot.call(name)
 
 
 ## Moves the pointer off the HUD and the map's creatures (no tooltip in the picture).

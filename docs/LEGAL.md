@@ -159,6 +159,10 @@ the file's `_srd`); its conditions come from `conditions.json`. The terms the SR
 game doesn't play yet are marked `played: false`. The intent icons (`game/art/ui/intents/`,
 drawn by `scripts/make-intent-icons.py`) are our own drawings; the idea of showing a foe's next
 move over it is borrowed from Slay the Spire (a design idea, no art or text of theirs).
+The action bar's icons (`game/art/ui/actions/`, 0.9.0 T2, drawn by
+`scripts/make-action-icons.py`) are our own drawings too; the HUD's layout at the window's edges
+(party frames bottom-left, an action bar with key pictures, a folding story page) follows common
+practice in tactics games (design ideas only, no art or text of anyone's).
 
 ## Settings and design references
 

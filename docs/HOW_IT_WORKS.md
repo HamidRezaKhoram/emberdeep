@@ -751,7 +751,7 @@ Details: [PLAY_WITH_FRIENDS.md](PLAY_WITH_FRIENDS.md), [NETWORKING.md](NETWORKIN
 | | How it works today |
 |---|---|
 | **Hot-seat** | 1-4 heroes on one screen. Out of a fight, Tab (pad X) switches hero; in a fight the game hands control to whoever's turn it is |
-| **LAN host** | Host for friends > Open the table. Uses UDP port **24565** for the game and **24566** so others see it in their list. The side panel says the address friends should type |
+| **LAN host** | Host for friends > Open the table. Uses UDP port **24565** for the game and **24566** so others see it in their list. The line under where you are (top-left) says the address friends should type |
 | **LAN join** | Join a friend > double-click a table under "Games on your network", or type the host's address (`192.168.1.20`, or `host:port`). Each friend brings one hero, built by hand or not |
 | **Party size** | at most **6 heroes** in all (`max_party`), hot-seat heroes included; more are turned away |
 | **Who decides** | the host's game runs the rules and the GM; friends send their moves and get the result. Friends can only move their own hero |
@@ -808,6 +808,9 @@ Change controls…). Details: [INPUT.md](INPUT.md).
 | Right-click, Esc or any key | stop walking |
 | Wheel | zoom 0.75x to 4x (the camera follows your hero; no edge scrolling) |
 | Turn bar chip | hover: light that creature on the map; click: centre the view on it |
+| Action bar button | does what its key does; hover: its name, key, what it does and, if dimmed, why not now (0.9.0) |
+| Party frame | the character sheet of that hero (0.9.0) |
+| Story page's › / its tab | fold the story to a tab at the right edge / open it again (a dot: new words) (0.9.0) |
 
 ### Menus
 
@@ -868,6 +871,16 @@ F10 the dev panel. **Chat commands:** `/spawn <monster> [count]`, `/heal`, `/cle
   dark.
 - **Dice roller:** a hero's rolls tumble on screen with the sum written out (die + bonus = total
   vs AC or DC); with Advantage or Disadvantage the die not kept is shown small beside it.
+- **The HUD at the edges (0.9.0):** where you are top-left (world and level; the hosting line
+  under it); the turn bar on top (a 40 px chip per creature with an HP bar under it and a letter
+  for each of the same kind, "Goblin A", also on its token) and a short banner ("Your turn ·
+  Mara"); the story page on the right (a chapter heading per room, the GM's words larger, rolls as
+  one-line rows, a Story-only filter, the talk box; folds to a tab); the party frames bottom-left
+  (paper doll, name, HP bar that darkens and cracks at Bloodied, conditions, Concentration and
+  Inspiration marks; the acting hero raised); the action bar bottom-centre (every action as an
+  icon with its key, spells as slots, End turn apart, dimmed buttons saying why, the turn's
+  action, bonus action, reaction, movement and spell slots as pips under it). Hints point at the
+  button they teach. XP, potions and features are on the character sheet.
 - **Turn bar:** who acts and who is next. Bloodied foes (half HP or less) look cracked.
 - **Odds:** hover a foe for the chance to hit and the damage both ways; the targeting mode shows the
   same.

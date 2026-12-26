@@ -701,7 +701,7 @@ func _input(event: InputEvent) -> void:
 	Glyphs.note_event(event)
 
 
-## The help line, hint and banner again, in the pictures of the device now in use.
+## The action bar, hint and banner again, in the pictures of the device now in use.
 func _refresh_glyphs() -> void:
 	if hud == null:
 		return
@@ -709,19 +709,6 @@ func _refresh_glyphs() -> void:
 	if in_game:
 		if hud.hint_id() != "":
 			hud.show_hint(hud.hint_id(), Hints.template(hud.hint_id()))   # the words change with the device too
-
-
-## What the help line offers now (Glyphs.help_line()).
-func _help_context() -> Dictionary:
-	if not in_game:
-		return {}
-	var id := _acting_id()
-	var h: Dictionary = GameState.players.get(id, {})
-	var mine := GameState.player_order.filter(func(p): return int(GameState.players[p]["owner"]) == Net.local_peer_id())
-	return {"in_game": true, "combat": GameState.mode == "combat", "game_over": GameState.game_over,
-		"ranged": not h.is_empty() and not Character.ranged_option(h).is_empty(), "heroes": mine.size(),
-		"third": not h.is_empty() and Character.has_feature(h, "preserve_life"),
-		"spells": not hud.spell_bar.entries.is_empty() and hud.spell_bar.visible}
 
 
 func _unhandled_input(event: InputEvent) -> void:

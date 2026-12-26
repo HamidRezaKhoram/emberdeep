@@ -37,12 +37,12 @@ the other one.
 
 | # | Who | Do | Expect | ✓ |
 |---|---|---|---|---|
-| 1.1 | Host | Title > **Host for friends**. Name, a class (Fighter), keep the world on Random, game master **Offline storyteller**, 1 hero on this screen. **Open the table**. | A game starts. The side panel's first line says `Hosting on port 24565 · friends join at <address> (0 friends connected)`. | |
+| 1.1 | Host | Title > **Host for friends**. Name, a class (Fighter), keep the world on Random, game master **Offline storyteller**, 1 hero on this screen. **Open the table**. | A game starts. The hosting line (top-left, under where you are) says `Hosting on port 24565 · friends join at <address> (0 friends connected)`. | |
 | 1.2 | Host | If the system asks about the firewall (Windows always does the first time; macOS if its firewall is on), **allow on private networks**. | No more questions. | |
 | 1.3 | Friend | Title > **Join a friend**. Name, a class (Wizard). | Within a second or two the host's table shows under **Games on your network**: `<host name>'s table · 1/6 heroes · <address>`. | |
 | 1.4 | Friend | Pick it from the list (double-click, or select it and **Join**). | Both screens show both heroes. The host's line says `(1 friend connected)`. | |
 | 1.5 | Both | Walk around a little each. | Each sees the other move, the same rooms open, the same narration. | |
-| 1.6 | Friend | Esc > **Leave game** > Leave. Then **Join a friend**, and this time type the address from the host's side panel into **Or type the host's address** and press Enter. | Joins again by IP, with a fresh hero. | |
+| 1.6 | Friend | Esc > **Leave game** > Leave. Then **Join a friend**, and this time type the address from the host's hosting line (top-left) into **Or type the host's address** and press Enter. | Joins again by IP, with a fresh hero. | |
 
 If the list stays empty in 1.3 but joining by address works, the network blocks broadcasts (UDP
 24566): note it, that's fine. If neither works, check the host's firewall (UDP 24565 in) and that
@@ -70,14 +70,14 @@ host once.
 | 3.7 | Either | Out of a fight, with no creature near: **Z** takes a short rest (controller LB). | Hit Point Dice are spent and hit points come back, on both screens. Refused (with a line saying why) in a fight or with a creature near. | |
 | 3.8 | Either | **Enter** and type something to the game master. | Both see the line and the answer. | |
 | 3.9 | Both | Lose on purpose (walk into a big fight). When the whole party is down, the **host** presses **R** (controller Start). | A new delve starts for both; each still has a hero (the same class, species and background). | |
-| 3.10 | Both | Over the session, play each class once: **Fighter, Rogue, Wizard, Cleric** (pick it before joining or hosting). | Each class's attack and numbers look right; nothing odd in the side panel. | |
+| 3.10 | Both | Over the session, play each class once: **Fighter, Rogue, Wizard, Cleric** (pick it before joining or hosting). | Each class's attack and numbers look right; nothing odd in the party frames or the action bar. | |
 | 3.11 | Host | Raise **Heroes on this screen** to 2 or 3 before opening the table (hot-seat on the host). Tab switches heroes. | The friend still joins; up to 6 heroes in all; a 7th is refused with "The party is full". | |
 | 3.12 | Either | Esc > **Settings** and change the text size and a volume mid-game; Esc > **Credits** and scroll to the end. | Applies at once; the game goes on behind the menu for the other player. | |
 
 ## 4. What to look at while playing
 
 - **Same picture.** Every few minutes, both look at the same spot: the same rooms opened, the
-  same creatures where they are, the same hit points in the side panel. Any difference is a bug,
+  same creatures where they are, the same hit points in the party frames. Any difference is a bug,
   even a small one.
 - **Turns.** Is it always clear whose turn it is? Does a turn ever get stuck (nobody can act)?
 - **Lag.** Does the friend's movement feel slow or jumpy? Roughly how much (a quarter second, a

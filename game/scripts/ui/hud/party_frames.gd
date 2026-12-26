@@ -234,9 +234,10 @@ class Card:
 		if get_parent().get_theme_constant("margin_left") != indent:
 			get_parent().add_theme_constant_override("margin_left", indent)
 		bar.custom_minimum_size = Vector2(0, roundf((13 if small else 16) * s))
-		marks.custom_minimum_size = Vector2(roundf(30 * s), roundf(14 * s))
+		var shown := int(entry.get("inspiration", false)) + int(entry.get("concentrating", false))
+		marks.custom_minimum_size = Vector2(roundf(15 * s) * shown, roundf(14 * s))
 		name_label.visible = not small
-		marks.visible = not small
+		marks.visible = not small and shown > 0
 		icons.show_items(entry.get("statuses", []) if not small else [], roundf(14 * s))
 		icons.most = 6
 		_restyle()

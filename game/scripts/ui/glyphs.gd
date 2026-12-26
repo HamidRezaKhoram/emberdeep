@@ -571,8 +571,8 @@ static func _text(img: Image, text: String, x0: int, y0: int, color: Color) -> v
 
 # --- the help line ----------------------------------------------------------------------
 
-## The HUD's key help as tagged text: only what you can do now. `ctx` (main.gd
-## _help_context()): in_game, combat, game_over, ranged (the acting hero can shoot or cast),
+## The keys as one line of tagged text: only what you can do now. The HUD showed it until
+## 0.9.0 (the action bar took its place); kept for plain-text readers. `ctx`: in_game, combat, game_over, ranged (the acting hero can shoot or cast),
 ## heroes (how many this player controls). An empty ctx lists everything.
 static func help_line(ctx: Dictionary) -> String:
 	var all: bool = not ctx.get("in_game", false)

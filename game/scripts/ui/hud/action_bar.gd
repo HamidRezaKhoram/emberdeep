@@ -73,6 +73,7 @@ func _init() -> void:
 	if _icons.is_empty():
 		preload_icons()
 	var row := HBoxContainer.new()
+	_row = row
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(row)
@@ -500,6 +501,15 @@ func set_ui_scale(s: float) -> void:
 
 
 ## A pad's LB or RB picture at an end of the bar: they walk it.
+var _row: HBoxContainer
+var _rows := 0
+
+
+## How many rows the buttons take now (1 while they fit; more when even MIN_BUTTON wraps).
+func rows() -> int:
+	return _rows
+
+
 func _glyph_cap(action: String) -> TextureRect:
 	var t := TextureRect.new()
 	t.set_meta("action", action)
@@ -533,9 +543,13 @@ func _layout() -> void:
 		p.add_theme_stylebox_override("panel", panel_box(s))
 	var pad := 2.0 * roundf(5.0 * s)
 	_update_walk_glyphs()
-	var end_w := (END_WIDTH * s + pad + roundf(GROUP_GAP * s)) if end_button.get_parent().visible else 0.0
-	if Glyphs.device != "keyboard":
-		end_w += 2.0 * roundf(28 * s)
+	# what the row holds beside the grid's panel: End turn's panel, the LB/RB pictures on a
+	# pad, and the row's separation between each (the theme's, scaled)
+	var sep := float(_row.get_theme_constant("separation"))
+	var end_w := (roundf(END_WIDTH * s) + pad + sep) if end_button.get_parent().visible else 0.0
+	for t in _walk_glyphs:
+		if t.visible:
+			end_w += t.custom_minimum_size.x + sep
 	var gap := roundf(GAP * s)
 	var group_gap := roundf(GROUP_GAP * s)
 	var fixed := pad + group_gap * maxf(0.0, groups.size() - 1) + gap * maxf(0.0, n - groups.size()) + end_w
@@ -570,6 +584,7 @@ func _layout() -> void:
 		widest = maxf(widest, x)
 		last_group = g
 	grid.custom_minimum_size = Vector2(widest, (y + side) if n > 0 else 0.0)
+	_rows = (roundi(y / (side + gap)) + 1) if n > 0 else 0
 	pips.max_width = max_width
 	pips.relayout()
 	reset_size()
@@ -818,13 +833,13 @@ class Btn:
 			# End turn: its icon at the left, the words and the key's picture beside it
 			ActionBar.draw_button(self, r, null, "", "", ok(), false, focused, _hover, ui_scale)
 			var a := 1.0 if ok() else Palette.DISABLED_ALPHA
-			var side := size.y * 0.72
+			var side := minf(size.y, ActionBar.BUTTON * ui_scale) * 0.72
 			if _tex:
-				draw_texture_rect(_tex, Rect2(Vector2(size.y * 0.14, (size.y - side) / 2.0), Vector2(side, side)), false, Color(1, 1, 1, a))
+				draw_texture_rect(_tex, Rect2(Vector2(side * 0.2, (size.y - side) / 2.0), Vector2(side, side)), false, Color(1, 1, 1, a))
 			var fs := UiTheme.size("caption", ui_scale) + roundi(2 * ui_scale)
 			var col := UiTheme.INK if ok() else UiTheme.DISABLED_INK
 			var font := UiTheme.font("label")
-			var x0 := size.y * 0.14 + side + 3.0 * ui_scale
+			var x0 := side * 0.2 + side + 3.0 * ui_scale
 			var gb := ActionBar.glyph_binding(action)
 			var g := Glyphs.texture(gb, "keyboard" if not Glyphs.is_pad_binding(gb) else Glyphs.pad_family, int(maxf(12.0, roundf(13.0 * ui_scale)))) if gb != "" else null
 			var gh := maxf(12.0, roundf(13.0 * ui_scale)) if g else 0.0

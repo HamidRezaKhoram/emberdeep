@@ -187,8 +187,9 @@ or no answer within `STEP_TIMEOUT` on a client, which waits for each step to com
 sending the next). It also stops before stepping onto a creature it didn't plan for. In a fight
 the tooltip warns when a path leaves a foe's reach (an opportunity attack; Disengage first).
 
-The HUD's side panel, the banner, the hint box, the character sheet and every menu stop the mouse
-(`MOUSE_FILTER_STOP`), and anything a control merely passes on (the wheel over the log) is dropped
+Every HUD block (where you are, the turn bar, the banner, the party frames, the action bar and its
+pips, the story page or its tab, the hint callout), the character sheet and every menu stop the mouse
+(`MOUSE_FILTER_STOP`), and anything a control merely passes on (the wheel over the story) is dropped
 when a control is under the pointer, so clicks on panels never move a hero
 (`tests/test_mouse.gd`). Settings > Controls > "Click to move" (`[controls] click_to_move`,
 default on) turns off walking by click; clicks on creatures and heroes still act.
@@ -295,7 +296,7 @@ A binding that can't be read is skipped with a warning; the action's other bindi
 
 ## Button pictures
 
-Hints, the help line, the turn banner, the aiming banner and the rebinding screen show the
+Hints, the action bar, the turn banner, the aiming banner and the rebinding screen show the
 button to press as a picture of the device you used last: any key or click switches to the
 keyboard's pictures, any pad button or a full stick push to the pad's (`Glyphs`,
 `game/scripts/ui/glyphs.gd`). The pad's family comes from its name (`Input.get_joy_name()`):
@@ -311,9 +312,23 @@ Settings > Controls > **Button pictures** (`[controls] glyphs=auto|xbox|playstat
 names the family when the pad's name misleads (Steam Input shows most pads as Xbox). Words follow
 the device too: on a pad, "Done for this round? Cross ends your turn".
 
-The help line shows only what you can do now: in a fight, end turn and Disengage (and the shot when
-the acting hero has one), no rest, search or talk; exploring, rest, search, talk and the next hero
-(with more than one); after a loss, a new delve.
+## The action bar
+
+0.9.0 T2 replaced the help line with the **action bar** at the bottom of the map (`ActionBar`,
+`game/scripts/ui/hud/action_bar.gd`): one icon button for every play action in `bindings.json`,
+each with its key's or pad button's picture in a corner, in three groups (attack and the spells;
+the turn's other actions: potion, class features, Disengage, Help, Shove, search, rest,
+inspiration; looking: examine, the sheet, the next hero, talk) and **End turn** set apart. A hero's
+spells are slots of the same bar (1-9). Fight-only buttons hide while exploring and the rest
+button hides in a fight. A button that can't be used now is dimmed, and its tooltip says why in
+the rules' own words ("Not now: bonus action already used"). Under the bar, pips show what's left
+this turn: action, bonus action, reaction, movement squares, spell slots by level.
+
+A click or the key presses a button. On a pad, **LB / RB** (`bar_prev` / `bar_next`) walk the
+focus along the bar (a callout over the button names it and what it does), **A** (End turn's
+button) presses the focused one and **B** lets go of it. Potion, rest and Help have no pad button
+of their own (`"pad_via": "bar_next"` in `bindings.json`): the bar is the way to them. The 0.8.0
+spell wheel stays on its button. Hints are callouts over the button they teach, one at a time.
 
 Pictures are found by file name: `game/art/ui/glyphs/<family>/<name>.png` (`keyboard/key_space.png`,
 `xbox/a.png`, `playstation/lt.png`, `switch/dpad_up.png`, `steamdeck/lstick_click.png`; the full
@@ -430,7 +445,10 @@ Deck's criteria): `tests/test_readability.gd` walks every Control and checks.
    time (`InputBindings.SHAREABLE`), and an action a pad reaches another way says so (`pad_via`).
 2. Handle it in `main.gd` with `event.is_action_pressed("<action>")`, never with a keycode.
    If new players need to learn it, give it a first-run hint in `game/scripts/ui/hints.gd`.
-3. Add it to the list in `_test_input_bindings()`. It shows on the rebinding screen by itself;
-   if players should see it in the help line, add it to `Glyphs.help_line()`.
+3. Add it to the list in `_test_input_bindings()`. It shows on the rebinding screen by itself.
+   A play action gets a button on the action bar: put it in one of `ActionBar.GROUPS`, give it an
+   icon (`scripts/make-action-icons.py`) and, in `ActionBar.entry()`, the rules' reason it can't
+   be used now; or list it in `ActionBar.NOT_ON_BAR` with why (`tests/test_hud.gd` checks that
+   every action is one or the other).
 4. If the mouse should do it too, give `MouseController.plan()` a kind for it and `main.gd`
    `_map_click()` a branch; keep the intent the same as the key's.

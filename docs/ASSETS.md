@@ -223,8 +223,8 @@ They play on the **UI** bus (Settings > Sound > Menu sounds, `[audio] ui`, defau
 
 ## Button pictures
 
-`game/art/ui/glyphs/<family>/<name>.png`: the pictures of keys and pad buttons in hints, the help
-line, the banners and the rebinding screen ([INPUT.md](INPUT.md#button-pictures)). Families:
+`game/art/ui/glyphs/<family>/<name>.png`: the pictures of keys and pad buttons in hints, the action
+bar's buttons, the banners and the rebinding screen ([INPUT.md](INPUT.md#button-pictures)). Families:
 `keyboard`, `xbox`, `playstation`, `switch`, `steamdeck`; names: `key_<godot key name>` (lower case,
 `_` for spaces: `key_space`, `key_kp_enter`, `key_f5`), the face buttons by position `a b x y`
 (the bottom one is `a`, whatever the pad prints on it), `back start lb rb lt rt`, `dpad`,
@@ -262,6 +262,20 @@ our name, and records author, icon, licence and SHA-256 per file in `game/art/ui
 `CREDITS.md` and `game/data/credits.json`. The machine that built 0.8.0 T1 could not reach
 game-icons.net, so the stand-ins ship until the owner runs it (and picks the style: ROADMAP 0.8.0,
 "Needs the owner"). To use your own, save them under the same names.
+
+## Action icons
+
+`game/art/ui/actions/<name>.png` (0.9.0 T2): the action bar's icons, 64 px with a transparent
+background: one per play action (`fire`, `use_item`, `class_action`, `disengage`, `help_action`,
+`shove`, `search`, `rest`, `inspiration`, `examine`, `sheet`, `switch_hero`, `talk`, `end_turn`,
+`spell_menu`, the class features, `descend`, `escape`), one per kind of spell (`spell_fire`,
+`spell_cold`, `spell_lightning`... by damage type, and `spell_heal`, `spell_ward`, `spell_control`,
+`spell_utility`) and the story page's row icons (`row_roll`, `row_combat`, `row_door`, `row_note`).
+They are original drawings made by `python3 -I scripts/make-action-icons.py` (Pillow: layered
+shapes drawn at 256 px with a dark outline, scaled down; no third-party art); `--check` only
+reports which files are missing or differ. `ActionBar.icon()` loads them; a missing one is drawn
+as a plain stand-in disc so a button is never blank. To use your own, save them under the same
+names (any square size) and run `.tools/godot --headless --path game --import`.
 
 ## Wall autotiles
 

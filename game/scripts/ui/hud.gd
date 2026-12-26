@@ -332,6 +332,10 @@ func _layout_all() -> void:
 	var span_r := W - edge
 	action_bar.max_width = maxf(40.0, minf(span_r - span_l, W * BAR_MAX_SHARE))
 	action_bar._layout()
+	if action_bar.rows() > 1 and span_r - span_l > action_bar.max_width:
+		# a second row costs more of the map than a wider bar: take the whole span
+		action_bar.max_width = span_r - span_l
+		action_bar._layout()
 	var ab := action_bar.get_combined_minimum_size()
 	action_bar.size = ab
 	var ab_x := clampf((W - ab.x) / 2.0, span_l, maxf(span_l, span_r - ab.x))
@@ -506,6 +510,11 @@ func _show_focus() -> void:
 	for l in b.tooltip_text.split("\n"):
 		if lines.size() < 2 or l.begins_with("Not now"):   # its name and what it does, and why not now
 			lines.append(l)
+	if not lines.is_empty() and Glyphs.device != "keyboard":
+		# on a pad the focused button is pressed with End turn's button (A): say that one
+		var first := lines[0]
+		var cut := first.rfind("  (")
+		lines[0] = (first.left(cut) if cut > 0 else first) + "  (%s)" % Glyphs.name_for("end_turn")
 	focus_label.text = "\n".join(lines) if not lines.is_empty() else action_bar.action_of(b)
 	var s := ui_scale
 	focus_label.custom_minimum_size.x = minf(300.0 * s, size.x - 4.0 * roundf(EDGE * s))
@@ -780,6 +789,9 @@ func refresh_glyphs() -> void:
 		confirm_never.set_pressed_no_signal(keep)
 	for b in action_bar.buttons():
 		b.queue_redraw()
+	_queue_relayout()   # the bar's LB / RB pictures show only on a pad, and take room
+	if action_bar.focused_button() != null:
+		_show_focus()
 
 
 ## Button pictures a little taller than the text beside them.

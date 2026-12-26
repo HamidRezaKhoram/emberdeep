@@ -20,7 +20,7 @@ a message saying which versions met.
    species, background), optionally a world, a seed and a game master, and how many heroes sit
    at your screen ("Heroes on this screen", for a couch group; each extra hero takes the next class).
 2. Click **Open the table**.
-3. The first line of the side panel says what friends should type, e.g.
+3. The hosting line (top-left, under where you are) says what friends should type, e.g.
    `Hosting on port 24565 · friends join at 192.168.1.20 (0 friends connected)`.
 4. Allow the game through your firewall if asked. It uses **UDP 24565** (game) and **UDP 24566**
    (so others see the game in their list).
