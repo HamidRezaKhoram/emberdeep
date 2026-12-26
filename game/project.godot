@@ -34,3 +34,35 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
 textures/vram_compression/import_etc2_astc=true
+
+; 0.13.0 T3: the 2.5D view's fog (game/shaders/fog.gdshaderinc reads them; scripts/view3d/light_3d.gd sets them)
+[shader_globals]
+
+fog_data={
+"type": "sampler2D",
+"value": ""
+}
+fog_origin={
+"type": "ivec2",
+"value": Vector2i(0, 0)
+}
+fog_size={
+"type": "ivec2",
+"value": Vector2i(0, 0)
+}
+fog_on={
+"type": "bool",
+"value": false
+}
+fog_remembered={
+"type": "color",
+"value": Color(0.03, 0.04, 0.08, 0.66)
+}
+fog_unknown={
+"type": "color",
+"value": Color(0.02, 0.016, 0.03, 1)
+}
+fog_dusk={
+"type": "color",
+"value": Color(0.03, 0.03, 0.06, 0.38)
+}
