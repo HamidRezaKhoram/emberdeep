@@ -105,6 +105,7 @@ func _ready() -> void:
 	await MouseTests.run(self)   # mouse play and the character sheet: tests/test_mouse.gd
 	await ControlsTests.run(self)   # palette, button pictures, rebinding: tests/test_controls.gd
 	await BoardViewTests.run(self)   # the board seam: the BoardView contract, callers through it, picking round trips (0.13.0 T0): tests/test_board_view.gd
+	await Tokens3DTests.run(self)   # the 2.5D tokens: billboards, anchors, the Presenter's moves, marks without nodes (0.13.0 T2): tests/test_tokens_3d.gd
 	BiomeLookTests.run(self)   # how biomes look: palettes, stand-in tiles, the floors told apart, the contrast ladder, dressing, tints (0.12.0 T3): tests/test_biome_look.gd
 	ThemeTests.run(self)   # type scale, fonts, contrast, state colours, damage numbers, hit stop (0.9.0 T1): tests/test_theme.gd
 	_test_lighting_classification()
