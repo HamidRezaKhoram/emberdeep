@@ -227,6 +227,7 @@ static func delve_over(gs: Node, won: bool) -> void:
 		"closing": _pick(lair.get("won" if won else "lost", []), gs, "closing"),
 		"difficulty": Difficulty.describe(gs.difficulty if not gs.difficulty.is_empty() else Difficulty.resolve(Difficulty.STANDARD)),   # 0.10.0 T4's words: "Story", "Custom (...)"
 	}
+	ev["hoard"] = Loot.hoard_facts(gs)   # 0.11.0 T4: the lair's hoard, for the end screen
 	gs._emit("delve_over", ev)   # GameState._remember_event hands it to the GM (GameMaster.delve_over_event) for the closing paragraph
 
 

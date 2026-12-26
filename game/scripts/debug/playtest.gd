@@ -103,6 +103,7 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 		"locks_picked": 0, "doors_forced": 0, "lock_fails": 0, "noise_fights": 0,
 		"traits": 0, "trait_kinds": {}, "species_kinds": {}, "masteries": 0, "mastery_kinds": {}, "helps": 0, "shoves": 0, "turn_undeads": 0, "preserve_lives": 0,
 		"escapes": 0, "surprised": 0, "hero_conditions": 0,
+		"uncommon_found": 0, "magic_found": 0, "rare_found": 0, "rare_early": 0, "gold_found": 0,
 		"spells": 0, "casters": classes.filter(func(c): return GameData.caster(str(c)) != null).size(), "long_rests": 0, "long_rests_broken": 0, "spell_kinds": {}}
 	_fight = {}
 	_gear_dirty = true
@@ -775,6 +776,7 @@ func _manhattan(a: Vector2i, b: Vector2i) -> int:
 func _on_event(ev: Dictionary) -> void:
 	if str(ev.get("type", "")) in ["item_gained", "item_lost", "equipped", "attuned", "level_up", "short_rest"]:
 		_gear_dirty = true   # 0.11.0 T2: look at the gear again
+	_tally_loot(ev)   # 0.11.0 T4
 	match str(ev["type"]):
 		"door_open":
 			_no_gather.clear()
@@ -1093,6 +1095,52 @@ static func mixes(size: int) -> Array:
 	return out
 
 
+## Loot (0.11.0 T4, the pass criteria's bot measure): Uncommon things picked up per hero by the
+## end of a game (target: one to three in a Standard run), magic things and gold per hero, and
+## Rare things laid in rooms before dungeon level 3 (target: none).
+static func loot_line(games: Array) -> String:
+	var heroes := 0
+	var uncommon := 0
+	var magic := 0
+	var gold := 0
+	var rare_early := 0
+	var rare := 0
+	for g in games:
+		heroes += int(g.get("size", 0))
+		uncommon += int(g.get("uncommon_found", 0))
+		magic += int(g.get("magic_found", 0))
+		gold += int(g.get("gold_found", 0))
+		rare_early += int(g.get("rare_early", 0))
+		rare += int(g.get("rare_found", 0))
+	var per := func(v: int) -> float: return float(v) / maxf(1.0, float(heroes))
+	return "Loot per hero: Uncommon per hero %.1f picked up (1-3 in a Standard run), magic %.1f, Rare %.2f, gold %.0f gp; Rare laid before level 3: %d" % [
+		per.call(uncommon), per.call(magic), per.call(rare), per.call(gold) / 100.0, rare_early]
+
+
+## Counts a pickup and a new room's finds for loot_line().
+func _tally_loot(ev: Dictionary) -> void:
+	match str(ev["type"]):
+		"pickup":
+			if ev.has("gold_cp"):
+				_stats["gold_found"] = int(_stats.get("gold_found", 0)) + int(ev["gold_cp"])
+			var key := str(ev.get("key", ""))
+			if key == "":
+				return
+			var r := Loot.rarity_of(key)
+			if r == "uncommon":
+				_stats["uncommon_found"] = int(_stats.get("uncommon_found", 0)) + 1
+			if Loot.rarities.find(r) >= Loot.rarities.find("common") and key != "potion_of_healing" and r != "mundane":
+				_stats["magic_found"] = int(_stats.get("magic_found", 0)) + 1
+			if Loot.is_rare(key):
+				_stats["rare_found"] = int(_stats.get("rare_found", 0)) + 1
+		"door_open":
+			if int(GameState.dungeon_level) >= Loot.rare_from_level - 1:
+				return
+			for it in GameState.items:
+				if GameState.dungeon.room_at(it["pos"]) == int(ev["room"]) and it.has("key") and Loot.is_rare(str(it["key"])):
+					_stats["rare_early"] = int(_stats.get("rare_early", 0)) + 1
+
+
 ## Text table, one row per party size plus a total: what G3's checks read.
 static func table(games: Array, survive_rooms: int = 8) -> String:
 	var by_size := {}
@@ -1190,6 +1238,7 @@ static func table(games: Array, survive_rooms: int = 8) -> String:
 	lines.append("Doors per game: searches %.1f, secret doors found %.2f, traps found %.2f / disarmed %.2f / sprung %.2f (damage %.1f), locks picked %.2f, doors forced %.2f, failed tries %.2f; games that took the stairs: %d of %d" % [
 		choice.call("searches"), choice.call("secrets"), choice.call("traps_found"), choice.call("disarmed"), choice.call("traps_hit"),
 		choice.call("trap_damage"), choice.call("locks_picked"), choice.call("doors_forced"), choice.call("lock_fails"), deeper, games.size()])
+	lines.append(loot_line(games))   # 0.11.0 T4
 	var stuck := games.filter(func(g): return g["stuck"] and not g["wiped"]).size()
 	if stuck > 0:
 		lines.append("Games that ran out of doors or got stuck before the goal: %d" % stuck)

@@ -119,6 +119,13 @@ Format 14 (0.10.0) also carries the Dragonborn's `breath_used` and the Tiefling'
 (the legacy spells cast without a slot since its long rest; absent when none): new keys of new
 species, nothing to migrate.
 
+Format 15 (0.11.0 T4, loot and starting items) adds only optional keys: floor items (`items`) may
+carry `key` and `n` (a catalogue or world item) or `gold_cp` (coins) beside their `name`; heroes
+carry `rolled` (`[{key, n}]`: the trinket and gear rolled for them) and, once they pick up coins,
+`gold_cp`; `run_state` may carry `hoard` (the lair's finds with their floor ids); a choice may
+carry `kit_roll` (the hero creator's roll). The `14:` step in `_migrate()` adds nothing: a 0.10.0
+delve goes on with its named floor items and heroes with nothing rolled.
+
 Format 14 (0.10.0) is one format for two tracks. The delve's shape (T1) adds to `state`
 `run_length` (`"short"`, `"standard"`, `"long"`, or `""` for a delve with no goal), `run_state`
 (`{boss, felled, won, spoke, room}` once the lair is built) and `run_stats` (the end screen's

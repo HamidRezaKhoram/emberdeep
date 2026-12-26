@@ -197,6 +197,7 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 	add_log("system", "A new delve begins%s (seed %d). Arrow keys or WASD to move, Enter to speak to the GM." % [where, world_seed])
 	if Difficulty.start_line(difficulty) != "":
 		add_log("system", Difficulty.start_line(difficulty))
+	Loot.tell_party(self)   # 0.11.0 T4: what was rolled for each hero, after the delve's first line
 	if not player_order.is_empty():
 		gm_event.emit({"kind": "room_revealed", "text": _describe_room(start), "actor": player_order[0], "chain": 0})
 	changed.emit()
@@ -287,6 +288,7 @@ func add_player(hero_name: String, owner_peer: int, choice: Variant = {}) -> Str
 	if mode == "combat":
 		_join_initiative(id)
 	add_log("system", "%s the %s joins the party." % [hero["name"], Character.title(hero)])
+	Loot.on_joined(self, id, pick)   # 0.11.0 T4: a trinket and a piece of gear, rolled for this hero
 	changed.emit()
 	return id
 
@@ -2299,30 +2301,16 @@ func _populate_room(room: Dictionary) -> void:
 	var rng := dungeon.rng_for("contents:%d" % room["id"])
 	if room.get("lair", false) and run_length != "":
 		Run.fill_lair(self, room, rng)   # 0.10.0 T1: the delve's heart
+		Loot.populate(self, room)   # 0.11.0 T4: the lair's hoard
 		return
-	var b := GameData.balance
 	var group := roll_monster_group(rng, int(room["depth"]), party_levels())
 	if group.has("leader"):
 		_spawn_monster(group["leader"], room, rng, false)   # a mixed group: its leader first
 	for i in group.get("count", 0):
 		_spawn_monster(group["key"], room, rng, false)   # asleep until a hero sees it
 	var first_item := items.size()
-	if rng.randf() < b.item_chance:
-		var r := rng.randi()   # one draw, as without a setting, so the map and the dice don't change
-		_place_item(_room_item(r), room, rng)
-	if room.get("secret", false) and GameData.dungeon.secret_item:
-		_place_item(_room_item(rng.randi()), room, rng)   # what was hidden is worth the finding
+	Loot.populate(self, room)   # 0.11.0 T4: the depth band's loot, and a secret door's (data/rules/loot.json)
 	Difficulty.adjust_room_potions(self, room, first_item)   # 0.10.0: potions_found (nothing at standard)
-
-
-## The item a room roll `r` gives: the rules' item, re-skinned by the setting unless it
-## is a consumable (a potion stays a real potion; only its display name changes).
-func _room_item(r: int) -> String:
-	var item_name: String = GameData.flavor_items[r % GameData.flavor_items.size()]
-	var w := world()
-	if w == null or w.items.is_empty() or GameData.consumable_named(item_name) != null:
-		return item_name
-	return w.items[r % w.items.size()]
 
 
 ## The levels of the heroes a new room is built for: everyone in the party who isn't
@@ -2507,7 +2495,7 @@ func _place_item(item_name: String, room: Dictionary, rng: RandomNumberGenerator
 
 
 func _pick_up_items(hero: Dictionary) -> void:
-	Inventory.walk_over(self, hero)   # 0.11.0 T2: stacks, coins, not the caltrops a hero spread
+	Inventory.walk_over(self, hero)   # 0.11.0 T2: stacks, coins, not the caltrops a hero spread; T4's loot lies as T2's floor items
 
 
 func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:

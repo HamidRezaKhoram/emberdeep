@@ -39,6 +39,7 @@ extends RefCounted
 ##   and the line says so)
 ##   0.10.0 T1 (scripts/debug/run_shots.gd): omens, end-win, end-wipe (`--ui-shots-only=run`)
 ##   0.11.0 T3 (scripts/debug/shop_shots.gd): peddler, shop, inventory, item-card (`--ui-shots-only=shop`)
+##   0.11.0 T4 (scripts/debug/loot_shots.gd): starting-items, starting-log, loot-new (`--ui-shots-only=loot`)
 
 
 static func run(main: Node, dir: String, scale: float) -> void:
@@ -94,6 +95,10 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		return
 	if "--ui-shots-only=shop" in OS.get_cmdline_user_args():   # only peddler, shop, inventory, item-card (ShopShots, 0.11.0 T3)
 		await ShopShots.run(main, shot)
+		tree.quit(0)
+		return
+	if "--ui-shots-only=loot" in OS.get_cmdline_user_args():   # only starting-items, starting-log, loot-new (LootShots, 0.11.0 T4)
+		await LootShots.run(main, shot)
 		tree.quit(0)
 		return
 	if "--ui-shots-only=run" in OS.get_cmdline_user_args():   # only omens, end-win, end-wipe (RunShots, 0.10.0 T1)
@@ -160,6 +165,9 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	main.credits_screen.scroll.scroll_vertical = 100000
 	await shot.call("credits-bottom")
 	main.credits_screen.close()
+	await LootShots.run(main, shot)   # starting-items, starting-log, loot-new (0.11.0 T4)
+	main._leave_game()
+	main.title.show_main()
 	# a game, with a fresh set of hints (in memory only)
 	main.hints.reset()
 	main.seed_edit.text = "4242"

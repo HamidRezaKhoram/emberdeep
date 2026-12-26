@@ -1254,6 +1254,23 @@ first level, Rare only in the lair or behind secret doors at level 3+; coins in 
 denominations; the peddler (0.10.0's figure per world) sells from the same catalogue at SRD prices
 and buys at half. Every number in data; a fingerprint change like any other data.
 
+**Loot: what the bots find (0.11.0 T4).** `scripts/playtest.sh --runs=standard --seeds=50
+--sizes=3,4` (400 runs), against the same command on main (bb20bc9) with the same seeds:
+
+| | won (3 / 4 heroes / all) | rooms (median) | Uncommon picked up per hero | magic per hero | gold per hero | Rare laid before level 3 |
+|---|---|---|---|---|---|---|
+| main (0.10.0 + S2) | 30 % / 56 % / 42 % | 32 | - | - | - | - |
+| first tables (45-55 % of rooms, coins in silver) | 26 % / 58 % / 42 % | 33 | 0.4 | 0.5 | 13 gp | 0 |
+| **shipped (50-60 %, an Uncommon in 1 room in 10 near the top, 1 in 4 deep; coins in gold)** | **28 % / 58 % / 43 %** | **32** | **1.2** | **1.3** | **23 gp** | **0** |
+
+Survival stays within 3 points of main (the magic items found do nothing in play until T2's item
+effects are merged, so this measures only the potions and the bots' walks to pick things up;
+potions come up as often as before: about one room in twenty). The bots never pick up the lair's
+hoard (the delve ends when its creature falls), so the measure leaves it out; a party that
+stays gets three more finds (a Rare thing in about half the hoards) and about 40 gp and 10 pp. Left
+for the owner: how generous loot should be (the roadmap asks for 1-3 Uncommon per hero; gold
+is the peddler's track's to price against).
+
 ### 9.6 Biomes: the deep changes
 
 Each world's file already says what its depth means: the Hollow Hill's Court halls, then root

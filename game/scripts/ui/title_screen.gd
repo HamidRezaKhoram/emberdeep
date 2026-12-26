@@ -292,6 +292,7 @@ func _build_world_card(parent: Control) -> void:
 			c.lines[1].theme_type_variation = "Caption"
 		world_grid.add_child(c)
 		world_cards[str(e[0])] = c
+		c.picked.connect(_show_rolled_world)   # 0.11.0 T4: the rolled trinket in the world picked
 	select_world(str(cfg.get_value("world", "setting", "random")))
 
 
@@ -480,6 +481,8 @@ func select_choice(choice: Dictionary) -> void:
 	for k in Character.CUSTOM_KEYS:
 		if ch.has(k):
 			custom[k] = ch[k]
+	if ch.has("kit_roll"):
+		custom["kit_roll"] = ch["kit_roll"]   # 0.11.0 T4: the creator's roll for the starting items (saved with the build)
 	if ch.has("looks"):
 		looks = ch["looks"]
 	update_build_label()
@@ -567,6 +570,17 @@ func select_world(want: String) -> void:
 	world_id = id
 	for k in world_cards:
 		world_cards[k].set_picked(k == id)
+	_show_rolled_world(id)
+
+
+## 0.11.0 T4: the hero card and the creator show the rolled trinket in the picked world.
+func _show_rolled_world(id: String) -> void:
+	if creator != null:
+		creator.world_id = id
+	if hero_view != null:
+		hero_view.world_id = id
+		if not part_buttons.is_empty() and build_label != null:
+			update_build_label()
 
 
 ## "random", "" (the classic dungeon) or a setting id: the world the delve uses.

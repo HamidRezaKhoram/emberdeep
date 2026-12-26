@@ -578,7 +578,7 @@ static func _test_saves_and_snapshots(t: Node) -> void:
 	var stats := GameState.run_stats.to_dict()
 	var saved := GameState.to_save().duplicate(true)
 	t.check(saved["run_length"] == "short" and saved["run_state"].has("boss") and int(saved["run_stats"]["rooms"]) == int(stats["rooms"]), "saves: the run, its lair and its numbers are saved (format 14)")
-	t.check(SaveGame.FORMAT == 15, "saves: FORMAT 15 (0.11.0: the items engine)")
+	t.check(SaveGame.FORMAT == 15, "saves: FORMAT 15 (0.11.0: items, loot, the GM's gifts)")
 	var err := GameState.load_save(saved)
 	t.check(err == "" and GameState.state_hash() == h and GameState.dungeon.lair_level and GameState.dungeon.lair_room >= 0, "saves: a run loads back to the same state, the lair level rebuilt (%s)" % err)
 	t.check(JSON.stringify(GameState.run_stats.to_dict()) == JSON.stringify(stats), "saves: the numbers counted so far come back")

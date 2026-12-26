@@ -111,6 +111,14 @@ const ANCESTRY_NOTES := {
 	"fiendish_legacy": "The fiend in your past: a damage you resist and a cantrip (more spells at levels 3 and 5 where the game has them).",
 }
 var preview_label: Label
+var rolled_label: Label        # 0.11.0 T4: the rolled trinket and gear (Loot.choice_line)
+var reroll_button: Button
+## 0.11.0 T4: the world the rolled trinket is shown in (the play page's pick; "random" until known).
+var world_id := "random":
+	set(v):
+		world_id = v
+		if hero_card != null:
+			hero_card.world_id = v
 var quick_button: Button
 var cancel_button: Button
 var back_button: Button                  # the step before
@@ -417,7 +425,23 @@ func _build_spells(box: VBoxContainer) -> void:
 func _build_done(box: VBoxContainer) -> void:
 	_section(box, "Your hero")
 	preview_label = note(box, "", "Body")
+	_build_rolled(box)
 	note(box, "Done keeps this hero for the table; you can come back and change them before you begin.")
+
+
+## 0.11.0 T4: the rolled starting items on the Done step, and a Reroll (outside a game: the
+## choice's kit_roll, Loot.reroll()). The hero card's line shows the same words.
+func _build_rolled(box: VBoxContainer) -> void:
+	_section(box, "Rolled for you")
+	rolled_label = note(box, "", "Body")
+	reroll_button = button(box, "Reroll", reroll)
+	reroll_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	reroll_button.tooltip_text = "Roll your trinket and gear again (a trinket from the world's d20 table, a piece of useful gear)."
+
+
+func reroll() -> void:
+	current = Character.choice(Loot.reroll(current))
+	_sync()
 
 
 ## The spell checkboxes for the class (Spellcasting.clamp_choice() keeps what is allowed):
@@ -595,8 +619,11 @@ func _done() -> void:
 
 func _quick() -> void:
 	visible = false
-	done.emit({"class": current["class"], "species": current["species"], "background": current["background"],
-		"looks": looks_picker.get_looks()})   # the build is suggested again; the looks stay
+	var quick := {"class": current["class"], "species": current["species"], "background": current["background"],
+		"looks": looks_picker.get_looks()}   # the build is suggested again; the looks stay
+	if current.has("kit_roll"):
+		quick["kit_roll"] = current["kit_roll"]   # and so does the rolled kit (0.11.0 T4)
+	done.emit(quick)
 
 
 static func _index(id: String) -> int:
@@ -979,6 +1006,7 @@ func _sync() -> void:
 				ancestry_option.select(i)
 	_sync_spells(b)
 	preview_label.text = preview(ch)
+	rolled_label.text = "\n".join(Loot.choice_lines(ch, world_id))
 	_syncing = false
 	_show_hero()
 

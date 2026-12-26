@@ -310,13 +310,33 @@
     }
   ],
   "items": [
-    "a ball of thread you can feel but not see",
-    "a miner's lamp with a cracked glass",
-    "a slate with a rhyme scratched on it",
-    "a pick with a name burned into the haft",
-    "a cold pasty wrapped in cloth",
-    "a pigeon feather, whiter than snow",
-    "a tiny stone shoe"
+    {"key": "unseen_thread", "name": "a ball of thread you can feel but not see", "text": "Too fine to see, strong enough to follow. Someone very old is still spinning the rest."},
+    {"key": "cracked_lamp", "name": "a miner's lamp with a cracked glass", "text": "It still lights. The crack makes a little star on the wall, which is cheering."},
+    {"key": "rhyme_slate", "name": "a slate with a rhyme scratched on it", "text": "\"Ten, eleven, twelve, goblins dig and delve.\" The last line is rubbed out in a hurry."},
+    {"key": "named_pick", "name": "a pick with a name burned into the haft", "text": "It says MAGGIE. Nobody named Maggie works the night shift. Nobody remembers one who did."},
+    {"key": "cold_pasty", "name": "a cold pasty wrapped in cloth", "text": "Crimped on the side, so the miner holds the crust and throws it to the knockers."},
+    {"key": "white_feather", "name": "a pigeon feather, whiter than snow", "text": "From a bird that visits a high room nobody can find twice."},
+    {"key": "stone_shoe", "name": "a tiny stone shoe", "text": "Goblin-made, for a goblin's soft foot. It is far too small. They all are; that's the joke."},
+    {"key": "darned_sock", "name": "a goblin's sock, darned many times", "text": "Big as a sack, darned with love. Goblins guard their feet more than their gold."},
+    {"key": "sugar_mouse", "name": "a sugar mouse with one ear nibbled", "text": "Someone small got one bite in before bedtime."},
+    {"key": "rude_rhymes", "name": "a pocket book of rude rhymes", "text": "For goblins, who cannot bear a verse. Not for reading in front of Granny."},
+    {"key": "shift_whistle", "name": "a brass shift whistle", "text": "Blow it and somewhere far above the night shift starts singing. Or it should."},
+    {"key": "candle_and_matches", "name": "a tallow candle end and three matches", "text": "Every miner's last friend. Two matches are damp."},
+    {"key": "singed_petal", "name": "a rose petal that smells of a fire", "text": "From a fire that burns and doesn't. It is not even a little bit crushed."},
+    {"key": "holed_pebble", "name": "a pebble with a hole worn through", "text": "Look through it and the dark looks back, but kindly."},
+    {"key": "marked_ore", "name": "a lump of silver ore with a miner's mark", "text": "Somebody found it, marked it, and never came back for it."},
+    {"key": "tiny_mitten", "name": "a knitted mitten too small for a miner", "text": "A child's. It has a thumb-hole for a very small thumb, and it is still warm."},
+    {"key": "crown_button", "name": "a gold button stamped with a crown", "text": "Off a little dress, by the look of it. A princess was down here once and got out. Mostly."},
+    {"key": "neckless_collar", "name": "a collar for something with no neck", "text": "The goblins keep strange pets. This one was round."},
+    {"key": "pay_token", "name": "a copper pay-token from the Spindlefell mine", "text": "Good for one pasty and one pint at the Lamp and Pick."},
+    {"key": "singed_nightcap", "name": "a nightcap with a bell, a little singed", "text": "Somebody fell asleep reading by a candle. Somebody always does."}
+  ],
+  "magic_items": [
+    {"key": "oilless_lamp", "name": "The Lamp That Needs No Oil", "category": "wondrous", "rarity": "uncommon", "attunement": false, "value_gp": 400, "played": false, "as": "goggles_of_night", "text": "A miner's lamp Granny Spindle once filled with something that was not oil. It never goes out, and its light reaches farther than any lamp should: you see in the dark of the drifts as if by day."},
+    {"key": "granny_thread", "name": "Granny Spindle's Thread", "category": "wondrous", "rarity": "uncommon", "attunement": false, "value_gp": 400, "played": false, "text": "A ball of thread too fine to see, its end tied to a ring in a high room. Once per long rest you can feel it tug: you know the way back to the stairs or the landing of this level."},
+    {"key": "stamping_boots", "name": "Hobnailed Stamping Boots", "category": "wondrous", "rarity": "uncommon", "attunement": true, "value_gp": 400, "played": false, "as": "boots_of_striding_and_springing", "text": "Iron-shod boots made for stamping on goblin toes. While you wear them, your Speed rises by 10 feet and you jump three times as far."},
+    {"key": "rhyming_toffee", "name": "Rhyming Toffee", "category": "potion", "rarity": "common", "attunement": false, "value_gp": 100, "played": false, "text": "Chew it and for an hour everything you say comes out in rhyme. Goblins that hear you must make a DC 12 Wisdom saving throw or spend their next turn holding their ears."},
+    {"key": "fire_rose", "name": "Rose from the Burning Fire", "category": "wondrous", "rarity": "rare", "attunement": true, "value_gp": 4000, "played": false, "text": "A rose taken from a fire that burns without burning. As a Magic action you touch it to a creature: it is cured of the Poisoned condition and of any curse, and regains 2d8 + 4 Hit Points. Once per long rest."}
   ],
   "potion_name": "a flask of the old woman's nettle tonic",
   "npcs": [

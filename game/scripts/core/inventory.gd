@@ -171,6 +171,9 @@ static func legacy_key(item_name: String, world: String) -> String:
 		return str(known[item_name])
 	if not GameData.item(item_name).is_empty():
 		return item_name   # already a catalogue key (the dev mode's give)
+	for c in Loot.curios_of(world):   # 0.11.0 T4: a world's old flavor item is a row of its trinket table now
+		if str(c["name"]) == item_name:
+			return str(c["key"])
 	var slug := ""
 	for ch in item_name.to_lower():
 		slug += ch if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") else "_"

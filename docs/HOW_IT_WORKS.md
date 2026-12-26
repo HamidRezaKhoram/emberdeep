@@ -168,7 +168,7 @@ command line: `--world=hollow_hill|merehall|saltmill|spindlefell|random|classic`
 |---|---|
 | Room names and lines | a name and 2 description lines for each of the 12 room kinds (the 10 below, the entrance hall and the stair landing). "crypt" is the Barrow Niche in the Hollow Hill, the Howe-Chamber in Hearthmere, the Ice Graves in the Saltmill and the Collapsed Drift in Spindlefell |
 | Creature names | a name, a description, a want and a voice for each of the 23 creatures: a Wolf is a "hill-hound", "mere-wolf", "Northwife's wolf" or "goblin hound"; an Ogre a "bogle", "mere-walker", "swamp-sunk" or "rock-eater". Stats always come from the SRD stat block |
-| Items | 7 world items that replace the classic ones found in rooms ("a feast-cake that is still warm", "a whalebone game piece") |
+| Items | a d20 table of 20 curios found in rooms and rolled for new heroes ("a feast-cake that is still warm", "a whalebone game piece"), and 4-5 magic items of its own ("The Lamp That Needs No Oil") (0.11.0) |
 | Potion name | how the healing potion is called ("a stoppered cup of hill-mead"); it is still a real Potion of Healing |
 | GM tone | the blurb, what the dungeon is, how to speak; added to the GM's prompt |
 | People | 3 named people with a want and a fear each (Old Mother Brannock, Granny Spindle...) |
@@ -704,35 +704,50 @@ Bandit, Cultist, Kobold Warrior, Shadow, Skeleton. A quarter of fights end in on
 
 ## 7. Items
 
-Data: `game/data/rules/items.json`, each world's `items` and `potion_name`, `balance.json`
-`starting_items`.
+Data: `game/data/rules/items.json`, `game/data/rules/loot.json` (0.11.0), each world's `items`,
+`magic_items` and `potion_name`, `balance.json` `starting_items`.
 
 ### What exists
 
-- **One usable item: the Potion of Healing** (2d4 + 2 HP). In a world it is shown by the world's
-  name for it (a horn of the jarl's own mead...), but it is the same potion.
-- **Everything else is flavour.** Classic dungeon: a pouch of tarnished coins, a rusted key, a torn
-  map fragment, a silver holy symbol, a coil of hempen rope. Each world has its own 7 instead
-  ("a copper key, the eighth of nine", "a tiny stone shoe"). They sit in your inventory and the GM
-  can mention them, but none does anything: the key opens no door, the coins buy nothing.
-- No weapons, armour, gold, shops or magic items to find. A hero's weapon and armour come from
-  the class (and the Fighter's kit) and never change.
+- **The Potion of Healing** (2d4 + 2 HP). In a world it is shown by the world's name for it (a horn
+  of the jarl's own mead...), but it is the same potion.
+- **Curios** (0.11.0): 100 of our own, a d20 table per world and one for the classic dungeon ("a
+  copper key, the eighth of nine", "a tiny stone shoe", "a jar of teeth, no two alike"). They sit in
+  your inventory and the GM can talk about them; none does anything.
+- **Coins, gear and magic items** (0.11.0): coins in the SRD's five kinds, SRD gear and simple
+  weapons, Common, Uncommon and (deep down) Rare magic items, and each world's own 4-5 magic items
+  ("Rowan-and-Red Ward", "The Barrow-Seax"). Until the 0.11.0 inventory (track T2) and the catalogue
+  (T1) are merged into this branch, what they do in play is theirs to add; here they are found,
+  carried and listed.
+- A hero's weapon and armour come from the class (and the Fighter's kit).
 
 ### Starting items
 
-Every new hero carries **two potions of healing** and nothing else. There are no random starting
-items.
+Every new hero carries **two potions of healing**, the class kit, and two things **rolled for them**
+(0.11.0): a **trinket** from the world's d20 table (the classic dungeon has its own) and one piece of
+**useful gear** from a short SRD table (a healer's kit, two flasks of oil, caltrops, ball bearings,
+holy water, antitoxin, three torches, a potion of healing, rope or a crowbar; each 1 in 10). The roll
+comes from the delve's seed and the hero's place in the party, so a seed gives everyone the same
+things on every computer and in replays; the log says "Mara carries ... (rolled for you)." In the
+hero creator's Done step **Reroll** rolls them there instead (the hero card shows "Rolled for you:
+..."; with the world on Random the trinket is named by its row until the world is known).
 
-### How items are found
+### How items are found (0.11.0)
 
-- **30 %** of new rooms hold one item on the floor. One in six of those is a potion of healing
-  (about 5 % of rooms), the rest flavour items (the world's items in a world).
-- A room behind a **secret door** always holds one more item.
+- A new room rolls on its depth's loot table (`data/rules/loot.json`): something lies in **50 %** of
+  rooms at depth 0-3, **55 %** at 4-7 and **60 %** from 8: coins (a few gold pieces near the top,
+  more and some platinum deeper), SRD gear (torches, rope, oil, caltrops, a healer's kit, alchemist's fire ...), a
+  simple weapon, the world's curios, Common and Uncommon magic items (an Uncommon one in about a
+  tenth of the rooms near the top, a quarter of them deep down), and the world's own magic items.
+  About one room in twenty holds a potion of healing, as before.
+- A room behind a **secret door** always holds one more find, richer (one in six a potion).
+- **Rare** things only in the **lair's hoard** (its coins and three finds) or behind a secret door
+  from **dungeon level 3**. The end screen lists the hoard, and what the party left behind.
 - The **GM** may place an item in your room (`place_item`, a name up to 48 characters). Its prompt
   says that an item named exactly "a potion of healing" is a real potion, to be placed rarely;
   anything else it places is flavour.
-- Walk onto an item to pick it up. I (pad: right stick up) opens the character sheet with your
-  inventory and a **Use** button on potions.
+- Walk onto an item to pick it up; coins go to the hero's purse. I (pad: right stick up) opens the
+  character sheet with your inventory and a **Use** button on potions.
 
 ---
 

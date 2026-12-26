@@ -65,6 +65,9 @@ static func choice(raw: Variant) -> Dictionary:
 	var title := Run.clean_title(d.get("title"))   # 0.10.0 T1: cosmetic, only a lair's own title
 	if title != "":
 		out["title"] = title
+	var kit_roll := Loot.clean_kit_roll(d.get("kit_roll"))   # 0.11.0 T4: the creator's roll for the rolled starting items
+	if kit_roll > 0:
+		out["kit_roll"] = kit_roll
 	return out
 
 

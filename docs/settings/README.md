@@ -42,7 +42,8 @@ File: `game/data/settings/<id>.json`. `<id>` is lowercase with underscores and m
 | `room_kinds` | object[] | one entry per engine room kind: `{kind, name, lines}` |
 | `monster_flavor` | object | keyed by monster `key` from `game/data/srd/monsters.json`: `{name, description, instinct, voice}`. Monsters it leaves out keep their SRD name and the default want in `data/rules/instincts.json`; the shipped settings name all of them (a test checks) |
 | `monster_wishlist` | object[] | `{srd_name, as, note}`: SRD 5.2.1 creatures this setting would use if their stat blocks are added |
-| `items` | string[] | flavor item names, lowercase with an article ("a dented gold cup") |
+| `items` | object[] | 0.11.0: the world's **d20 trinket table**, row 1 first (at most 20): `{key, name, text}`; `key` lower_snake_case (the item is `<world id>__<key>`), `name` lowercase with an article ("a dented gold cup"), `text` a line or two about it. A bare name (as before 0.11.0) still reads, keyed from its words. Rooms and new heroes roll on it (`data/rules/loot.json`) |
+| `magic_items` | object[], optional | 0.11.0: three to five of the world's own magic items in the SRD's format: `{key, name, category, rarity, attunement, value_gp, played, as?, text}` (category one of armor, potion, ring, rod, scroll, staff, wand, weapon, wondrous; value by the SRD 5.2.1 rarity table: Common 100 GP, Uncommon 400, Rare 4,000); `as` an SRD item whose effect it shares, so it plays when that one does; `played: false` for an effect of its own the engine doesn't run yet. Keys differ from the curios' |
 | `potion_name` | string | how this world names the Potion of Healing (display only) |
 | `npcs` | object[] | `{name, role, want, fear, voice}` |
 | `secrets` | string[] | about six facts the GM can reveal anywhere (see DESIGN_NOTES, "secrets and clues") |
@@ -66,8 +67,9 @@ Rules for the data:
   hits Ann". At most 40 characters (room names too).
 - Do not give a flavor item the exact name of a consumable (`"a potion of healing"`): that would
   make it a real potion. Use `potion_name` for the display name instead.
-- Flavor items are at most 48 characters. A room keeps the engine's item roll: a potion stays a
-  real potion (shown as `potion_name`), any other item becomes one of the setting's `items`.
+- Curio names are at most 48 characters. Since 0.11.0 rooms hold loot from `data/rules/loot.json`:
+  coins, the catalogue's gear and magic items, the world's own curios and magic items (never
+  another world's); a potion stays a real potion (shown as `potion_name`).
 - Keep it free of the "D&D" trademark and of named official settings (see [LEGAL.md](../LEGAL.md)).
   The loader refuses the trademark anywhere in the file's text.
 

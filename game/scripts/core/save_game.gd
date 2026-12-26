@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 15   # 15 (0.11.0 T2, the items engine): a hero's inventory is stacks {key, n, name?, base?, spell?, damage_type?, charges?} (was item names: the potion of healing became potion_of_healing, other names <world>__<words> keeping their name), and heroes carry gold_cp and equipped {main_hand?, armor?, shield?, ranged?} (their class kit, migrated), and may carry attuned, attune_pending, item_abilities, item_fx, item_speed, item_added, item_temp; floor items carry key and n (and may carry hazard, cells, by, gold_cp); monsters may carry burning and oiled. 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none); S2 (the Dragonborn and the Tiefling) heroes may carry breath_used (a Dragonborn's Breath Weapon uses) and legacy_used ([spell ids] a Tiefling cast without a slot since its long rest), and a choice's ancestry may name a Draconic Ancestry or a Fiendish Legacy (absent for every older hero: nothing to migrate)
+const FORMAT := 15   # 15 (0.11.0 "Treasure", one bump for all five tracks; SaveGame migrates 14 -> 15 in one step): T2 the items engine: a hero's inventory is stacks {key, n, name?, base?, spell?, damage_type?, charges?} (was item names: the potion of healing became potion_of_healing, other names <world>__<words> keeping their name), and heroes carry gold_cp and equipped {main_hand?, armor?, shield?, ranged?} (their class kit, migrated), and may carry attuned, attune_pending, item_abilities, item_fx, item_speed, item_added, item_temp; floor items carry key and n (and may carry hazard, cells, by, gold_cp); monsters may carry burning and oiled; T3 gold and the peddler: nothing new is saved (the stock is drawn from the seed and the level, the purse is T2's gold_cp); T4 loot and starting items: floor items may be loot (T2's {key, n} or {key: "gold", gold_cp}), heroes may carry rolled ([{key, n}] of the trinket and gear rolled for them), run_state may carry hoard ([{id, key, n} | {id, gold_cp}], the lair's finds) and a choice may carry kit_roll (the creator's roll); T5 the GM's items: heroes may carry gm_gifts ["<level>:<room>", ...] (where the GM's give_item gave them a Common or mundane thing). 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none); S2 (the Dragonborn and the Tiefling) heroes may carry breath_used (a Dragonborn's Breath Weapon uses) and legacy_used ([spell ids] a Tiefling cast without a slot since its long rest), and a choice's ancestry may name a Draconic Ancestry or a Fiendish Legacy (absent for every older hero: nothing to migrate)
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -318,8 +318,11 @@ static func _migrate(data: Dictionary) -> Dictionary:
 				# talked to and the GM had shown no mercy; the keys are optional, so nothing to add.
 				data["format"] = 14
 			14:
-				# The items engine (0.11.0 T2): item names become stacks, every hero gets gold_cp 0 and its
-				# class kit in hand (Inventory.upgrade_hero), floor items their key (Inventory.upgrade_floor).
+				# 0.11.0 "Treasure", every track's step at once.
+				# T2 the items engine: item names become stacks (the potion count's potions are
+				# potion_of_healing stacks; a world's flavor item its curio's key when T4's table names
+				# it, else <world>__<words>), every hero gets gold_cp 0 and its class kit in hand
+				# (Inventory.upgrade_hero), floor items their key (Inventory.upgrade_floor).
 				GameData.ensure_loaded()
 				var state = data.get("state", {})
 				if typeof(state) == TYPE_DICTIONARY:
@@ -330,6 +333,9 @@ static func _migrate(data: Dictionary) -> Dictionary:
 								Inventory.upgrade_hero(state["players"][id], world)
 					if typeof(state.get("items")) == TYPE_ARRAY:
 						Inventory.upgrade_floor(state["items"], world)
+				# T3 the peddler: nothing saved. T4 loot and starting items: rolled, hoard and kit_roll
+				# are optional (a 0.10.0 hero rolled nothing; a lair opened before 0.11.0 has no hoard).
+				# T5 the GM's items: gm_gifts is optional (no gifts yet).
 				data["format"] = 15
 			_:
 				break

@@ -1,0 +1,134 @@
+{
+  "_note": "Loot and starting items (0.11.0 T4, scripts/core/loot.gd, docs/DATA.md Loot). Our tables, built from the SRD 5.2.1 Magic Item Rarities (CC-BY-4.0; the SRD has no treasure tables or trinket table). Every draw is on the dungeon's RNG for the room and table (loot:<room id>:<table>) or the hero's own (starting-items:<place in party>), never the dice, so a seed reproduces every find on every peer and in replays. Item keys are the catalogue's (data/srd/equipment.json, data/srd/magic_items.json; world items <world>__<key>); a key the catalogue doesn't know is a data error and is skipped.",
+  "schema": 1,
+  "_rarity_note": "rarities in order; rare_from: the first rarity that is 'Rare things': only in the lair, or behind a secret door from dungeon level rare_from_level (1 is the first level). A Rare draw anywhere else becomes the same kind of draw one step down (uncommon).",
+  "rarities": ["mundane", "common", "uncommon", "rare", "very_rare", "legendary", "artifact"],
+  "rare_from": "rare",
+  "rare_from_level": 3,
+  "_coins_note": "SRD 5.2.1 coins: 1 GP = 10 SP = 50 CP... in copper: cp 1, sp 10, ep 50, gp 100, pp 1000. A coins entry rolls dice x its unit, kept as gold_cp.",
+  "coins": {"cp": 1, "sp": 10, "ep": 50, "gp": 100, "pp": 1000},
+  "_starting_note": "Every new hero: the class kit (heroes.json), balance.json starting_items, and one roll on each of these: a trinket (the world's d20 table, `items` in data/settings/<id>.json; the classic dungeon's below) and one piece of useful SRD gear (DESIGN_NOTES 9.5). Uniform rows.",
+  "starting": {
+    "gear": [
+      {"key": "healers_kit", "n": 1},
+      {"key": "oil", "n": 2},
+      {"key": "caltrops", "n": 1},
+      {"key": "ball_bearings", "n": 1},
+      {"key": "holy_water", "n": 1},
+      {"key": "antitoxin", "n": 1},
+      {"key": "torch", "n": 3},
+      {"key": "potion_of_healing", "n": 1},
+      {"key": "rope", "n": 1},
+      {"key": "crowbar", "n": 1}
+    ]
+  },
+  "_tables_note": "Tables of weighted entries. Depth bands have from_depth (the room's depth; the last band whose from_depth is at most the depth is used); `secret` is rolled once more for a room behind a secret door (dungeon.json doors.secret_item), `lair` is the lair's hoard. chance: the share of rooms that hold anything from the table; finds: how many draws (dice or a number); always: entries every roll of the table adds. Entry kinds: coins {dice, unit}; item {key | keys, n?}; magic {rarity, category?, played?} (any catalogue magic item of that rarity, not a world's); trinket (the world's d20 curio table); world {rarity?} (the world's own magic items; the classic dungeon has none: the draw is re-made on the table without world entries). Optional filters on any entry: world [ids, 'classic' for none], biome [ids] (0.12.0 biomes; a room has none yet, so an entry with a biome filter never comes up), min_level (dungeon level, 1 first).",
+  "tables": {
+    "shallow": {
+      "from_depth": 0,
+      "chance": 0.5,
+      "finds": "1",
+      "entries": [
+        {"kind": "coins", "dice": "3d6", "unit": "gp", "weight": 26},
+        {"kind": "coins", "dice": "5d6", "unit": "sp", "weight": 10},
+        {"kind": "item", "key": "potion_of_healing", "weight": 10},
+        {"kind": "item", "keys": ["torch", "rope", "oil", "chalk", "crowbar", "tinderbox", "rations", "waterskin", "piton", "hunting_trap"], "weight": 12},
+        {"kind": "item", "keys": ["caltrops", "ball_bearings", "healers_kit", "antitoxin", "holy_water", "alchemists_fire", "acid"], "weight": 6},
+        {"kind": "item", "keys": ["dagger", "handaxe", "javelin", "light_hammer", "sling"], "weight": 4},
+        {"kind": "trinket", "weight": 12},
+        {"kind": "magic", "rarity": "common", "weight": 6},
+        {"kind": "magic", "rarity": "uncommon", "played": true, "weight": 16},
+        {"kind": "world", "weight": 4}
+      ]
+    },
+    "middle": {
+      "from_depth": 4,
+      "chance": 0.55,
+      "finds": "1",
+      "entries": [
+        {"kind": "coins", "dice": "6d6", "unit": "gp", "weight": 28},
+        {"kind": "item", "key": "potion_of_healing", "weight": 10},
+        {"kind": "item", "keys": ["torch", "rope", "oil", "chalk", "crowbar", "tinderbox", "rations", "lantern_hooded", "piton", "hunting_trap"], "weight": 6},
+        {"kind": "item", "keys": ["caltrops", "ball_bearings", "healers_kit", "antitoxin", "holy_water", "alchemists_fire", "acid"], "weight": 8},
+        {"kind": "item", "keys": ["shortsword", "spear", "mace", "light_crossbow", "shortbow"], "weight": 2},
+        {"kind": "trinket", "weight": 9},
+        {"kind": "magic", "rarity": "common", "weight": 5},
+        {"kind": "magic", "rarity": "uncommon", "played": true, "weight": 26},
+        {"kind": "magic", "rarity": "uncommon", "weight": 8},
+        {"kind": "world", "weight": 6}
+      ]
+    },
+    "deep": {
+      "from_depth": 8,
+      "chance": 0.6,
+      "finds": "1",
+      "entries": [
+        {"kind": "coins", "dice": "10d6", "unit": "gp", "weight": 24},
+        {"kind": "coins", "dice": "2d6", "unit": "pp", "weight": 4},
+        {"kind": "item", "key": "potion_of_healing", "weight": 10},
+        {"kind": "item", "keys": ["caltrops", "ball_bearings", "healers_kit", "antitoxin", "holy_water", "alchemists_fire", "acid", "oil"], "weight": 10},
+        {"kind": "trinket", "weight": 7},
+        {"kind": "magic", "rarity": "common", "weight": 5},
+        {"kind": "magic", "rarity": "uncommon", "played": true, "weight": 34},
+        {"kind": "magic", "rarity": "uncommon", "weight": 10},
+        {"kind": "world", "weight": 8}
+      ]
+    },
+    "secret": {
+      "chance": 1.0,
+      "finds": "1",
+      "entries": [
+        {"kind": "coins", "dice": "8d6", "unit": "gp", "weight": 25},
+        {"kind": "item", "key": "potion_of_healing", "weight": 16},
+        {"kind": "trinket", "weight": 14},
+        {"kind": "magic", "rarity": "common", "weight": 12},
+        {"kind": "magic", "rarity": "uncommon", "played": true, "weight": 14},
+        {"kind": "magic", "rarity": "uncommon", "weight": 4},
+        {"kind": "world", "rarity": "uncommon", "weight": 6},
+        {"kind": "magic", "rarity": "rare", "played": true, "weight": 4, "min_level": 3},
+        {"kind": "world", "rarity": "rare", "weight": 2, "min_level": 3}
+      ]
+    },
+    "lair": {
+      "chance": 1.0,
+      "finds": "3",
+      "always": [
+        {"kind": "coins", "dice": "12d6", "unit": "gp"},
+        {"kind": "coins", "dice": "3d6", "unit": "pp"}
+      ],
+      "entries": [
+        {"kind": "item", "key": "potion_of_healing", "weight": 12},
+        {"kind": "trinket", "weight": 10},
+        {"kind": "magic", "rarity": "uncommon", "played": true, "weight": 20},
+        {"kind": "magic", "rarity": "uncommon", "weight": 8},
+        {"kind": "world", "rarity": "uncommon", "weight": 8},
+        {"kind": "magic", "rarity": "rare", "played": true, "weight": 8},
+        {"kind": "magic", "rarity": "rare", "weight": 4},
+        {"kind": "world", "rarity": "rare", "weight": 6}
+      ]
+    }
+  },
+  "_classic_curios_note": "The classic dungeon's d20 trinket table (no world file): original, plain, a little grim. Keys classic__<key>.",
+  "classic_curios": [
+    {"key": "rusted_key", "name": "a rusted key", "text": "It opens nothing down here. It opened something once, and someone kept it."},
+    {"key": "map_fragment", "name": "a torn map fragment", "text": "A corner of a map: a stair, a well, and an X with a skull drawn beside it."},
+    {"key": "worn_holy_symbol", "name": "a silver holy symbol, its face worn smooth", "text": "Somebody prayed with it until the god's face rubbed away."},
+    {"key": "upward_hourglass", "name": "a cracked hourglass whose sand runs up", "text": "Turn it over and the sand keeps rising. Nobody likes to watch it for long."},
+    {"key": "glass_eye", "name": "a glass eye in a velvet bag", "text": "Blue, well made, and always facing out of the bag when you open it."},
+    {"key": "jet_bead", "name": "a beard-bead of polished jet", "text": "Carved with a clan mark. Whoever braided it in would want it home."},
+    {"key": "sealed_letter", "name": "a wax-sealed letter, never delivered", "text": "Addressed to someone in a town that burned down long ago."},
+    {"key": "tin_soldier", "name": "a tin soldier without its sword", "text": "Painted red and gold. Still standing to attention."},
+    {"key": "jar_of_teeth", "name": "a jar of teeth, no two alike", "text": "Some are human. One is far too large. One is gold."},
+    {"key": "fours_die", "name": "a bone die that always lands on four", "text": "Not a lucky number, not an unlucky one. Just insistent."},
+    {"key": "blue_ribbon", "name": "a lock of hair tied with blue ribbon", "text": "Fair hair, a child's. The ribbon is newer than the hair."},
+    {"key": "tally_spoon", "name": "a bent spoon scratched with tally marks", "text": "Two hundred and twelve days. Then the marks stop."},
+    {"key": "candle_skull", "name": "a small skull with a candle in it", "text": "Somebody's light down here, once. Maybe somebody's friend."},
+    {"key": "pressed_flower", "name": "a pressed flower in a prayer book", "text": "A daisy from the world above, flat and brown, kept at the funeral prayers."},
+    {"key": "steel_finger", "name": "one finger of a fine steel gauntlet", "text": "Jointed, engraved, empty. The rest of the knight is somewhere else."},
+    {"key": "rat_whistle", "name": "a whistle that only rats can hear", "text": "Blow it and nothing happens. Then, far off, scratching."},
+    {"key": "wrong_note_box", "name": "a music box that plays one wrong note", "text": "A cradle song, beautifully made, and one note in it is wrong on purpose."},
+    {"key": "crossed_names", "name": "a list of names, all crossed out but one", "text": "The one left is written in a different hand. It might be yours."},
+    {"key": "dry_quill", "name": "a black quill that writes without ink", "text": "It writes in a faint brown that dries darker. Best not to ask."},
+    {"key": "cracked_monocle", "name": "a cracked monocle on a silver chain", "text": "Look through the crack and you see the room as it was, years ago."}
+  ]
+}

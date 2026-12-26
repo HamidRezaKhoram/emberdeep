@@ -260,6 +260,7 @@ func _fill_lines(ev: Dictionary, st: Dictionary) -> void:
 	for k in kinds:
 		felled.append("%s x%d" % [str(st.get("felled_names", {}).get(k, k)), int(st["felled"][k])])
 	_line("Felled", ", ".join(felled) if not felled.is_empty() else "nothing")
+	_hoard(ev)
 	var ups: Array = []
 	var times := {}   # "by>whom" -> how many times, in the order first seen
 	for pair in st.get("revives", []):
@@ -282,6 +283,14 @@ func _fill_lines(ev: Dictionary, st: Dictionary) -> void:
 		_line("Omens", "  ".join(st["portents"]))
 	if not st.get("fallen", []).is_empty():
 		_line("The fallen", ", ".join(st["fallen"].map(func(id): return names.get(str(id), str(id)))))
+
+
+## The lair's hoard (0.11.0 T4: the delve_over event's `hoard`, Loot.hoard_facts()), when the
+## lair was opened: what lay there, its rarity, and what the party left behind.
+func _hoard(ev: Dictionary) -> void:
+	var hoard = ev.get("hoard", [])
+	if typeof(hoard) == TYPE_ARRAY and not hoard.is_empty():
+		_line("The hoard", Loot.hoard_line(hoard.filter(func(h): return typeof(h) == TYPE_DICTIONARY).slice(0, 12)))
 
 
 func _line(what: String, text: String) -> void:
