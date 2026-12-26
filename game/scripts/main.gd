@@ -1262,7 +1262,7 @@ func _screen_move_input(event: InputEvent) -> bool:
 		return false
 	for action in InputBindings.MOVES:
 		if event.is_action_released(action):
-			screen_moves.release(action)
+			_send_move(screen_moves.release(action))
 		elif event.is_action_pressed(action):
 			_send_move(screen_moves.press(action))
 			_hint_steps += 1
@@ -2444,7 +2444,6 @@ func _bot_count_delves(ev: Dictionary) -> void:
 
 
 func _bot_play(steps: int) -> void:
-	var keys := {Vector2i.UP: KEY_W, Vector2i.DOWN: KEY_S, Vector2i.LEFT: KEY_A, Vector2i.RIGHT: KEY_D}
 	var waited_turn := ""
 	var i := 0
 	while i < steps:
@@ -2497,8 +2496,7 @@ func _bot_play(steps: int) -> void:
 				_smoke_press(KEY_E)
 				await get_tree().create_timer(0.03).timeout
 			continue
-		var d := _smoke_next_step()
-		_smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
+		_smoke_move(_smoke_next_step())
 		await get_tree().create_timer(0.03).timeout
 	if _bot_drop != "":
 		print("NETDROP none: no turn in a fight came up")
@@ -2731,7 +2729,6 @@ func _run_smoke() -> void:
 	_select_choice(Character.suggested(GameData.default_class))   # Fighter + a Rogue companion, whatever the settings say
 	provider_option.select(0)
 	_start_local()
-	var keys := {Vector2i.UP: KEY_W, Vector2i.DOWN: KEY_S, Vector2i.LEFT: KEY_A, Vector2i.RIGHT: KEY_D}
 	var potions_used := 0
 	var shots := 0
 	var second_winds := 0
@@ -2808,8 +2805,7 @@ func _run_smoke() -> void:
 				await get_tree().process_frame
 			await get_tree().process_frame
 			continue
-		var d := _smoke_next_step()
-		_smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
+		_smoke_move(_smoke_next_step())
 		await get_tree().process_frame
 		await get_tree().process_frame
 	print("SMOKE potions_used=%d shots=%d second_winds=%d searches=%d level=%d" % [potions_used, shots, second_winds, _bot_searched.size(), GameState.dungeon_level + 1])
@@ -2870,6 +2866,26 @@ func _smoke_mouse_target(on_screen: bool = true) -> Vector2i:
 			if not path.is_empty() and (best == MouseController.NO_TILE or path.size() < mouse.find_path(hero["pos"], best, id).size()):
 				best = door
 	return best
+
+
+## A bot's or the smoke test's one grid step `d` (ZERO: Space, wait), pressed as a player
+## would: the grid's own key top-down, and on the turned 2.5D board the key or two-key chord
+## whose screen direction is `d` (ScreenMoves), so the bots walk through the same input code.
+const SMOKE_MOVE_KEYS := {"move_up": KEY_W, "move_down": KEY_S, "move_left": KEY_A, "move_right": KEY_D}
+func _smoke_move(d: Vector2i) -> void:
+	if d == Vector2i.ZERO:
+		_smoke_press(KEY_SPACE)
+		return
+	var actions: Array = ScreenMoves.keys_for(d) if ScreenMoves.applies(board) else []
+	if actions.is_empty():
+		actions = [InputBindings.MOVES.find_key(d)]
+	for pressed in [true, false]:
+		for a in actions:
+			var ev := InputEventKey.new()
+			ev.keycode = SMOKE_MOVE_KEYS[a]
+			ev.physical_keycode = SMOKE_MOVE_KEYS[a]
+			ev.pressed = pressed
+			Input.parse_input_event(ev)
 
 
 func _smoke_press(key: Key) -> void:

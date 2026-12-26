@@ -99,18 +99,44 @@ func press(action: String) -> Vector2i:
 
 
 ## A move action came up: the keys still down keep the walk going their way (no extra step);
-## none: the walk stops.
-func release(action: String) -> void:
+## none: the walk stops. Returns a direction to send now: a key (or a chord) tapped and let go
+## inside the chord window still takes its one step, so a quick tap is never lost.
+func release(action: String) -> Vector2i:
+	var sent := Vector2i.ZERO
+	if _wait >= 0.0 and _held.has(action):
+		var tapped := direction()   # the keys of this tap, the released one included
+		_wait = -1.0
+		if tapped != Vector2i.ZERO:
+			sent = repeater.press(tapped)
 	_held.erase(action)
 	if _held.is_empty():
 		_wait = -1.0
 		repeater.release(repeater.held())
-		return
+		return sent
 	var d := direction()
 	if d == Vector2i.ZERO:
 		repeater.release(repeater.held())
 	elif repeater.held() != Vector2i.ZERO:
 		repeater.retarget(d)
+	return sent
+
+
+## The move actions (one key, or two held together) whose screen direction gives the grid
+## direction `d` at `yaw`: what a bot or the smoke test presses to walk the grid way it means.
+## Empty for ZERO or a direction no keys give.
+static func keys_for(d: Vector2i, yaw: float = CameraRig.YAW_DEG) -> Array:
+	if d == Vector2i.ZERO:
+		return []
+	var actions: Array = InputBindings.MOVES.keys()
+	for a in actions:
+		if to_grid(Vector2(InputBindings.MOVES[a]), yaw) == d:
+			return [a]
+	for i in actions.size():
+		for j in range(i + 1, actions.size()):
+			var v := Vector2(InputBindings.MOVES[actions[i]] + InputBindings.MOVES[actions[j]])
+			if v.length() > 0.001 and to_grid(v, yaw) == d:
+				return [actions[i], actions[j]]
+	return []
 
 
 ## Every frame: the chord's step once its window ends, then the repeater's repeats while keys

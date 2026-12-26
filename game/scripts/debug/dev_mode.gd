@@ -392,9 +392,7 @@ func _autoplay(delta: float) -> void:
 		if main._smoke_on_stairs():
 			_bot_pending.append(KEY_E)
 	else:
-		var d: Vector2i = main._smoke_next_step()
-		var keys := {Vector2i.UP: KEY_W, Vector2i.DOWN: KEY_S, Vector2i.LEFT: KEY_A, Vector2i.RIGHT: KEY_D}
-		main._smoke_press(keys[d] if d != Vector2i.ZERO else KEY_SPACE)
+		main._smoke_move(main._smoke_next_step())
 
 
 ## Room ids and kinds drawn over the map (Map tab, view only).

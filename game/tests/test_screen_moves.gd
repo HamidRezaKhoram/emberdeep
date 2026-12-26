@@ -12,6 +12,7 @@ const KEYS := ["move_up", "move_down", "move_left", "move_right"]
 static func run(t: Node) -> void:
 	_test_mapping(t)
 	_test_chords(t)
+	_test_taps(t)
 	await _test_in_game(t)
 
 
@@ -51,6 +52,35 @@ static func _test_mapping(t: Node) -> void:
 		"screen moves: only the turned 2.5D board follows the screen; the top-down board never does")
 	md.free()
 	b3.free()
+
+
+## A quick tap (a key, or a chord, let go inside the chord window) still takes its one step,
+## and keys_for() gives every grid direction the keys a bot presses for it.
+static func _test_taps(t: Node) -> void:
+	var r := MoveRepeater.new(0.2, 0.1)
+	var sm := ScreenMoves.new(r, 45.0)
+	var down := sm.press("move_up")
+	var up := sm.release("move_up")
+	t.check(down == Vector2i.ZERO and up == Vector2i(-1, -1) and r.held() == Vector2i.ZERO and sm.tick(1.0) == Vector2i.ZERO,
+		"screen moves: a key tapped faster than the chord window still steps once (up: north-west), and no more")
+	var r2 := MoveRepeater.new(0.2, 0.1)
+	var sm2 := ScreenMoves.new(r2, 45.0)
+	sm2.press("move_up")
+	sm2.press("move_right")
+	var a := sm2.release("move_up")
+	var b := sm2.release("move_right")
+	t.check(a == Vector2i(0, -1) and b == Vector2i.ZERO and r2.held() == Vector2i.ZERO and sm2.tick(1.0) == Vector2i.ZERO,
+		"screen moves: a chord tapped and let go inside the window steps once along its straight line (up+right: north)")
+	var all_ok := true
+	for yaw in [45.0, 0.0]:
+		for d in Rules.DIRS_8:
+			var keys: Array = ScreenMoves.keys_for(d, yaw)
+			var v := Vector2.ZERO
+			for k in keys:
+				v += Vector2(InputBindings.MOVES[k])
+			all_ok = all_ok and keys.size() in [1, 2] and ScreenMoves.to_grid(v, yaw) == d
+	t.check(all_ok and ScreenMoves.keys_for(Vector2i.ZERO).is_empty() and ScreenMoves.keys_for(Vector2i(0, -1), 45.0).size() == 2,
+		"screen moves: keys_for() gives one key or a two-key chord for each of the 8 grid directions, at yaw 45 and 0 (what the bots press)")
 
 
 ## The chord window, the held walk, a key let go, a key added while walking.
