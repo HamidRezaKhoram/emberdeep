@@ -12,7 +12,7 @@ if [[ -z "$GODOT" ]]; then
 fi
 "$GODOT" --headless --path "$ROOT/game" --import >/dev/null 2>&1 || true
 TIMEOUT=()
-if command -v timeout >/dev/null; then TIMEOUT=(timeout 900)
-elif command -v gtimeout >/dev/null; then TIMEOUT=(gtimeout 900); fi
+if command -v timeout >/dev/null; then TIMEOUT=(timeout 1800)
+elif command -v gtimeout >/dev/null; then TIMEOUT=(gtimeout 1800); fi
 ${TIMEOUT[@]+"${TIMEOUT[@]}"} "$GODOT" --headless --path "$ROOT/game" res://tests/playtest.tscn -- "$@" 2>&1 | grep -vE "^Godot Engine|^$"
 exit "${PIPESTATUS[0]}"

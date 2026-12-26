@@ -74,12 +74,15 @@ static func run(main: Node, shot: Callable) -> void:
 static func _make_saves() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var keys := {}
+	GameState.run_options = {"run_length": "standard"}   # saves of 0.10.0 delves: the lobby shows their run length
 	GameState.new_game(4242, ["Mara"], 1, [Character.suggested("cleric")], "saltmill")
 	for f in [["Ann", 2, {"class": "rogue", "species": "orc"}], ["Bob", 3, {"class": "wizard", "species": "dwarf"}], ["Cid", 4, {"class": "fighter", "species": "goliath"}]]:
 		GameState.add_player(f[0], f[1], f[2])
 		keys[f[1]] = ("%064x" % f[1]).left(64)
 	Net._peer_keys = keys
 	SaveGame.write("uishots-a", {"seats": Net.save_seats()})
+	GameState.run_options = {"run_length": "long"}
+	GameState.difficulty_choice = "story"
 	GameState.new_game(77, ["Mara", "Companion 2"], 1, [Character.suggested("cleric"), Character.suggested("fighter")], "")
 	for f in [["Ann", 2, {"class": "rogue", "species": "orc"}], ["Bob", 3, {"class": "wizard", "species": "dwarf"}]]:
 		GameState.add_player(f[0], f[1], f[2])

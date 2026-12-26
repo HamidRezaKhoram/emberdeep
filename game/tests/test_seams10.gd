@@ -16,6 +16,7 @@ static func run(t: Node) -> void:
 	_test_lobby_chat(t)
 	_test_spectate_and_away(t)
 	_test_haven_rest_and_difficulty(t)
+	_test_lair_escort_and_difficulty(t)
 	_test_keys(t)
 	GameState.run_options = {}
 	GameState.difficulty_choice = "standard"
@@ -253,15 +254,36 @@ static func _test_haven_rest_and_difficulty(t: Node) -> void:
 	t.check(is_equal_approx(Difficulty.long_rest_interrupt(GameState), GameData.balance.long_rest_interrupt_chance), "seams: Standard's rest chance is balance.json's")
 
 
+## T4's foes per room scales T1's lair escort too (Standard: the same budget as before).
+static func _test_lair_escort_and_difficulty(t: Node) -> void:
+	var budgets := {}
+	for diff in ["story", "standard", "grim"]:
+		GameState.difficulty_choice = diff
+		_short_run(11)
+		for id in GameState.player_order:
+			GameState.players[id]["level"] = 3
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		budgets[diff] = float(Run.escort(GameState, 20, "green_hag", ["goblin", "bandit"], rng).get("budget", 0.0))
+	GameState.difficulty_choice = "standard"
+	var std := float(budgets["standard"])
+	var total := 0
+	for lv in [3, 3, 3]:
+		total += GameData.balance.xp_budget_per_character(lv, GameData.dungeon.escort_difficulty)
+	t.check(is_equal_approx(std, float(total) * GameData.dungeon.escort_share - float(GameData.monster("green_hag").xp)),
+		"seams: Standard's lair escort budget is T1's (%.0f)" % std)
+	t.check(budgets["story"] < std and budgets["grim"] > std, "seams: the difficulty's foes per room scale the lair's escort (%s)" % str(budgets))
+
+
 static func _test_keys(t: Node) -> void:
-	t.check(InputBindings.slots("ping", "key") == ["key:P"] and InputBindings.slots("parley", "key") == ["key:U"], "seams: P pings (T3), U talks (T4)")
+	t.check(InputBindings.slots("ping", "key") == ["key:P"] and InputBindings.slots("parley", "key") == ["key:K"], "seams: P pings (T3), K talks (T4)")
 	var on_u: Array = []
 	var on_p: Array = []
 	for a in InputMap.get_actions():
 		if str(a).begins_with("ui_"):
 			continue
-		if InputBindings.slots(str(a), "key").has("key:U"):
+		if InputBindings.slots(str(a), "key").has("key:K"):
 			on_u.append(str(a))
 		if InputBindings.slots(str(a), "key").has("key:P"):
 			on_p.append(str(a))
-	t.check(on_u == ["parley"] and on_p == ["ping"], "seams: nothing else on U or P (%s / %s)" % [str(on_u), str(on_p)])
+	t.check(on_u == ["parley"] and on_p == ["ping"], "seams: nothing else on K or P (%s / %s)" % [str(on_u), str(on_p)])

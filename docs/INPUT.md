@@ -33,7 +33,7 @@ Defaults live in `game/data/input/bindings.json`.
 | `talk` (open the text box: to the GM on the Story tab, to the table on the Chat tab) | Enter | Y |
 | `chat_channel` (0.10.0, only while typing: speak to the game master or to the table, the players only; the GM / Table chip beside the box does it by mouse) | Tab | X (both shared with `switch_hero`, which never listens while the box has the keys: `SHAREABLE`) |
 | `ping` (0.10.0: the ping mode, below; also the action bar's flag button, online only) | P | none of its own: the action bar (`pad_via: bar_next`, LB/RB walk to it) |
-| `parley` (0.10.0: talk a creature round, SRD Influence; your action in a fight: the one under the mouse, else the nearest that will listen; also the action bar's Talk button. U, since P is the ping) | U | none of its own: the action bar (`pad_via: bar_next`) |
+| `parley` (0.10.0: talk a creature round, SRD Influence; your action in a fight: the one under the mouse, else the nearest that will listen; also the action bar's Talk button. K (talK), since P is the ping and U reads like V in the key pictures) | K | none of its own: the action bar (`pad_via: bar_next`) |
 | `cancel` (leave the text box) | Escape | B |
 | `pause` (the in-game menu: Resume, Settings, Credits, Leave game) | Escape | Back / View |
 | `restart` (new delve after a loss) | R | Start |

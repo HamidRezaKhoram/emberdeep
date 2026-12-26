@@ -167,7 +167,7 @@ static func option_words(key: String, value: String) -> String:
 		var i := SettingsScreen.provider_index(value)
 		return str(SettingsScreen.PROVIDERS[i]["label"]).get_slice(" (", 0) if i >= 0 else value
 	if key == "run_length" and value == "":
-		return "No end (a delve from before 0.10.0)"
+		return "No end (an older save)"
 	for v in OPTIONS.get(key, {}).get("values", []):
 		if str(v[0]) == value:
 			return str(v[1])
@@ -376,6 +376,8 @@ func _show_options(opts: Dictionary, resume: Dictionary = {}) -> void:
 		opt.visible = is_host and not fixed
 		c["words"].visible = not opt.visible
 		c["words"].text = option_words(key, value) + (" (the save's)" if fixed else "")
+		if key == "run_length" and value == "":
+			c["words"].text = option_words(key, value)
 		var note := str(resume.get("difficulty_note", "")) if fixed else str(opts.get("difficulty_note", ""))
 		if key == "difficulty" and note != "":   # 0.10.0: Custom's knobs in words
 			c["words"].text = note.left(120) + (" (the save's)" if fixed else "")

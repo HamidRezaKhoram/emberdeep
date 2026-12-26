@@ -650,7 +650,7 @@ So two level-1 heroes meet one CR 1/8 creature by the entrance; four meet four.
 
 Goblins, kobolds, bandits, cultists, hobgoblins, bugbears and ogres can talk. Each room's group of
 one kind is **Willing**, **Hesitant** or **Unwilling** to (SRD 5.2.1 Influence), shown in the
-tooltip before anyone acts, the same on every machine. Press **U** (or the bar's Talk button; your
+tooltip before anyone acts, the same on every machine. Press **K** (or the bar's Talk button; your
 action in a fight) within 6 squares: a willing group goes its way, a hesitant one goes on a
 Persuasion, Deception, Intimidation or Performance check (your best) against DC 15, an unwilling one
 refuses. Talked round, they leave and the party earns their XP; refused or failed, they won't listen

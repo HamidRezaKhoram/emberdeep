@@ -555,7 +555,7 @@ func _open_table(slot: String = "") -> void:
 func _build_lobby_chat() -> void:
 	var box := lobby_screen.card(lobby_screen.chat_slot, "Table talk", 0)
 	var chat := ChatPanel.build_into(box)
-	lobby_screen.sized(chat, Vector2(0, 170))
+	lobby_screen.sized(chat, Vector2(0, 130))
 	lobby_screen.ui_scale_changed.connect(chat.set_ui_scale)
 	lobby_chat = chat
 

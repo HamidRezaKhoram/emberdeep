@@ -726,13 +726,13 @@ Each **knob** scales or replaces one number of the rules, where the rules read i
 
 | knob | what it does | where | Standard | Story | Grim | slider |
 |---|---|---|---|---|---|---|
-| `encounter_share` | x every room's XP budget (fewer or weaker creatures per room) | `GameState.encounter_budget()` | 1 | 0.75 | 1.35 | 0.5-1.5 |
-| `monster_chance` | share of new rooms with creatures (replaces `encounters.monster_chance`) | `roll_monster_group()` | 0.40 | 0.35 | 0.50 | 0.2-0.6 |
-| `starting_potions` | potions of healing a new hero carries (replaces those in `starting_items`) | `add_player()` | 2 | 3 | 1 | 0-4 |
-| `potions_found` | x the potions rooms hold: below 1 a found potion may be gone, above 1 a room may hold one more (on the room's own `rng_for("difficulty:potions:<room>")`, so the room's other draws never change) | `_populate_room()` | 1 | 2 | 0.5 | 0-3 |
-| `mercy` | times a delve the GM may set a dropped hero back up with 1 HP (`hero_down` event, `mercy` action) | `GameState._gm_mercy()` | 0 | 3 | 0 | 0-5 |
-| `xp_share` | x the XP a fallen (or talked-round) creature gives | `_award_xp()` | 1 | 1.25 | 1 | 0.5-2 |
-| `long_rest_interrupt` | chance a long rest is broken (replaces `long_rest.interrupt_chance`) | `Spellcasting.long_rest()` | 0.20 | 0.10 | 0.30 | 0-0.5 |
+| `encounter_share` | x every room's XP budget (fewer or weaker creatures per room), and the lair's escort budget (0.10.0 integration) | `GameState.encounter_budget()`, `Run.escort()` | 1 | 0.5 | 1.35 | 0.5-1.5 |
+| `monster_chance` | share of new rooms with creatures (replaces `encounters.monster_chance`) | `roll_monster_group()` | 0.40 | 0.25 | 0.55 | 0.2-0.6 |
+| `starting_potions` | potions of healing a new hero carries (replaces those in `starting_items`) | `add_player()` | 2 | 4 | 1 | 0-4 |
+| `potions_found` | x the potions rooms hold: below 1 a found potion may be gone, above 1 a room may hold one more (on the room's own `rng_for("difficulty:potions:<room>")`, so the room's other draws never change) | `_populate_room()` | 1 | 3 | 0.5 | 0-3 |
+| `mercy` | times a delve the GM may set a dropped hero back up with 1 HP (`hero_down` event, `mercy` action) | `GameState._gm_mercy()` | 0 | 5 | 0 | 0-5 |
+| `xp_share` | x the XP a fallen (or talked-round) creature gives | `_award_xp()` | 1 | 1.5 | 1 | 0.5-2 |
+| `long_rest_interrupt` | chance a long rest is broken (replaces `long_rest.interrupt_chance`) | `Spellcasting.long_rest()` (`Run.rest_interrupt_chance()`: in a haven the lower of this and the haven's) | 0.20 | 0.05 | 0.30 | 0-0.5 |
 
 A knob entry is `{label, min, max, step, standard, format}`: `label` and `format` (`times`,
 `percent`, `count`) are for the lobby's slider and the end screen; `standard` documents the rules'
@@ -754,9 +754,27 @@ seeds 1-50, parties of 3 and 4 (400 games each), 0.9.0 game without a lair:
 | Standard | 99 % (97 / 100) | 20 of 400 | 84 % (74 / 94) | 34 % (48 % / 20 %) | 0 |
 | Grim | 92 % (85 / 99) | 50 of 400 | 65 % (49 / 81) | 62 % (81 % / 44 %) | 0 |
 
-The 0.10.0 win-rate targets (Story 75 % or more, Standard 30-60 %, Grim 25 % or less) need the
-run's lair (track T1); with it merged, move `encounter_share` and `monster_chance` first (they shift
-every fight), then `starting_potions` and `mercy` (they decide how often a bad fight ends a run).
+The 0.10.0 win-rate targets (Story 75 % or more, Standard 30-60 %, Grim 25 % or less), measured
+after the integration with the run's lair (track T1): `scripts/playtest.sh --runs=standard
+--seeds=50 --sizes=3,4 --difficulty=<id>`, 400 whole Standard runs (3 levels, the lair on the
+last) each, every world's lair:
+
+| difficulty | won (3 / 4 heroes) | reached the lair | rooms opened, median (won runs) | lair fight rounds, median (in 3-8) | the GM's mercy a run |
+|---|---|---|---|---|---|
+| Story | **78 %** (74 / 81) | 81 % | 36 (36) | 6 (79 %) | 3.8 |
+| Standard | **46 %** (37 / 54) | 51 % | 33 (34, 91 % in 25-40) | 6 (81 %) | 0 |
+| Grim | **23 %** (12 / 34) | 28 % | 26 (35) | 6 (79 %) | 0 |
+
+The integration's tuning, Story and Grim only (Standard untouched): with T4's first presets the
+runs were won 57 % (Story) and 26 % (Grim). Most Story losses came before the lair, at party
+level 5 against the deep's Ogres and Gelatinous Cubes, so Story moved every knob that thins the way
+down to the edge of its slider (`encounter_share` 0.5, `monster_chance` 0.25, 4 potions to start,
+3x potions found, mercy 5, 1.5x XP, long rests broken 5 %); Grim's rooms hold foes more often
+(`monster_chance` 0.55). `encounter_share` also scales the lair's escort budget (`Run.escort()`),
+so Story's lair is gentler and Grim's fiercer. Tried on the way (all 400 runs): Story 0.6 / 0.3 /
+mercy 5 / 4 potions 71 %; 0.65 / 0.3 / mercy 4 66 %; 0.5 / 0.3 / 2.5x found / 1.5x XP 74 %;
+Grim `encounter_share` 1.4 26 %. Grim parties of 4 still win a third of their runs: Grim's
+pass criterion is met over both sizes, not by each.
 
 ## Talking instead of fighting
 

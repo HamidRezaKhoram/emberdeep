@@ -5,37 +5,86 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
-### 0.10.0 T2: the lobby, reconnect and saves with friends
+0.10.0, a delve with an ending, and friends who stay (docs/ROADMAP.md 0.10.0), in four tracks:
+the run and its ending (T1), the lobby, reconnect and saves with friends (T2), chat, pings and
+spectating (T3), difficulty, talking and the GM's side of the ending (T4). Save FORMAT 14 (the
+run, difficulty, talking, the GM's mercy), PROTOCOL emberdeep/9 (all four tracks). @@TESTS@@ tests pass.
+
+### A delve with a goal (T1)
+- **Run lengths** Short 2, Standard 3 or Long 5 levels (`dungeon.json` `goal`; the lobby,
+  `--run-length=`, `[game] run_length`). The last level has no stairs but **a lair** with the
+  world's **dread creature**, SRD 5.2.1 CR 3 stat blocks added and kept out of ordinary rooms
+  (Green Hag, Wight, Winter Wolf, Hobgoblin Captain, the classic dungeon's Owlbear), named and
+  voiced by the world's file, with an escort from the High budget. The delve is won when it falls
+  and the fight is over; it is lost when no hero stands.
+- **The end screen**, won or lost: world, seed, run length, difficulty, levels; rooms, fights,
+  rounds, creatures felled by kind, the threat clock, secrets; per hero damage dealt and taken,
+  critical hits, natural 1s, downs, potions and spells; who got whom back up; the fallen; the GM's
+  closing paragraph. Every number is counted from the event stream (`RunStats`; `tests/test_run.gd`
+  recounts 25 seeded runs). New delve (same party), Change heroes, Title.
+- **The chronicle** in `user://chronicle`: a text page per delve and an index; the next delve's
+  world memory may carry a line of those who went before (clamped and validated like
+  `remember`); a hero who lived through a win comes back at level 1 with a title (cosmetic).
+- **Havens:** room kinds per world where a long rest is safest and the story warms.
+- **The omens line** under the banner: the threat clock and its portents.
+
+### Talk instead of fight, difficulty and the GM's mercy (T4)
+- **Talking:** creatures that talk have an attitude per room group (SRD 5.2.1 Influence:
+  Willing, Hesitant, Unwilling), shown in the tooltip; **K** or the action bar's Talk button
+  urges the one under the mouse or the nearest that will listen; a Hesitant one needs a check
+  (DC 15); a group talked round goes its way and the party earns its XP. The GM may do the same
+  (`parley` action).
+- **Difficulty:** Story, Standard, Grim and Custom over seven knobs (`balance.json`
+  `difficulty`: foes per room, rooms with foes, potions to start and found, the GM's mercy,
+  experience, broken long rests); Standard is the rules exactly (every 0.9.0 replay still
+  replays). Shown in the lobby and on the end screen; `--difficulty=` for the game and the
+  playtest. Bots, Standard runs, seeds 1-50, parties of 3-4: @@WINRATES@@.
+- **The GM's mercy:** while the difficulty allows it, a hero who drops is the GM's `hero_down`
+  turn, and its validated `mercy` action may set them back up with 1 HP.
+- **The GM and the ending:** STATE carries the goal (`{levels, level, lair, creature, found,
+  here, felled}`), the lair's room facts its dread creature; the run's `delve_over` is the GM's
+  one closing turn, and its answer is the end screen's closing paragraph on every peer
+  (`delve_closing`). Offline, the world's `delve_won` / `delve_wiped` line, and the fallen by name.
+  Eight new GM eval fixtures (parley, mercy, the lair, `delve_over`): 0 hard failures offline.
+
+### Friends who stay (T2)
 - **The lobby:** Host for friends > Open the table opens the table before the delve: a hero card
   per seat (with its looks), ready marks, and the host's choices shown to everyone (world, run
-  length, difficulty, game master, If a friend drops). Start the delve only once every friend is
-  ready; friends who come later still join. A place for the chat panel (`chat_slot`).
+  length, difficulty in words, game master, If a friend drops) and table talk. Start the delve
+  only once every friend is ready; friends who come later still join.
 - **Reconnect:** a friend who drops keeps their hero for 10 minutes, away (their turns pass, or the
   host's game plays them); rejoining from the same computer under the same name brings back the
   same hero with its XP, items, HP and conditions. Another computer can't take it under that name.
 - **Saves with friends:** the host saves out of a fight and autosaves on each new level; Host for
   friends > Continue with friends lists the saves with their party; friends take back their heroes,
-  and a hero whose friend doesn't come waits.
-- PROTOCOL emberdeep/9 (the hello's client id, `_rpc_lobby`, `_rpc_ready`, heroes' `away`); save
-  FORMAT unchanged (friends' seats in `extra.seats`). New scenarios `lobby`, `reconnect`,
-  `save_resume`; `scripts/soak.sh --stay`.
-### Added (0.10.0 T3: chat, pings, spectate)
+  and a hero whose friend doesn't come waits. A continued delve keeps its run length and
+  difficulty.
 
+### Chat, pings and spectating (T3)
 - **Chat between players:** the story page has two tabs, Story and Chat; on the Chat tab the talk
   box speaks to the table (Tab or pad X while typing switches, so does the GM / Table chip). Names
   in their heroes' colours; the GM never hears it, nothing is recorded or saved; the host allows
   5 lines per 10 s per player, 200 characters each; in hot-seat a line is a note on the screen.
-  `ChatPanel.build_into(slot)` hosts the same chat in any container (the lobby's `chat_slot`).
-- **Context pings:** P or the bar's flag button (pad: LB/RB to it) opens the ping mode: this foe,
-  open here, go here, help me, careful, the square by keys or mouse. Every peer sees a pin in the
-  pinger's colour with the kind and name and hears a short sound for 5 s; off the map area an edge
-  arrow. 3 per 5 s per player on the host. Original marker art (`scripts/make-ping-icons.py`) and
-  generated stand-in sounds (`ping`, `ping_<kind>`).
+  The same chat is in the lobby, and what the table said there carries into the game.
+- **Context pings:** P (or, online, the bar's flag button; pad: LB/RB to it) opens the ping mode:
+  this foe, open here, go here, help me, careful, the square by keys or mouse. Every peer sees a pin
+  in the pinger's colour with the kind and name and hears a short sound for 5 s; off the map area an
+  edge arrow. 3 per 5 s per player on the host. Original marker art (`scripts/make-ping-icons.py`)
+  and generated stand-in sounds (`ping`, `ping_<kind>`).
 - **Spectate:** a player whose heroes are all down or dead follows a living hero's view (Tab / pad
   X: the next), keeps the turn bar, chat and pings, and sends no rules intents; the host refuses any
-  that come. Protocol `emberdeep/9` (Chatter's RPCs).
-- `scripts/net-scenarios.sh chat_ping` and `spectate`; `tests/test_chat.gd`; `--ui-shots` `chat`,
-  `pings`, `spectate`.
+  that come. Away heroes count as someone else's.
+
+### Testing
+- `scripts/net-scenarios.sh` adds `lobby`, `reconnect`, `save_resume` (each with a cheating
+  client), `chat_ping` and `spectate`; `scripts/soak.sh --stay` keeps friends across delves with
+  reconnects and save-and-resume in the mix; `scripts/playtest.sh --runs=short|standard|long` plays
+  whole runs and prints wins, rooms and lair rounds; `--difficulty=`.
+- New test files `test_run.gd`, `test_difficulty.gd`, `test_lobby.gd`, `test_chat.gd` and
+  `test_seams10.gd` (where the tracks meet). The replay fixture `run_short_won_s1` plays a Short
+  run to its lair and wins. `scripts/run-tests.sh`'s cap is 400 s (the suite takes about 150 s).
+- `--ui-shots` adds `omens`, `end-win`, `end-wipe`, `parley-tooltip`, `parley-tooltip-long`,
+  `host-continue`, `lobby`, `lobby-friend`, `lobby-resume`, `chat`, `pings`, `spectate`.
 
 ## [0.9.0] - 2026-12-26 - A clear table
 

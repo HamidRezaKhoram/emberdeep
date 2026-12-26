@@ -146,7 +146,10 @@ static func escort(gs: Node, depth: int, key: String, kinds: Array, rng: RandomN
 	var total := 0
 	for lv in levels:
 		total += b.xp_budget_per_character(int(lv), g.escort_difficulty)
-	var budget := float(total) * g.escort_share - float(GameData.monster(key).xp)
+	var share := g.escort_share
+	if Difficulty.differs(gs, "encounter_share"):
+		share *= Difficulty.encounter_share(gs)   # 0.10.0 integration: the difficulty's foes per room, the lair's escort too (1 at standard)
+	var budget := float(total) * share - float(GameData.monster(key).xp)
 	var max_cr := b.max_cr_for(depth, int(levels.min()))
 	var boss_cr := GameData.monster(key).cr
 	var fits := func(k: String) -> bool:
