@@ -8,7 +8,7 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 0.11.0, Treasure: items, loot, gold and the peddler (docs/ROADMAP.md 0.11.0), in five tracks: the
 item catalogue (T1), the items engine (T2), gold and the peddler (T3), loot and starting items (T4),
 the GM, icons, sounds and the dev panel (T5), integrated on `integrate11`. One save FORMAT 15 and
-one PROTOCOL emberdeep/10 for all five; 0.10.0 saves load.
+one PROTOCOL emberdeep/10 for all five; 0.10.0 saves load. 6746 tests pass.
 
 ### The item catalogue (T1)
 - `data/srd/equipment.json` (185 entries: the five coins, 38 weapons, 12 armours and the Shield,
