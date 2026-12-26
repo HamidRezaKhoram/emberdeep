@@ -116,6 +116,8 @@ static var PANELS := {
 	"primary": Color("6a3d1c"),
 	"primary_hover": Color("7f4a22"),
 	"field": Color("15110d"),                      # LineEdit, SpinBox, ItemList
+	"choice": Color("2a211a"),                     # Choice: a card to pick (a species, a world), 0.9.0 T4
+	"choice_on": Color("3b2b1c"),                  # Choice, picked (a candle edge as its second cue)
 	"popup": Color("221a14"),                      # PopupMenu, tooltips
 }
 
@@ -123,9 +125,9 @@ static var PANELS := {
 ## "serif_italic"), colour, the Label type variation that carries it, and the panels it may sit on.
 static var STYLES := {
 	"caption": {"px": CAPTION, "family": "sans", "color": MUTED, "variation": "Caption",
-		"on": ["panel", "card", "banner", "hint", "field", "popup", "combat_banner"]},
+		"on": ["panel", "card", "banner", "hint", "field", "popup", "combat_banner", "choice", "choice_on"]},
 	"secondary": {"px": SMALL, "family": "sans", "color": MUTED, "variation": "Note",
-		"on": ["panel", "card", "banner", "hint", "field", "popup", "button", "combat_banner"]},
+		"on": ["panel", "card", "banner", "hint", "field", "popup", "button", "combat_banner", "choice", "choice_on"]},
 	"body": {"px": FONT, "family": "sans", "color": INK, "variation": "Body",
 		"on": PANELS.keys().filter(func(k): return k != "button_disabled")},
 	"story": {"px": STORY, "family": "serif_italic", "color": INK, "variation": "Story",
@@ -141,7 +143,7 @@ static var STYLES := {
 	"damage": {"px": 20, "family": "sans_bold", "color": INK, "variation": "Number",
 		"on": ["panel", "card"]},   # over the map it has a dark outline (MapView); as a label, a number
 	"subheading": {"px": BANNER, "family": "sans_bold", "color": CANDLE, "variation": "Subheading",
-		"on": ["panel", "card", "banner", "hint", "popup"]},
+		"on": ["panel", "card", "banner", "hint", "popup", "choice", "choice_on"]},
 	"status": {"px": SMALL, "family": "sans", "color": STATUS, "variation": "Status",
 		"on": ["panel", "card", "banner", "hint", "popup", "button"]},
 	"tagline": {"px": 22, "family": "serif", "color": MUTED, "variation": "Tagline",
@@ -419,6 +421,39 @@ static func build(s: float) -> Theme:
 	primary_hover.bg_color = Color("7f4a22")
 	t.set_stylebox("normal", "Primary", primary)
 	t.set_stylebox("hover", "Primary", primary_hover)
+	# 0.9.0 T4: "Large" buttons in the 20 px label style (the title's and the pause menu's
+	# ways in); "Choice" cards to pick from (a toggle: picked shows a candle edge and a lighter
+	# wood); "Step" chips for the hero creator's steps (the step you are on is pressed)
+	t.set_type_variation("Large", "Button")
+	t.set_font("font", "Large", sans("bold"))
+	t.set_font_size("font_size", "Large", px(BANNER, s))
+	t.set_type_variation("LargePrimary", "Primary")
+	t.set_font("font", "LargePrimary", sans("bold"))
+	t.set_font_size("font_size", "LargePrimary", px(BANNER, s))
+	t.set_type_variation("Choice", "Button")
+	var choice := box(PANELS["choice"], Color(EDGE, 0.8), b, px(6, s), px(10, s))
+	var choice_hover := choice.duplicate()
+	choice_hover.border_color = Color(CANDLE, 0.6)
+	var choice_on := box(PANELS["choice_on"], CANDLE, maxi(2, px(2, s)), px(6, s), px(10, s))
+	t.set_stylebox("normal", "Choice", choice)
+	t.set_stylebox("hover", "Choice", choice_hover)
+	t.set_stylebox("pressed", "Choice", choice_on)
+	t.set_stylebox("hover_pressed", "Choice", choice_on)
+	t.set_stylebox("disabled", "Choice", choice)
+	t.set_type_variation("Step", "Button")
+	t.set_font_size("font_size", "Step", px(SMALL, s))
+	var step := box(Color(WOOD_LIGHT, 0.6), Color(EDGE, 0.6), b, px(12, s), px(4, s))
+	step.content_margin_left = px(12, s)
+	step.content_margin_right = px(12, s)
+	var step_on := box(PANELS["choice_on"], CANDLE, maxi(2, px(2, s)), px(12, s), px(4, s))
+	step_on.content_margin_left = px(12, s)
+	step_on.content_margin_right = px(12, s)
+	var step_hover := step.duplicate()
+	step_hover.border_color = Color(CANDLE, 0.6)
+	t.set_stylebox("normal", "Step", step)
+	t.set_stylebox("hover", "Step", step_hover)
+	t.set_stylebox("pressed", "Step", step_on)
+	t.set_stylebox("hover_pressed", "Step", step_on)
 	t.set_type_variation("Small", "Button")
 	t.set_font_size("font_size", "Small", px(SMALL, s))
 	var small := box(Color(WOOD_LIGHT, 0.8), Color(EDGE, 0.6), b, r, px(3, s))
@@ -437,6 +472,12 @@ static func build(s: float) -> Theme:
 	# Godot's own tick boxes are dark grey: invisible on these panels. Ours read on wood.
 	t.set_icon("unchecked", "CheckBox", check_icon(px(18, s), false))
 	t.set_icon("checked", "CheckBox", check_icon(px(18, s), true))
+	# 0.9.0 T4: a box that can't be changed now keeps its look, faded (Godot's own is a dark
+	# grey square on a button's disabled panel)
+	t.set_icon("unchecked_disabled", "CheckBox", check_icon(px(18, s), false, true))
+	t.set_icon("checked_disabled", "CheckBox", check_icon(px(18, s), true, true))
+	t.set_stylebox("disabled", "CheckBox", StyleBoxEmpty.new())
+	t.set_color("font_disabled_color", "CheckBox", DISABLED_INK)
 
 	# fields
 	var field := box(Color("15110d"), EDGE, b, r, m)
@@ -511,7 +552,7 @@ static func build(s: float) -> Theme:
 ## A soft candle-lit vignette for full-screen backgrounds.
 ## A tick box `n` pixels square: a parchment-edged box, filled with candle light and a
 ## dark tick when `checked`. Drawn in code (no art file needed).
-static func check_icon(n: int, checked: bool) -> ImageTexture:
+static func check_icon(n: int, checked: bool, faded: bool = false) -> ImageTexture:
 	n = maxi(n, 8)
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
@@ -540,6 +581,11 @@ static func check_icon(n: int, checked: bool) -> ImageTexture:
 						var px_ := Vector2i(roundi(c.x) + dx, roundi(c.y) + dy)
 						if Vector2(dx, dy).length() <= thick and px_.x >= 0 and px_.y >= 0 and px_.x < n and px_.y < n:
 							img.set_pixelv(px_, Color("2a1f14"))
+	if faded:   # a box that can't be changed now (0.9.0 T4): the same box at DISABLED_ALPHA
+		for y in n:
+			for x in n:
+				var c := img.get_pixel(x, y)
+				img.set_pixel(x, y, Color(c, c.a * Palette.DISABLED_ALPHA * 1.5))
 	return ImageTexture.create_from_image(img)
 
 

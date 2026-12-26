@@ -13,8 +13,8 @@ extends Node
 ##   UiTheme (ui_theme.gd)            the one Theme, rebuilt when the UI scale changes
 ## This file wires them to the game: menu choices -> new game / host / join, input
 ## actions -> intents, game state -> HUD. The menu's fields keep their old names here
-## (name_edit, heroes_spin, seed_edit, provider_option, ip_edit, lan_list, menu_status,
-## class_option, species_option, background_option): they point into the TitleScreen.
+## (name_edit, heroes_spin, seed_edit, provider_option, ip_edit, lan_list, menu_status):
+## they point into the TitleScreen (the hero: title.select_choice(); the world: title.select_world()).
 ## New options for a new game go in `title.game_options` (e.g. `_labeled(title.game_options, "World", OptionButton.new())`).
 
 const MapViewScript := preload("res://scripts/world/map_view.gd")
@@ -58,14 +58,10 @@ var _mouse_screen := Vector2(-1, -1)   # where the pointer was last seen over th
 # menu widgets (inside the TitleScreen)
 var menu: Control
 var name_edit: LineEdit
-var class_option: OptionButton
-var species_option: OptionButton
-var background_option: OptionButton
 var build_label: Label
 var heroes_spin: SpinBox
 var seed_edit: LineEdit
 var provider_option: OptionButton
-var world_option: OptionButton    # "random", "" (classic) or a setting id, as item metadata
 var ip_edit: LineEdit
 var lan_list: ItemList
 var menu_status: Label
@@ -188,9 +184,6 @@ func _build_menu(ui: CanvasLayer) -> void:
 	ui.add_child(title)
 	menu = title
 	name_edit = title.name_edit
-	class_option = title.class_option
-	species_option = title.species_option
-	background_option = title.background_option
 	build_label = title.build_label
 	heroes_spin = title.heroes_spin
 	seed_edit = title.seed_edit
@@ -207,14 +200,6 @@ func _build_menu(ui: CanvasLayer) -> void:
 	title.credits_requested.connect(_open_credits.bind(false))
 	title.quit_requested.connect(_quit)
 	provider_option.item_selected.connect(func(i: int): cfg.set_value("gm", "provider", PROVIDERS[i]))
-	# the World picker goes in "The table", under the seed it is picked from
-	world_option = _labeled(title.game_options, "World", _world_picker(str(cfg.get_value("world", "setting", "random"))))
-	world_option.fit_to_longest_item = false   # the card sets the width, not the longest name
-	world_option.clip_text = true
-	var world_label := title.game_options.get_child(world_option.get_index() - 1)
-	var seed_row := title.seed_edit.get_parent().get_parent()   # heroes and seed, side by side
-	title.game_options.move_child(world_label, seed_row.get_index() + 1)
-	title.game_options.move_child(world_option, seed_row.get_index() + 2)
 	title.show_main()
 
 
@@ -246,38 +231,14 @@ func _build_overlays(ui: CanvasLayer) -> void:
 
 
 ## The setting ("world") the host's delve uses: Random (picked from the seed), the
-## classic dungeon, or one of game/data/settings/. Remembered as [world] setting.
-func _world_picker(selected: String) -> OptionButton:
-	var option := OptionButton.new()
-	option.add_item("Random (picked from the seed)")
-	option.set_item_metadata(0, "random")
-	option.add_item("Classic dungeon")
-	option.set_item_metadata(1, "")
-	var ids: Array = GameData.settings.keys()
-	ids.sort()
-	for id in ids:
-		var w: WorldSetting = GameData.settings[id]
-		option.add_item("%s (%s)" % [w.name, ", ".join(w.tone.slice(0, 3))])
-		option.set_item_metadata(option.item_count - 1, id)
-	for i in option.item_count:
-		if str(option.get_item_metadata(i)) == selected:
-			option.select(i)
-	var show_blurb := func(i: int) -> void:
-		var w := GameData.setting(str(option.get_item_metadata(i)))
-		option.tooltip_text = w.blurb if w != null else "A random world each delve, or the plain old dungeon."
-	option.item_selected.connect(show_blurb)
-	show_blurb.call(option.selected)
-	return option
-
-
+## classic dungeon, or one of game/data/settings/: the title's world cards (0.9.0 T4),
+## remembered as [world] setting.
 func _select_world(want: String) -> void:
-	for i in world_option.item_count:
-		if str(world_option.get_item_metadata(i)) == ("" if want == "classic" else want):
-			world_option.select(i)
+	title.select_world(want)
 
 
 func _world_choice() -> String:
-	return str(world_option.get_item_metadata(world_option.selected)) if world_option.selected >= 0 else "random"
+	return title.world_choice()
 
 
 func _column(row: HBoxContainer) -> VBoxContainer:

@@ -46,6 +46,9 @@ var event_lines: Dictionary = {}
 ## How this world sees each species (0.9.0): species id -> one line, for the GM's STATE and the
 ## hero creator (optional; every shipped world has a line for every species: tests/test_species.gd).
 var folk: Dictionary = {}
+## What the world took and from where (0.9.0 T4: the play page's world cards say "Based on" the
+## first): [{title, author, license, used}], as read from the file's `sources`.
+var sources: Array = []
 
 
 ## Reads one setting file's JSON. Returns null when it can't be a setting at all;
@@ -142,8 +145,10 @@ func _read_sources(r: GameData._Reader) -> void:
 		r.fail("sources", "list what the setting took and from where (at least one source)")
 	for i in list.size():
 		var e := GameData._Reader.new(list[i], "%s: sources[%d]" % [r.path, i], r.errors)
+		var entry := {}
 		for key in ["title", "author", "license", "used"]:
-			_text(e, key, "?", MAX_TEXT)
+			entry[key] = _text(e, key, "?", MAX_TEXT)
+		sources.append(entry)
 
 
 func _read_rooms(r: GameData._Reader) -> void:

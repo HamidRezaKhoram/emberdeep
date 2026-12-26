@@ -189,10 +189,7 @@ static func make_caster(h: Dictionary) -> void:
 ## dark: the next seed is tried, at most six). The log, the party rows and the spell bar after it.
 static func long_rest_shot(main: Node, shot: Callable, _iso: String) -> void:
 	var tree: SceneTree = main.get_tree()
-	var opt: OptionButton = main.title.class_option
-	for i in opt.item_count:
-		if str(opt.get_item_metadata(i)) == "wizard":
-			opt.select(i)
+	main.title.pick_class("wizard")
 	main.heroes_spin.value = 4
 	var id := ""
 	for k in 6:

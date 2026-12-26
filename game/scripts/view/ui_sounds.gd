@@ -103,7 +103,7 @@ static func names_for(c: Control, what: String) -> Array[String]:
 		_:
 			if c is Button and is_back_button(c as Button):
 				out.append("ui_back")
-			elif c.theme_type_variation == "Primary":
+			elif c.theme_type_variation in ["Primary", "LargePrimary"]:
 				out.append("ui_confirm")
 			out.append("ui_click")
 	return out

@@ -23,6 +23,9 @@ extends RefCounted
 ##   0.9.0 T3 (scripts/debug/intent_shots.gd): intents (the foes' intent icons and a short
 ##   tooltip), tooltip-keyword (the long tooltip, its keywords and their rules)
 ##   (`--ui-shots-only=intents`: just these)
+##   0.9.0 T4 (scripts/debug/menu_shots.gd): play-card, host-card, creator-steps-<n>-<step> (one
+##   per step), settings-sections-<id> (one per section), sheet-fit, pause-menu
+##   (`--ui-shots-only=menus`: just these)
 ##   0.9.0 T5 (scripts/debug/looks_shots.gd): creator-looks, party-looks, looks-gallery,
 ##   sheet-looks (`--ui-shots-only=looks`: just these)
 ##   0.8.1 T1 (the performance overlay, perf_shots()): perf-compact (Show FPS's corner readout
@@ -48,6 +51,16 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		var path := dir.path_join(name + ".png")
 		main.get_viewport().get_texture().get_image().save_png(path)
 		print("UISHOT %s" % path)
+	if "--ui-shots-only=menus" in OS.get_cmdline_user_args():   # only play-card ... pause-menu (MenuShots, 0.9.0 T4)
+		await MenuShots.run(main, shot)
+		main.seed_edit.text = "4242"
+		main.heroes_spin.value = 3
+		main.provider_option.select(0)
+		main._start_local()
+		await tree.create_timer(0.5).timeout
+		await MenuShots.run_game(main, shot)
+		tree.quit(0)
+		return
 	if "--ui-shots-only=looks" in OS.get_cmdline_user_args():   # only creator-looks ... sheet-looks (LooksShots, 0.9.0 T5)
 		await LooksShots.run(main, shot)
 		tree.quit(0)
@@ -81,28 +94,29 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	main.title.select_choice({"class": "fighter", "species": "human", "background": "soldier"})
 	main.title.open_creator()
 	var c: HeroCreator = main.title.creator
-	c.method_option.select(2)
-	c._on_method()
+	c.set_method("pointbuy")
 	c._on_score("str", 13)
 	c._on_score("dex", 15)
 	c.skill_checks["perception"].button_pressed = true
 	c.equipment_option.select(1)
 	c._changed()
+	c.show_step(HeroCreator._index("abilities"))
 	await shot.call("creator")
-	c.scroll.scroll_vertical = 100000
+	c.show_step(HeroCreator._index("skills"))
 	await shot.call("creator-bottom")
 	c._done()
 	await shot.call("play-custom")
 	main.title.select_choice(Character.suggested("fighter"))
 	main.title.show_main()
+	await MenuShots.run(main, shot)   # 0.9.0 T4: play-card, host-card, creator-steps-*, settings-sections-*
 	await LooksShots.run(main, shot)   # 0.9.0 T5: creator-looks, party-looks, looks-gallery, sheet-looks
 	main._leave_game()
 	main.title.show_main()
 	main._open_settings(false)
 	await shot.call("settings")
-	main.settings_screen.scroll.ensure_control_visible(main.settings_screen.reduce_motion_check)
+	main.settings_screen.show_section("display")
 	await shot.call("settings-display")
-	main.settings_screen.scroll.scroll_vertical = 100000
+	main.settings_screen.show_section("network")
 	await shot.call("settings-bottom")
 	await controls_shots(main, shot)
 	main.settings_screen.close()
@@ -127,7 +141,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	hover(main, GameState.players[main._acting_id()]["pos"])
 	main._open_sheet(main._acting_id())
 	await shot.call("sheet")
-	main.sheet.scroll.scroll_vertical = 100000
+	main.sheet.scroll.scroll_vertical = 100000   # 0.9.0: the sheet fits; at big UI scales it scrolls
 	await shot.call("sheet-bottom")
 	main.sheet.close()
 	if main.debug:
@@ -170,6 +184,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	await SpellShots.run(main, shot)   # spellbar, radial, aoe-cone, aoe-allies, aoe-line, cast-creature, cover, conditions, examine, examine-hero (0.8.0 T4)
 	await IntentShots.run(main, shot)   # intents, tooltip-keyword (0.9.0 T3)
 	await perf_shots(main, shot)   # perf-compact, perf-full (0.8.1 T1)
+	await MenuShots.run_game(main, shot)   # sheet-fit, pause-menu (0.9.0 T4)
 	main._open_pause()
 	await shot.call("pause")
 	main.pause_menu._on_leave()
@@ -344,11 +359,9 @@ static func run_dev(dev: DevMode, dir: String) -> void:
 ## Settings > Controls, the rebinding screen (capture, a conflict, a pad's pictures).
 static func controls_shots(main: Node, shot: Callable) -> void:
 	var st: SettingsScreen = main.settings_screen
-	st.scroll.scroll_vertical = 0
-	await main.get_tree().process_frame
-	st.scroll.ensure_control_visible(st.hints_reset_button)
+	st.show_section("access")
 	await shot.call("settings-colours")
-	st.scroll.ensure_control_visible(st.rebind_button)
+	st.show_section("controls")
 	await shot.call("settings-controls")
 	st.open_rebind()
 	await shot.call("rebind")
