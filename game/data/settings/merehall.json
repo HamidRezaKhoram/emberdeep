@@ -533,5 +533,7 @@
     "orc": "Orcs held the cliff-forts before the hall was raised, and some still keep the old oath-stones; the jarl counts an orc's word as good as her own.",
     "dragonborn": "Dragonborn are counted kin of the wyrm in the old songs, and the hall sets them near the door: an honoured place, and the first to meet the night.",
     "tiefling": "Tieflings are called horn-bearers on this coast; the harper says one once outsang the dead in the barrows, and the benches have been kind to them since."
-  }
+  },
+  "_peddler_note": "0.11.0 T3: who trades at the stair landings (scripts/core/shop.gd); our own words.",
+  "peddler": {"name": "Ottar Salt-Hand", "line": "A shore-trader sets down a sea-chest and throws back its lid: \"Gold for gear and gear for gold. Buy well; the mere takes the rest.\""}
 }

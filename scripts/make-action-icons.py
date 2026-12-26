@@ -333,6 +333,30 @@ def i_sheet(p):
         line(d, [(20, y), (44, y)], 3)
 
 
+def i_inventory(p):
+    """The pack (0.11.0 T3): a satchel with its flap and a brass buckle."""
+    d = p.layer(WOOD)
+    poly(d, [(12, 24), (52, 24), (54, 56), (10, 56)])
+    arc(d, 32, 24, 14, 180, 360, 5)
+    d = p.layer(PARCH)
+    poly(d, [(12, 24), (52, 24), (48, 40), (16, 40)])
+    d = p.layer(CANDLE)
+    poly(d, [(28, 36), (36, 36), (36, 46), (28, 46)])
+
+
+def i_trade(p):
+    """Trade with the peddler (0.11.0 T3): a stack of gold coins and one on its edge."""
+    d = p.layer(GOLD)
+    for y in (48, 40, 32):
+        d.ellipse([P(8, y - 7), P(40, y + 7)], fill=255)
+    d = p.layer(CANDLE)
+    d.ellipse([P(8, 18), P(40, 32)], fill=255)
+    d = p.layer(GOLD)
+    d.ellipse([P(40, 14), P(58, 50)], fill=255)
+    d = p.layer(CANDLE)
+    d.ellipse([P(44, 20), P(54, 44)], fill=255)
+
+
 def i_switch_hero(p):
     """Switch hero: two arrows chasing round."""
     d = p.layer(PARCH)

@@ -1,0 +1,11 @@
+{
+  "_note": "The peddler (0.11.0 T3, scripts/core/shop.gd, docs/DATA.md 'The peddler'). Stands in the stairs-down room of every level and in the landing (room 0) of every level below the first. Buys at the item's SRD price (value_cp), buys back at sell_percent of it (SRD 5.2.1 Equipment, Selling Treasure: half). The stock is drawn from the seed and the level alone (never the dice), so it is the same on every peer and in a replay, and never runs out. Lists by level of the deep (index 0 = level 1); past the end, the last entry holds.",
+  "sell_percent": 50,
+  "mundane": {"weapon": 3, "armor": 2, "shield": 1, "ammunition": 1, "tool": 1, "gear": 4},
+  "mundane_max_gp": [50, 100, 200, 400, 750],
+  "always": ["potion_of_healing"],
+  "common": [1, 1, 2, 2, 2],
+  "uncommon": [0, 1, 1, 2, 3],
+  "magic_categories": ["potion", "scroll", "wondrous", "ring", "wand", "weapon", "armor", "ammunition"],
+  "peddler": {"name": "a peddler", "line": "A peddler squats by the stairs behind a blanket of wares, a lamp at one elbow and a strongbox at the other."}
+}

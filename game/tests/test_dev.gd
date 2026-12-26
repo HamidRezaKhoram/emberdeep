@@ -50,7 +50,7 @@ static func _sample_args() -> Dictionary:
 		"new_delve": {"seed": 99, "world": "saltmill"}, "goto_level": {"level": 3}, "find_room": {"kind": "stairs"},
 		"arena": {}, "item": {"item": "a potion of healing"}, "door": {"door": 0, "feature": "lock"}, "stairs": {},
 		"rebuild": {"target": h1, "class": "wizard"}, "weapon": {"target": h1, "weapon": "maul"}, "set_level": {"target": h1, "level": 4}, "set_hp": {"target": h1, "hp": 3},
-		"set_xp": {"target": h1, "xp": 900}, "give": {"target": h1, "item": "a silver key"}, "take": {"target": h1, "index": 0},
+		"set_xp": {"target": h1, "xp": 900}, "give": {"target": h1, "item": "a silver key"}, "take": {"target": h1, "index": 0}, "gold": {"target": h1, "cp": 1234},
 		"down": {"target": h1}, "kill": {"target": h1}, "revive": {"target": h1}, "spells": {"target": h1}, "inspire": {"target": h1}, "god": {"on": true}, "free": {"on": true},
 		"reveal": {"rooms": 2}, "teleport": {"room": 0}, "gm_event": {"kind": "player_action"}, "threat_next": {},
 		"reveal_secret": {}, "remember": {"kind": "npc", "name": "Old Wenna", "note": "keeps the stair lamp"},
@@ -160,6 +160,11 @@ static func _test_every_op(t: Node) -> void:
 	check.call("give", gs.players[r]["inventory"].size() == pack + 1 and str(Inventory.stacks(gs.players[r]).back().get("name", "")) == "a silver key", "into the Rogue's pack")
 	_op("take", {"target": r, "index": pack})
 	check.call("take", gs.players[r]["inventory"].size() == pack, "out of it again")
+	var purse := Inventory.gold(gs.players[r])
+	_op("gold", {"target": r, "cp": 1250})
+	check.call("gold", Inventory.gold(gs.players[r]) == purse + 1250, "12.5 gp into the Rogue's purse")
+	_op("gold", {"target": r, "cp": -999999})
+	check.call("gold", Inventory.gold(gs.players[r]) == 0, "never below 0")
 
 	_op("door", {"door": 0, "feature": "trap", "trap": "hidden_pit"})
 	var doors: Array = gs._room_doors(0, false)

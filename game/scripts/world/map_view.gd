@@ -563,6 +563,7 @@ class _TokenLayer:
 					_draw_sprite(tex, Vector2(it["pos"]), Color.WHITE)
 				else:
 					draw_circle(Vector2(it["pos"] * TILE) + half, 5, Color("ffd36b"))
+		ShopScreen.draw_peddlers(self, area, TILE)   # 0.11.0 T3: the peddler at the stair landings (view only)
 		var active := GameState.current_actor()
 		for id in GameState.monsters:
 			var m: Dictionary = GameState.monsters[id]

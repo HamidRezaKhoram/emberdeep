@@ -80,6 +80,7 @@ func _ready() -> void:
 	ItemTests.run(self)   # the items engine: inventory, equip, attune, give, drop, throw, the magic items (0.11.0 T2): tests/test_items.gd
 	await LobbyTests.run(self)   # the lobby, reconnect, saves with friends (0.10.0 T2): tests/test_lobby.gd
 	await LooksTests.run(self)   # looks: data, hello checks, saves, replays, the paper doll, the picker (0.9.0 T5): tests/test_looks.gd
+	await ShopTests.run(self)   # gold and the peddler: prices, the stock, buy and sell, refusals, replays, the inventory and shop panels (0.11.0 T3): tests/test_shop.gd
 	DifficultyTests.run(self)   # difficulty presets, the GM's mercy, talking instead of fighting, delve_over (0.10.0 T4): tests/test_difficulty.gd
 	IntegrationTests.run(self)   # the 0.8.0 tracks together (conditions, spells, traits, the spell UI, the storyteller): tests/test_integration.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd

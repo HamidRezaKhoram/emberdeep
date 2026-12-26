@@ -24,6 +24,8 @@ Defaults live in `game/data/input/bindings.json`.
 | `shove` (in a fight, one attack: knock the creature next to you Prone, or push it 5 ft from the mouse's radial; it saves with Strength or Dexterity) | G | Start (shared with `restart`: only after a wipe) |
 | `disengage` (your action, or a Rogue's bonus action with Cunning Action from level 2: step away from foes without opportunity attacks this turn) | X | right stick click (`right_stick`) |
 | `sheet` (the character sheet and inventory; also a click on your own hero) | I | right stick up (`joy_axis:right_y-`) |
+| `inventory` (0.11.0 T3: the inventory panel, below: what a hero carries, item cards, Equip, Attune, Use, Give to the ally next to you, Drop; also the sheet's Inventory and the bar's pack button. O, beside the sheet's I) | O | none of its own: the action bar (`pad_via: bar_next`) |
+| `trade` (0.11.0 T3: trade with the peddler at a stair landing, out of a fight; also the bar's coin button, shown only where the peddler stands. M (merchant), since U reads like V) | M | none of its own: the action bar (`pad_via: bar_next`) |
 | `search` (search the room you stand in for hidden doors and traps, each hero once, your action in a fight; on the stairs: take the party down, and press again within 4 s to lead everyone down when someone is elsewhere: only the host's counts) | E | right stick down (`joy_axis:right_y+`) |
 | `spell_1` ... `spell_9` (cast spell 1-9 of the spell bar: the cast mode, below; the same key again casts) | 1 ... 9 | none of its own: the spell wheel (`pad_via: spell_menu`) |
 | `spell_menu` (the wheel: your spells on a ring, pick one, then aim; after them the actions a pad has no button for: Heroic Inspiration) | B | right stick left (`joy_axis:right_x-`) |
@@ -480,3 +482,13 @@ Deck's criteria): `tests/test_readability.gd` walks every Control and checks.
    every action is one or the other).
 4. If the mouse should do it too, give `MouseController.plan()` a kind for it and `main.gd`
    `_map_click()` a branch; keep the intent the same as the key's.
+
+## The inventory and the peddler (0.11.0 T3)
+
+`InventoryPanel` (O, the sheet's Inventory, the bar's pack) and `ShopScreen` (M, the bar's coin
+button where the peddler stands, the inventory's Trade) work like the 0.9.0 screens: the arrow
+keys / D-pad move the focus between the rows and the buttons (the inventory's card follows the
+row in focus; right goes to its buttons), Enter / A presses, LB / RB or PgUp / PgDn step to the
+previous or next hero, Esc / B or the screen's own key closes, a click beside the panel closes it.
+A dimmed button keeps the focus, so a pad player reads why in the line under the buttons (the
+mouse in its tooltip). While either is open the game's keys wait.

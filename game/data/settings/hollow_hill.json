@@ -532,5 +532,7 @@
     "orc": "Orcs are the drovers of the old moor roads, and Lowmoss knows them as the folk who walk the hill-paths at night and still come home.",
     "dragonborn": "Dragonborn are rare on the moor, and Lowmoss leaves its hearth-fires banked when one passes; the Court asks a dragonborn to light its candles and calls it an honour.",
     "tiefling": "Tieflings are welcome at the Court's table and nowhere else on the moor; the Court calls them old cousins, which the village finds no comfort at all."
-  }
+  },
+  "_peddler_note": "0.11.0 T3: who trades at the stair landings (scripts/core/shop.gd); our own words.",
+  "peddler": {"name": "Hob Thimbleknock", "line": "A hob with a pack twice their size bows to the floor: \"Fair trade for fair guests. I'll not touch your iron, but your coin I'll take, and I never cheat a guest of the Court.\""}
 }

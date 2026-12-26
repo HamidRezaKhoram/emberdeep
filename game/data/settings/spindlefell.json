@@ -520,5 +520,7 @@
     "orc": "Orcs came up the old roads to dig and stayed for the singing; the night shift says an orc's rhyme scares goblins twice as far.",
     "dragonborn": "Dragonborn light the town's forges with a breath, and the miners swear the goblins flee the smell of hot scales faster than any rhyme.",
     "tiefling": "Tieflings keep the lamp-shop at the shaft head; the children dare each other to count their horns, and the goblins mutter that they glow in the dark."
-  }
+  },
+  "_peddler_note": "0.11.0 T3: who trades at the stair landings (scripts/core/shop.gd); our own words.",
+  "peddler": {"name": "Pip Lanternbag", "line": "A miner's pedlar rattles a tray of pasties and pickaxe heads: \"Hot pasties, cold steel, and a rhyme thrown in for luck. Mind the stairs, they bite!\""}
 }

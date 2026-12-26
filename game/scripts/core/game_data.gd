@@ -21,8 +21,9 @@ const STORYTELLER_PATH := "res://data/rules/storyteller.json"   # Storyteller: e
 const LOOKS_PATH := "res://data/rules/looks.json"   # Looks: skin, hair, marks, cloaks, heights (0.9.0; cosmetic)
 const EQUIPMENT_PATH := "res://data/srd/equipment.json"       # 0.11.0 T1: the SRD 5.2.1 equipment (item catalogue)
 const MAGIC_ITEMS_PATH := "res://data/srd/magic_items.json"   # 0.11.0 T1: the SRD 5.2.1 magic items (item catalogue)
+const SHOP_PATH := "res://data/rules/shop.json"   # Shop: the peddler's stock and prices (0.11.0 T3)
 const ALL_PATHS: Array[String] = [BALANCE_PATH, DUNGEON_PATH, SKILLS_PATH, SPELLS_PATH, HEROES_PATH, ITEMS_PATH, MONSTERS_PATH, INSTINCTS_PATH, TRAPS_PATH, CONDITIONS_PATH,
-	STORYTELLER_PATH, LOOKS_PATH, EQUIPMENT_PATH, MAGIC_ITEMS_PATH]
+	STORYTELLER_PATH, LOOKS_PATH, EQUIPMENT_PATH, MAGIC_ITEMS_PATH, SHOP_PATH]
 ## One file per setting ("world"): <id>.json (docs/settings/README.md). Every file here is read.
 const SETTINGS_DIR := "res://data/settings/"
 
@@ -113,6 +114,7 @@ static func load_all() -> Array[String]:
 	Parley.load_from(_Reader.new(raw[INSTINCTS_PATH], INSTINCTS_PATH, errors))   # 0.10.0: who talks (instincts.json talks)
 	_load_traps(_Reader.new(raw[TRAPS_PATH], TRAPS_PATH, errors))
 	_load_catalogue(raw[EQUIPMENT_PATH], raw[MAGIC_ITEMS_PATH])   # 0.11.0 T1: before the settings, which may register their own items
+	Shop.load_from(_Reader.new(raw[SHOP_PATH], SHOP_PATH, errors))   # 0.11.0 T3: the peddler (shop.json), after the catalogue
 	Storyteller.load_from(_Reader.new(raw[STORYTELLER_PATH], STORYTELLER_PATH, errors))   # before the settings: they use its families
 	_load_settings(setting_raw)
 	_check_goal()   # 0.10.0 T1: the lairs name monsters and room kinds that exist
@@ -386,6 +388,8 @@ static func consumable_named(item_name: String) -> ConsumableSpec:
 	ensure_loaded()
 	var id: String = _consumable_by_name.get(item_name, "")
 	return consumables.get(id)
+
+
 
 
 static func _load_items(r: _Reader) -> void:

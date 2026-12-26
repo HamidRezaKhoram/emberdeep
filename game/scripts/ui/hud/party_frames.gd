@@ -7,7 +7,9 @@ extends VBoxContainer
 ## conditions as icons (StatusIcons, Concentration among them), Heroic Inspiration's candle;
 ## the acting hero's card raised (it stands out of the column) and edged in candle. A fallen hero is dimmed, with its death
 ## saves as pips. XP, potions and features live on the sheet now. A click on a card opens that
-## hero's sheet (`picked`). View only.
+## hero's sheet (`picked`). View only. 0.11.0 T3: the purse after the name (a small coin and the
+## gold in whole pieces, Shop.gold_short: "37", "1.5k"; the exact sum in the card's tooltip),
+## hidden on a compact card.
 
 signal picked(id: String)
 
@@ -122,6 +124,8 @@ class Card:
 	var bar: HpBar
 	var icons: StatusIcons.Row
 	var marks: Marks
+	var coin: TextureRect   # 0.11.0 T3: the purse
+	var gold_label: Label
 	var pulse := 0.0
 	var _hover := false
 
@@ -157,6 +161,18 @@ class Card:
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top.add_child(name_label)
+		coin = TextureRect.new()   # 0.11.0 T3: the purse, short ("37", "1.5k"; the whole sum in the tooltip)
+		coin.texture = InventoryPanel.coin_texture(32)
+		coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(coin)
+		gold_label = Label.new()
+		UiTheme.apply_label(gold_label, "caption")
+		gold_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gold_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(gold_label)
 		marks = Marks.new()
 		marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top.add_child(marks)
@@ -190,6 +206,7 @@ class Card:
 		badge.add_theme_stylebox_override("normal", UiTheme.box(hue, Color(0, 0, 0, 0.7), 1, 2, 0))
 		name_label.text = str(e["name"])
 		name_label.add_theme_color_override("font_color", UiTheme.CANDLE if acting() else UiTheme.INK)
+		gold_label.text = Shop.gold_short(int(e.get("gold_cp", 0)))
 		marks.entry = e
 		marks.queue_redraw()
 		tooltip_text = _words(e)
@@ -212,6 +229,8 @@ class Card:
 			parts.append(cond)
 		if e.get("inspiration", false):
 			parts.append("Heroic Inspiration%s" % (" (ready)" if e.get("inspiration_armed", false) else ""))
+		if e.has("gold_cp"):
+			parts.append("%s in the purse" % Shop.gold_text(int(e["gold_cp"])))
 		var text := "  ·  ".join(parts)
 		for it in e.get("statuses", []):
 			text += "\n" + str(it["words"])
@@ -238,6 +257,10 @@ class Card:
 		marks.custom_minimum_size = Vector2(roundf(15 * s) * shown, roundf(14 * s))
 		name_label.visible = not small
 		marks.visible = not small and shown > 0
+		var purse: bool = not small and entry.has("gold_cp")
+		coin.visible = purse
+		gold_label.visible = purse
+		coin.custom_minimum_size = Vector2(roundf(11 * s), roundf(11 * s))
 		icons.show_items(entry.get("statuses", []) if not small else [], roundf(14 * s))
 		icons.most = 6
 		_restyle()

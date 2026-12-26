@@ -20,6 +20,8 @@
     "class_action_3": {"label": "Third class feature: Preserve Life (a Life Domain Cleric, from level 3: heals the badly hurt nearby; on a pad, the second class feature's button when no Undead are near)", "bind": ["key:T"], "pad_via": "class_action_2"},
     "inspiration": {"label": "Heroic Inspiration: ready it for your next failed d20 roll, or keep it for later (on a pad: in the wheel)", "bind": ["key:H"], "pad_via": "spell_menu"},
     "sheet":       {"label": "Character sheet and inventory (or click your own hero)", "bind": ["key:I", "joy_axis:right_y-"]},
+    "inventory": {"label": "Inventory: what you carry, item cards, equip, attune, use, give, drop", "bind": ["key:O"], "pad_via": "bar_next"},
+    "trade": {"label": "Trade with the peddler (at the stair landings, out of a fight)", "bind": ["key:N"], "pad_via": "bar_next"},
     "search":      {"label": "Search the room for hidden doors and traps (each hero once; your action in a fight); on the stairs: take the party down", "bind": ["key:E", "joy_axis:right_y+"]},
     "bar_prev":    {"label": "The action bar: the previous button (then A presses it, B leaves the bar)", "bind": ["joy_button:left_shoulder"]},
     "bar_next":    {"label": "The action bar: the next button (then A presses it, B leaves the bar)", "bind": ["joy_button:right_shoulder"]},

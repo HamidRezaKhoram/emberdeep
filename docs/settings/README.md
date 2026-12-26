@@ -116,3 +116,10 @@ that differs from its file name is left out.
 7. [x] **Tests**: `game/tests/test_worlds.gd` checks every shipped file against the rules above
    and a deliberately broken one against every error message, plus the random pick, replays,
    saves, snapshots, offline lines, STATE, secrets and the prompt.
+
+## `peddler` (0.11.0 T3, optional)
+
+`{"name": "Pip Lanternbag", "line": "…"}`: who trades at the stair landings in this world (the
+log and the shop write the name as it stands, so a common noun takes its article: "a peddler"),
+and how they greet the party (one line, at most 300 characters, our own words in the world's
+voice). Left out or broken: the classic dungeon's (`data/rules/shop.json` `peddler`).

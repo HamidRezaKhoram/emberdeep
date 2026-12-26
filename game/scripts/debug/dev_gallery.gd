@@ -187,6 +187,10 @@ static func event_samples() -> Array:
 	add.call("Checks and story", "Goblins talked round (parley)", {"type": "parley", "actor": "@hero", "target": "@foe", "key": "goblin", "attitude": "hesitant", "result": "talked",
 		"by": "player", "skill": "persuasion", "dc": 15, "natural": 14, "total": 17, "gone": ["@foe"]})
 	add.call("Checks and story", "The GM's mercy (mercy)", {"type": "mercy", "actor": "@hero", "used": 1, "of": 3})
+	# gold and the peddler (0.11.0 T3)
+	add.call("Checks and story", "The peddler by the stairs (peddler_met)", {"type": "peddler_met", "level": 1, "room": 0, "name": "a peddler", "pos": Vector2i(1, 1), "where": "stairs"})
+	add.call("Checks and story", "Bought from the peddler (shop_buy)", {"type": "shop_buy", "actor": "@hero", "key": "potion_of_healing", "price_cp": 5000, "level": 1})
+	add.call("Checks and story", "Sold to the peddler (shop_sell)", {"type": "shop_sell", "actor": "@hero", "key": "longsword", "price_cp": 750, "level": 1})
 	return out
 
 
