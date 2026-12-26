@@ -65,6 +65,11 @@ static func _test_delve_over_reaches_the_gm(t: Node) -> void:
 		"heroes": [{"name": "Ann", "alive": false}, {"name": "Bob", "alive": true}]})
 	t.check(f["result"] == "wiped" and f["rooms"] == 9 and f["felled"] == {"Goblin Warrior": 3} and f["fallen"] == ["Ann"] and f["levels"] == 2,
 		"seams: gm_facts_of_delve reads T1's delve_over (%s)" % str(f))
+	# T1's room facts carry the lair as {dread_creature, wants}: the offline storyteller opens it with the world's lair line
+	var w: WorldSetting = GameData.setting("hollow_hill")
+	var facts_text := "A new area is revealed: " + JSON.stringify({"room_id": 9, "kind": "hall", "lair": {"dread_creature": "the Hollow Queen", "wants": "x"}, "creatures": [], "items": []})
+	var told := OfflineProvider._narrate({"kind": "room_revealed", "text": facts_text}, w, GameState.dungeon)
+	t.check(w.offline.get("lair", []).any(func(l): return told.begins_with(str(l))), "seams: the lair's room facts (T1's shape) open with the world's lair line (%s)" % told.left(80))
 	var same := {"result": "won", "rooms": 3}
 	t.check(GameMaster.gm_facts_of_delve(same) == same, "seams: facts already in T4's shape pass through")
 

@@ -91,7 +91,9 @@ static func _narrate(event: Dictionary, world: WorldSetting, gen: DungeonGenerat
 			var facts = JSON.parse_string(text.trim_prefix("A new area is revealed: "))
 			if typeof(facts) != TYPE_DICTIONARY:
 				return "You step into the unknown."
-			var lair := (pick(_lines("lair", world), _event_rng(gen, "lair", text, salt)) + " ") if facts.get("lair", false) == true else ""
+			var l = facts.get("lair", false)   # true, or T1's {dread_creature, wants} (0.10.0 integration)
+			var in_lair: bool = (typeof(l) == TYPE_BOOL and l) or (typeof(l) == TYPE_DICTIONARY and not l.is_empty())
+			var lair := (pick(_lines("lair", world), _event_rng(gen, "lair", text, salt)) + " ") if in_lair else ""
 			return lair + room_line(facts, world, gen) + creatures_line(facts.get("creatures", []))
 		"check_result", "combat_over", "short_rest", "level_up":
 			return pick(_lines(kind, world), _event_rng(gen, kind, text, salt))

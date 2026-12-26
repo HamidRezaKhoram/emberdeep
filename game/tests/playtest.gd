@@ -90,5 +90,6 @@ func _override_balance(overrides: Array) -> void:
 		node[keys[keys.size() - 1]] = JSON.parse_string(str(o).substr(eq + 1))
 	var errors: Array[String] = []
 	GameData.balance = GameData.Balance.new(GameData._Reader.new(raw, GameData.BALANCE_PATH, errors))
+	Difficulty.load_from(GameData._Reader.new(raw, GameData.BALANCE_PATH, errors))   # --set=difficulty.presets.story.values.mercy=4 too
 	for e in errors:
 		printerr("PLAYTEST bad --set: " + e)

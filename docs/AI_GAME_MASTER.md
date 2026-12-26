@@ -179,7 +179,7 @@ integrator connects it):
   (`Run.goal_for_gm()`, read by `GameMaster.add_run_state()`; absent in a delve with no goal).
   `lair` is "the heart of the delve" until its door opens (`found`); `here` is any standing hero
   in it.
-- A `room_revealed` whose facts carry `"lair": true` is the lair: the offline storyteller opens it
+- A `room_revealed` whose facts carry `lair` (T1 gives `{"dread_creature", "wants"}`; `true` also counts) is the lair: the offline storyteller opens it
   with the world's `lair` line, the prompt says to make its creature unmistakable and never spawn it.
 
 ## The end of a delve (0.10.0)

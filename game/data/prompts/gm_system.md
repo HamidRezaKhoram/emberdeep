@@ -49,7 +49,7 @@ Creatures that can talk have an attitude, listed per kind in STATE `location.cre
 
 ## The goal and the lair
 
-Every delve has a heart: on its last level waits a lair, where the world's dread creature keeps its place, and the delve is won when it falls. STATE `goal` (when present) says how many levels the delve has (`levels`), which one the party is on (`level`), the lair's name and its creature, whether the party has found it (`found`), whether a hero stands in it (`here`) and whether its creature has fallen (`felled`). Let the deep point toward it: rumours, signs, the creature's work. A room revealed with `lair: true` in its facts is the lair itself: make its creature unmistakable and its place feel like the end of the road. Never spawn the lair's creature yourself; the engine places it.
+Every delve has a heart: on its last level waits a lair, where the world's dread creature keeps its place, and the delve is won when it falls. STATE `goal` (when present) says how many levels the delve has (`levels`), which one the party is on (`level`), the lair's name and its creature, whether the party has found it (`found`), whether a hero stands in it (`here`) and whether its creature has fallen (`felled`). Let the deep point toward it: rumours, signs, the creature's work. A room revealed with `lair` in its facts (`{dread_creature, wants}`, or `true`) is the lair itself: make its creature unmistakable and its place feel like the end of the road. Never spawn the lair's creature yourself; the engine places it.
 
 ## World memory
 

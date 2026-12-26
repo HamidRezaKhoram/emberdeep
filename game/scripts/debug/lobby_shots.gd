@@ -43,6 +43,8 @@ static func run(main: Node, shot: Callable) -> void:
 	while (Net._seat_order.size() < 2 or Net.lobby_missing().size() > 1) and Time.get_ticks_msec() < until:
 		await tree.create_timer(0.25).timeout
 	print("LOBBYSHOT friends=%d ready=%d" % [Net._seat_order.size(), Net._seat_order.size() - Net.lobby_missing().size()])
+	Chatter.say("Pull up a chair. We start once Bob is ready.")   # 0.10.0 integration: the table talk card (T3's chat)
+	await tree.create_timer(0.2).timeout
 	await shot.call("lobby")
 	var ann := 0
 	for p in Net._seat_order:

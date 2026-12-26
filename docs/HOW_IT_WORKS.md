@@ -3,7 +3,7 @@
 This page describes the game as it is in the code and data today, not as the roadmap plans it.
 "**Now (0.7.0)**" marks what 0.7.0 played. Boxes marked **Coming in 0.8.0** describe what 0.8.0
 added; 0.8.0 is now released and on `main` (commit `2360581`), so those boxes are part of the game
-today. The "Known gaps" list at the end is updated for 0.8.0.
+today. The "Known gaps" list at the end is updated for 0.10.0.
 
 Every number here comes from a data file in `game/data/` (named in each section), from the code
 that reads it, or from a run of the game (the playtest bot, the GM eval, `--dev-probe`). To change
@@ -978,8 +978,11 @@ F10 the dev panel. **Chat commands:** `/spawn <monster> [count]`, `/heal`, `/cle
 
 ## 12. Known gaps today
 
-- **No ending.** No boss, no final level, no goal, no win screen; a run ends only in a wipe or by
-  quitting. The threat clock fills up and then nothing happens.
+- ~~**No ending.**~~ Since 0.10.0 a delve has a goal: a run of Short 2, Standard 3 or Long 5
+  levels ends in a lair with the world's dread creature (CR 3), and the delve is won when it
+  falls; the end screen (won or lost) has the delve's numbers and the GM's closing paragraph, and
+  the chronicle keeps it. Still open: the threat clock shows its omens but a full clock changes
+  nothing in the rules.
 - **No loot economy.** No gold, shops, magic items, weapons or armour to find; one usable item (the
   healing potion). The coins and keys are flavour. No random starting items.
 - **Spells, long rests, conditions, saves, cover and damage types** came in 0.8.0 (34 SRD spells,
@@ -999,7 +1002,10 @@ F10 the dev panel. **Chat commands:** `/spawn <monster> [count]`, `/heal`, `/cle
 - **Long rests** come once per level of the deep (0.8.0), so potions are still much of the healing.
 - **The wipe rule is strict:** when the last standing hero drops, the run ends even if friends are
   only dying or stable.
-- **Levels stop at 5** and creatures at CR 2 (23 creatures in all).
+- **Levels stop at 5**, and creatures at CR 2 outside the lairs (each world's dread creature is
+  CR 3).
+- **Difficulty's Custom has no sliders on screen yet:** the lobby's Custom takes the host's values
+  from `--difficulty=custom:...` or `[delve] custom_difficulty` in settings.cfg (0.10.0).
 
 ---
 

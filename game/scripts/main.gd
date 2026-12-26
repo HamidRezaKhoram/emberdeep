@@ -545,6 +545,7 @@ func _open_table(slot: String = "") -> void:
 	for i in names.size():
 		heroes.append({"name": names[i], "hero": choices[i]})
 	title.visible = false
+	_fresh_table_talk()
 	Net.open_lobby(heroes, _lobby_options(), resume, slot)
 
 
@@ -600,6 +601,17 @@ func _difficulty_note(id: String) -> String:
 func _on_lobby_entered() -> void:
 	title.visible = false
 	menu_status.text = ""
+	_fresh_table_talk()
+
+
+## A new table (hosting one, or sitting down at a friend's): a new chat, in the lobby's panel and
+## the game's Chat tab alike (what is said from here on carries into the game).
+func _fresh_table_talk() -> void:
+	Chatter.reset()
+	if lobby_chat:
+		lobby_chat.clear_lines()
+	if hud and hud.story_page and hud.story_page.chat:
+		hud.story_page.chat.clear_lines()
 
 
 func _on_lobby_changed(view: Dictionary) -> void:
