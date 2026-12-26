@@ -67,7 +67,7 @@ the two: those opportunity attacks). Read-only: the same 63 state hashes with an
 ## Rules regression fixtures
 
 `game/tests/replay_fixtures/` holds 23 replays of seeded bot games (0.10.0 added
-`run_short_won_s8`, a Short run played to its lair and won; the 22 older ones start without a
+`run_short_won_s3`, a Short run played to its lair and won; the 22 older ones start without a
 run length, so they play with no goal, as recorded) (`ReplayFixtures.GAMES` in
 `game/tests/replay_fixtures.gd`: parties of 2 to 6, every class, levels 1-5 set with dev-mode
 `set_level` inputs, the naive and the sensible bot, rests on and off). Each file is an ordinary
@@ -234,8 +234,8 @@ long rest in a haven when one would help (`_haven_rest()`). The 0.10.0 pass crit
 numbers from the raw events, in its own code (`RunTests.recount()`), against the `delve_over`
 event's (RunStats) and the end screen's tiles; it also checks the chronicle across a restart, its
 world-memory line (clamped and validated like `remember`), titles, havens, the omens line, saves,
-snapshots, and that the fixture `run_short_won_s8` (a whole won Short run) replays to its hash.
-`record_fixtures.tscn -- --only=run_short_won_s8` records just that fixture again.
+snapshots, and that the fixture `run_short_won_s3` (a whole won Short run) replays to its hash.
+`record_fixtures.tscn -- --only=run_short_won_s3` records just that fixture again.
 
 ## Multiplayer testing
 

@@ -14,7 +14,7 @@ Defaults live in `game/data/input/bindings.json`.
 | `end_turn` | Space | A |
 | `switch_hero` | Tab | X |
 | `use_item` (drink a potion; next to a dying ally, give it to them) | Q | RB (`right_shoulder`) |
-| `use_gear` (0.11.0: use or throw an item besides the healing potions: a Spell Scroll, a wand, the Circlet of Blasting, a flask of Alchemist's Fire, caltrops. An aimed one opens the cast mode, below: F or Space uses it, J again picks the next item; one used on yourself, a potion of Giant Strength, goes at once. The action bar's button shows only while the hero carries one; dimmed, its tooltip says the rules' reason; M for "magic", as U reads like V in the key pictures) | M | none of its own: the action bar (`pad_via: bar_next`) |
+| `use_gear` (0.11.0: use or throw an item besides the healing potions: a Spell Scroll, a wand, the Circlet of Blasting, a flask of Alchemist's Fire, caltrops. An aimed one opens the cast mode, below: F or Space uses it, M again picks the next item; one used on yourself, a potion of Giant Strength, goes at once. The action bar's button shows only while the hero carries one; dimmed, its tooltip says the rules' reason; M for "magic", as U reads like V in the key pictures) | M | none of its own: the action bar (`pad_via: bar_next`) |
 | `rest` (short rest: spend Hit Point Dice; out of a fight, with no creature near) | Z | LB (`left_shoulder`) |
 | `fire` (aim the ranged weapon or cantrip: the targeting mode, below) | F | right trigger (`joy_axis:right_trigger+`) |
 | `class_action` (the class feature: a Fighter's Second Wind, a bonus action; a Rogue's Steady Aim from level 3; a Cleric's Divine Spark from level 2, on the most hurt ally in reach) | C | left trigger (`joy_axis:left_trigger+`) |
@@ -25,7 +25,7 @@ Defaults live in `game/data/input/bindings.json`.
 | `disengage` (your action, or a Rogue's bonus action with Cunning Action from level 2: step away from foes without opportunity attacks this turn) | X | right stick click (`right_stick`) |
 | `sheet` (the character sheet and inventory; also a click on your own hero) | I | right stick up (`joy_axis:right_y-`) |
 | `inventory` (0.11.0 T3: the inventory panel, below: what a hero carries, item cards, Equip, Attune, Use, Give to the ally next to you, Drop; also the sheet's Inventory and the bar's pack button. O, beside the sheet's I) | O | none of its own: the action bar (`pad_via: bar_next`) |
-| `trade` (0.11.0 T3: trade with the peddler at a stair landing, out of a fight; also the bar's coin button, shown only where the peddler stands. M (merchant), since U reads like V) | M | none of its own: the action bar (`pad_via: bar_next`) |
+| `trade` (0.11.0 T3: trade with the peddler at a stair landing, out of a fight; also the bar's coin button, shown only where the peddler stands. N: the last free letter once M went to `use_gear` (0.11.0 integration); J and U stay unused, as they read like I and V in the key pictures) | N | none of its own: the action bar (`pad_via: bar_next`) |
 | `search` (search the room you stand in for hidden doors and traps, each hero once, your action in a fight; on the stairs: take the party down, and press again within 4 s to lead everyone down when someone is elsewhere: only the host's counts) | E | right stick down (`joy_axis:right_y+`) |
 | `spell_1` ... `spell_9` (cast spell 1-9 of the spell bar: the cast mode, below; the same key again casts) | 1 ... 9 | none of its own: the spell wheel (`pad_via: spell_menu`) |
 | `spell_menu` (the wheel: your spells on a ring, pick one, then aim; after them the actions a pad has no button for: Heroic Inspiration) | B | right stick left (`joy_axis:right_x-`) |
@@ -485,7 +485,7 @@ Deck's criteria): `tests/test_readability.gd` walks every Control and checks.
 
 ## The inventory and the peddler (0.11.0 T3)
 
-`InventoryPanel` (O, the sheet's Inventory, the bar's pack) and `ShopScreen` (M, the bar's coin
+`InventoryPanel` (O, the sheet's Inventory, the bar's pack) and `ShopScreen` (N, the bar's coin
 button where the peddler stands, the inventory's Trade) work like the 0.9.0 screens: the arrow
 keys / D-pad move the focus between the rows and the buttons (the inventory's card follows the
 row in focus; right goes to its buttons), Enter / A presses, LB / RB or PgUp / PgDn step to the

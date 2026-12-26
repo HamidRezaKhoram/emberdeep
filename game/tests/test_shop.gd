@@ -275,7 +275,7 @@ static func _test_refusals(t: Node) -> void:
 	t.check(Shop.buy_problem(GameState, hero, key).begins_with("Unconscious"), "refused: unconscious")
 	hero["hp"] = int(hero["max_hp"])
 	t.check(Shop.buy_problem(GameState, hero, "potion_of_healing_superior") == "The peddler doesn't sell that here.", "refused: what the peddler doesn't stock (a Rare potion)")
-	t.check(Shop.sell_problem(GameState, hero, "greatsword") == "Not carried.", "refused: selling what you don't carry")
+	t.check(Shop.sell_problem(GameState, hero, "lance") == "Not carried.", "refused: selling what you don't carry")
 	Inventory.add(hero, "torch", 1)
 	t.check(Shop.sell_problem(GameState, hero, "torch") == "The peddler has no use for that.", "refused: a 1 cp torch is worth nothing back")
 	hero["equipped"] = {"main_hand": "longsword"}
@@ -432,7 +432,7 @@ static func _test_inventory_model(t: Node, r: Array) -> void:
 	for st in m["stacks"]:
 		if st["key"] == "potion_of_healing":
 			potion = st
-		elif st["category"] == "weapon" and st["rarity"] == "mundane" and weapon.is_empty():
+		elif st["category"] == "weapon" and st["rarity"] == "mundane" and weapon.is_empty() and not st["key"] in h.get("equipped", {}).values():   # not the kit's weapon in hand (T2)
 			weapon = st
 		elif st["rarity"] == "uncommon" and magic.is_empty():
 			magic = st
@@ -456,7 +456,7 @@ static func _test_inventory_model(t: Node, r: Array) -> void:
 		GameState.initiative = [r[1], r[0]]
 		GameState.turn_index = 0
 		var c3 := InventoryPanel.card_model(GameState, h, weapon, true)
-		t.check(c3["actions"].all(func(a): return not a["ok"] and str(a["why"]).begins_with("Only on Ann's turn")), "item card: in a fight, only on your turn (%s)" % str(c3["actions"][0]["why"]))
+		t.check(c3["actions"].all(func(a): return not a["ok"] and str(a["why"]).begins_with("It isn't Ann's turn")), "item card: in a fight, only on your turn (%s)" % str(c3["actions"][0]["why"]))
 		GameState.mode = "explore"
 		GameState.initiative = []
 		var friend := InventoryPanel.card_model(GameState, h, weapon, false)
@@ -464,17 +464,17 @@ static func _test_inventory_model(t: Node, r: Array) -> void:
 	if not potion.is_empty():
 		var cp := InventoryPanel.card_model(GameState, h, potion, true)
 		var use: Dictionary = cp["actions"].filter(func(a): return a["action"] == "use_item")[0] if cp["actions"].any(func(a): return a["action"] == "use_item") else {}
-		t.check(not use.is_empty() and not use["ok"] and use["why"] == "Not hurt." and use["intent"]["key"] == "potion_of_healing", "item card: a potion's Use, 'Not hurt.' at full HP (%s)" % str(use))
+		t.check(not use.is_empty() and not use["ok"] and use["why"] == "Ann is not hurt." and use["intent"]["key"] == "potion_of_healing", "item card: a potion's Use, 'Not hurt.' at full HP (%s)" % str(use))
 	if not magic.is_empty():
 		var cm := InventoryPanel.card_model(GameState, h, magic, true)
 		t.check(cm["rarity_name"] == "Uncommon" and str(cm["kind_line"]).begins_with("Uncommon"), "item card: an Uncommon item names its rarity (%s)" % cm["kind_line"])
-	var curio := InventoryPanel.card_model(GameState, h, {"key": "bag_of_holding", "n": 1}, true)
+	var curio := InventoryPanel.card_model(GameState, h, {"key": "rope", "n": 1}, true)
 	t.check(curio["played_line"] == "Not played by the rules yet: the GM may make something of it.", "item card: an unplayed item: the GM may make something of it")
 	var flavor := InventoryPanel.card_model(GameState, h, {"key": "", "flavor": "a rusted key", "n": 1}, true)
 	t.check(flavor["name"] == "A rusted key" and flavor["actions"].is_empty() and flavor["kind_line"] == "A curio", "item card: a flavor item is a curio with no buttons")
 	var attune := InventoryPanel.card_model(GameState, h, {"key": "cloak_of_protection", "n": 1}, true)
 	var at: Array = attune["actions"].filter(func(a): return a["action"] == "attune")
-	t.check(at.size() == 1 and at[0]["why"] == "Not carried." or (at.size() == 1 and at[0]["ok"]), "item card: an attunement item has Attune")
+	t.check(at.size() == 1 and (at[0]["ok"] or str(at[0]["why"]).contains("doesn't carry")), "item card: an attunement item has Attune")
 
 
 static func _test_inventory_panel(t: Node, r: Array) -> void:
@@ -491,7 +491,7 @@ static func _test_inventory_panel(t: Node, r: Array) -> void:
 	var wi := -1
 	var stacks: Array = InventoryPanel.model(GameState, GameState.players[r[0]], true)["stacks"]
 	for i in stacks.size():
-		if stacks[i]["category"] == "weapon" and wi < 0:
+		if stacks[i]["category"] == "weapon" and wi < 0 and not stacks[i]["key"] in GameState.players[r[0]].get("equipped", {}).values():
 			wi = i
 	panel.select(wi)
 	await _settle(t)
@@ -565,8 +565,8 @@ static func _test_shop_screen(t: Node, r: Array) -> void:
 	await _settle(t)
 	await MenuTests._press(t, KEY_DOWN)
 	t.check(MenuTests._focus(t) == shop.buy_buttons[1], "shop: the arrow keys walk the wares")
-	await MenuTests._press(t, KEY_M)
-	t.check(not shop.visible, "shop: M closes it")
+	await MenuTests._press(t, KEY_N)
+	t.check(not shop.visible, "shop: N closes it (trade's key since the 0.11.0 integration; M is use_gear)")
 	frame.queue_free()
 	await t.get_tree().process_frame
 

@@ -253,7 +253,7 @@ func party_for_restart(connected: Array) -> Array:
 		var picked: Dictionary = h["choice"] if typeof(h.get("choice")) == TYPE_DICTIONARY else {}   # a hand-picked hero keeps its build
 		party.append({"name": str(h["name"]), "owner": owner, "choice": Character.choice(picked.merged(
 			{"class": h.get("class_id", ""), "species": h.get("species", ""), "background": h.get("background", ""),
-			"looks": h.get("looks", {}), "title": Run.title_for_restart(self, h)}, true))})
+			"looks": h.get("looks", {}), "title": Run.title_for_restart(self, h), "kit_roll": h.get("kit_roll", 0)}, true))})   # 0.11.0: the creator's kit roll too
 	return party
 
 
@@ -652,9 +652,32 @@ func summary_for_gm(actor_id: String) -> Dictionary:
 ## 0.11.0 T5: the GM hears of the peddler met and of a notable find (GMItems: peddler_event,
 ## found_event; a mundane pickup, a purchase or the GM's own gift raises nothing).
 func _gm_item_event(type: String, data: Dictionary) -> void:
+	if type == "item_gained" and str(data.get("from", "")) == "floor":
+		return   # a pickup: T2 sends item_picked_up with it, which is the one the GM hears (once)
 	var ev := GMItems.peddler_event(self, data) if type == "peddler_met" else GMItems.found_event(self, data)
 	if not ev.is_empty():
 		gm_event.emit(ev)
+
+
+## The peddler for the GM's STATE (0.11.0 integration, T3's Shop for T5's GameMaster.add_item_state):
+## {name, line?, level, here: true, where ("landing" | "stairs")} while a hero of the party stands
+## in the peddler's room; {} otherwise (so STATE never gives away an unfound stairs room).
+func peddler_for_gm() -> Dictionary:
+	if dungeon == null:
+		return {}
+	var rooms: Array = Shop.peddler_rooms(self)
+	if rooms.is_empty():
+		return {}
+	var p := Shop.peddler(self)
+	for id in living_players():
+		var r := Shop.room_of(self, players[id])
+		if r >= 0:
+			var out := {"name": str(p.get("name", "a peddler")), "level": int(dungeon_level) + 1, "here": true,
+				"where": "landing" if r == 0 and int(dungeon_level) > 0 else "stairs"}
+			if str(p.get("line", "")) != "":
+				out["line"] = str(p["line"]).left(160)
+			return out
+	return {}
 
 
 ## A room's name for memory lines ("Honey Cellar"), "" if there is no such room.

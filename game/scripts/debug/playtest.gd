@@ -489,7 +489,7 @@ func _explore_sensible() -> Dictionary:
 		var rid := GameState.dungeon.room_at(GameState.players[id]["pos"])
 		var loot := {}
 		for it in GameState.items:
-			if rid >= 0 and GameState.dungeon.room_at(it["pos"]) == rid:
+			if rid >= 0 and not it.has("hazard") and GameState.dungeon.room_at(it["pos"]) == rid:   # not caltrops a hero spread
 				loot[it["pos"]] = true
 		if not loot.is_empty():
 			var r := _route(GameState.players[id]["pos"], loot, false)
@@ -1120,9 +1120,10 @@ static func loot_line(games: Array) -> String:
 ## Counts a pickup and a new room's finds for loot_line().
 func _tally_loot(ev: Dictionary) -> void:
 	match str(ev["type"]):
-		"pickup":
-			if ev.has("gold_cp"):
-				_stats["gold_found"] = int(_stats.get("gold_found", 0)) + int(ev["gold_cp"])
+		"gold":   # T2: coins picked up from the floor
+			if str(ev.get("from", "")) == "floor":
+				_stats["gold_found"] = int(_stats.get("gold_found", 0)) + maxi(0, int(ev.get("cp", 0)))
+		"item_picked_up":   # T2's pickup (its old "pickup" event comes beside it)
 			var key := str(ev.get("key", ""))
 			if key == "":
 				return

@@ -55,10 +55,15 @@ static func rules() -> Dictionary:
 	return _rules
 
 
-## What the engine plays of magic item `key` (items.json magic), or {} (read-only).
+## What the engine plays of magic item `key` (items.json magic), or {} (read-only). A world's own
+## magic item with `as` (T4: "plays as" an SRD item) plays as that item.
 static func magic(key: String) -> Dictionary:
 	if _rules.is_empty():
 		rules()
+	if not _magic.has(key) and "__" in key:
+		var as_key := str(GameData.item(key).get("as", ""))
+		if as_key != "" and as_key != key:
+			return _magic.get(as_key, _NONE)   # an SRD item, or the classic dungeon's own
 	return _magic.get(key, _NONE)
 
 
@@ -73,8 +78,8 @@ static func thrown(key: String) -> Dictionary:
 static func played(key: String) -> bool:
 	var e := GameData.item(key)
 	var cat := str(e.get("category", ""))
-	return not magic(key).is_empty() or not thrown(key).is_empty() or key == "healers_kit" or rules().get("coins", {}).has(key) \
-		or (cat in ["weapon", "armor", "shield"] and e.has("damage") or e.has("ac_base"))
+	return not magic(key).is_empty() or not thrown(key).is_empty() or key in ["healers_kit", "thieves_tools"] or rules().get("coins", {}).has(key) \
+		or (cat == "weapon" and e.has("damage")) or (cat in ["armor", "shield"] and (e.has("ac_base") or e.has("ac_bonus")))
 
 
 ## Every key the engine plays (items.json magic, thrown, the Healer's Kit), sorted.
@@ -89,6 +94,92 @@ static func played_keys() -> Array:
 	out.append("healers_kit")
 	out.sort()
 	return out
+
+
+## Why the host would refuse `intent` (equip, unequip, attune, use_item, throw, give, drop,
+## pick_up) for `hero` now, in the words its log would use; "" when it would go ahead. The
+## inventory panel's and the action bar's reasons (0.11.0 integration: T3's
+## InventoryPanel.why_not asks this). Pure: changes nothing.
+static func problem(gs: Node, hero: Dictionary, intent: Dictionary) -> String:
+	var who := str(hero.get("name", "?"))
+	if gs != null and gs.game_over:
+		return "The delve is over."
+	if int(hero.get("hp", 0)) <= 0:
+		return "%s is down: unconscious heroes can't act." % who
+	var kind := str(intent.get("type", ""))
+	var key := str(intent.get("key", ""))
+	var combat: bool = gs != null and gs.mode == "combat"
+	var my_turn: bool = not combat or gs.current_actor() == str(hero["id"])
+	var eq: Dictionary = hero.get("equipped", {}) if typeof(hero.get("equipped")) == TYPE_DICTIONARY else {}
+	match kind:
+		"equip":
+			return equip_problem(gs, hero, key, str(intent.get("slot", "")))
+		"unequip":
+			var slot := str(intent.get("slot", ""))
+			if slot == "" and key != "":
+				for s2 in eq:
+					if str(eq[s2]) == key:
+						slot = s2
+			if not eq.has(slot):
+				return "%s has nothing there." % who
+			if slot == "main_hand":
+				return "%s keeps a weapon in hand: equip another one instead." % who
+			if slot == "armor" and combat:
+				return "Armour takes minutes to put on or off: not in a fight."
+			if not my_turn:
+				return "It isn't %s's turn." % who
+		"attune":
+			if intent.get("off", false) == true:
+				return "" if key in hero.get("attuned", []) or key in hero.get("attune_pending", []) else "%s isn't attuned to that." % who
+			if combat:
+				return "Attuning takes a short rest: not in the middle of a fight."
+			return can_attune(hero, key)
+		"use_item", "throw":
+			if not my_turn:
+				return "It isn't %s's turn." % who
+			if not has(hero, key):
+				return "%s doesn't carry that." % who
+			if str(magic(key).get("use", {}).get("kind", "")) == "heal":
+				var t = intent.get("target")
+				var target: Dictionary = gs.players.get(str(t), hero) if t != null and gs != null else hero
+				if target.get("dead", false):
+					return "It is too late for %s." % target.get("name", "?")
+				if int(target.get("hp", 0)) >= int(target.get("max_hp", 0)):
+					return "%s is not hurt." % target.get("name", "?")
+				if combat and not hero.get("has_bonus_action", true):
+					return "%s has already used their bonus action this turn." % who
+				return ""
+			for e in ItemEffects.gear_entries(gs, hero):
+				if str(e.get("item_key", "")) == key:
+					var why := str(e.get("why", ""))
+					return why.left(1).to_upper() + why.substr(1) + ("." if why != "" and not why.ends_with(".") else "")
+			if not ItemEffects._usable(key):
+				return "%s works by itself: nothing to use." % display_name(gs, stack_of(hero, key))
+		"give", "drop":
+			if not my_turn:
+				return "It isn't %s's turn." % who
+			if kind == "give":
+				var to := str(intent.get("to", ""))
+				if gs == null or not gs.players.has(to) or to == str(hero["id"]):
+					return "No ally next to you to take it."
+				if gs.players[to].get("dead", false):
+					return "It is too late for %s." % gs.players[to]["name"]
+				if Rules.squares_between(hero["pos"], gs.players[to]["pos"]) > 1:
+					return "%s can't reach %s from here: stand next to them." % [who, gs.players[to]["name"]]
+				if intent.has("gold_cp"):
+					return "" if gold(hero) > 0 else "%s has no coins to give." % who
+			var n := _n(intent.get("n", 1))
+			if count(hero, key) < n:
+				return "%s doesn't carry that many." % who if has(hero, key) else "%s doesn't carry that." % who
+			if str(eq.get("main_hand", "")) == key and count(hero, key) <= n:
+				return "%s keeps a weapon in hand: equip another one first." % who
+		"pick_up":
+			var p: Vector2i = hero["pos"] if typeof(intent.get("at")) != TYPE_VECTOR2I else intent["at"]
+			if Rules.squares_between(p, hero["pos"]) > 1:
+				return "%s can't reach that from here." % who
+			if gs == null or items_at(gs, p).is_empty():
+				return "There is nothing to pick up there."
+	return ""
 
 
 static func attunement_max() -> int:

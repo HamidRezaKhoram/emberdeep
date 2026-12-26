@@ -397,8 +397,8 @@ static func _stack_wanted(hero: Dictionary, i: Dictionary) -> Dictionary:
 			for legacy in Inventory.rules().get("legacy_names", {}):
 				if legacy == want:
 					return Inventory.stack_of(hero, str(Inventory.rules()["legacy_names"][legacy]))
-			if want == "potion_of_fire_breath" and _breaths_left(hero) > 0:
-				return {"key": "potion_of_fire_breath", "n": 0}
+			if want == "classic__ember_draught" and _breaths_left(hero) > 0:
+				return {"key": "classic__ember_draught", "n": 0}
 	return {}
 
 
@@ -623,7 +623,7 @@ static func _cast_item(gs: Node, hero: Dictionary, st: Dictionary, use: Dictiona
 
 static func _breaths_left(hero: Dictionary) -> int:
 	for t in hero.get("item_temp", []):
-		if str(t.get("key", "")) == "potion_of_fire_breath":
+		if str(t.get("key", "")) == "classic__ember_draught":
 			return int(t.get("breaths", 0))
 	return 0
 
@@ -648,18 +648,18 @@ static func _breath(gs: Node, hero: Dictionary, st: Dictionary, use: Dictionary,
 		return
 	var left := int(use.get("breaths", 3)) - 1 if drinking else _breaths_left(hero) - 1
 	if drinking:
-		Inventory._take(hero, "potion_of_fire_breath", 1)
+		Inventory._take(hero, "classic__ember_draught", 1)
 		gs.add_log("system", "%s drinks a Potion of Fire Breath." % hero["name"])
-	Inventory.add_temp(hero, {"key": "potion_of_fire_breath", "breaths": left})
+	Inventory.add_temp(hero, {"key": "classic__ember_draught", "breaths": left})
 	if left <= 0:
 		var list: Array = hero.get("item_temp", [])
 		for t in list.duplicate():
-			if str(t.get("key", "")) == "potion_of_fire_breath":
+			if str(t.get("key", "")) == "classic__ember_draught":
 				list.erase(t)
 		if list.is_empty():
 			hero.erase("item_temp")
 	_save_damage(gs, hero, [mid], str(use["save"]), int(use["dc"]), str(use["damage"]), str(use["damage_type"]), "Potion of Fire Breath", hero["pos"])
-	_used(gs, hero, "potion_of_fire_breath", {"breaths": maxi(0, left), "target": mid})
+	_used(gs, hero, "classic__ember_draught", {"breaths": maxi(0, left), "target": mid})
 	if gs.monsters.has(mid):
 		gs._wake(mid, "is scorched")
 	_after(gs, hero)
@@ -1071,11 +1071,11 @@ static func gear_entries(gs: Node, hero: Dictionary) -> Array:
 					e = {"id": "item:" + key, "item_key": key, "name": Inventory.display_name(gs, st), "level": 0, "target": "creature",
 						"range_tiles": int(use.get("range_ft", 30)) / ft, "save": str(use.get("save", "dex")), "dc": int(use.get("dc", 13)),
 						"damage": str(use.get("damage", "")), "damage_type": str(use.get("damage_type", "")), "half_on_save": true,
-						"time": "bonus" if str(use["kind"]) == "breath" else "attack", "summary": str(Inventory.magic(key).get("_srd", ""))}
+						"time": "bonus" if str(use["kind"]) == "breath" else "attack", "summary": str(Inventory.magic(key).get("_srd", Inventory.magic(key).get("_ours", "")))}
 				"temp", "cure", "slot", "area_save":
 					e = {"id": "item:" + key, "item_key": key, "self_use": true, "name": Inventory.display_name(gs, st), "level": 0, "target": "self",
 						"range_tiles": 0, "time": "action" if str(use["kind"]) in ["slot", "area_save"] else "bonus",
-						"summary": str(Inventory.magic(key).get("_srd", "")), "intent": {"type": "use_item", "actor": hero["id"], "key": key}}
+						"summary": str(Inventory.magic(key).get("_srd", Inventory.magic(key).get("_ours", ""))), "intent": {"type": "use_item", "actor": hero["id"], "key": key}}
 					if str(use["kind"]) == "area_save":
 						e["area"] = {"shape": "emanation", "size_tiles": int(use["area"]["size"]) / GameData.heroes.feet_per_square}
 		if e.is_empty():

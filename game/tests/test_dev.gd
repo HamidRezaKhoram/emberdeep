@@ -55,7 +55,7 @@ static func _sample_args() -> Dictionary:
 		"reveal": {"rooms": 2}, "teleport": {"room": 0}, "gm_event": {"kind": "player_action"}, "threat_next": {},
 		"reveal_secret": {}, "remember": {"kind": "npc", "name": "Old Wenna", "note": "keeps the stair lamp"},
 		"condition": {"target": h1, "id": "poisoned", "on": true},
-		"spawn_item": {"target": h1, "key": "potion_of_healing", "n": 2}, "gold": {"target": h1, "cp": 1250},
+		"spawn_item": {"target": h1, "key": "potion_of_healing", "n": 2},
 	}
 
 

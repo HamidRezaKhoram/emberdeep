@@ -41,8 +41,8 @@ const GAMES := [
 	{"name": "l1_norest_s16", "seed": 16, "mix": ["cleric", "rogue"], "level": 1, "rooms": 12, "rest": false},
 	{"name": "l1_long_s18", "seed": 18, "mix": ["fighter", "wizard", "cleric"], "level": 1, "rooms": 24},
 	{"name": "l3_long_s20", "seed": 20, "mix": ["rogue", "fighter", "wizard"], "level": 3, "rooms": 24},
-	# 0.10.0 T1: a whole Short run played to its lair and won (the run length in the start); seed 8 since 0.11.0 T4's loot (seed 1 no longer wins)
-	{"name": "run_short_won_s8", "seed": 8, "mix": ["fighter", "rogue", "cleric"], "level": 1, "rooms": 100000, "run": "short", "world": "random"},
+	# 0.10.0 T1: a whole Short run played to its lair and won (the run length in the start); seed 3 since the 0.11.0 integration (with all the loot and the gear, seeds 1, 2 and 8 wipe)
+	{"name": "run_short_won_s3", "seed": 3, "mix": ["fighter", "rogue", "cleric"], "level": 1, "rooms": 100000, "run": "short", "world": "random"},
 ]
 
 

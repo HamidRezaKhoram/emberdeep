@@ -243,7 +243,7 @@ static func _test_malformed(t: Node) -> void:
 	var shipped_mg = JSON.parse_string(FileAccess.get_file_as_string(GameData.MAGIC_ITEMS_PATH))
 	var errs3: Array[String] = []
 	var got3 := ItemCatalogue.read(shipped_eq, shipped_mg, errs3)
-	t.check(errs3.is_empty() and got3["order"].size() == GameData.catalogue_order.size(), "catalogue: the shipped files read the same outside GameData (%s)" % str(errs3.slice(0, 2)))
+	t.check(errs3.is_empty() and got3["order"].size() == GameData.catalogue_order.size() - int(GameData.catalogue_counts["registered"]), "catalogue: the shipped files read the same outside GameData (the worlds' registered items aside) (%s)" % str(errs3.slice(0, 2)))
 
 
 static func _test_api(t: Node) -> void:
@@ -251,17 +251,17 @@ static func _test_api(t: Node) -> void:
 	t.check(ls.get("key") == "longsword" and ls.get("name") == "Longsword" and ls.get("category") == "weapon" and ls.get("rarity") == "mundane"
 		and ls.get("value_cp") == 1500 and ls.get("played") == true and ls.get("world") == "", "catalogue: item('longsword') is the SRD Longsword, mundane, 15 gp, played")
 	var cp := GameData.item("cloak_of_protection")
-	t.check(cp.get("rarity") == "uncommon" and cp.get("value_cp") == 40000 and cp.get("played") == false and cp.get("source") == "magic", "catalogue: item('cloak_of_protection') is Uncommon, 400 gp in copper, not played yet")
+	t.check(cp.get("rarity") == "uncommon" and cp.get("value_cp") == 40000 and cp.get("played") == true and cp.get("source") == "magic", "catalogue: item('cloak_of_protection') is Uncommon, 400 gp in copper, played (T2's engine)")
 	t.check(GameData.item("no_such_item").is_empty() and GameData.item("").is_empty(), "catalogue: an unknown key gives {}")
 	t.check(ls.is_read_only() and (ls["properties"] as Array).is_read_only(), "catalogue: entries are read-only, nested lists too")
 	var commons: Array = GameData.items_by({"rarity": "common"}).map(func(x): return x["key"])
 	t.check(commons.size() >= 4 and commons.all(func(k): return GameData.item(k)["rarity"] == "common"), "catalogue: items_by rarity (%d common)" % commons.size())
 	var two := GameData.items_by({"rarity": ["common", "uncommon"], "category": "potion"})
 	t.check(not two.is_empty() and two.all(func(x): return x["rarity"] in ["common", "uncommon"] and x["category"] == "potion"), "catalogue: items_by takes lists of values")
-	var played := GameData.items_by({"played": true})
-	t.check(played.size() == GameData.catalogue_counts["played"] and played.all(func(x): return x["played"]), "catalogue: items_by played (%d)" % played.size())
+	var played := GameData.items_by({"played": true, "source": ["equipment", "magic"]})
+	t.check(played.size() == GameData.catalogue_counts["played"] and played.all(func(x): return x["played"]), "catalogue: items_by played (%d SRD items)" % played.size())
 	t.check(GameData.items_by({"world": ""}).size() == GameData.catalogue_counts["mundane"] + GameData.catalogue_counts["magic"], "catalogue: world '' is the SRD's items")
-	t.check(GameData.items_by({"magic": false}).size() == GameData.catalogue_counts["mundane"], "catalogue: magic false is the equipment")
+	t.check(GameData.items_by({"magic": false, "world": ""}).size() == GameData.catalogue_counts["mundane"], "catalogue: magic false is the equipment (and the worlds' curios)")
 	var att := GameData.items_by({"attunement": true, "rarity": "uncommon"})
 	t.check(not att.is_empty() and att.all(func(x): return x["attunement"] is String or x["attunement"] == true), "catalogue: items_by attunement")
 	var cheap := GameData.items_by({"max_value_cp": 10})
@@ -293,20 +293,23 @@ static func _test_engine_agrees(t: Node) -> void:
 
 
 static func _test_register(t: Node) -> void:
+	# 0.11.0 integration: the worlds' own items (T4) are registered by the load already, so this
+	# registers made-up ones under keys no world file uses (hollow_hill__test_*)
 	var before := GameData.catalogue_order.size()
+	var world_before := GameData.items_by({"world": "hollow_hill"}).size()
 	var errs := GameData.register_items("hollow_hill", [
-		{"key": "hollow_hill__rowan_twist", "name": "Rowan Twist", "category": "wondrous", "rarity": "uncommon", "attunement": true, "value_gp": 400, "played": false, "text": "Turns aside one charm."},
-		{"key": "hollow_hill__pebble", "name": "Odd Pebble", "category": "trinket", "played": false},
+		{"key": "hollow_hill__test_twist", "name": "Rowan Twist", "category": "wondrous", "rarity": "uncommon", "attunement": true, "value_gp": 400, "played": false, "text": "Turns aside one charm."},
+		{"key": "hollow_hill__test_pebble", "name": "Odd Pebble", "category": "trinket", "played": false},
 		{"key": "merehall__lamp", "name": "Wrong World", "category": "wondrous", "rarity": "common", "attunement": false, "value_gp": 100, "played": false},
 		{"key": "hollow_hill__longsword_bad", "name": "Bad", "category": "wondrous", "rarity": "epic", "played": false},
 	], "hollow_hill.json: items")
-	var rt := GameData.item("hollow_hill__rowan_twist")
-	t.check(rt.get("world") == "hollow_hill" and rt.get("value_cp") == 40000 and GameData.item("hollow_hill__pebble").get("rarity") == "mundane",
+	var rt := GameData.item("hollow_hill__test_twist")
+	t.check(rt.get("world") == "hollow_hill" and rt.get("value_cp") == 40000 and GameData.item("hollow_hill__test_pebble").get("rarity") == "mundane",
 		"catalogue: a world registers its own items, found by item('<world>__<key>')")
 	t.check(errs.size() == 2 and GameData.item("merehall__lamp").is_empty() and GameData.item("hollow_hill__longsword_bad").is_empty(),
 		"catalogue: a world's item with another world's prefix or a bad rarity is refused (%s)" % str(errs))
-	t.check(GameData.items_by({"world": "hollow_hill"}).size() == 2 and GameData.catalogue_order.size() == before + 2, "catalogue: items_by world gives the world's own items")
-	var again := GameData.register_items("hollow_hill", [{"key": "hollow_hill__rowan_twist", "name": "Again", "category": "wondrous", "rarity": "common", "attunement": false, "value_gp": 100, "played": false}])
-	t.check(again.size() == 1 and GameData.item("hollow_hill__rowan_twist")["name"] == "Rowan Twist", "catalogue: a registered key can't be registered twice")
+	t.check(GameData.items_by({"world": "hollow_hill"}).size() == world_before + 2 and GameData.catalogue_order.size() == before + 2, "catalogue: items_by world gives the world's own items")
+	var again := GameData.register_items("hollow_hill", [{"key": "hollow_hill__test_twist", "name": "Again", "category": "wondrous", "rarity": "common", "attunement": false, "value_gp": 100, "played": false}])
+	t.check(again.size() == 1 and GameData.item("hollow_hill__test_twist")["name"] == "Rowan Twist", "catalogue: a registered key can't be registered twice")
 	GameData.load_all()
-	t.check(GameData.item("hollow_hill__rowan_twist").is_empty() and GameData.catalogue_order.size() == before, "catalogue: a reload starts from the files again")
+	t.check(GameData.item("hollow_hill__test_twist").is_empty() and GameData.catalogue_order.size() == before, "catalogue: a reload starts from the files again")

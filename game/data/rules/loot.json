@@ -32,7 +32,7 @@
         {"kind": "coins", "dice": "3d6", "unit": "gp", "weight": 26},
         {"kind": "coins", "dice": "5d6", "unit": "sp", "weight": 10},
         {"kind": "item", "key": "potion_of_healing", "weight": 10},
-        {"kind": "item", "keys": ["torch", "rope", "oil", "chalk", "crowbar", "tinderbox", "rations", "waterskin", "piton", "hunting_trap"], "weight": 12},
+        {"kind": "item", "keys": ["torch", "rope", "oil", "candle", "crowbar", "tinderbox", "rations", "waterskin", "spikes_iron", "hunting_trap"], "weight": 12},
         {"kind": "item", "keys": ["caltrops", "ball_bearings", "healers_kit", "antitoxin", "holy_water", "alchemists_fire", "acid"], "weight": 6},
         {"kind": "item", "keys": ["dagger", "handaxe", "javelin", "light_hammer", "sling"], "weight": 4},
         {"kind": "trinket", "weight": 12},
@@ -48,7 +48,7 @@
       "entries": [
         {"kind": "coins", "dice": "6d6", "unit": "gp", "weight": 28},
         {"kind": "item", "key": "potion_of_healing", "weight": 10},
-        {"kind": "item", "keys": ["torch", "rope", "oil", "chalk", "crowbar", "tinderbox", "rations", "lantern_hooded", "piton", "hunting_trap"], "weight": 6},
+        {"kind": "item", "keys": ["torch", "rope", "oil", "candle", "crowbar", "tinderbox", "rations", "lantern_hooded", "spikes_iron", "hunting_trap"], "weight": 6},
         {"kind": "item", "keys": ["caltrops", "ball_bearings", "healers_kit", "antitoxin", "holy_water", "alchemists_fire", "acid"], "weight": 8},
         {"kind": "item", "keys": ["shortsword", "spear", "mace", "light_crossbow", "shortbow"], "weight": 2},
         {"kind": "trinket", "weight": 9},
@@ -130,5 +130,12 @@
     {"key": "crossed_names", "name": "a list of names, all crossed out but one", "text": "The one left is written in a different hand. It might be yours."},
     {"key": "dry_quill", "name": "a black quill that writes without ink", "text": "It writes in a faint brown that dries darker. Best not to ask."},
     {"key": "cracked_monocle", "name": "a cracked monocle on a silver chain", "text": "Look through the crack and you see the room as it was, years ago."}
+  ],
+  "_classic_magic_items_note": "0.11.0 integration: the classic dungeon's own magic items, ours (not the SRD's), in the SRD's format like a world's magic_items; keys classic__<key>. They stand in for two items the ROADMAP named that the SRD 5.2.1 doesn't have (Gloves of Thievery, Potion of Fire Breath): our own names, words and numbers; what they do is data/rules/items.json magic.",
+  "classic_magic_items": [
+    {"key": "lockwhisper_gloves", "name": "Lockwhisper Gloves", "category": "wondrous", "rarity": "uncommon", "attunement": false, "value_gp": 400, "played": true,
+      "text": "Thin grey gloves that hum against a keyhole. +3 to Sleight of Hand and to picking a lock or disarming a trap with Thieves' Tools."},
+    {"key": "ember_draught", "name": "Ember Draught", "category": "potion", "rarity": "uncommon", "attunement": false, "value_gp": 200, "played": true,
+      "text": "A stoppered vial of something that glows like a banked coal. Drink it and breathe fire at a creature within 15 ft (DC 13 Dex, 3d6 fire, half on a save); one more breath before you rest."}
   ]
 }

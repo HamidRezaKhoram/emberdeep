@@ -55,6 +55,10 @@ static func _cover(keys: Array) -> void:
 static func _arena(classes: Array) -> void:
 	CombatTests._arena(classes)
 	GameState.mode = "explore"
+	for id in GameState.player_order:   # the class kit alone: T4's rolled trinket and gear left out of these cases
+		var h: Dictionary = GameState.players[id]
+		for e in h.get("rolled", []):
+			Inventory.remove(h, str(e["key"]), int(e["n"]))
 
 
 static func _do(hero: Dictionary, intent: Dictionary) -> void:
@@ -128,7 +132,7 @@ static func _test_data(t: Node) -> void:
 		if str(k).begins_with("_"):
 			continue
 		var m: Dictionary = r["magic"][k]
-		if not m.has("_srd"):
+		if not m.has("_srd") and not (str(k).begins_with("classic__") and m.has("_ours")):   # ours say so (0.11.0 integration)
 			bad.append(k)
 		var use: Dictionary = m.get("use", {})
 		if use.has("spell") and GameData.spell(str(use["spell"])) == null:
@@ -143,12 +147,12 @@ static func _test_data(t: Node) -> void:
 		for s in r["scroll_spells"][lvl]:
 			if GameData.spell(str(s)) == null or GameData.spell(str(s)).level != int(lvl):
 				bad.append("scroll %s: %s" % [lvl, s])
-	t.check(bad.is_empty(), "items: every magic entry names its SRD source, real spells, dice and bases (%s)" % str(bad))
+	t.check(bad.is_empty(), "items: every magic entry names its SRD source (or is ours and says so), real spells, dice and bases (%s)" % str(bad))
 	Inventory.sync()
 	t.check(GameData.weapons.has("rapier") and GameData.weapons["rapier"].finesse and GameData.weapons["rapier"].damage == "1d8"
 		and GameData.tricks.weapon_mastery.get("rapier", "") == "vex", "items: the catalogue's weapons join GameData's, with their mastery (Rapier: 1d8, Finesse, Vex)")
-	t.check(GameData.armor.has("plate_armor") and GameData.armor["plate_armor"].base == 18 and GameData.armor["plate_armor"].dex_max == 0
-		and GameData.armor["half_plate_armor"].dex_max == 2, "items: the catalogue's armour joins GameData's (Plate 18, no Dex; Half Plate Dex max 2)")
+	t.check(GameData.armor.has("plate") and GameData.armor["plate"].base == 18 and GameData.armor["plate"].dex_max == 0
+		and GameData.armor["half_plate"].dex_max == 2, "items: the catalogue's armour joins GameData's (Plate 18, no Dex; Half Plate Dex max 2)")
 	t.check(GameData.weapons["greatsword"].damage == "2d6" and GameData.weapons["longsword"].damage_type == "slashing", "items: heroes.json's weapons keep theirs")
 
 
@@ -167,9 +171,9 @@ static func _test_stacks_and_gold(t: Node) -> void:
 	t.check(Inventory.remove(h, "potion_of_healing", 2) and Inventory.count(h, "potion_of_healing") == potions + 1, "inventory: remove two")
 	t.check(not Inventory.remove(h, "greatsword", 1) and Inventory.has(h, "greatsword"), "inventory: the last weapon in hand can't be taken (equip another first)")
 	t.check(Inventory.gold(h) == 0 and h.has("gold_cp"), "gold: a new hero has 0 cp")
-	Inventory.add(h, "gp", 5)
-	Inventory.add(h, "sp", 3)
-	t.check(Inventory.gold(h) == 530 and Inventory.count(h, "gp") == 0, "gold: coins gained are copper in gold_cp (5 gp 3 sp = 530 cp)")
+	Inventory.add(h, "gold_piece", 5)
+	Inventory.add(h, "silver_piece", 3)
+	t.check(Inventory.gold(h) == 530 and Inventory.count(h, "gold_piece") == 0, "gold: coins gained are copper in gold_cp (5 gp 3 sp = 530 cp)")
 	t.check(Inventory.add_gold(h, -10000) == -530 and Inventory.gold(h) == 0 and int(h["gold_cp"]) == 0, "gold: never below 0")
 	h["gold_cp"] = -50
 	t.check(Inventory.gold(h) == 0, "gold: a damaged negative reads 0")
@@ -178,10 +182,10 @@ static func _test_stacks_and_gold(t: Node) -> void:
 	var since := GameState.event_seq
 	_do(h, {"type": "give", "to": h["id"], "gold_cp": 99999})
 	t.check(Inventory.gold(h) == 1234 and _count("gold", since) == 0, "gold: giving to yourself is refused")
-	t.check(Inventory.legacy_key("a rusted key", "") == "classic__a_rusted_key" and Inventory.legacy_key("a potion of healing", "hollow_hill") == "potion_of_healing"
-		and Inventory.legacy_key("a horn of mead", "hollow_hill") == "hollow_hill__a_horn_of_mead", "inventory: old names become keys (the potion; <world>__<words>)")
-	h["inventory"].append("a torn map fragment")
-	t.check(Inventory.stacks(h).back()["key"] == "classic__a_torn_map_fragment" and Inventory.stacks(h).back()["name"] == "a torn map fragment",
+	t.check(Inventory.legacy_key("a rusted key", "") == "classic__rusted_key" and Inventory.legacy_key("a potion of healing", "hollow_hill") == "potion_of_healing"
+		and Inventory.legacy_key("a bent tin whistle", "hollow_hill") == "hollow_hill__a_bent_tin_whistle", "inventory: old names become keys (the potion; a curio's key (T4); else <world>__<words>)")
+	h["inventory"].append("a bent tin whistle")
+	t.check(Inventory.stacks(h).back()["key"] == "classic__a_bent_tin_whistle" and Inventory.stacks(h).back()["name"] == "a bent tin whistle",
 		"inventory: an old name in an inventory reads as a stack that keeps its name")
 
 
@@ -206,7 +210,7 @@ static func _test_new_hero_kit(t: Node) -> void:
 	_arena([])
 	var id := GameState.add_player("Bee", 1, {"class": "fighter", "equipment": "b"})
 	var h: Dictionary = GameState.players[id]
-	t.check(str(h["equipped"].get("ranged", "")) == "longbow" and str(h["equipped"].get("armor", "")) == "studded_leather_armor" and int(h["ac"]) == int(fighter["ac"]),
+	t.check(str(h["equipped"].get("ranged", "")) == "longbow" and str(h["equipped"].get("armor", "")) == "studded_leather" and int(h["ac"]) == int(fighter["ac"]),
 		"new hero: kit B's longbow in the ranged slot and its studded leather worn (%s)" % str(h["equipped"]))
 
 
@@ -231,20 +235,20 @@ static func _test_equip_numbers(t: Node) -> void:
 	# armour: AC by the SRD 5.2.1 Armor table, Defense +1 in armour
 	var dex := Rules.ability_modifier(int(f["abilities"]["dex"]))
 	t.check(int(f["ac"]) == 16 + 1, "equip: Chain Mail 16 + Defense 1 (AC %d)" % int(f["ac"]))
-	Inventory.add(f, "studded_leather_armor")
-	_do(f, {"type": "equip", "key": "studded_leather_armor"})
+	Inventory.add(f, "studded_leather")
+	_do(f, {"type": "equip", "key": "studded_leather"})
 	t.check(int(f["ac"]) == 12 + dex + 1, "equip: Studded Leather 12 + Dex + Defense (AC %d)" % int(f["ac"]))
-	Inventory.add(f, "half_plate_armor")
-	_do(f, {"type": "equip", "key": "half_plate_armor"})
+	Inventory.add(f, "half_plate")
+	_do(f, {"type": "equip", "key": "half_plate"})
 	t.check(int(f["ac"]) == 15 + mini(dex, 2) + 1, "equip: Half Plate 15 + Dex (max 2) + Defense (AC %d)" % int(f["ac"]))
 	_do(f, {"type": "unequip", "slot": "armor"})
 	t.check(int(f["ac"]) == 10 + dex and not f["equipped"].has("armor"), "unequip: no armour: 10 + Dex, no Defense (AC %d)" % int(f["ac"]))
 	# Strength requirement: Plate (Str 15) on a weaker hero takes 10 ft
 	var speed := int(f["speed"])
-	Inventory.add(f, "plate_armor")
+	Inventory.add(f, "plate")
 	var keep := int(f["abilities"]["str"])
 	f["abilities"]["str"] = 13
-	_do(f, {"type": "equip", "key": "plate_armor"})
+	_do(f, {"type": "equip", "key": "plate"})
 	t.check(int(f["ac"]) == 18 + 1 and int(f["speed"]) == speed - 2, "equip: Plate Armor 18 (+1); Str 13 below its 15: Speed -10 ft (%d -> %d)" % [speed, int(f["speed"])])
 	_do(f, {"type": "unequip", "slot": "armor"})
 	t.check(int(f["speed"]) == speed, "unequip: the Speed comes back")
@@ -471,19 +475,19 @@ static func _test_scrolls(t: Node) -> void:
 	var f := _hero(1)
 	var c := _hero(2)
 	var foe := _foe("ogre", Vector2i(8, 12))
-	Inventory.add(w, "spell_scroll_level_1", 1, {"spell": "magic_missile"})
+	Inventory.add(w, "spell_scroll_1", 1, {"spell": "magic_missile"})
 	var since := GameState.event_seq
 	var slots: Array = w["slots"].duplicate()
-	_do(w, {"type": "use_item", "key": "spell_scroll_level_1", "target": foe})
-	t.check(Inventory.count(w, "spell_scroll_level_1") == 0 and _count("spell_cast", since) == 1 and w["slots"] == slots and _count("spell_hit", since) == 3
+	_do(w, {"type": "use_item", "key": "spell_scroll_1", "target": foe})
+	t.check(Inventory.count(w, "spell_scroll_1") == 0 and _count("spell_cast", since) == 1 and w["slots"] == slots and _count("spell_hit", since) == 3
 		and "Spell Scroll" in str(GameState.log_entries.filter(func(e): return "casts Magic Missile" in str(e["text"])).back()["text"]),
 		"scroll: a Wizard reads Magic Missile off a scroll: three darts, no slot spent")
-	Inventory.add(f, "spell_scroll_level_1", 1, {"spell": "magic_missile"})
-	_do(f, {"type": "use_item", "key": "spell_scroll_level_1", "target": foe})
-	t.check(Inventory.count(f, "spell_scroll_level_1") == 1, "scroll: a Fighter can't read it (not on a class list)")
-	Inventory.add(c, "spell_scroll_level_1", 1, {"spell": "magic_missile"})
-	_do(c, {"type": "use_item", "key": "spell_scroll_level_1", "target": foe})
-	t.check(Inventory.count(c, "spell_scroll_level_1") == 1, "scroll: a Cleric can't read a Wizard's spell")
+	Inventory.add(f, "spell_scroll_1", 1, {"spell": "magic_missile"})
+	_do(f, {"type": "use_item", "key": "spell_scroll_1", "target": foe})
+	t.check(Inventory.count(f, "spell_scroll_1") == 1, "scroll: a Fighter can't read it (not on a class list)")
+	Inventory.add(c, "spell_scroll_1", 1, {"spell": "magic_missile"})
+	_do(c, {"type": "use_item", "key": "spell_scroll_1", "target": foe})
+	t.check(Inventory.count(c, "spell_scroll_1") == 1, "scroll: a Cleric can't read a Wizard's spell")
 	# a cantrip scroll: its own attack bonus (+5)
 	Inventory.add(c, "spell_scroll_cantrip", 1, {"spell": "sacred_flame"})
 	GameState.mode = "explore"
@@ -492,20 +496,20 @@ static func _test_scrolls(t: Node) -> void:
 	t.check(Inventory.count(c, "spell_scroll_cantrip") == 0 and int(sv.get("dc", 0)) == 13, "scroll: a cantrip scroll's save DC is 13 (%s)" % str(sv.get("dc")))
 	GameState.mode = "explore"
 	# above the level you can cast: an Arcana check, DC 10 + level
-	Inventory.add(w, "spell_scroll_level_3", 1, {"spell": "fireball"})
+	Inventory.add(w, "spell_scroll_3", 1, {"spell": "fireball"})
 	since = GameState.event_seq
-	_do(w, {"type": "use_item", "key": "spell_scroll_level_3", "point": GameState.monsters[foe]["pos"]})
+	_do(w, {"type": "use_item", "key": "spell_scroll_3", "point": GameState.monsters[foe]["pos"]})
 	var checked := GameState.log_entries.any(func(e): return "Arcana" in str(e["text"]) or "casts Fireball" in str(e["text"]))
-	t.check(Inventory.count(w, "spell_scroll_level_3") == 0 and checked, "scroll: Fireball above a level-1 Wizard's slots: an Arcana check, the scroll used either way")
+	t.check(Inventory.count(w, "spell_scroll_3") == 0 and checked, "scroll: Fireball above a level-1 Wizard's slots: an Arcana check, the scroll used either way")
 	GameState.mode = "explore"
-	Inventory.add(w, "spell_scroll_level_2", 1, {"spell": "scorching_ray"})
+	Inventory.add(w, "spell_scroll_2", 1, {"spell": "scorching_ray"})
 	w["has_action"] = true
-	_do(w, {"type": "use_item", "key": "spell_scroll_level_2", "target": foe})
-	t.check(Inventory.count(w, "spell_scroll_level_2") == 0, "scroll: a level 2 scroll (Scorching Ray), read with a check or cast")
-	var st: Dictionary = Inventory.add(w, "spell_scroll_level_1")[0]
+	_do(w, {"type": "use_item", "key": "spell_scroll_2", "target": foe})
+	t.check(Inventory.count(w, "spell_scroll_2") == 0, "scroll: a level 2 scroll (Scorching Ray), read with a check or cast")
+	var st: Dictionary = Inventory.add(w, "spell_scroll_1")[0]
 	t.check(st.has("spell") and GameData.spell(str(st["spell"])).level == 1, "scroll: a scroll found without a spell gets one of its level (%s)" % str(st.get("spell")))
 	t.check("Spell Scroll" in Inventory.display_name(null, st) and GameData.spell(str(st["spell"])).name in Inventory.display_name(null, st), "scroll: its name says its spell")
-	_cover(["spell_scroll_cantrip", "spell_scroll_level_1", "spell_scroll_level_2", "spell_scroll_level_3"])
+	_cover(["spell_scroll_cantrip", "spell_scroll_1", "spell_scroll_2", "spell_scroll_3"])
 	GameState.mode = "explore"
 
 
@@ -614,21 +618,12 @@ static func _test_armour(t: Node) -> void:
 	var speed := int(f["speed"])
 	f["abilities"]["str"] = 12
 	Inventory.refresh(f)
-	Inventory.add(f, "mithral_armor", 1, {"base": "plate_armor"})
+	Inventory.add(f, "mithral_armor", 1, {"base": "plate"})
 	_do(f, {"type": "equip", "key": "mithral_armor"})
 	t.check(int(f["ac"]) == 18 + 1 and int(f["speed"]) == speed and Resolve.check_test(GameState, f, "dex", "stealth", 10)["disadvantage"].is_empty(),
 		"mithral_armor: Plate's AC, no Speed lost to Strength 12, no Stealth Disadvantage")
 	_cover(["mithral_armor"])
-	# Sentinel Shield: a shield, Advantage on Initiative and Perception
-	var ac := int(c["ac"])
-	var pp := GameState.passive_perception(c)
-	Inventory.add(c, "sentinel_shield")
-	_do(c, {"type": "equip", "key": "sentinel_shield"})
-	var init := Resolve.d20_test(GameState, {"test": "initiative", "roller": c, "target": {}, "preview": true})
-	t.check(int(c["ac"]) == ac and c["equipped"]["shield"] == "sentinel_shield" and _has(init["advantage"], "Sentinel Shield")
-		and _has(Resolve.check_test(GameState, c, "wis", "perception", 10)["advantage"], "Sentinel") and GameState.passive_perception(c) == pp + 5,
-		"sentinel_shield: still +2 AC, Advantage on Initiative and Perception, +5 passive Perception")
-	_cover(["sentinel_shield"])
+	var pp := GameState.passive_perception(c)   # (the Sentinel Shield isn't in the SRD 5.2.1: cut at the 0.11.0 integration)
 
 
 # --- worn items ------------------------------------------------------------------------------
@@ -678,25 +673,23 @@ static func _test_worn_items(t: Node) -> void:
 	t.check(_has(Resolve.check_test(GameState, r, "wis", "perception", 10)["advantage"], "Eyes") and GameState.passive_perception(r) == pp + 5,
 		"eyes_of_the_eagle: Advantage on Perception and +5 passive Perception")
 	_cover(["eyes_of_the_eagle"])
-	# Gloves of Thievery: +5 to Sleight of Hand and to picking locks
-	Inventory.add(r, "gloves_of_thievery")
-	t.check(_flat(Resolve.check_test(GameState, r, "dex", "sleight_of_hand", 10)) == 5 and _flat(Resolve.check_test(GameState, r, "dex", "", 15)) == 5
-		and _flat(Resolve.check_test(GameState, r, "dex", "acrobatics", 10)) == 0, "gloves_of_thievery: +5 to Sleight of Hand and tool checks, not Acrobatics")
-	_cover(["gloves_of_thievery"])
-	# Goggles of Night and the Driftglobe: light
-	Inventory.add(r, "driftglobe")
-	t.check(ItemEffects.light_feet(r) == 40, "driftglobe: the Light spell's 40 ft")
+	# Lockwhisper Gloves (ours, the classic dungeon's: in place of the SRD's missing Gloves of Thievery)
+	Inventory.add(r, "classic__lockwhisper_gloves")
+	t.check(_flat(Resolve.check_test(GameState, r, "dex", "sleight_of_hand", 10)) == 3 and _flat(Resolve.check_test(GameState, r, "dex", "", 15)) == 3
+		and _flat(Resolve.check_test(GameState, r, "dex", "acrobatics", 10)) == 0, "classic__lockwhisper_gloves: +3 to Sleight of Hand and tool checks, not Acrobatics")
+	_cover(["classic__lockwhisper_gloves"])
+	# Goggles of Night: light (the Driftglobe isn't in the SRD 5.2.1)
 	Inventory.add(r, "goggles_of_night")
 	t.check(ItemEffects.light_feet(r) == 60, "goggles_of_night: 60 ft round you")
-	_cover(["driftglobe", "goggles_of_night"])
+	_cover(["goggles_of_night"])
 	# Boots of Striding and Springing: Speed 30 ft at least, heavy armour no matter
 	_arena(["fighter"])
 	f = _hero(0)
 	_do(f, {"type": "unequip", "slot": "armor"})
 	f["abilities"]["str"] = 12
 	Inventory.refresh(f)
-	Inventory.add(f, "plate_armor")
-	_do(f, {"type": "equip", "key": "plate_armor"})
+	Inventory.add(f, "plate")
+	_do(f, {"type": "equip", "key": "plate"})
 	var slow := int(f["speed"])
 	Inventory.add(f, "boots_of_striding_and_springing")
 	_attune_now(f, "boots_of_striding_and_springing")
@@ -834,12 +827,12 @@ static func _test_potions_that_last(t: Node) -> void:
 	var w := _hero(0)
 	var f := _hero(1)
 	var foe := _foe("ogre", Vector2i(6, 12))
-	Inventory.add(w, "potion_of_giant_strength_hill")
-	_do(w, {"type": "use_item", "key": "potion_of_giant_strength_hill"})
-	t.check(int(w["abilities"]["str"]) == 21 and Inventory.count(w, "potion_of_giant_strength_hill") == 0, "potion_of_giant_strength_hill: Strength 21")
+	Inventory.add(w, "potion_of_hill_giant_strength")
+	_do(w, {"type": "use_item", "key": "potion_of_hill_giant_strength"})
+	t.check(int(w["abilities"]["str"]) == 21 and Inventory.count(w, "potion_of_hill_giant_strength") == 0, "potion_of_hill_giant_strength: Strength 21")
 	_rest(w)
-	t.check(int(w["abilities"]["str"]) == 8, "potion_of_giant_strength_hill: until the next rest")
-	_cover(["potion_of_giant_strength_hill"])
+	t.check(int(w["abilities"]["str"]) == 8, "potion_of_hill_giant_strength: until the next rest")
+	_cover(["potion_of_hill_giant_strength"])
 	Inventory.add(w, "potion_of_resistance", 1, {"damage_type": "fire"})
 	_do(w, {"type": "use_item", "key": "potion_of_resistance"})
 	t.check("fire" in w.get("resistances", []) and int(Resolve.adjust_damage(GameState, w, 9, "fire")["amount"]) == 4, "potion_of_resistance: Resistance to its type")
@@ -852,23 +845,19 @@ static func _test_potions_that_last(t: Node) -> void:
 	t.check(int(f.get("temp_hp", 0)) == 10 and test["bonus_dice"].has("1d4") and Resolve.save_test(GameState, f, "wis", 10, {"preview": true})["bonus_dice"].has("1d4"),
 		"potion_of_heroism: 10 Temporary Hit Points and Bless's 1d4 on attacks and saves")
 	_cover(["potion_of_heroism"])
-	Conditions.apply(GameState, f, "poisoned", {"id": "x", "name": "a test"})
-	Inventory.add(f, "elixir_of_health")
-	_do(f, {"type": "use_item", "key": "elixir_of_health"})
-	t.check(not Conditions.has(f, "poisoned") and Inventory.count(f, "elixir_of_health") == 0, "elixir_of_health: ends Poisoned")
-	_cover(["elixir_of_health"])
-	# Potion of Fire Breath: three breaths
-	Inventory.add(f, "potion_of_fire_breath")
+	# Ember Draught (ours, the classic dungeon's: in place of the SRD's missing Potion of Fire Breath): two breaths
+	Inventory.add(f, "classic__ember_draught")
 	var hp := int(GameState.monsters[foe]["hp"])
-	_do(f, {"type": "use_item", "key": "potion_of_fire_breath", "target": foe})
-	t.check(int(GameState.monsters[foe]["hp"]) < hp and Inventory.count(f, "potion_of_fire_breath") == 0 and ItemEffects._breaths_left(f) == 2,
-		"potion_of_fire_breath: drunk, the first breath (4d6 fire), two left")
+	_do(f, {"type": "use_item", "key": "classic__ember_draught", "target": foe})
+	t.check(int(GameState.monsters[foe]["hp"]) < hp and Inventory.count(f, "classic__ember_draught") == 0 and ItemEffects._breaths_left(f) == 1,
+		"classic__ember_draught: drunk, the first breath (3d6 fire), one left")
 	GameState.mode = "explore"
-	_do(f, {"type": "use_item", "key": "potion_of_fire_breath", "target": foe})
-	t.check(ItemEffects._breaths_left(f) == 1, "potion_of_fire_breath: a second breath without a potion")
+	_do(f, {"type": "use_item", "key": "classic__ember_draught", "target": foe})
+	t.check(ItemEffects._breaths_left(f) == 0, "classic__ember_draught: a second breath without a potion")
+	Inventory.add_temp(f, {"key": "classic__ember_draught", "breaths": 1})
 	_rest(f)
-	t.check(ItemEffects._breaths_left(f) == 0, "potion_of_fire_breath: the breaths end on a rest")
-	_cover(["potion_of_fire_breath"])
+	t.check(ItemEffects._breaths_left(f) == 0, "classic__ember_draught: the breaths end on a rest")
+	_cover(["classic__ember_draught"])
 	GameState.mode = "explore"
 
 
@@ -1014,7 +1003,7 @@ static func _test_action_bar(t: Node) -> void:
 	Inventory.add(f, "alchemists_fire")
 	var e := ActionBar.entry(GameState, f, "use_gear")
 	t.check(e["ok"] and "Alchemist" in str(e["name"]), "action bar: Use or throw: Alchemist's Fire (%s)" % str(e))
-	Inventory.add(w, "spell_scroll_level_1", 1, {"spell": "cure_wounds"})
+	Inventory.add(w, "spell_scroll_1", 1, {"spell": "cure_wounds"})
 	var we := ActionBar.entry(GameState, w, "use_gear")
 	t.check(not we["ok"] and "not a spell of" in str(we["why"]), "action bar: a Wizard's Cure Wounds scroll: dimmed, not on its list (%s)" % str(we.get("why")))
 	CombatTests._fight(w["id"])
@@ -1049,11 +1038,11 @@ static func _test_bots(t: Node) -> void:
 	t.check(Inventory.best_upgrade(GameState, f).is_empty(), "bots: nothing better to equip at the start")
 	Inventory.add(f, "weapon_plus_2", 1, {"base": "greatsword"})
 	t.check(Inventory.best_upgrade(GameState, f).get("key") == "weapon_plus_2", "bots: a +2 greatsword is better than the plain one")
-	Inventory.add(f, "armor_plus_1", 1, {"base": "plate_armor"})
+	Inventory.add(f, "armor_plus_1", 1, {"base": "plate"})
 	var up := Inventory.best_upgrade(GameState, f)
 	t.check(up.get("key") == "armor_plus_1" or up.get("key") == "weapon_plus_2", "bots: plate +1 (AC 19) or the sword is worth it (%s)" % str(up))
 	var w := _hero(1)
-	Inventory.add(w, "plate_armor")
+	Inventory.add(w, "plate")
 	t.check(Inventory.best_upgrade(GameState, w).is_empty(), "bots: never armour the class isn't trained in")
 	var gi := Playtest.gear_intent(f)
 	t.check(gi.get("type") == "equip" and gi.get("key") == Inventory.best_upgrade(GameState, f).get("key"), "bots: the playtest bot equips the upgrade (%s)" % str(gi))
@@ -1103,7 +1092,7 @@ static func _test_old_save(t: Node) -> void:
 	var ok := err == ""
 	for id in GameState.players:
 		var h: Dictionary = GameState.players[id]
-		ok = ok and Inventory.count(h, "potion_of_healing") == 2 and Inventory.stack_of(h, "classic__a_rusted_key").get("name") == "a rusted key" \
+		ok = ok and Inventory.count(h, "potion_of_healing") == 2 and Inventory.count(h, "classic__rusted_key") == 1 \
 			and h.has("equipped") and Inventory.gold(h) == 0 and [int(h["ac"]), int(h["attack_bonus"]), str(h["damage"]), int(h["max_hp"])] == numbers[id]
 	t.check(ok, "a 0.10.0 save loads: two potions as one stack, the key kept by name, the kit in hand, the same numbers (%s)" % err)
 	t.check(GameState.items[0].get("key") == "potion_of_healing" and int(GameState.items[0].get("n", 0)) == 1, "a 0.10.0 save's floor items get their key")

@@ -55,7 +55,7 @@ static func _test_data(t: Node) -> void:
 	t.check(Loot.classic_curios.size() == Loot.TABLE_MAX, "loot: the classic dungeon has its own d20 table")
 	t.check(count == 100 and keys.size() == 100, "loot: 100 curios in all, every key different (%d, %d)" % [count, keys.size()])
 	for g in Loot.starting_gear:
-		t.check(GameData.item(str(g["key"])).get("category", "") in ["gear", "weapon", "tool"], "loot: starting gear %s is SRD gear" % g["key"])
+		t.check(GameData.item(str(g["key"])).get("category", "") in ["gear", "weapon", "tool", "potion"], "loot: starting gear %s is SRD gear (or the Potion of Healing)" % g["key"])
 
 
 static func _test_world_entries(t: Node) -> void:
@@ -158,7 +158,7 @@ static func _test_starting_in_game(t: Node) -> void:
 	t.check(told.size() == 3 and begins >= 0 and texts.find(told[0]) > begins, "loot: the log says what was rolled for each hero, after the delve's first line (%s)" % str(told))
 	# a friend's peer: the snapshot carries the same inventories
 	var snap: Dictionary = JSON.parse_string(JSON.stringify(GameState.to_snapshot(true)))
-	t.check(GameState.player_order.all(func(id): return snap["players"][id]["inventory"] == heroes[id]), "loot: a peer sees the same rolled items")
+	t.check(GameState.player_order.all(func(id): return JSON.stringify(snap["players"][id]["inventory"]) == JSON.stringify(JSON.parse_string(JSON.stringify(heroes[id])))), "loot: a peer sees the same rolled items")
 	# a friend who joins later rolls for their own place, recorded like any join
 	var dee := GameState.add_player("Dee", 2, {"class": "cleric"})
 	var rec := GameState.recording.duplicate(true)

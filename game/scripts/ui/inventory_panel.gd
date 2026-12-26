@@ -75,7 +75,6 @@ var is_mine: Callable = func(_id: String) -> bool: return true
 var _model: Dictionary = {}
 
 static var _icon_cache: Dictionary = {}
-static var _icons_script: Variant = false   # T5's ItemIcons (a Script), null when absent; false: not looked yet
 
 
 func _init() -> void:
@@ -124,9 +123,16 @@ func _init() -> void:
 	list_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(list_panel)
+	var list_scroll := ScrollContainer.new()   # a long pack scrolls in its own list; the card stays in view (0.11.0 integration)
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list_scroll.follow_focus = true
+	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list_scroll.custom_minimum_size = Vector2(0, 120)
+	list_panel.add_child(list_scroll)
 	list_box = VBoxContainer.new()
 	list_box.add_theme_constant_override("separation", 3)
-	list_panel.add_child(list_box)
+	list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_scroll.add_child(list_box)
 	card_holder = PanelContainer.new()
 	card_holder.theme_type_variation = "Card"
 	card_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -549,71 +555,18 @@ static func ally_next_to(gs: Node, h: Dictionary) -> String:
 	return ""
 
 
-## Why the rules would refuse `intent` now, or "". T2's `Inventory.problem(gs, hero, intent)`
-## when the engine has it (the host's own words); else the checks here, the same ones the
-## host makes for these intents in the item contract.
+## Why the rules would refuse `intent` now, or "": T2's `Inventory.problem(gs, hero, intent)`.
 static func why_not(gs: Node, h: Dictionary, intent: Dictionary) -> String:
-	if _inventory_has("problem"):
-		var engine: Variant = Inventory   # T2's static function, asked without naming it to the parser
-		return str(engine.call("problem", gs, h, intent))
-	if gs.game_over:
-		return "The delve is over."
-	if int(h.get("hp", 0)) <= 0:
-		return "Unconscious: can't act."
-	var kind := str(intent["type"])
-	var key := str(intent.get("key", ""))
-	var combat: bool = gs.mode == "combat"
-	if combat and gs.current_actor() != str(h["id"]):
-		return "Only on %s's turn in a fight." % h["name"]
-	if Inventory.count(h, key) <= 0:
-		return "Not carried."
-	match kind:
-		"equip", "unequip":
-			if combat and str(intent.get("slot", "")) in ["armor", "shield"]:
-				return "Armor takes minutes to don or doff: not in a fight."
-		"attune":
-			var a := Inventory.can_attune(h, key)
-			if a != "":
-				return a
-			if combat:
-				return "Attuning takes a short rest: not in a fight."
-		"use_item":
-			if combat and not h.get("has_bonus_action", true):
-				return "Bonus action already used this turn."
-			var spec: GameData.ConsumableSpec = GameData.consumables.get(key)
-			if spec != null and spec.effect == "heal" and not intent.has("target") and int(h["hp"]) >= int(h["max_hp"]):
-				return "Not hurt."
-		"give":
-			if str(intent.get("to", "")) == "":
-				return "No ally next to you to take it."
-		"drop":
-			var eq: Dictionary = h.get("equipped", {}) if typeof(h.get("equipped")) == TYPE_DICTIONARY else {}
-			if key in eq.values() and Inventory.count(h, key) <= 1:
-				return "Take it off first (it is equipped)."
-	return ""
-
-
-static func _inventory_has(fn: String) -> bool:
-	for m in (Inventory as Script).get_script_method_list():
-		if str(m["name"]) == fn:
-			return true
-	return false
+	return Inventory.problem(gs, h, intent)   # T2's engine: the host's own words
 
 
 # --- pictures ---------------------------------------------------------------------------------------
 
-## An item's icon: T5's ItemIcons.texture(key) when it is in the game, else a stand-in square in
-## the category's colour (cached).
+## An item's icon: T5's ItemIcons.texture(key); with no key (an old flavor item) a square in the
+## category's colour (cached).
 static func icon(key: String, category := "") -> Texture2D:
-	if typeof(_icons_script) == TYPE_BOOL:
-		_icons_script = null
-		for c in ProjectSettings.get_global_class_list():
-			if str(c["class"]) == "ItemIcons":
-				_icons_script = load(str(c["path"]))
-	if _icons_script != null and key != "":
-		var t = _icons_script.call("texture", key)
-		if t is Texture2D:
-			return t
+	if key != "":
+		return ItemIcons.texture(key)   # T5's icons by file name (never null)
 	var cat := category if CATEGORY_COLORS.has(category) else ""
 	if not _icon_cache.has(cat):
 		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)

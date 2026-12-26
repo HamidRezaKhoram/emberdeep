@@ -295,7 +295,7 @@ static func buy_problem(gs: Node, hero: Dictionary, key: String) -> String:
 	var p := problem(gs, hero)
 	if p != "":
 		return p
-	if not sells(gs, key):
+	if not sells(gs, key) or GameData.item(key).get("priceless", false):
 		return "The peddler doesn't sell that here."
 	var price := buy_price(key)
 	if Inventory.gold(hero) < price:
@@ -310,6 +310,8 @@ static func sell_problem(gs: Node, hero: Dictionary, key: String) -> String:
 		return p
 	if key == "" or Inventory.count(hero, key) <= 0:
 		return "Not carried."
+	if GameData.item(key).get("priceless", false):
+		return "Beyond any price: the peddler won't touch it."   # an artifact (T1: value 0, priceless)
 	if sell_price(key) <= 0:
 		return "The peddler has no use for that."
 	var eq = hero.get("equipped", {})

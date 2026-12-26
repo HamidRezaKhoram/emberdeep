@@ -94,7 +94,7 @@ static func add_state(gs: Node, summary: Dictionary, event: Dictionary) -> void:
 		if not gs.players.has(id):
 			continue
 		var h: Dictionary = gs.players[id]
-		if h.has("gold_cp"):
+		if ItemLookup.gold(h) > 0:   # every hero carries gold_cp (T2): a purse at 0 says nothing
 			entry["gold"] = ItemLookup.gold_text(ItemLookup.gold(h))
 		var things := notable(h)
 		if not things.is_empty():
@@ -250,7 +250,7 @@ static func found_event(gs: Node, ev: Dictionary) -> Dictionary:
 		return {}
 	var facts := {"hero": str(gs.players[actor]["name"]), "item": str(it.get("name", key)), "key": key,
 		"rarity": str(it.get("rarity", "")), "category": str(it.get("category", ""))}
-	if it.has("attunement") and it["attunement"] != false:
+	if it.has("attunement") and (typeof(it["attunement"]) == TYPE_STRING or it["attunement"] == true):
 		facts["attunement"] = true
 	if int(ev.get("n", 1)) > 1:
 		facts["n"] = int(ev["n"])

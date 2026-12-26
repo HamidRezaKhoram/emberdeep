@@ -46,6 +46,7 @@ static var rare_from_level := 3
 static var coin_units: Dictionary = {"cp": 1, "sp": 10, "ep": 50, "gp": 100, "pp": 1000}
 static var starting_gear: Array = []     # [{key, n}]
 static var classic_curios: Array = []    # [{key: "classic__<key>", name, text, row}]
+static var classic_magic: Array = []     # the classic dungeon's own magic items (loot.json classic_magic_items), as a world's magic_items
 static var curio_value_cp := 100
 static var _pools: Dictionary = {}       # _magic_pool()'s answers (the catalogue doesn't change between loads)
 
@@ -58,6 +59,7 @@ static func load_from(r: GameData._Reader) -> void:
 	bands.clear()
 	starting_gear.clear()
 	classic_curios.clear()
+	classic_magic.clear()
 	rarities.assign(r.strings("rarities", ["mundane", "common", "uncommon", "rare", "very_rare", "legendary", "artifact"]))
 	rare_rank = maxi(1, rarities.find(r.str_("rare_from", "rare")))
 	rare_from_level = r.int_("rare_from_level", 3, 1, 99)
@@ -108,6 +110,8 @@ static func load_from(r: GameData._Reader) -> void:
 		classic_curios.append({"key": "classic__" + key, "name": item_name, "text": str(e.data.get("text", "")).left(WorldSetting.MAX_LINE), "row": classic_curios.size() + 1})
 	if list.size() > TABLE_MAX:
 		r.fail("classic_curios", "at most %d (a d%d table)" % [TABLE_MAX, TABLE_MAX])
+	if r.data.has("classic_magic_items"):   # 0.11.0 integration: the classic dungeon's own magic items (ours, not the SRD's)
+		classic_magic = read_magic_items(GameData._Reader.new({"magic_items": r.data["classic_magic_items"]}, r.path + ": classic_magic_items", r.errors), "classic", seen)
 
 
 static func _read_entry(e: GameData._Reader, weighted: bool) -> Dictionary:
@@ -173,6 +177,48 @@ static func problems() -> Array[String]:
 		for m in (GameData.settings[wid] as WorldSetting).magic_items:
 			if str(m.get("as", "")) != "" and GameData.item(str(m["as"])).is_empty():
 				out.append("%s: magic_items: %s plays as '%s', which is not a catalogue item" % [wid, m["key"], m["as"]])
+	out.append_array(key_problems())
+	return out
+
+
+## 0.11.0 integration: every item key the other files name that the catalogue doesn't know:
+## items.json (magic, thrown, their bases and ammunition, coins, legacy_names), shop.json
+## (always), heroes.json's kits (weapons, extra weapons, armour), balance.json's starting items,
+## and every world's curios and magic items. [] when all are known.
+static func key_problems() -> Array[String]:
+	var out: Array[String] = []
+	var rules := Inventory.rules()
+	var named := {}   # key -> where it was named
+	for sec in ["magic", "thrown"]:
+		var d: Dictionary = rules.get(sec, {})
+		for k in d:
+			if str(k).begins_with("_"):
+				continue
+			named[str(k)] = "items.json: %s" % sec
+			var m = d[k]
+			if typeof(m) != TYPE_DICTIONARY:
+				continue
+			for f in ["default_base", "ammo"]:
+				if typeof(m.get(f)) == TYPE_STRING and not str(m[f]) in ["armor", "weapon", "shield", ""]:
+					named[str(m[f])] = "items.json: %s.%s.%s" % [sec, k, f]
+			for b in m.get("bases", []):
+				named[str(b)] = "items.json: %s.%s.bases" % [sec, k]
+	for k in rules.get("coins", {}):
+		named[str(k)] = "items.json: coins"
+	for nm in rules.get("legacy_names", {}):
+		named[str(rules["legacy_names"][nm])] = "items.json: legacy_names"
+	for k in Shop.always:
+		named[str(k)] = "shop.json: always"
+	for k in GameData.weapons:
+		if GameData.item(str(k)).is_empty() and not "__" in str(k):
+			named[str(k)] = "heroes.json: weapons"
+	for k in GameData.armor:
+		named[str(rules.get("kit_keys", {}).get(k, k))] = "heroes.json: armor"
+	for nm in GameData.balance.starting_items:
+		named[Inventory.legacy_key(str(nm), "")] = "balance.json: starting_items"
+	for k in named:
+		if GameData.item(str(k)).is_empty():
+			out.append("%s: '%s' is not a catalogue item" % [named[k], k])
 	return out
 
 
@@ -220,7 +266,7 @@ static func curios_of(world: String) -> Array:
 static func magic_of(world: String) -> Array:
 	GameData.ensure_loaded()
 	var w: WorldSetting = GameData.settings.get(world)
-	return w.magic_items if w != null else []
+	return w.magic_items if w != null else classic_magic   # "" or "classic": the classic dungeon's
 
 
 ## A world item or curio as the catalogue gives items (items-contract.md: key, name, category,
@@ -241,6 +287,8 @@ static func _entry_of(c: Dictionary, trinket: bool) -> Dictionary:
 			"played": false, "text": c["text"], "row": c["row"]}
 	var out: Dictionary = c.duplicate()
 	out.erase("world")
+	if str(out.get("as", "")) != "" and not Inventory.magic(str(out["as"])).is_empty():
+		out["played"] = true   # it plays as the item it names, so it is played when that one is
 	return out
 
 
@@ -249,7 +297,9 @@ static func _entry_of(c: Dictionary, trinket: bool) -> Dictionary:
 ## and items_by() know every `<world>__<key>` and `classic__<key>`.
 static func register_catalogue() -> void:
 	_pools.clear()
-	GameData.register_items("classic", classic_curios.map(func(c): return _entry_of(c, true)), LOOT_PATH_NAME + ": classic_curios")
+	var classic: Array = classic_curios.map(func(c): return _entry_of(c, true))
+	classic.append_array(classic_magic.map(func(m): return _entry_of(m, false)))
+	GameData.register_items("classic", classic, LOOT_PATH_NAME + ": classic_curios, classic_magic_items")
 	for wid in GameData.settings:
 		var w: WorldSetting = GameData.settings[wid]
 		var list: Array = w.curios.map(func(c): return _entry_of(c, true))
@@ -600,6 +650,8 @@ static func on_joined(gs: Node, hero_id: String, pick: Dictionary) -> void:
 	for e in rolled:
 		Inventory.add(hero, str(e["key"]), int(e["n"]))
 	hero["rolled"] = rolled.map(func(e): return {"key": str(e["key"]), "n": int(e["n"])})
+	if clean_kit_roll(pick.get("kit_roll")) > 0:
+		hero["kit_roll"] = clean_kit_roll(pick.get("kit_roll"))   # the creator's roll, so New delve rolls the same for them
 	if not gs._record_paused:   # a hero who joins a delve under way; new_game's own heroes are told after its first line (tell_party)
 		gs.add_log("system", rolled_line(hero))
 

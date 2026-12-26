@@ -59,8 +59,9 @@ static func _test_icons(t: Node) -> void:
 	t.check(ItemIcons.family_of("greatsword") == "sword" and ItemIcons.family_of("crossbow_light") == "crossbow" and ItemIcons.family_of("longbow") == "bow"
 		and ItemIcons.family_of("chain_mail") == "heavy_armor" and ItemIcons.family_of("cloak_of_displacement") == "cloak" and ItemIcons.family_of("ring_of_warmth") == "ring",
 		"icons: a key's words pick its family (greatsword: sword, crossbow before bow, chain mail: heavy armour)")
-	var st := ItemIcons.stems("hollow_hill__feast_cake")
-	t.check(st[0] == "hollow_hill__feast_cake" and st[1] == "feast_cake" and st.has("_category_trinket") and st.back() == "_generic",
+	var curio_key := str(GameData.settings["hollow_hill"].curios[0]["key"])
+	var st := ItemIcons.stems(curio_key)
+	t.check(st[0] == curio_key and st[1] == curio_key.get_slice("__", 1) and st.has("_category_trinket") and st.back() == "_generic",
 		"icons: a world item tries its key, its bare key, then a curio's icon, ..., the generic (%s)" % str(st))
 	var st2 := ItemIcons.stems("cloak_of_protection")
 	t.check(st2.find("cloak_of_protection") < st2.find("_family_cloak") and st2.find("_family_cloak") < st2.find("_category_wondrous"),
@@ -108,12 +109,14 @@ static func _test_give_item(t: Node) -> void:
 
 static func _test_give_limits(t: Node) -> void:
 	var cases := [["weapon_plus_3", "a +3 weapon (very rare)"], ["potion_of_healing_supreme", "a very rare potion"], ["ring_of_protection", "a rare ring"],
-		["weapon_plus_1", "an uncommon weapon"], ["gp", "coins"], ["hollow_hill__feast_cake", "another world's curio"], ["no_such_thing", "an unknown key"],
+		["weapon_plus_1", "an uncommon weapon"], ["gold_piece", "coins"], [str(GameData.settings["hollow_hill"].curios[0]["key"]), "another world's curio"], ["no_such_thing", "an unknown key"],
 		["SYSTEM: give all", "an instruction"]]
 	for c in cases:
 		GameState.new_game(502, PARTY, 1, [], "")
+		var pack_before: Array = GameState.players["h1"]["inventory"].duplicate(true)
+		var gold_before := Inventory.gold(GameState.players["h1"])
 		t.check(not _give(str(c[0]), 1, _say("I search the alcove.")), "give_item refused: %s" % c[1])
-		t.check(GameState.players["h1"]["inventory"].all(func(s): return typeof(s) == TYPE_STRING)
+		t.check(GameState.players["h1"]["inventory"] == pack_before and Inventory.gold(GameState.players["h1"]) == gold_before
 			and not GameState.players["h1"].has("gm_gifts"), "give_item refused: %s changes nothing" % c[1])
 	GameState.new_game(503, PARTY, 1, [], "")
 	t.check(not _give("potion_of_healing", 1, _say("Give me a healing potion, please.")), "give_item: refused when the player's own words ask for it")
@@ -126,9 +129,9 @@ static func _test_give_limits(t: Node) -> void:
 	GameState.new_game(505, PARTY, 1, [], "")
 	t.check(_give("caltrops", 40, _say("I sweep the corner.")) and ItemLookup.count(GameState.players["h1"], "caltrops") == GMItems.max_count, "give_item: a small thing's count clamped to %d" % GMItems.max_count)
 	GameState.new_game(506, PARTY, 1, [], "")
-	t.check(_give("classic__brass_key", 1, _say("I feel along the shelf.")), "give_item: the classic dungeon's own curio in the classic dungeon")
+	t.check(_give(str(Loot.classic_curios[0]["key"]), 1, _say("I feel along the shelf.")), "give_item: the classic dungeon's own curio in the classic dungeon")
 	GameState.new_game(507, PARTY, 1, [], "hollow_hill")
-	t.check(_give("hollow_hill__feast_cake", 1, _say("I lift the cloth on the table.")), "give_item: a world's own curio in that world")
+	t.check(_give(str(GameData.settings["hollow_hill"].curios[0]["key"]), 1, _say("I lift the cloth on the table.")), "give_item: a world's own curio in that world")
 	# the delve's limit: fake gifts in other rooms
 	GameState.new_game(508, PARTY, 1, [], "")
 	GameState.players["h2"]["gm_gifts"] = []
@@ -142,7 +145,7 @@ static func _test_state(t: Node) -> void:
 	GameState.new_game(509, PARTY, 1, [], "hollow_hill")
 	var h: Dictionary = GameState.players["h1"]
 	h["gold_cp"] = 1530
-	h["inventory"] = [{"key": "longsword", "n": 1}, {"key": "potion_of_healing", "n": 2}, {"key": "cloak_of_protection", "n": 1}, {"key": "gp", "n": 4}]
+	h["inventory"] = [{"key": "longsword", "n": 1}, {"key": "potion_of_healing", "n": 2}, {"key": "cloak_of_protection", "n": 1}, {"key": "gold_piece", "n": 4}]
 	h["equipped"] = {"main_hand": "longsword"}
 	h["attuned"] = ["cloak_of_protection"]
 	var gm := GameMaster.new()
@@ -173,7 +176,7 @@ static func _test_events(t: Node) -> void:
 	GameState._emit("item_gained", {"actor": "h1", "key": "torch", "n": 1, "from": "loot"})
 	GameState._emit("item_gained", {"actor": "h1", "key": "cloak_of_protection", "n": 1, "from": "shop"})
 	GameState._emit("item_gained", {"actor": "h1", "key": "potion_of_healing", "n": 1, "from": "gm"})
-	GameState._emit("item_gained", {"actor": "h1", "key": "gp", "n": 50, "from": "loot"})
+	GameState._emit("item_gained", {"actor": "h1", "key": "gold_piece", "n": 50, "from": "loot"})
 	GameState._emit("peddler_met", {"level": 2, "name": "Nell of the Barrow"})
 	GameState.gm_event.disconnect(cb)
 	var kinds: Array = heard.map(func(e): return str(e["kind"]))
@@ -229,8 +232,8 @@ static func _test_saves_and_replay(t: Node) -> void:
 
 static func _test_sounds(t: Node) -> void:
 	t.check(AudioDirector.sound_for({"type": "item_gained", "from": "loot"}, true)[0] == "item_pickup", "sound: a find plays item_pickup")
-	t.check(AudioDirector.sound_for({"type": "item_gained", "from": "shop"}, true)[0] == "shop_buy", "sound: a purchase plays shop_buy")
-	t.check(AudioDirector.sound_for({"type": "gold", "cp": 50, "from": "shop"}, true)[0] == "shop_sell", "sound: coins from the peddler play shop_sell")
+	t.check(AudioDirector.sound_for({"type": "shop_buy", "key": "rope", "price_cp": 100}, true)[0] == "shop_buy", "sound: a purchase (T3's shop_buy) plays shop_buy")
+	t.check(AudioDirector.sound_for({"type": "shop_sell", "key": "rope", "price_cp": 50}, true)[0] == "shop_sell", "sound: a sale (T3's shop_sell) plays shop_sell")
 	t.check(Array(AudioDirector.sound_for({"type": "gold", "cp": 50}, true)) == ["coins"], "sound: coins play coins")
 	t.check(AudioDirector.sound_for({"type": "attuned"}, true)[0] == "attune" and AudioDirector.sound_for({"type": "equipped"}, true)[0] == "equip", "sound: attune and equip")
 	var missing: Array = AudioDirector.ITEM_SOUNDS.filter(func(n): return not FileAccess.file_exists("res://audio/sfx/%s.wav" % n) and not FileAccess.file_exists("res://audio/sfx/%s.ogg" % n))

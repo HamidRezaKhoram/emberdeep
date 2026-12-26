@@ -320,7 +320,7 @@ static func recount(events: Array) -> Dictionary:
 		revives.append([by, who])
 	out["revives"] = revives
 	var potions := {}
-	for e in ev.filter(func(e): return e["type"] == "healed" and GameData.consumable_named(str(e.get("item", ""))) != null):
+	for e in ev.filter(func(e): return e["type"] == "healed" and (GameData.consumable_named(str(e.get("item", ""))) != null or str(e.get("item_id", "")).begins_with("potion_of_healing")) and str(e.get("by", "")).begins_with("h")):   # any strength of the potion (0.11.0)
 		bump.call(potions, e["by"], 1)
 	out["potions"] = potions
 	var spells := {}

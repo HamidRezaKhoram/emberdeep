@@ -271,24 +271,27 @@ static func sound_for(ev: Dictionary, by_hero: bool) -> Array[String]:
 ## 0.11.0 T5: the sounds of items, coins and the peddler (stand-ins from make-placeholders.py).
 const ITEM_SOUNDS: Array[String] = ["item_pickup", "coins", "shop_buy", "shop_sell", "attune", "equip"]
 ## Item events (the item contract: T2's inventory, T3's peddler) -> their sound, most specific
-## first. The peddler's names are T3's to confirm; a name that never comes costs nothing.
+## first. T3's trade events are shop_buy and shop_sell {actor, key, price_cp, level}.
 const ITEM_EVENT_SOUNDS := {
 	"item_gained": ["item_pickup", "pickup"], "item_picked_up": ["item_pickup", "pickup"],
 	"gold": ["coins"], "equipped": ["equip"], "attuned": ["attune"],
-	"bought": ["shop_buy", "coins"], "item_bought": ["shop_buy", "coins"], "shop_buy": ["shop_buy", "coins"],
-	"sold": ["shop_sell", "coins"], "item_sold": ["shop_sell", "coins"], "shop_sell": ["shop_sell", "coins"],
+	"shop_buy": ["shop_buy", "coins"], "shop_sell": ["shop_sell", "coins"],
 }
 
 
-## The sound an item event plays (0.11.0 T5): ITEM_EVENT_SOUNDS; `item_gained` from a shop
-## (`from: "shop"`) is the peddler's buy, coins gained (`gold` with cp below 0) are a spend.
+## The sound an item event plays (0.11.0 T5): ITEM_EVENT_SOUNDS. A trade is one sound: T3's
+## shop_buy / shop_sell plays it, so the item_gained / item_lost and gold that come with it
+## (`from` or `to` "peddler") stay quiet; so does the item_gained a floor pickup sends beside its
+## item_picked_up, and a pending attunement (only the short rest's is heard).
 static func item_sounds(ev: Dictionary) -> Array[String]:
 	var type := str(ev.get("type", ""))
 	var out: Array[String] = []
-	if type == "item_gained" and str(ev.get("from", "")) in ["shop", "peddler"]:
-		out.append("shop_buy")
-	if type == "gold" and str(ev.get("from", "")) in ["shop", "peddler"]:
-		out.append("shop_sell" if int(ev.get("cp", 0)) > 0 else "shop_buy")
+	if type in ["item_gained", "gold"] and (str(ev.get("from", "")) in ["shop", "peddler"] or str(ev.get("to", "")) == "peddler"):
+		return out
+	if type == "item_gained" and str(ev.get("from", "")) == "floor":
+		return out
+	if type == "attuned" and ev.get("pending", false) == true:
+		return out
 	for n in ITEM_EVENT_SOUNDS.get(type, []):
 		out.append(str(n))
 	return out

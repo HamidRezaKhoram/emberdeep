@@ -96,6 +96,7 @@ func _ready() -> void:
 	await HudTests.run(self)   # the HUD at the edges: layout, coverage, words, the bar, the story page (0.9.0 T2): tests/test_hud.gd
 	await ChatTests.run(self)   # chat, pings, spectate: rate limits, the GM never hears, replays unchanged (0.10.0 T3): tests/test_chat.gd
 	LootTests.run(self)   # loot tables, curios and world items, rolled starting items, the hoard (0.11.0 T4): tests/test_loot.gd
+	ItemsIntegrationTests.run(self)   # the seams between the 0.11.0 item tracks (one catalogue, one Inventory): tests/test_items_integration.gd
 	Seams10Tests.run(self)   # 0.10.0 integration: delve_over to the GM and the end screen, the goal, the lobby's options, its chat, spectate beside away seats, keys: tests/test_seams10.gd
 	await _test_keyboard_only()
 	await MouseTests.run(self)   # mouse play and the character sheet: tests/test_mouse.gd
@@ -742,9 +743,9 @@ func _test_potions() -> void:
 	var ev := _last_event("healed")
 	check(ev.get("actor") == a["id"] and ev.get("by") == a["id"] and ev.get("item_id") == "potion_of_healing" and int(ev.get("hp", 0)) == int(a["hp"]), "a healed event names who, by whom, the potion and the new HP")
 	a["hp"] = int(a["max_hp"]) - 1
-	a["inventory"] = ["a rusted key", "a potion of healing"]
+	a["inventory"] = ["a bent tin whistle", "a potion of healing"]
 	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": 1})
-	check(int(a["hp"]) == int(a["max_hp"]) and a["inventory"].size() == 1 and a["inventory"][0].get("name") == "a rusted key", "healing is capped at max HP; item by inventory index")
+	check(int(a["hp"]) == int(a["max_hp"]) and a["inventory"].size() == 1 and a["inventory"][0].get("name") == "a bent tin whistle", "healing is capped at max HP; item by inventory index")
 	check(int(_last_event("healed")["amount"]) == 1, "the event reports HP actually regained")
 	# no-ops: nothing to drink, not hurt, a flavor item, bad indexes
 	var hash_before := GameState.state_hash()
@@ -755,7 +756,7 @@ func _test_potions() -> void:
 	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": -1})
 	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": 0.5})
 	GameState.handle_intent(1, {"type": "use_item", "actor": a["id"], "item": [1]})
-	check(int(a["hp"]) == 3 and a["inventory"].size() == 1 and a["inventory"][0].get("name") == "a rusted key", "no potion: nothing happens (only a log line)")
+	check(int(a["hp"]) == 3 and a["inventory"].size() == 1 and a["inventory"][0].get("name") == "a bent tin whistle", "no potion: nothing happens (only a log line)")
 	check(hash_before != GameState.state_hash(), "a refused use still says why in the log")
 	a["hp"] = int(a["max_hp"])
 	a["inventory"] = ["a potion of healing"]
