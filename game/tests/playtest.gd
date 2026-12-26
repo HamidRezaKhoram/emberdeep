@@ -1,5 +1,6 @@
 extends Node
 ## Balance playtest: bots play many seeded games and print a table (roadmap G3).
+## Whole runs (0.10.0): --runs=short|standard|long plays each game until the delve is won or lost.
 ## Run: scripts/playtest.sh [--seeds=N] [--first-seed=S] [--sizes=2,3,4] [--bot=sensible|naive]
 ##      [--no-rest] [--rooms=12] [--survive=8] [--games] [--log] [--species=suggested] [--set=encounters.monster_chance=0.4 ...]
 ## The bots' heroes rotate over every species (Playtest.bot_choice()); --species=suggested plays each class's own.
@@ -36,6 +37,13 @@ func _ready() -> void:
 			per_game = true
 		elif a == "--log":
 			show_log = true
+		elif a.begins_with("--runs="):   # 0.10.0 T1: whole runs to the lair (short | standard | long)
+			bot.run_length = Run.clamp_length(a.trim_prefix("--runs="))
+			bot.room_goal = 100000
+			if bot.world == "":
+				bot.world = "random"   # every world's lair (--world= picks one)
+		elif a.begins_with("--world="):
+			bot.world = a.trim_prefix("--world=")
 		elif a == "--species=suggested":
 			bot.species_mix = false   # each class's suggested species (0.8.0's bots)
 	var overrides: Array = []
@@ -52,8 +60,9 @@ func _ready() -> void:
 				var g := bot.play_game(s, mix)
 				games.append(g)
 				if per_game:
-					print("GAME seed=%d mix=%s rooms=%d stuck=%s wiped=%s depth=%d fights=%d potions=%d rests=%d deaths=%s steps=%d" % [
-						s, g["mix"], g["rooms"], g["stuck"], g["wiped"], g["wipe_depth"], g["fights"].size(), g["potions"], g["rests"], g["deaths"], g["steps"]])
+					print("GAME seed=%d mix=%s rooms=%d stuck=%s wiped=%s depth=%d fights=%d potions=%d rests=%d deaths=%s steps=%d won=%s lair=%s lair_rounds=%d levels=%d" % [
+						s, g["mix"], g["rooms"], g["stuck"], g["wiped"], g["wipe_depth"], g["fights"].size(), g["potions"], g["rests"], g["deaths"], g["steps"],
+						g["won"], g["lair_key"], g["lair_rounds"], g["dungeon_levels"]])
 				if show_log:
 					for e in GameState.log_entries:
 						print("  [%s] %s" % [e["kind"], e["text"]])
@@ -61,6 +70,9 @@ func _ready() -> void:
 		bot.style, bot.rest, "mix" if bot.species_mix else "suggested", first, first + seeds - 1, sizes, bot.room_goal, GameData.fingerprint.left(12),
 		"" if overrides.is_empty() else " set=" + " ".join(overrides), (Time.get_ticks_msec() - t) / 1000.0])
 	print(Playtest.table(games, survive))
+	if bot.run_length != "":
+		print("RUNS length=%s (%d levels)" % [bot.run_length, Run.levels_of(bot.run_length)])
+		print(Playtest.run_table(games))
 	get_tree().quit(0)
 
 

@@ -30,5 +30,19 @@
   "_stairs_note": "Stairs down: a room whose depth on its level (its depth minus the level's start depth) is at least min_depth gets the level's one stair with this chance (RNG stairs:<room id>); once the level has guarantee_after_rooms rooms, the next room deep enough always gets it. The stair is the room's center tile.",
   "stairs": {"min_depth": 4, "chance": 0.15, "guarantee_after_rooms": 14},
   "_levels_note": "Taking the stairs starts the next level: a new map from the seed and the level index (RNG keys get L<index>|), its start room at depth index x depth_per_level, so creatures, CR caps and door odds follow the depth bands. landing_kind is the start room's kind below the first level.",
-  "levels": {"depth_per_level": 4, "landing_kind": "stair landing"}
+  "levels": {"depth_per_level": 4, "landing_kind": "stair landing"},
+  "_goal_note": "The delve's goal (0.10.0 T1, scripts/core/run.gd): a run is run_lengths[length] levels long (the lobby's Short, Standard, Long; a game started without a length, as saves and replays from before 0.10.0 were, has no goal and goes on until a wipe). The last level has no stairs down: its lair_kind room, placed as the stairs are (at least lair_min_depth doors from the level's start; by chance, lair_chance a room, RNG lair:<room id>; for certain once the level has lair_guarantee_after_rooms rooms), holds the world's dread creature (its file's lair.creature, else classic_lair's: an SRD 5.2.1 stat block of CR 3-4 in monsters.json, kept out of ordinary rooms by its lair: true) and a leader's escort: the party's XP budget at escort_difficulty (SRD 5.2.1 Combat Encounter Difficulty, summed per hero) times escort_share, less the dread creature's own XP, buys up to escort_max creatures of one kind (the lair's escort kinds if one fits the depth's CR cap, else any weaker kind). The delve is won when the dread creature has fallen and the fight is over. Havens (each world's havens: room kinds): a long rest may be taken there too, and is broken at haven_interrupt_chance instead of balance.json long_rest.interrupt_chance.",
+  "goal": {
+    "run_lengths": {"short": 2, "standard": 3, "long": 5},
+    "default_length": "standard",
+    "lair_kind": "lair",
+    "lair_min_depth": 5,
+    "lair_chance": 0.2,
+    "lair_guarantee_after_rooms": 12,
+    "classic_lair": {"creature": "owlbear", "escort": ["giant_bat", "wolf"]},
+    "escort_difficulty": "high",
+    "escort_share": 1.5,
+    "escort_max": 4,
+    "haven_interrupt_chance": 0.05
+  }
 }

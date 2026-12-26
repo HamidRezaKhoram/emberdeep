@@ -41,14 +41,19 @@ const GAMES := [
 	{"name": "l1_norest_s16", "seed": 16, "mix": ["cleric", "rogue"], "level": 1, "rooms": 12, "rest": false},
 	{"name": "l1_long_s18", "seed": 18, "mix": ["fighter", "wizard", "cleric"], "level": 1, "rooms": 24},
 	{"name": "l3_long_s20", "seed": 20, "mix": ["rogue", "fighter", "wizard"], "level": 3, "rooms": 24},
+	# 0.10.0 T1: a whole Short run played to its lair and won (the run length in the start)
+	{"name": "run_short_won_s1", "seed": 1, "mix": ["fighter", "rogue", "cleric"], "level": 1, "rooms": 100000, "run": "short", "world": "random"},
 ]
 
 
 ## Plays every game in GAMES and writes its fixture. Returns one summary line per game.
-static func record_all() -> Array:
+## `only`: the names to record (the others are left as they are); [] records them all.
+static func record_all(only: Array = []) -> Array:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	var lines: Array = []
 	for spec in GAMES:
+		if not only.is_empty() and not str(spec["name"]) in only:
+			continue
 		var tally := _Tally.new()
 		tally.listen()
 		var bot := Playtest.new()
@@ -56,6 +61,8 @@ static func record_all() -> Array:
 		bot.start_level = int(spec["level"])
 		bot.style = str(spec.get("bot", "sensible"))
 		bot.rest = bool(spec.get("rest", true))
+		bot.run_length = str(spec.get("run", ""))   # 0.10.0 T1: a whole run to the lair
+		bot.world = str(spec.get("world", ""))
 		var was_debug := GameState.debug_enabled
 		GameState.debug_enabled = bot.start_level > 1
 		var g := bot.play_game(int(spec["seed"]), spec["mix"])

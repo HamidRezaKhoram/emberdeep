@@ -23,6 +23,11 @@
     "bugbear_warrior": "to strike from hiding and carry off a prize",
     "ghast": "to lead the hungry dead to a feast",
     "gelatinous_cube": "to fill the corridor and digest whatever does not move fast enough",
-    "ogre": "to eat well, sleep warm, and smash whoever disagrees"
+    "ogre": "to eat well, sleep warm, and smash whoever disagrees",
+    "owlbear": "to guard its den, and to tear apart whatever comes into it",
+    "green_hag": "to bargain for something precious, and to cheat on the bargain",
+    "wight": "to rule its barrow forever, and to add the living to its court of the dead",
+    "winter_wolf": "to hunt in the long night, and to run down whatever is warm",
+    "hobgoblin_captain": "to command, to win, and never to be laughed at"
   }
 }

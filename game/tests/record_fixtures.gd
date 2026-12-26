@@ -2,13 +2,18 @@ extends Node
 ## Records the rules regression fixtures (tests/replay_fixtures.gd) again, then checks each
 ## one replays. Only when a change is meant to change games:
 ##   .tools/godot --headless --path game res://tests/record_fixtures.tscn
-## With `-- --verify` it only replays them and prints the results.
+## With `-- --verify` it only replays them and prints the results; `-- --only=a,b` records
+## only those games.
 
 
 func _ready() -> void:
 	GameData.ensure_loaded()
+	var only: Array = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):   # record just these (comma-separated names), keep the rest
+			only = Array(a.trim_prefix("--only=").split(","))
 	if not "--verify" in OS.get_cmdline_user_args():
-		for line in ReplayFixtures.record_all():
+		for line in ReplayFixtures.record_all(only):
 			print("FIXTURE " + str(line))
 	var bad := 0
 	for p in ReplayFixtures.fixture_paths():

@@ -111,7 +111,7 @@ static func _test_data(t: Node) -> void:
 			t.check(int(sp.attacks[0]["attack_bonus"]) == sp.attack_bonus and str(sp.attacks[0]["damage"]) == sp.damage,
 				"traits data: %s's first attack is its stat line's" % key)
 	undead.sort()
-	t.check(undead == ["ghast", "ghoul", "shadow", "skeleton", "zombie"], "traits data: the SRD's Undead are typed so (%s)" % str(undead))
+	t.check(undead == ["ghast", "ghoul", "shadow", "skeleton", "wight", "zombie"], "traits data: the SRD's Undead are typed so (%s)" % str(undead))
 	var ghoul := GameData.monster("ghoul")
 	t.check(ghoul.multiattack == ["bite", "bite"] and ghoul.damage == "1d6+2" and ghoul.attack("bite")["plus"][0] == {"dice": "1d6", "type": "necrotic"}
 		and ghoul.attack("claw")["rider"]["condition"] == "paralyzed" and ghoul.attack("claw")["rider"]["save"] == {"ability": "con", "dc": 10},

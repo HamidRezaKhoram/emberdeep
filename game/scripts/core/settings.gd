@@ -35,6 +35,9 @@ const DEFAULTS := {
 		"enabled": true,
 		"move": false, "talk": false, "switch_hero": false, "attack": false, "end_turn": false, "potion": false,
 	},
+	"game": {                           # 0.10.0 T1: the next delve (the lobby sets it; --run-length= for one game)
+		"run_length": "standard",       # short (2 levels) | standard (3) | long (5): the lair waits on the last
+	},
 	"net": {
 		"port": 24565,                  # UDP port to host on, and the default when joining (open it in the host's firewall)
 	},

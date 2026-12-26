@@ -101,6 +101,18 @@ var inspired_rooms: Array = []
 ## Narration only, never saved: cleared when a fight starts.
 var story_notes: Array = []
 
+## The delve's shape (0.10.0 T1, scripts/core/run.gd): the run length ("" for a game with no
+## goal: every save and replay from before 0.10.0, and a new_game() with no run_options), and
+## the lair's progress ({} until it is built: {boss, felled, won, spoke, room}).
+var run_length := ""
+var run_state: Dictionary = {}
+## What the next new_game() takes (set by the menu, the lobby, the command line and the bots;
+## new_game() uses it once and clears it): {run_length?: "short" | "standard" | "long",
+## legend?: the chronicle's line of those who went before}. Not state: recorded in the start.
+var run_options: Dictionary = {}
+## The run's numbers, counted from the events (scripts/core/run_stats.gd); saved, never hashed.
+var run_stats := RunStats.new()
+
 
 func _ready() -> void:
 	GameData.ensure_loaded()
@@ -114,7 +126,11 @@ func _ready() -> void:
 func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: Array = [], setting: String = "") -> void:
 	world_seed = seed_value if seed_value != 0 else randi_range(1, 2000000000)
 	dice = Dice.new(world_seed)
-	dungeon = DungeonGenerator.new(world_seed)
+	var opts := run_options
+	run_options = {}   # once: a later new_game() without options is a game with no goal
+	run_length = Run.length_from(opts)
+	run_state = {}
+	dungeon = Run.generator(run_length, world_seed, 0)
 	GameData.ensure_loaded()
 	setting_id = resolve_setting(setting, dungeon)
 	secrets_known = []
@@ -154,6 +170,7 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 	_debug_ops = 0
 	dev = {}
 	_start_recording({"kind": "new", "seed": world_seed, "heroes": names, "choices": picks, "owner": owner_peer, "setting": setting_id})
+	_start_run(opts)
 	var start := dungeon.create_start_room()
 	map_version += 1
 	_record_paused = true   # these joins are part of "new", not separate inputs
@@ -165,6 +182,17 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 	if not player_order.is_empty():
 		gm_event.emit({"kind": "room_revealed", "text": _describe_room(start), "actor": player_order[0], "chain": 0})
 	changed.emit()
+
+
+## The run's part of a new game (0.10.0 T1): the run length and the chronicle's line go into the
+## recording's start (a replay gives them back through Run.options_from_start()), the line into
+## the world memory, clamped and validated (Run.add_legend()).
+func _start_run(opts: Dictionary) -> void:
+	if run_length != "":
+		recording["start"]["run_length"] = run_length
+	var legend := Run.add_legend(self, opts.get("legend", "")) if opts.has("legend") else ""
+	if legend != "":
+		recording["start"]["legend"] = legend
 
 
 ## A new delve for the same party: the host's own heroes (owner 1) start it, then
@@ -200,7 +228,7 @@ func party_for_restart(connected: Array) -> Array:
 		var picked: Dictionary = h["choice"] if typeof(h.get("choice")) == TYPE_DICTIONARY else {}   # a hand-picked hero keeps its build
 		party.append({"name": str(h["name"]), "owner": owner, "choice": Character.choice(picked.merged(
 			{"class": h.get("class_id", ""), "species": h.get("species", ""), "background": h.get("background", ""),
-			"looks": h.get("looks", {})}, true))})
+			"looks": h.get("looks", {}), "title": Run.title_for_restart(self, h)}, true))})
 	return party
 
 
@@ -227,6 +255,8 @@ func add_player(hero_name: String, owner_peer: int, choice: Variant = {}) -> Str
 	if hero["name"] == "":
 		hero["name"] = "Hero %d" % (player_order.size() + 1)
 	hero["looks"] = Looks.clamped(pick.get("looks"), hero["name"], str(hero["species"]))   # 0.9.0: cosmetic, the paper doll's
+	if str(pick.get("title", "")) != "":
+		hero["title"] = str(pick["title"])   # 0.10.0 T1: cosmetic, a hero who lived through a won delve (Run.clean_title())
 	hero["pos"] = _free_tile_near(dungeon.rooms[0]["center"] if dungeon and not dungeon.rooms.is_empty() else Vector2i.ZERO)
 	players[id] = hero
 	player_order.append(id)
@@ -477,6 +507,7 @@ func apply_gm_response(data: Dictionary, event: Dictionary) -> void:
 	var narration := str(data.get("narration", "")).strip_edges()
 	if not narration.is_empty():
 		add_log("gm", narration.left(1500))
+		_gm_closing(narration.left(1500), event)
 	var actions = data.get("actions", [])
 	last_gm_result = {"applied": [], "refused": []}
 	if typeof(actions) == TYPE_ARRAY:
@@ -492,6 +523,13 @@ func apply_gm_response(data: Dictionary, event: Dictionary) -> void:
 			if kind != "none":
 				last_gm_result["applied" if _gm_took else "refused"].append(kind)
 	changed.emit()
+
+
+## 0.10.0 T1: the GM's answer to the delve_over turn is the delve's closing paragraph: the
+## `delve_closing` event carries it to the end screen on every peer (recorded with the reply).
+func _gm_closing(narration: String, event: Dictionary) -> void:
+	if str(event.get("kind", "")) == "delve_over" and game_over:
+		_emit("delve_closing", {"text": narration, "won": bool(event.get("won", run_state.get("won", false)))})
 
 
 ## Compact view of the world for the GM prompt: only what the GM needs this turn.
@@ -565,11 +603,22 @@ func to_snapshot(include_map: bool, events_after: int = -1) -> Dictionary:
 		s["secrets_known"] = secrets_known.duplicate()
 	if not traits_seen.is_empty():   # left out until a trait is seen: older hashes stay as they were
 		s["traits_seen"] = traits_seen
+	_snapshot_run(s)
 	if include_map:
 		s["map"] = dungeon.to_dict(true)   # without what the party hasn't found
 	if events_after >= 0:
 		s["events"] = recent_events.filter(func(e): return int(e["seq"]) > events_after)
 	return s
+
+
+## The run's part of a snapshot (0.10.0 T1), left out of a game with no goal so older hashes stay
+## as they were: the run length and the lair's progress; and the threat clock for the omens line
+## when it has moved (state_hash() writes its own [threat, portent_pending] over it, as before).
+func _snapshot_run(s: Dictionary) -> void:
+	if run_length != "":
+		s["run"] = {"length": run_length, "state": run_state}
+	if threat > 0:
+		s["threat"] = threat
 
 
 ## fresh: the first snapshot from a host this session. Log and event numbers restart,
@@ -584,6 +633,10 @@ func apply_snapshot(s: Dictionary, fresh: bool = false) -> void:
 	setting_id = str(s.get("setting", ""))   # the same names on every screen
 	secrets_known = s.get("secrets_known", [])
 	traits_seen = s.get("traits_seen", {})
+	var run = s.get("run", {})
+	run_length = str(run.get("length", "")) if typeof(run) == TYPE_DICTIONARY else ""
+	run_state = run.get("state", {}) if typeof(run) == TYPE_DICTIONARY and typeof(run.get("state")) == TYPE_DICTIONARY else {}
+	threat = int(s.get("threat", 0)) if typeof(s.get("threat")) in [TYPE_INT, TYPE_FLOAT] else 0
 	players = s.get("players", {})
 	player_order = s.get("player_order", [])
 	monsters = s.get("monsters", {})
@@ -697,6 +750,9 @@ func to_save() -> Dictionary:
 		out["dev"] = dev.duplicate()   # the dev mode's switches (debug builds), only when one is on
 	if not inspired_rooms.is_empty():
 		out["inspired_rooms"] = inspired_rooms.duplicate()   # the GM's Heroic Inspiration (0.8.0), only when given
+	out["run_length"] = run_length   # 0.10.0 T1 (format 14): "" for a delve with no goal
+	out["run_state"] = run_state.duplicate(true)
+	out["run_stats"] = run_stats.to_dict()
 	return out
 
 
@@ -712,7 +768,10 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 			return "save is missing '%s'" % k
 	# Saves before format 9 (doors): the first dungeon level, v1 rooms for every door opened so far.
 	var lvl := int(d.get("level", 0)) if typeof(d.get("level")) in [TYPE_INT, TYPE_FLOAT] else 0
-	var gen := DungeonGenerator.new(int(d["seed"]), lvl)
+	var saved_length := str(d.get("run_length", "")) if typeof(d.get("run_length")) == TYPE_STRING else ""
+	if saved_length != "" and not saved_length in Run.LENGTH_IDS:
+		saved_length = Run.clamp_length(saved_length)
+	var gen := Run.generator(saved_length, int(d["seed"]), lvl)
 	gen.legacy_openings = int(d.get("legacy_openings", d["opened_doors"].size() if not d.has("level") else -1))
 	gen.create_start_room()
 	for p in d["opened_doors"]:
@@ -789,6 +848,9 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 	_rebuild_indexes()
 	recent_events.clear()
 	_emit("reset", {})
+	run_length = saved_length   # saves before format 14 have none: no goal
+	run_state = d["run_state"].duplicate(true) if typeof(d.get("run_state")) == TYPE_DICTIONARY else {}
+	run_stats.from_dict(d.get("run_stats"))   # after the reset: what this delve had counted
 	_start_recording({"kind": "save", "save": d.duplicate(true)})
 	for e in log_entries:
 		log_added.emit(e)
@@ -858,6 +920,7 @@ func _emit(type: String, data: Dictionary) -> void:
 	recent_events.append(data)
 	if recent_events.size() > MAX_EVENTS:
 		recent_events.pop_front()
+	run_stats.feed(data)   # 0.10.0 T1: the end screen's numbers, from the events alone
 	game_event.emit(data)
 	_remember_event(type, data)
 	Storyteller.on_event(self, type, data)   # the world's line for a condition, a spell, a trait (data/rules/storyteller.json)
@@ -1158,6 +1221,7 @@ func _monster_fell_check(m: Dictionary) -> void:
 		_check_combat_over()
 		if mode == "explore":
 			_check_level_ups()   # felled outside a fight (an opening blow): level up at once
+		Run.after_fall(self, m)   # 0.10.0 T1: the dread creature's fall may win the delve
 
 
 ## A creature's melee attack on a hero: Resolve.monster_melee().
@@ -1176,6 +1240,7 @@ func _check_party_fallen() -> void:
 		game_over = true
 		add_log("system", "The party has fallen. Press R to start a new delve.")
 		_emit("party_fallen", {})
+		Run.delve_over(self, false)   # 0.10.0 T1: a run with a goal ends with its numbers
 
 
 # --- combat choices: range, opportunity attacks, Second Wind, Disengage (SRD 5.2.1) ---
@@ -1708,6 +1773,7 @@ func _check_combat_over() -> bool:
 		_recover_stable_heroes()
 		gm_event.emit({"kind": "combat_over", "text": "The party won the fight." + Storyteller.notes_text(story_notes), "actor": living_players()[0] if not living_players().is_empty() else "", "chain": 0})
 		_check_level_ups()   # levels come out of a fight: right after it ends
+		Run.check_won(self)   # 0.10.0 T1: the dread creature fell earlier in this fight
 		return true
 	return false
 
@@ -1758,6 +1824,7 @@ func _wake(id: String, why: String) -> void:
 	_awake_ids[id] = true
 	add_log("combat", "The %s %s!" % [m["name"], why])
 	_emit("woke", {"actor": id})
+	Run.on_wake(self, id)   # 0.10.0 T1: the dread creature's words
 	if mode == "combat":
 		_join_initiative(id)
 
@@ -2205,6 +2272,9 @@ func _check_level_ups() -> void:
 ## The GM gets these facts and narrates them (and may add a little, within budget).
 func _populate_room(room: Dictionary) -> void:
 	var rng := dungeon.rng_for("contents:%d" % room["id"])
+	if room.get("lair", false) and run_length != "":
+		Run.fill_lair(self, room, rng)   # 0.10.0 T1: the delve's heart
+		return
 	var b := GameData.balance
 	var group := roll_monster_group(rng, int(room["depth"]), party_levels())
 	if group.has("leader"):
@@ -2285,7 +2355,7 @@ func roll_monster_group(rng: RandomNumberGenerator, depth: int, levels: Array) -
 		return {}
 	var party_level: int = levels.min()
 	var max_cr := b.max_cr_for(depth, party_level)
-	var allowed: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].cr <= max_cr + 0.0001)
+	var allowed: Array = GameData.monsters.keys().filter(func(k): return GameData.monsters[k].cr <= max_cr + 0.0001 and not GameData.monsters[k].lair)   # 0.10.0: dread creatures only in a lair
 	if allowed.is_empty():
 		return {}
 	var most := clampi(b.max_per_character * levels.size(), 1, b.max_group)
@@ -2480,7 +2550,7 @@ func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
 		"spawn_monster":
 			var key := str(a.get("monster", ""))
 			var rid := dungeon.room_at(hero["pos"])
-			if not GameData.monsters.has(key) or rid < 0:
+			if not GameData.monsters.has(key) or GameData.monsters[key].lair or rid < 0:   # 0.10.0: a dread creature only in its lair
 				return
 			var count := clampi(int(a.get("count", 1)), 1, GameData.balance.gm_max_spawn_count)
 			count = mini(count, GameData.balance.gm_max_spawns_per_room - int(_gm_spawned.get(rid, 0)))
@@ -2667,7 +2737,10 @@ func _open_door_at(hero: Dictionary, p: Vector2i) -> bool:
 	var ev := {"actor": hero["id"], "pos": p, "room": room["id"], "kind": room["kind"], "name": room_name(room)}
 	if room.has("stairs"):
 		ev["stairs"] = room["stairs"]
+	if room.get("lair", false):
+		ev["lair"] = true
 	_emit("door_open", ev)
+	Run.on_room_opened(self, hero, room)   # 0.10.0 T1: a haven warms the story
 	if room.has("stairs"):
 		add_log("system", "Stairs lead down from the middle of %s.%s" % [room_name(room), _door_line("stairs", room["stairs"])])
 	gm_event.emit({"kind": "room_revealed", "text": _describe_room(room), "actor": hero["id"], "chain": 0})
@@ -2916,7 +2989,7 @@ func _intent_descend(hero: Dictionary, sender: int, confirm: bool) -> void:
 ## loaded); heroes keep everything they have, creatures and items left above are gone.
 func _descend(hero: Dictionary) -> void:
 	dungeon_level += 1
-	dungeon = DungeonGenerator.new(world_seed, dungeon_level)
+	dungeon = Run.generator(run_length, world_seed, dungeon_level)
 	var start := dungeon.create_start_room()
 	map_version += 1
 	monsters.clear()
@@ -3001,6 +3074,11 @@ func _room_facts(room: Dictionary, with_doors: bool = false) -> Dictionary:
 		facts["creature_wants"] = wants
 	if room.has("stairs"):
 		facts["stairs_down"] = true
+	if room.get("lair", false) and not run_state.is_empty():   # 0.10.0 T1: the delve's heart, for the GM
+		var lair := Run.lair_of(self)
+		facts["lair"] = {"dread_creature": lair["name"], "wants": GameData.instinct(str(lair["creature"]), w)}
+	if Run.is_haven(self, room):
+		facts["haven"] = true   # a long rest is safest here; the story warms
 	if with_doors:
 		var shown: Array = []
 		var doors := _room_doors(int(room["id"]), true)

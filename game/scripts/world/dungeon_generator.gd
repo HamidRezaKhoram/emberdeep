@@ -31,6 +31,12 @@ var doors: Dictionary = {}      # unexplored door Vector2i -> {room: id, dir: Ve
 var opened_doors: Array = []    # Vector2i, in the order they were opened (for saves)
 var level := 0                  # 0 = the first level; each level below is its own map
 var stairs := NO_STAIRS         # the stairs down on this level, once a room has them
+## 0.10.0 T1: the last level of a run with a goal (Run.generator()): no stairs down; the room
+## that would get them by the same rule (dungeon.json goal: lair_min_depth, lair_chance,
+## lair_guarantee_after_rooms; RNG lair:<room id>) becomes the lair (kind goal.lair_kind,
+## `lair: true`). Set before create_start_room().
+var lair_level := false
+var lair_room := -1             # the lair's room id, once built
 ## Saves from generator v1 (migrated, save format 9): the first `legacy_openings` door
 ## openings (and the start room) build v1 rooms, with plain doors and no stairs, so the
 ## old map rebuilds tile for tile. -1: none (every new game).
@@ -276,7 +282,10 @@ func from_dict(data: Dictionary) -> void:
 	_changed.clear()
 	_changed_all = true
 	_room_of.clear()
+	lair_room = -1
 	for room in rooms:
+		if room.get("lair", false):
+			lair_room = int(room["id"])   # 0.10.0 T1: a peer's copy knows the lair from its room
 		_index_room(room)
 
 
@@ -439,6 +448,9 @@ func _build(p: Vector2i, d: Vector2i, plan: Dictionary, parent: Dictionary, rng:
 ## certain once the level has enough rooms (own RNG: the layout is untouched).
 func _maybe_stairs(room: Dictionary) -> void:
 	var rules := GameData.dungeon
+	if lair_level:
+		_maybe_lair(room)
+		return
 	if stairs != NO_STAIRS or int(room["depth"]) - start_depth() < rules.stairs_min_depth:
 		return
 	if rooms.size() < rules.stairs_guarantee_after and rng_for("stairs:%d" % room["id"]).randf() >= rules.stairs_chance:
@@ -448,6 +460,18 @@ func _maybe_stairs(room: Dictionary) -> void:
 	_changed[c] = true
 	room["stairs"] = c
 	stairs = c
+
+
+## The lair, on a run's last level, by the stairs' rule with the goal's numbers (own RNG).
+func _maybe_lair(room: Dictionary) -> void:
+	var rules := GameData.dungeon
+	if lair_room >= 0 or int(room["depth"]) - start_depth() < rules.lair_min_depth:
+		return
+	if rooms.size() < rules.lair_guarantee_after and rng_for("lair:%d" % room["id"]).randf() >= rules.lair_chance:
+		return
+	room["kind"] = rules.lair_kind
+	room["lair"] = true
+	lair_room = int(room["id"])
 
 
 ## Never let the dungeon close itself off: if no unexplored door is left that needs no

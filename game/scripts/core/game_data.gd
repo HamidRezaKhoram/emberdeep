@@ -104,6 +104,7 @@ static func load_all() -> Array[String]:
 	_load_traps(_Reader.new(raw[TRAPS_PATH], TRAPS_PATH, errors))
 	Storyteller.load_from(_Reader.new(raw[STORYTELLER_PATH], STORYTELLER_PATH, errors))   # before the settings: they use its families
 	_load_settings(setting_raw)
+	_check_goal()   # 0.10.0 T1: the lairs name monsters and room kinds that exist
 	for e in errors:
 		push_error("Game data: " + e)
 	_loaded = true
@@ -476,6 +477,28 @@ static func _load_settings(raw: Dictionary) -> void:
 			settings[s.id] = s
 
 
+## The lairs' creatures (dungeon.json goal.classic_lair, each world's lair) are monsters with
+## lair: true, and their escorts are monsters (0.10.0 T1). A bad key: no lair creature (Run
+## then places none) or that escort left out.
+static func _check_goal() -> void:
+	var lairs: Array = [["%s: goal.classic_lair" % DUNGEON_PATH, dungeon.classic_lair]]
+	for id in settings:
+		lairs.append(["%s%s.json: lair" % [SETTINGS_DIR, id], settings[id].lair])
+	for pair in lairs:
+		var spec: Dictionary = pair[1]
+		var key := str(spec.get("creature", ""))
+		if key != "" and (not monsters.has(key) or not monsters[key].lair):
+			errors.append("%s: creature '%s' is not a monster with lair: true in %s" % [pair[0], key, MONSTERS_PATH])
+			spec["creature"] = ""
+		var kept: Array = []
+		for e in spec.get("escort", []):
+			if monsters.has(str(e)) and not monsters[str(e)].lair:
+				kept.append(str(e))
+			else:
+				errors.append("%s: escort '%s' is not an ordinary monster in %s" % [pair[0], str(e), MONSTERS_PATH])
+		spec["escort"] = kept
+
+
 static func _load_instincts(r: _Reader) -> void:
 	instincts.clear()
 	var section := r.child("instincts")
@@ -780,6 +803,18 @@ class DungeonRules:
 	var stairs_guarantee_after: int
 	var depth_per_level: int
 	var landing_kind: String
+	# The delve's goal (0.10.0 T1, `goal`; scripts/core/run.gd): run lengths, the lair, havens
+	var run_lengths: Dictionary = {}   # "short" | "standard" | "long" -> levels
+	var default_length: String
+	var lair_kind: String
+	var lair_min_depth: int
+	var lair_chance: float
+	var lair_guarantee_after: int
+	var classic_lair: Dictionary = {}   # {creature, escort: [keys]}
+	var escort_difficulty: String
+	var escort_share: float
+	var escort_max: int
+	var haven_interrupt_chance: float
 
 	## The door odds for a door on a room at `depth`: {from_depth, locked, trapped, secret}.
 	func door_band(depth: int) -> Dictionary:
@@ -836,6 +871,31 @@ class DungeonRules:
 		var lv := r.child("levels")
 		depth_per_level = lv.int_("depth_per_level", 4, 0, 1000)
 		landing_kind = lv.str_("landing_kind", "stair landing")
+		_read_goal(r.child("goal"))
+
+	## dungeon.json `goal` (0.10.0 T1). The creature keys are checked once the monsters are
+	## loaded (GameData._check_goal()).
+	func _read_goal(g: _Reader) -> void:
+		var lengths := g.child("run_lengths")
+		for k in ["short", "standard", "long"]:
+			run_lengths[k] = lengths.int_(k, {"short": 2, "standard": 3, "long": 5}[k], 1, 50)
+		default_length = g.str_("default_length", "standard")
+		if not run_lengths.has(default_length):
+			g.fail("default_length", "'%s' is not one of %s" % [default_length, ", ".join(run_lengths.keys())])
+			default_length = "standard"
+		lair_kind = g.str_("lair_kind", "lair")
+		lair_min_depth = g.int_("lair_min_depth", 5, 1, 1000)
+		lair_chance = g.float_("lair_chance", 0.2, 0.0, 1.0)
+		lair_guarantee_after = g.int_("lair_guarantee_after_rooms", 12, 1, 100000)
+		var cl := g.child("classic_lair")
+		classic_lair = {"creature": cl.str_("creature", ""), "escort": Array(cl.strings("escort", []))}
+		escort_difficulty = g.str_("escort_difficulty", "high")
+		if not escort_difficulty in Balance.DIFFICULTIES:
+			g.fail("escort_difficulty", "'%s' is not one of %s" % [escort_difficulty, ", ".join(Balance.DIFFICULTIES)])
+			escort_difficulty = "high"
+		escort_share = g.float_("escort_share", 1.0, 0.0, 10.0)
+		escort_max = g.int_("escort_max", 4, 0, 20)
+		haven_interrupt_chance = g.float_("haven_interrupt_chance", 0.05, 0.0, 1.0)
 
 
 ## Thieves' Tools (SRD 5.2.1 Equipment, Tools): who is proficient, and the Utilize DCs.
@@ -1610,6 +1670,7 @@ class MonsterSpec:
 	var trait_ids: Dictionary = {}     # trait id -> its entry
 	var attacks: Array = []
 	var multiattack: Array[String] = []
+	var lair := false          # 0.10.0 T1: a dread creature, met only in a lair (never in an ordinary room)
 	var hit_extras := false    # extra damage on a hit (advantage_damage or an attack's plus): Traits' fast path
 	var riders := false        # an attack with a rider
 
@@ -1623,6 +1684,7 @@ class MonsterSpec:
 		dex = r.int_("dex", 10, 1, 30)
 		attack_bonus = r.int_("attack_bonus", 0, -10, 30)
 		damage = r.dice("damage", "1d4")
+		lair = r.bool_("lair", false) if r.data.has("lair") else false
 		if r.data.has("ranged"):
 			var rr := r.child("ranged")
 			var rg := rr.range_("range", Vector2i(80, 320), 5, 2000)

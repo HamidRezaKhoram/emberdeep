@@ -62,6 +62,9 @@ static func choice(raw: Variant) -> Dictionary:
 			break
 	if d.has("looks") and Looks.problem(d["looks"]) == "":
 		out["looks"] = (d["looks"] as Dictionary).duplicate()   # 0.9.0: cosmetic; kept whole or not at all (GameState.add_player fills it)
+	var title := Run.clean_title(d.get("title"))   # 0.10.0 T1: cosmetic, only a lair's own title
+	if title != "":
+		out["title"] = title
 	return out
 
 

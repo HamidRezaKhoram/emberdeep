@@ -34,6 +34,7 @@ extends RefCounted
 ##   over the game), perf-full (F1's full step), perf-net (the full step while hosting, with two
 ##   headless bot friends started for it; if they can't join in 30 s, a faked net section,
 ##   and the line says so)
+##   0.10.0 T1 (scripts/debug/run_shots.gd): omens, end-win, end-wipe (`--ui-shots-only=run`)
 
 
 static func run(main: Node, dir: String, scale: float) -> void:
@@ -77,6 +78,10 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		main._start_local()
 		await tree.create_timer(0.5).timeout
 		await SpellShots.run(main, shot)
+		tree.quit(0)
+		return
+	if "--ui-shots-only=run" in OS.get_cmdline_user_args():   # only omens, end-win, end-wipe (RunShots, 0.10.0 T1)
+		await RunShots.run(main, shot)
 		tree.quit(0)
 		return
 	if "--ui-shots-only=intents" in OS.get_cmdline_user_args():   # only intents, tooltip-keyword (IntentShots)
@@ -192,6 +197,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	await HudShots.run(main, shot)   # hud-explore, hud-combat, actionbar, actionbar-pad, story-folded (0.9.0 T2)
 	await perf_shots(main, shot)   # perf-compact, perf-full (0.8.1 T1)
 	await MenuShots.run_game(main, shot)   # sheet-fit, pause-menu (0.9.0 T4)
+	await RunShots.run(main, shot)   # omens, end-win, end-wipe (0.10.0 T1)
 	main._open_pause()
 	await shot.call("pause")
 	main.pause_menu._on_leave()

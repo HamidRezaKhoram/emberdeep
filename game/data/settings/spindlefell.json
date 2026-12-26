@@ -117,6 +117,14 @@
         "The ladder-stair ends on a landing littered with old lunch-tins and a single boot. Someone chalked an arrow on the wall: UP. Very helpful.",
         "A landing where the miners' bell still hangs, its rope chewed short. The goblins don't like the bell. That is the nicest thing about it."
       ]
+    },
+    {
+      "kind": "lair",
+      "name": "The Goblin King's Cave",
+      "lines": [
+        "A huge cave hung with stolen lamps, all turned low; at its far end, on a throne of rubble and miners' helmets, the goblin king waits for news.",
+        "Tunnels open in every wall, and the floor is worn smooth by goblin feet. Not a single rhyme has ever been spoken here, and the silence wants it kept that way."
+      ]
     }
   ],
   "monster_flavor": {
@@ -257,6 +265,36 @@
       "description": "A great lump of a creature the goblins keep to dig their biggest tunnels.",
       "instinct": "to eat, dig and sleep, in that order",
       "voice": "rumbling yawns"
+    },
+    "owlbear": {
+      "name": "owl-bear of the old workings",
+      "description": "A shaggy, hook-beaked beast that took a worked-out gallery for its den.",
+      "instinct": "to eat and sleep, and tear apart whatever disturbs either",
+      "voice": "hoots that make the props creak"
+    },
+    "green_hag": {
+      "name": "sump-witch",
+      "description": "A green old woman who lives in the flooded workings and trades in lost lamps.",
+      "instinct": "a miner's lamp and the miner who carried it",
+      "voice": "cackling, generous with bad advice"
+    },
+    "wight": {
+      "name": "lost foreman",
+      "description": "The foreman of the lost shift, dead and still giving orders in the dark.",
+      "instinct": "to keep the lost shift digging forever",
+      "voice": "barks orders, counts heads"
+    },
+    "winter_wolf": {
+      "name": "frost-hound of the high passes",
+      "description": "A white wolf that came down from the snowfields and found the mine warm.",
+      "instinct": "to hunt goblins, and anyone else",
+      "voice": "snarling words in an old cold tongue"
+    },
+    "hobgoblin_captain": {
+      "name": "Goblin King",
+      "description": "The king of the under-folk, broad and grey and armoured in miners' brass, with a sword as long as a pit-prop.",
+      "instinct": "the mountain, the town drowned out, and no songs anywhere, ever",
+      "voice": "a grand, sulky bellow; rhymes make him wince"
     }
   },
   "monster_wishlist": [
@@ -425,6 +463,43 @@
     "inspiration_used": [
       "Not today, says {name}, and tries again with a grin.",
       "{name} remembers a rhyme, a lucky one, and the dice tumble again."
+    ]
+  },
+  "_lair_note": "The delve's heart on its last level (0.10.0 T1, docs/settings/README.md): the dread creature (an SRD 5.2.1 stat block of CR 3-4, monsters.json) as this world names and voices it, the title a hero who lives through its fall carries, its escort, and the end's offline lines. Havens: room kinds where a long rest is safest, and the lines that warm the story there. Original text.",
+  "lair": {
+    "creature": "hobgoblin_captain",
+    "name": "Goblin King",
+    "title": "Rhyme-Singer",
+    "words": [
+      "“Singers! In MY cave! Stop your mouths, or I'll stop them for you, and the whole town after!”",
+      "“Another lamp-bearer come down to bother me. Seize them, my lads, and mind you don't let them start a song.”"
+    ],
+    "felled": [
+      "The Goblin King topples off his throne with a crash of brass, and the cave goes quiet; somewhere a goblin says, very small, “well, that's that, then.”",
+      "Down goes the Goblin King, and with him the sluice-plot: far off, the water in the sump stops rising."
+    ],
+    "escort": [
+      "goblin",
+      "hobgoblin_warrior",
+      "kobold_warrior"
+    ],
+    "won": [
+      "You climb the ladders into the morning with Granny Spindle's thread still in your hand. The town sings all night, louder than ever, and nobody in Spindlefell will ever stop singing again.",
+      "The water drains from the galleries, the lost shift's lamps are lit again, and Wat Copperhand stands you pasties for the rest of your lives."
+    ],
+    "lost": [
+      "The goblins carry their prizes down to the king. Up in Spindlefell the singing stops, one voice at a time, and the water creeps up the galleries.",
+      "Your lamps go out one by one. Granny Spindle's thread lies slack in the dark, still waiting for a hand that will follow it home."
+    ]
+  },
+  "havens": {
+    "kinds": [
+      "shrine",
+      "storeroom"
+    ],
+    "lines": [
+      "The miners' lamp burns here for the lost, and goblins never come where a lamp is kept burning on purpose.",
+      "Warm pasties, dry powder and a miners' song scratched on the wall: a fine place to sit down, and the goblins never come for the smell of it."
     ]
   },
   "_folk_note": "How this world sees each species (0.9.0): one line each, for the GM and the hero creator. Original text.",

@@ -67,6 +67,7 @@ func _ready() -> void:
 	CombatTests.run(self)  # ranged attacks, opportunity attacks, Disengage, Second Wind: tests/test_combat.gd
 	LevelTests.run(self)   # XP, levels 1-5 and the class features of levels 2-5: tests/test_levels.gd
 	DoorTests.run(self)    # locked, trapped and secret doors, searching, stairs and levels: tests/test_doors.gd
+	RunTests.run(self)     # the delve's shape: run lengths, the lair, the end screen's numbers, the chronicle (0.10.0 T1): tests/test_run.gd
 	ReplayFixtures.run(self)   # rules regression: recorded bot games replay to the same state, events and log: tests/replay_fixtures.gd
 	ResolveTests.run(self)   # the rules' resolution and its hook points (0.8.0 T0): tests/test_resolve.gd
 	ConditionTests.run(self)   # conditions, saving-throw proficiencies, damage types (0.8.0 T1): tests/test_conditions.gd
@@ -1233,7 +1234,7 @@ func _test_monster_stat_blocks() -> void:
 		if page == null or page.get_string(1).to_int() < 258 or page.get_string(1).to_int() > 364:
 			problems.append("%s: _srd must start with the SRD 5.2.1 page (\"p. 258;\" to \"p. 364;\"), got '%s'" % [k, e["_srd"]])
 		var cr := float(e["cr"])
-		if not (cr in [0.0, 0.125, 0.25, 0.5, 1.0, 2.0]):
+		if not (cr in [0.0, 0.125, 0.25, 0.5, 1.0, 2.0]) and not (e.get("lair", false) and cr in [3.0, 4.0]):   # 0.10.0: lair creatures are CR 3-4
 			problems.append("%s: CR %s is not an SRD CR of 0 to 2" % [k, cr])
 		if int(e["ac"]) < 5 or int(e["ac"]) > 19:
 			problems.append("%s: AC %d outside 5..19" % [k, e["ac"]])
@@ -2015,7 +2016,7 @@ func _test_net_addresses() -> void:
 
 func _test_net_handshake() -> void:
 	var ok := {"name": "Ann", "proto": "emberdeep/2", "version": "0.1.0", "hero": {"class": "fighter", "looks": Looks.default_for("Ann", "human")}}
-	check(Net.PROTOCOL == "emberdeep/8", "protocol is emberdeep/8 (0.9.0: species and looks; the hello's hero carries looks)")
+	check(Net.PROTOCOL == "emberdeep/9", "protocol is emberdeep/9 (0.10.0 T1: the delve's shape; snapshots carry the run and the threat clock)")
 	check(Net.hello_problem(ok, "emberdeep/2", "0.1.0", 2, 6) == "", "a matching hello is let in")
 	check("older" in Net.hello_problem("Ann", "emberdeep/2", "0.1.0", 2, 6), "an old copy (hello with only a name) is told to update")
 	check("network" in Net.hello_problem({"name": "A", "proto": "emberdeep/1", "version": "0.1.0"}, "emberdeep/2", "0.1.0", 2, 6), "another protocol is refused")
@@ -2341,7 +2342,7 @@ func _test_character_saves() -> void:
 	var h := GameState.state_hash()
 	var good: Dictionary = {"format": SaveGame.FORMAT, "generator_version": GameData.dungeon.generator_version,
 		"data_fingerprint": GameData.fingerprint, "state": GameState.to_save()}
-	check(SaveGame.FORMAT == 13, "save format 13 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11), spells (12) and looks (13)")
+	check(SaveGame.FORMAT == 14, "save format 14 holds character creation, the world, Hit Point Dice, the GM's memory, the combat choices, hero levels, the doors and dungeon levels, conditions (10), the creature traits seen (11), spells (12), looks (13) and the delve's shape (14)")
 	var loaded := SaveGame.check(good.duplicate(true))
 	check(loaded["error"] == "" and GameState.load_save(loaded["data"]["state"]) == "" and GameState.state_hash() == h, "a format-3 save with mixed classes loads back identically")
 	var rid: String = GameState.player_order[0]

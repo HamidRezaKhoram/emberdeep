@@ -49,6 +49,16 @@ var folk: Dictionary = {}
 ## What the world took and from where (0.9.0 T4: the play page's world cards say "Based on" the
 ## first): [{title, author, license, used}], as read from the file's `sources`.
 var sources: Array = []
+## The delve's heart (0.10.0 T1, scripts/core/run.gd; optional, every shipped world has one):
+## {creature: a monster key with lair: true, name: what the world calls it (no article), title:
+## what a hero who lived through its fall is called, words: [what it says when the party first
+## sees it], felled: [a line when it falls], escort: [monster keys], won: [closing lines, the
+## offline end of a won delve], lost: [closing lines for a wipe]}; {} for none.
+var lair: Dictionary = {}
+## Havens (0.10.0 T1): room kinds where a long rest is safest, and the lines that warm the
+## narration there. {kinds: [room kinds], lines: [..]}; empty for none.
+var haven_kinds: Array[String] = []
+var haven_lines: Array[String] = []
 
 
 ## Reads one setting file's JSON. Returns null when it can't be a setting at all;
@@ -90,6 +100,10 @@ static func from_data(data: Variant, path: String, file_id: String, errors: Arra
 		s.event_lines = Storyteller.read_lines(r.child("event_lines"))
 	if data.has("folk"):
 		s._read_folk(r.child("folk"))
+	if data.has("lair"):
+		s._read_lair(r.child("lair"))
+	if data.has("havens"):
+		s._read_havens(r.child("havens"))
 	s._check_forbidden(data, r)
 	return s
 
@@ -105,6 +119,8 @@ static func engine_room_kinds() -> Array[String]:
 	var kinds: Array[String] = [GameData.dungeon.start_kind]
 	if not GameData.dungeon.landing_kind in kinds:
 		kinds.append(GameData.dungeon.landing_kind)
+	if not GameData.dungeon.lair_kind in kinds:   # 0.10.0 T1: the delve's heart on its last level
+		kinds.append(GameData.dungeon.lair_kind)
 	for k in GameData.dungeon.room_kinds:
 		if not k in kinds:
 			kinds.append(k)
@@ -249,6 +265,40 @@ func _read_door_lines(r: GameData._Reader) -> void:
 				r.fail(kind, "a line is %d characters, at most %d" % [line.length(), MAX_LINE])
 			lines.append(line.left(MAX_LINE).strip_edges())
 		door_lines[kind] = lines
+
+
+## lair (0.10.0 T1): the dread creature, its words and the end's lines. The creature key is
+## checked against monsters.json once the monsters are loaded (GameData._check_goal()).
+func _read_lair(r: GameData._Reader) -> void:
+	var out := {"creature": r.str_("creature", ""), "name": "", "title": "", "words": [], "felled": [], "escort": [], "won": [], "lost": []}
+	var n := _text(r, "name", "", MAX_NAME)
+	for a in ARTICLES:
+		if n.to_lower().begins_with(a):
+			r.fail("name", "'%s' starts with '%s'; the engine adds 'the' itself" % [n, a.strip_edges()])
+			n = n.substr(a.length())
+	out["name"] = n
+	out["title"] = _text(r, "title", "", 24)
+	for key in ["words", "felled", "won", "lost"]:
+		var lines: Array = []
+		for line in r.strings(key, []):
+			if line.length() > MAX_LINE:
+				r.fail(key, "a line is %d characters, at most %d" % [line.length(), MAX_LINE])
+			lines.append(line.left(MAX_LINE).strip_edges())
+		out[key] = lines
+	out["escort"] = Array(r.strings("escort", []))
+	lair = out
+
+
+## havens (0.10.0 T1): {kinds: [room kinds], lines: [..]}.
+func _read_havens(r: GameData._Reader) -> void:
+	var known := engine_room_kinds()
+	for k in r.strings("kinds", []):
+		if k in known and k != GameData.dungeon.lair_kind:
+			haven_kinds.append(k)
+		else:
+			r.fail("kinds", "'%s' is not a room kind a haven can be" % k)
+	for line in r.strings("lines", []):
+		haven_lines.append(line.left(MAX_LINE).strip_edges())
 
 
 ## folk: {species id: a line} (needs GameData's species loaded: heroes.json is read first).

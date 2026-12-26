@@ -38,6 +38,13 @@ var host_addresses: Array = []   # while hosting: what friends can type (read on
 
 # screens (scripts/ui/)
 var title: TitleScreen
+var end_screen: EndScreen         # 0.10.0 T1: the delve's end, won or lost (scripts/ui/end_screen.gd)
+## 0.10.0 T1: the run length the next delve takes ([game] run_length, --run-length=); T2's lobby
+## sets it with set_run_length(). "" is the setting's.
+var run_length_choice := ""
+var chronicle_enabled := true     # off for the bots' and the pictures' games
+var _chronicle_page := ""         # the chronicle page of the delve on the end screen
+var _closing_wait := false        # the chronicle page waits for the GM's closing paragraph (then it is written again with it)
 var settings_screen: SettingsScreen
 var credits_screen: CreditsScreen
 var pause_menu: PauseMenu
@@ -161,6 +168,7 @@ func _ready() -> void:
 		if a.begins_with("--fake-version=") and OS.is_debug_build():
 			Net.version_override = a.trim_prefix("--fake-version=")
 	_apply_choice_args(args)
+	_apply_run_args(args)
 	for a in args:   # the bots play through keys and clicks: they never get the risky-move question
 		if a in ["--smoke", "--bot", "--bot-mouse"] or a.begins_with("--bot=") or a.begins_with("--replay="):
 			fight.guard.enabled = false
@@ -233,6 +241,7 @@ func _build_overlays(ui: CanvasLayer) -> void:
 	credits_screen = CreditsScreen.new()
 	ui.add_child(credits_screen)
 	credits_screen.closed.connect(_on_credits_closed)
+	_build_end_screen(ui)
 
 
 ## The setting ("world") the host's delve uses: Random (picked from the seed), the
@@ -431,7 +440,8 @@ func _start_local() -> void:
 	_save_menu_choices()
 	_start_gm()
 	var names := _local_hero_names()
-	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_my_choice(), names.size()), _world_choice())
+	_apply_run_options()
+	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_titled(_my_choice()), names.size()), _world_choice())
 	_show_game()
 
 
@@ -479,7 +489,8 @@ func _host_lan() -> void:
 	host_addresses = Net.lan_addresses().slice(0, 2)
 	_start_gm()
 	var names := _local_hero_names()
-	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_my_choice(), names.size()), _world_choice())
+	_apply_run_options()
+	GameState.new_game(seed_edit.text.to_int(), names, 1, Character.party_choices(_titled(_my_choice()), names.size()), _world_choice())
 	_show_game()
 
 
@@ -487,6 +498,7 @@ func _host_lan() -> void:
 ## back, and each connected friend gets a fresh hero with the same name.
 func _restart_online() -> void:
 	_start_gm()
+	_apply_run_options()
 	GameState.new_game_with_party(seed_edit.text.to_int(), GameState.party_for_restart(Net.accepted_peers()), _world_choice())
 
 
@@ -607,6 +619,9 @@ func _apply_ui_scale() -> void:
 		screen.theme = theme
 		screen.set_ui_scale(ui_scale)
 	tooltip.theme = theme
+	if end_screen:   # 0.10.0 T1
+		end_screen.theme = theme
+		end_screen.set_ui_scale(ui_scale)
 	map_view.hud_width = roundi(hud.side_width)
 	if dice_roller:
 		dice_roller.set_ui_scale(ui_scale)
@@ -1149,6 +1164,7 @@ func _on_state_changed() -> void:
 	if GameState.game_over:
 		header = "The party has fallen. " + ("Press R to start a new delve." if Net.is_authority() else "The host can start a new delve.")
 	hud.show_banner(_banner_text(acting), GameState.mode == "combat" and not GameState.game_over)
+	hud.show_omens(Run.omens(GameState))   # 0.10.0 T1: the threat clock, under the banner
 	hud.show_where(_where_text())
 	_note_chapter(acting)
 	var me: Dictionary = GameState.players.get(acting, {})
@@ -1385,7 +1401,7 @@ func _potion_display_name() -> String:
 ## "Goblin A acts", "Exploring"); the turn's resources are the action bar's pips (0.9.0 T2).
 func _banner_text(acting: String) -> String:
 	if GameState.game_over:
-		return "The party has fallen  ·  " + ("%s: a new delve" % Glyphs.tag("restart") if Net.is_authority() else "the host can start a new delve")
+		return ("The delve is won" if GameState.run_state.get("won", false) else "The party has fallen") + "  ·  " + ("%s: a new delve" % Glyphs.tag("restart") if Net.is_authority() else "the host can start a new delve")
 	var cur := GameState.current_actor()
 	if GameState.mode != "combat":
 		var lead: String = GameState.players[acting]["name"] if GameState.players.has(acting) else ""
@@ -1410,7 +1426,8 @@ func _where_text() -> String:
 	if GameState.dungeon == null:
 		return ""
 	var w := GameState.world()
-	return "%s  ·  Level %d" % [w.name if w != null else "The deep", GameState.dungeon_level + 1]
+	var of := Run.levels_of(GameState.run_length)   # 0.10.0 T1: "Level 2 of 3" in a run with a goal
+	return "%s  ·  Level %d%s" % [w.name if w != null else "The deep", GameState.dungeon_level + 1, (" of %d" % of) if of > 0 else ""]
 
 
 ## A chapter heading on the story page when the acting hero walks into a room it hadn't stood
@@ -1542,6 +1559,93 @@ func _hosting_line() -> String:
 
 func _on_log(entry: Dictionary) -> void:
 	log_label.add_entry(entry)
+
+
+# --- the run and its end (0.10.0 T1) ----------------------------------------------------------
+
+## The end screen over the game, and what it listens to: the delve_over event (every peer gets
+## it), then the GM's closing paragraph (the first GM line after it).
+func _build_end_screen(ui: CanvasLayer) -> void:
+	end_screen = EndScreen.new()
+	ui.add_child(end_screen)
+	end_screen.new_delve_requested.connect(_new_delve_same_party)
+	end_screen.change_heroes_requested.connect(func():
+		title.mode = "host" if Net.is_hosting() else "play"
+		_leave_game() if Net.is_online() else _return_to_menu(""))
+	end_screen.title_requested.connect(func():
+		title.mode = ""
+		_leave_game())
+	GameState.game_event.connect(_on_run_event)
+
+
+func _on_run_event(ev: Dictionary) -> void:
+	match str(ev.get("type", "")):
+		"reset":
+			end_screen.visible = false
+			_closing_wait = false
+		"delve_over":
+			if not in_game:
+				return
+			end_screen.set_ui_scale(ui_scale)
+			end_screen.show_delve(ev, Net.is_authority())
+			_closing_wait = chronicle_enabled
+			if chronicle_enabled:
+				_chronicle_page = Chronicle.record(ev, end_screen.closing)
+				end_screen.set_saved(_chronicle_page)
+		"delve_closing":   # the GM's closing paragraph (GameState: its answer to the delve_over turn)
+			end_screen.set_closing(str(ev.get("text", "")))
+			if _closing_wait and end_screen.gm_closing:
+				_closing_wait = false
+				end_screen.set_saved(Chronicle.record(end_screen.event, end_screen.closing, _chronicle_page.get_file()))
+
+
+## The end screen's New delve: the same heroes (a title for those who lived through a win),
+## the same world choice and run length; online, everyone still at the table comes back.
+func _new_delve_same_party() -> void:
+	if not Net.is_authority():
+		return
+	end_screen.visible = false
+	_start_gm()
+	_apply_run_options()
+	GameState.new_game_with_party(seed_edit.text.to_int(), GameState.party_for_restart(Net.accepted_peers() if Net.is_online() else []), _world_choice())
+
+
+## What the next new_game() takes (GameState.run_options): the run length (the lobby's
+## set_run_length(), --run-length=, [game] run_length, else dungeon.json's default) and the
+## chronicle's line of those who went before.
+func _apply_run_options() -> void:
+	var length := run_length_choice if run_length_choice != "" else str(cfg.get_value("game", "run_length", ""))
+	var opts := {"run_length": Run.clamp_length(length)}
+	var legend := Chronicle.legend_line() if chronicle_enabled else ""
+	if legend != "":
+		opts["legend"] = legend
+	GameState.run_options = opts
+
+
+## The lobby's (T2) and the menus' way to set the next delve's run length: "short", "standard"
+## or "long" (anything else: the default). Remembered as [game] run_length.
+func set_run_length(length: String) -> void:
+	run_length_choice = Run.clamp_length(length)
+	cfg.set_value("game", "run_length", run_length_choice)
+
+
+## `--run-length=short|standard|long` for the next delve; the bots and pictures keep no chronicle.
+func _apply_run_args(args: PackedStringArray) -> void:
+	for a in args:
+		if a.begins_with("--run-length="):
+			run_length_choice = Run.clamp_length(a.trim_prefix("--run-length="))
+		elif a in ["--smoke", "--bot", "--bot-mouse", "--ui-shots", "--dev-shots"] or a.begins_with("--bot=") or a.begins_with("--replay="):
+			chronicle_enabled = false
+
+
+## The player's own hero takes the title the chronicle gives its name (a win it lived through).
+func _titled(choice: Dictionary) -> Dictionary:
+	var t := Chronicle.title_for(name_edit.text) if chronicle_enabled else ""
+	if t == "":
+		return choice
+	var out := choice.duplicate(true)
+	out["title"] = t
+	return out
 
 
 ## `-- --play [--seed=N] [--heroes=N]`: skip the menu, straight into a local game.

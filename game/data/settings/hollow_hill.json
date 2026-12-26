@@ -124,6 +124,14 @@
         "The stair ends in a round room lined with roots like the ribs of a basket. Somewhere above, a door you came through has quietly become a wall.",
         "A landing swept clean, with a three-legged stool set out for a guest who has not come yet. The candle on it is lit and has never been shorter."
       ]
+    },
+    {
+      "kind": "lair",
+      "name": "The Court Kitchen",
+      "lines": [
+        "A kitchen vast enough for a king's feast, its hearth banked with green fire; a cauldron as wide as a cart simmers with something that smells of honey and old graves.",
+        "Every pot is polished, every knife laid in its place, every floor-stone scrubbed. Someone keeps house here, and does not like guests in it."
+      ]
     }
   ],
   "monster_flavor": {
@@ -264,6 +272,36 @@
       "description": "A big, lumpen bogey of the hill's back corridors, wrapped in moss and spite.",
       "instinct": "to frighten trespassers, and eat the ones who stay frightened",
       "voice": "grumbles, sulks, enjoys a riddle it can win"
+    },
+    "owlbear": {
+      "name": "feather-bear",
+      "description": "A great beast with an owl's face and a bear's arms, a nightmare the hill dreamed once and kept.",
+      "instinct": "to guard its nest of bones, and break whatever wakes it",
+      "voice": "hoots, a shriek like a hunting owl"
+    },
+    "green_hag": {
+      "name": "Housekeeper of the Hill",
+      "description": "A tall green-skinned woman in an apron of old lace, keys at her belt, smiling as if you were expected.",
+      "instinct": "a servant for another hundred years, and the manners of every guest, kept in a jar",
+      "voice": "sweet as cream, every kindness a hook"
+    },
+    "wight": {
+      "name": "crowned guest",
+      "description": "A dead lord in a rusted circlet who came to the feast long ago and never left the high table.",
+      "instinct": "to sit at the head of the table forever",
+      "voice": "courtly, cold, speaks of a king nobody remembers"
+    },
+    "winter_wolf": {
+      "name": "frost-hound of the Court",
+      "description": "A white hound the size of a pony, its breath smoking with cold.",
+      "instinct": "to run down whoever leaves the feast early",
+      "voice": "a long baying, words in a cold old tongue"
+    },
+    "hobgoblin_captain": {
+      "name": "Court captain",
+      "description": "A hob in green mail with a sword as tall as a child, captain of the Court's watch.",
+      "instinct": "to keep the Court's peace, by the sword if needed",
+      "voice": "clipped orders, a stickler for ranks"
     }
   },
   "monster_wishlist": [
@@ -437,6 +475,42 @@
     "inspiration_used": [
       "{name} asks the dice again, very politely, and the hill allows it.",
       "Once more, says {name}, and a candle somewhere flares in approval."
+    ]
+  },
+  "_lair_note": "The delve's heart on its last level (0.10.0 T1, docs/settings/README.md): the dread creature (an SRD 5.2.1 stat block of CR 3-4, monsters.json) as this world names and voices it, the title a hero who lives through its fall carries, its escort, and the end's offline lines. Havens: room kinds where a long rest is safest, and the lines that warm the story there. Original text.",
+  "lair": {
+    "creature": "green_hag",
+    "name": "Housekeeper of the Hill",
+    "title": "Hag-Bane",
+    "words": [
+      "“Guests! And mud on my clean floors. Sit, sit; you'll stay a hundred years, like the rest of them.”",
+      "“Bread and iron and good manners. How sweet. I'll take the manners first, my dears.”"
+    ],
+    "felled": [
+      "The Housekeeper falls among her pots, and every candle in the hill goes out at once, then lights again and, at last, begins to burn down.",
+      "Her keys ring on the stone. Somewhere above, the feast's long music stops, and the hill lets out a breath it has held for a hundred years."
+    ],
+    "escort": [
+      "goblin",
+      "wolf"
+    ],
+    "won": [
+      "The feast is cold at last, and the candles burn down. Lowmoss will tell of you for a hundred years, and leave a bowl of milk on the step for you every Midsummer.",
+      "Up through the Green Door you come, older by one night and nothing more. Behind you, the hill sighs in its sleep, and its doors close gently, for good."
+    ],
+    "lost": [
+      "The Housekeeper sweeps up after you and lays more places at the long table. Up in Lowmoss, Old Mother Brannock lights a candle in the window, and waits.",
+      "The hill keeps its guests. Perhaps, a hundred years from now, someone will open the Green Door and find you still at the feast, not a day older."
+    ]
+  },
+  "havens": {
+    "kinds": [
+      "chamber",
+      "shrine"
+    ],
+    "lines": [
+      "Here the old law of hospitality holds: no guest may be harmed under this roof, and the very air seems to know it.",
+      "A fire laid fresh, a jug of milk on the sill, a quilt turned down. For a little while, the hill means you no harm."
     ]
   },
   "_folk_note": "How this world sees each species (0.9.0): one line each, for the GM and the hero creator. Original text.",

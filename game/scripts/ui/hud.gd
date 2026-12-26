@@ -72,6 +72,7 @@ var focus_label: Label
 var hint_holder: Control
 var hint_center: Control
 var turn_bar: TurnBar
+var omens: OmensLine            # 0.10.0 T1: the threat clock and its portents, under the banner
 ## 0.8.0 T4's spell bar, now the spell slots of the action bar (ActionBar.spell_bar); the pad's
 ## spell wheel (over the map area) and the examine panel (top left, under where you are).
 var spell_bar: SpellBar
@@ -174,6 +175,8 @@ func _build_top() -> void:
 	banner_label.theme_type_variation = "BannerRich"
 	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_child(banner_label)
+	omens = OmensLine.new()   # 0.10.0 T1 (scripts/ui/hud/omens_line.gd): show_omens()
+	_stack.add_child(omens)
 	_build_confirm(_stack)
 	_watch(_stack)   # the turn bar filled, the question came
 
@@ -273,6 +276,7 @@ func _apply_scale() -> void:
 	story_page.set_ui_scale(s)
 	party_frames.set_ui_scale(s)
 	action_bar.set_ui_scale(s)
+	omens.set_ui_scale(s)
 	_relayout()
 
 
@@ -567,6 +571,12 @@ func show_banner(text: String, combat: bool) -> void:
 	banner_label.text = Glyphs.rich(text, _glyph_px(banner_label.get_theme_font_size("normal_font_size")))
 	banner.theme_type_variation = "CombatBanner" if combat else "Banner"
 	_relayout()
+
+
+## The omens line under the banner (0.10.0 T1): Run.omens()'s model, {} to hide it.
+func show_omens(model: Dictionary) -> void:
+	omens.show_omens(model)
+	_queue_relayout()
 
 
 ## One card per hero (PartyFrames): {id, name, title, hp, max_hp, temp_hp?, ac, potions,

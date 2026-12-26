@@ -132,7 +132,7 @@ static func _test_hello(t: Node) -> void:
 		t.check("looks" in why, "hello: looks %s are refused (%s)" % [bad_case, why])
 	t.check(Net.hello_problem({"name": "A", "proto": Net.PROTOCOL, "version": Net.my_version()}, Net.PROTOCOL, Net.my_version(), 1, 6) != "", "hello: a hello with no hero is refused")
 	t.check(GameState.join_problem({"looks": MINE}) == "" and GameState.join_problem(42) != "", "GameState.join_problem: the host's check of a hello's hero")
-	t.check(Net.PROTOCOL == "emberdeep/8", "protocol emberdeep/8: hellos carry looks")
+	t.check(Net.PROTOCOL == "emberdeep/9", "protocol emberdeep/9 (8 brought looks): hellos carry looks")
 
 
 static func _test_saves_and_replays(t: Node) -> void:
@@ -152,7 +152,7 @@ static func _test_saves_and_replays(t: Node) -> void:
 	t.check(mig["error"] == "" and int(mig["data"]["format"]) == SaveGame.FORMAT, "a format-12 save loads (%s)" % mig["error"])
 	var ann: Dictionary = mig["data"]["state"]["players"][GameState.player_order[0]]
 	t.check(ann["looks"] == Looks.default_for("Ann", "gnome"), "a format-12 hero gets the looks its name and species pick")
-	t.check(SaveGame.FORMAT == 13, "save format 13: looks")
+	t.check(SaveGame.FORMAT >= 13, "save format 13 and later: looks")
 	# a replay reproduces them
 	GameState.new_game(52, ["Ann", "Bob"], 1, [{"class": "rogue", "species": "gnome", "looks": MINE}, {"class": "cleric"}])
 	GameState.add_player("Late", 9, {"class": "wizard", "species": "goliath", "looks": MINE})

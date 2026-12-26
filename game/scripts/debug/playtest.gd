@@ -41,6 +41,9 @@ var descend_after := 6         # rooms opened on a level before the party takes 
 var search_rooms := true       # the best Perception searches each new room once
 var max_steps := 20000
 var species_mix := true        # heroes' species rotate over every species (bot_choice()); false: each class's suggestion
+var hero_names: Array = []     # names for the heroes ("Bot 1" ... when empty)
+var world := ""                # the world (a setting id, "random" or "" for the classic dungeon)
+var run_length := ""           # 0.10.0 T1: "short" | "standard" | "long": a whole run to the lair (play_run); "" no goal
 var start_level := 1           # > 1: every hero starts at this level (recorded dev-mode set_level inputs;
                                # needs GameState.debug_enabled, as the replay fixtures use it)
 
@@ -77,7 +80,7 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 	var names: Array = []
 	var choices: Array = []
 	for i in classes.size():
-		names.append("Bot %d" % (i + 1))
+		names.append(str(hero_names[i]) if i < hero_names.size() else "Bot %d" % (i + 1))
 		choices.append(bot_choice(str(classes[i]), seed_value, i))
 	_stats = {"seed": seed_value, "size": classes.size(), "mix": "+".join(classes), "species": choices.map(func(c): return str(c["species"])), "rooms": 0, "wiped": false,
 		"wipe_depth": -1, "stuck": false, "fights": [], "potions": 0, "rests": 0, "hit_dice": 0, "downs": 0,
@@ -97,7 +100,8 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 	_gather_off = false
 	_stairs_off = false
 	GameState.game_event.connect(_on_event)
-	GameState.new_game(seed_value, names, 1, choices)
+	_run_begin()
+	GameState.new_game(seed_value, names, 1, choices, world)
 	if start_level > 1 and GameState.debug_enabled:
 		for id in GameState.player_order.duplicate():
 			GameState.handle_intent(1, {"type": "debug", "op": "set_level", "actor": id, "level": start_level})
@@ -125,6 +129,7 @@ func play_game(seed_value: int, classes: Array) -> Dictionary:
 		else:
 			idle = 0
 	GameState.game_event.disconnect(_on_event)
+	_run_end()
 	_stats["final_level"] = _party_level()
 	if int(_stats["steps"]) >= max_steps - 1:
 		var tail: Array = GameState.recording["inputs"].slice(-12)
@@ -440,6 +445,10 @@ func _explore_sensible() -> Dictionary:
 	var stairs := _stairs_intent(alive)
 	if not stairs.is_empty():
 		return stairs
+	# 5a. a haven (0.10.0): when a long rest would help, the party gathers there and sleeps
+	var camp := _haven_rest(alive)
+	if not camp.is_empty():
+		return camp
 	# 5b. the sturdiest hero (Armor Class, then HP) leads to the nearest unexplored door,
 	#    so the front line opens it; the others gather within 2 squares of them first.
 	var field := _door_field()
@@ -885,6 +894,129 @@ func _close_fight() -> void:
 	f["foes"] = f["foes"].size()
 	_stats["fights"].append(f)
 	_fight = {}
+
+
+# --- whole runs (0.10.0 T1) ----------------------------------------------------------------------
+
+var _lair_fight := -1
+var _haven_off := false   # no way into the haven now: explore on until the next door
+
+
+## A long rest in a haven when one would help (as SpellBot.long_rest_intent judges it): the
+## others walk into the haven room a hero stands in, then one calls the rest. {} when not.
+func _haven_rest(alive: Array) -> Dictionary:
+	if run_length == "" or _haven_off:
+		return {}
+	var havens := Run.haven_rooms(GameState)
+	var d: DungeonGenerator = GameState.dungeon
+	var rid := -1
+	for id in alive:
+		var r := d.room_at(GameState.players[id]["pos"])
+		if r in havens:
+			rid = r
+			break
+	if rid < 0 or not _rest_would_help(alive):
+		return {}
+	for id in GameState.player_order:   # the long rest's own refusals (once a level, foes near...)
+		if int(GameState.players[id].get("long_rest_level", -1)) == GameState.dungeon_level and id in alive:
+			return {}
+	var tiles := {}
+	for p in d.room_floor_tiles(d.rooms[rid]):
+		tiles[p] = true
+	for id in alive:
+		if d.room_at(GameState.players[id]["pos"]) != rid:
+			var step := _step(GameState.players[id]["pos"], tiles, false)
+			if step == Vector2i.ZERO:
+				_haven_off = true
+				return {}
+			return {"type": "move", "dir": step, "actor": id}
+	var camp := SpellBot.long_rest_intent(GameState, alive)
+	if camp.is_empty():
+		_haven_off = true
+	return camp
+
+
+func _rest_would_help(alive: Array) -> bool:
+	for id in alive:
+		var h: Dictionary = GameState.players[id]
+		if Spellcasting.is_caster(h):
+			var most := Spellcasting.slots_max(h)
+			for k in most.size():
+				if int(h["slots"][k]) < most[k]:
+					return true
+		if int(h["hp"]) < int(h["max_hp"]) * 0.7 or int(h.get("hit_dice", 0)) < int(h.get("level", 1)):
+			return true
+	return false
+
+## A run with a goal: the run length for new_game(), and the run's own tallies (won, the lair
+## reached, the lair fight) from its events.
+func _run_begin() -> void:
+	_stats.merge({"won": false, "lair_reached": false, "lair_rounds": 0, "run_length": run_length, "lair_key": ""})
+	_lair_fight = -1
+	if run_length != "":
+		GameState.run_options = {"run_length": run_length}
+		GameState.game_event.connect(_on_run_event)
+
+
+func _run_end() -> void:
+	if GameState.game_event.is_connected(_on_run_event):
+		GameState.game_event.disconnect(_on_run_event)
+	if not _fight.is_empty():
+		_close_fight()
+	if _lair_fight >= 0 and _lair_fight < _stats["fights"].size():
+		_stats["lair_rounds"] = int(_stats["fights"][_lair_fight]["rounds"])
+
+
+func _on_run_event(ev: Dictionary) -> void:
+	match str(ev["type"]):
+		"door_open":
+			_haven_off = false
+		"lair_woke":
+			_stats["lair_reached"] = true
+			_stats["lair_key"] = str(ev.get("key", ""))
+			_lair_fight = _stats["fights"].size()   # the fight it starts or joins
+		"delve_won":
+			_stats["won"] = true
+
+
+## The whole-run table (scripts/playtest.sh --runs=standard): per party size, wins, rooms
+## opened, the lair reached and its fight's rounds, against the 0.10.0 pass criteria (a win in
+## 30-60 % of runs, 25-40 rooms, a lair fight of 3-8 rounds).
+static func run_table(games: Array) -> String:
+	var lines: Array = ["size  runs  won    lair   rooms(med, 25-40)        lair rounds(med, 3-8)   by creature (won/fought)"]
+	var by_size := {}
+	for g in games:
+		by_size.get_or_add(int(g["size"]), []).append(g)
+	var keys: Array = by_size.keys()
+	keys.sort()
+	keys.append("all")
+	by_size["all"] = games
+	for k in keys:
+		var list: Array = by_size[k]
+		var won := list.filter(func(g): return g["won"]).size()
+		var lair := list.filter(func(g): return g["lair_reached"]).size()
+		var rooms: Array = list.map(func(g): return int(g["rooms"]))
+		var in_rooms := rooms.filter(func(r): return r >= 25 and r <= 40).size()
+		var won_rooms: Array = list.filter(func(g): return g["won"]).map(func(g): return int(g["rooms"]))
+		var won_in := won_rooms.filter(func(r): return r >= 25 and r <= 40).size()
+		var fought: Array = list.filter(func(g): return g["lair_reached"] and int(g["lair_rounds"]) > 0)
+		var lr: Array = fought.map(func(g): return int(g["lair_rounds"]))
+		var in_lr := lr.filter(func(r): return r >= 3 and r <= 8).size()
+		var kinds := {}
+		for g in fought:
+			var e: Array = kinds.get_or_add(str(g["lair_key"]), [0, 0])
+			e[1] += 1
+			if g["won"]:
+				e[0] += 1
+		var kt: Array = []
+		for kk in kinds:
+			kt.append("%s %d/%d" % [kk, kinds[kk][0], kinds[kk][1]])
+		lines.append("%-5s %4d  %4.0f%%  %4.0f%%  %s (%3.0f%% in)   %s (%3.0f%% in)   %s" % [str(k), list.size(), 100.0 * won / maxi(1, list.size()),
+			100.0 * lair / maxi(1, list.size()), _median(rooms).lpad(5) + " [%d-%d]" % [rooms.min() if not rooms.is_empty() else 0, rooms.max() if not rooms.is_empty() else 0],
+			100.0 * in_rooms / maxi(1, list.size()), _median(lr).lpad(4), 100.0 * in_lr / maxi(1, fought.size()), ", ".join(kt)])
+		lines.append("      won runs: rooms median %s [%d-%d], %.0f%% in 25-40" % [_median(won_rooms), won_rooms.min() if not won_rooms.is_empty() else 0,
+			won_rooms.max() if not won_rooms.is_empty() else 0, 100.0 * won_in / maxi(1, won_rooms.size())])
+	return "\n".join(lines)
 
 
 # --- the report --------------------------------------------------------------------------------

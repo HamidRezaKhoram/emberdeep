@@ -22,7 +22,9 @@ extends RefCounted
 
 const GM_KINDS: Array[String] = ["npc", "quest", "place"]
 const ENGINE_KINDS: Array[String] = ["secret", "fallen"]
-const CAPS := {"npc": 8, "quest": 6, "place": 6, "secret": 8, "fallen": 6}
+## legend (0.10.0 T1): one line of those who went before, from the chronicle of past delves,
+## written at a new delve's start (Run.add_legend(), validated as a GM note is).
+const CAPS := {"npc": 8, "quest": 6, "place": 6, "secret": 8, "fallen": 6, "legend": 1}
 const MAX_NAME := 40
 const MAX_NOTE := 140          # a GM note
 const MAX_ENGINE_NOTE := 300   # an engine note (a setting's secret is up to a line long)

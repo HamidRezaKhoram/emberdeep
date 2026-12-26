@@ -1088,8 +1088,12 @@ static func long_rest_problem(gs: Node) -> String:
 	var rooms := [0]
 	if gs.dungeon.stairs != DungeonGenerator.NO_STAIRS:
 		rooms.append(gs.dungeon.room_at(gs.dungeon.stairs))
+	var havens := Run.haven_rooms(gs)   # 0.10.0 T1: in a run with a goal, a haven too
+	rooms.append_array(havens)
 	for id in living:
 		if not (gs.dungeon.room_at(gs.players[id]["pos"]) in rooms):
+			if not havens.is_empty() or Run.active(gs):
+				return "A long rest needs the whole party at the landing, by the stairs down or in a haven (%s is elsewhere)." % gs.players[id]["name"]
 			return "A long rest needs the whole party at the landing or by the stairs down (%s is elsewhere)." % gs.players[id]["name"]
 	var near := GameData.balance.rest_safe_tiles
 	for id in living:
@@ -1118,7 +1122,7 @@ static func long_rest(gs: Node, hero: Dictionary) -> void:
 		return
 	var b := GameData.balance
 	var roll: int = gs.dice.roll_die(100)
-	if roll <= int(round(b.long_rest_interrupt_chance * 100.0)):
+	if roll <= int(round(Run.rest_interrupt_chance(gs) * 100.0)):   # 0.10.0 T1: lower in a haven
 		var rid: int = gs.dungeon.room_at(hero["pos"])
 		var room: Dictionary = gs.dungeon.rooms[rid]
 		var rng: RandomNumberGenerator = gs.dungeon.rng_for("long_rest:%d:%d" % [gs.dungeon_level, gs.dice.roll_die(1000000)])

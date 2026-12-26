@@ -117,6 +117,14 @@
         "The stair ends at a copper landing, green with age, and you can feel one more of the nine locks somewhere below you, the way you feel frost before it comes.",
         "A landing hung with salt-crusted chains. Each link is stamped with a word of an old song, and the song stops halfway."
       ]
+    },
+    {
+      "kind": "lair",
+      "name": "Heart of the Mill",
+      "lines": [
+        "The mill stands here at the root of the mountain, grinding grain, salt and silver at once, its great stones turning with nobody at the handle.",
+        "Frost furs every wall, and the floor is white with salt and flour. The noise of the stones is a song with no end, and something huge sleeps beside it."
+      ]
     }
   ],
   "monster_flavor": {
@@ -257,6 +265,36 @@
       "description": "Boasters who were sung into the bog to their waists and have stood there so long they learned to walk with it.",
       "instinct": "to win back their pride by beating someone, at anything",
       "voice": "loud boasts, offers of bribes"
+    },
+    "owlbear": {
+      "name": "owl-bear of the birches",
+      "description": "A bear with the round face of a snowy owl, the terror of the berry-pickers.",
+      "instinct": "to sleep the winter through, and maul whoever wakes it",
+      "voice": "hoots and grunts"
+    },
+    "green_hag": {
+      "name": "bog-mother",
+      "description": "An old woman of the marsh, green to the knees, who sang men into the mire long ago.",
+      "instinct": "a singer to sing down into her bog forever",
+      "voice": "sweet old songs with the wrong endings"
+    },
+    "wight": {
+      "name": "frozen chieftain",
+      "description": "A chief of the old north, frozen in his grave-ice and thawed by the mill's turning.",
+      "instinct": "to rule the dead of the Ice Graves, and add to them",
+      "voice": "slow, cold, speaks only in boasts"
+    },
+    "winter_wolf": {
+      "name": "White Wolf of the North",
+      "description": "The Northwife's own wolf, white as the long night's snow and big as a horse, with breath that freezes the air.",
+      "instinct": "to guard the mill for its mistress, and to bring her the bones of thieves",
+      "voice": "a voice like wind through ice; it speaks the old tongue of the giants"
+    },
+    "hobgoblin_captain": {
+      "name": "north-captain",
+      "description": "The captain of the Northwife's guard, armoured in black iron.",
+      "instinct": "to obey the Northwife, and to win every contest",
+      "voice": "terse, proud, never repeats an order"
     }
   },
   "monster_wishlist": [
@@ -430,6 +468,41 @@
     "inspiration_used": [
       "Again, says {name}, again and once more, and the dice roll as a song turns round.",
       "{name} will not let that be the last verse, and tries again."
+    ]
+  },
+  "_lair_note": "The delve's heart on its last level (0.10.0 T1, docs/settings/README.md): the dread creature (an SRD 5.2.1 stat block of CR 3-4, monsters.json) as this world names and voices it, the title a hero who lives through its fall carries, its escort, and the end's offline lines. Havens: room kinds where a long rest is safest, and the lines that warm the story there. Original text.",
+  "lair": {
+    "creature": "winter_wolf",
+    "name": "White Wolf of the North",
+    "title": "Mill-Bringer",
+    "words": [
+      "“The Northwife sends her greeting, little warm ones. I am to bring her back your bones.”",
+      "“You smell of birch-smoke and sauna. How sweetly the warm ones run.”"
+    ],
+    "felled": [
+      "The White Wolf falls across the mill-stones, and for one breath the grinding stops; then the stones turn on, slow and warm, singing a different song.",
+      "The great wolf lies still, and the frost on the walls begins, for the first time in a hundred winters, to drip."
+    ],
+    "escort": [
+      "wolf"
+    ],
+    "won": [
+      "The mill comes home. All winter the Birchlands eat bread and salt their fish, and Old Väinö sings the tale of it on the ferry, slow and proud, every word true.",
+      "You bring the mill up through the nine locks into the light. The villages will be fed this winter, and every winter after, and they will sing your names into the next age."
+    ],
+    "lost": [
+      "The mill grinds on in the dark for the Northwife alone. Somewhere far above, the villages ration their bread and listen for a song that does not come.",
+      "The White Wolf drags its prizes home to the long night. The frost creeps up through the locks, and the Birchlands wait for braver singers."
+    ]
+  },
+  "havens": {
+    "kinds": [
+      "barracks",
+      "shrine"
+    ],
+    "lines": [
+      "Warm stones, birch-smoke, water to throw on the stove: no cold thing of the Northwife's can follow you into a sauna-house.",
+      "The bear's skull watches over this place, and honey-cakes are left for it; the old guardian keeps the camp."
     ]
   },
   "_folk_note": "How this world sees each species (0.9.0): one line each, for the GM and the hero creator. Original text.",

@@ -124,6 +124,14 @@
         "The steps end on a floor of black stone, wet as if the mere has only just let go of it. Old shield-marks scar the walls at the height of a man's arm.",
         "A landing where the dead set their spears in a ring, points out. One gap in the ring is wide enough for you."
       ]
+    },
+    {
+      "kind": "lair",
+      "name": "Howe of the Seated King",
+      "lines": [
+        "A barrow-hall dry as bone under the black water, lit green by fire that gives no heat; on a high seat of whalebone sits a dead king on a heap of gold.",
+        "Shields hang on every pillar, each one the shield of a thane who came down and did not climb back. There is room on the walls for more."
+      ]
     }
   ],
   "monster_flavor": {
@@ -264,6 +272,36 @@
       "description": "One of the kin of the thing that raids the hall: huge, wet, and filled with hate for song and laughter.",
       "instinct": "to silence the hall above, and anyone who brings its warmth below",
       "voice": "snarls; it understands speech and despises it"
+    },
+    "owlbear": {
+      "name": "owl-bear of the cliffs",
+      "description": "A shaggy beast with an owl's hooked beak that nests in the sea-caves and eats seals whole.",
+      "instinct": "to keep its cave and crack the bones of whoever enters",
+      "voice": "a hooting roar that echoes off the water"
+    },
+    "green_hag": {
+      "name": "mere-wife",
+      "description": "A woman green as weed, dripping, with nails like a fishwife's knives.",
+      "instinct": "to drag the warm and living down into the mere",
+      "voice": "honeyed promises in a voice like water running under ice"
+    },
+    "wight": {
+      "name": "Seated King",
+      "description": "Kar the Seated, a drowned king of old, risen from his high seat with a sword that burns black.",
+      "instinct": "to keep his gold, and to seat every hero who comes below on the benches of his dead",
+      "voice": "slow, greedy, every word a bargain he means to break"
+    },
+    "winter_wolf": {
+      "name": "frost-wolf",
+      "description": "A great white wolf that crossed the winter ice from the north and never went home.",
+      "instinct": "to hunt the hall's sheep, and then the hall's children",
+      "voice": "growls words in the speech of the giants"
+    },
+    "hobgoblin_captain": {
+      "name": "raider-chief",
+      "description": "The chief of the sea-raiders, in a mail-coat taken from a jarl.",
+      "instinct": "plunder, glory, and a song about himself",
+      "voice": "boasting, then cold orders"
     }
   },
   "monster_wishlist": [
@@ -437,6 +475,42 @@
     "inspiration_used": [
       "{name} will not have this end the saga, and the dice roll again.",
       "Fame or nothing, says {name}, and tries once more."
+    ]
+  },
+  "_lair_note": "The delve's heart on its last level (0.10.0 T1, docs/settings/README.md): the dread creature (an SRD 5.2.1 stat block of CR 3-4, monsters.json) as this world names and voices it, the title a hero who lives through its fall carries, its escort, and the end's offline lines. Havens: room kinds where a long rest is safest, and the lines that warm the story there. Original text.",
+  "lair": {
+    "creature": "wight",
+    "name": "Seated King",
+    "title": "Howe-Breaker",
+    "words": [
+      "“Kar am I, and this my seat. Gold I have, more than you can carry. Kneel, and I will give you a place on my benches forever.”",
+      "“Another sword from the hall above. I have a wall of them. Come, add yours.”"
+    ],
+    "felled": [
+      "The Seated King falls from his high seat at last, and the green fire gutters out; his drowned thanes sink down where they stand, and are still.",
+      "Kar the Seated crumbles into his gold. Far above, faint through the water and the stone, you hear a harp begin a new verse."
+    ],
+    "escort": [
+      "skeleton",
+      "zombie"
+    ],
+    "won": [
+      "You climb the Mere-Stair into the grey morning with the dead king's gold on your backs. Tonight Hearthmere will feast, and Old Hrapp will make a new song, and this one has your names in it.",
+      "The raids are over. Jarl Ashild gives you rings from her own arms, and the benches by the long fire are yours for as long as the hall stands."
+    ],
+    "lost": [
+      "The mere closes over the stair. In the howe below, the Seated King's benches have new thanes on them, and the green fire burns on.",
+      "Up in the hall, the harp is silent tonight. Jarl Ashild counts the empty places on the benches, and sends no one else down."
+    ]
+  },
+  "havens": {
+    "kinds": [
+      "shrine",
+      "well room"
+    ],
+    "lines": [
+      "The oath-fire here still burns warm and red, the old way, and no drowned thing will come where it can see its light.",
+      "A warm pool and a dry floor and the smell of a hearth: whoever made this place made it to rest in, and it remembers."
     ]
   },
   "_folk_note": "How this world sees each species (0.9.0): one line each, for the GM and the hero creator. Original text.",
