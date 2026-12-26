@@ -31,7 +31,7 @@ const ICON_DIR := "res://art/ui/actions/"
 const GROUPS := [
 	["attack", ["fire", "spells", "spell_menu"]],
 	["turn", ["use_item", "class_action", "class_action_2", "class_action_3", "disengage", "help_action", "shove", "parley", "search", "rest", "inspiration"]],
-	["look", ["examine", "sheet", "switch_hero", "ping", "talk"]],
+	["look", ["examine", "sheet", "inventory", "trade", "switch_hero", "ping", "talk"]],
 ]
 ## Every action in bindings.json that has no button of its own, and why (tests/test_hud.gd
 ## checks that every other action has one, so a new action can't be forgotten).
@@ -283,6 +283,17 @@ static func entry(gs: Node, h: Dictionary, action: String, ctx: Dictionary = {})
 		"sheet":
 			e["name"] = "Character sheet"
 			e["does"] = "Abilities, attacks, skills and what you carry."
+		"inventory":   # 0.11.0 T3 (scripts/ui/inventory_panel.gd)
+			e["name"] = "Inventory"
+			e["does"] = "What you carry: item cards; equip, attune, use, give to the ally next to you, drop."
+		"trade":   # 0.11.0 T3 (scripts/core/shop.gd): out of a fight; dimmed away from the peddler, saying where they wait
+			if gs.dungeon == null:
+				return {}
+			e["name"] = "Trade with %s" % str(Shop.peddler(gs)["name"])
+			e["does"] = "Buy at the SRD price, sell for half (out of a fight)."
+			var why := Shop.problem(gs, h)
+			if base != "" or why != "":
+				return _no(e, base if base != "" else why.trim_suffix("."))
 		"switch_hero":
 			if ctx.get("spectating", false):   # 0.10.0 T3: down or dead, watching another hero
 				e["name"] = "Watch the next hero"
@@ -318,7 +329,7 @@ static func entry(gs: Node, h: Dictionary, action: String, ctx: Dictionary = {})
 ## off the bar while exploring, and the short rest while fighting: a bar of slashed buttons
 ## would say nothing. Their keys still work, and the rules still say why not.
 const FIGHT_ONLY := ["disengage", "help_action", "shove", "dash", "action_surge", "steady_aim", "end_turn"]
-const EXPLORE_ONLY := ["rest"]
+const EXPLORE_ONLY := ["rest", "trade"]
 
 
 static func _hidden(gs: Node, e: Dictionary) -> bool:

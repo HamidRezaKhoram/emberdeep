@@ -108,6 +108,8 @@ Every event has `seq` (gapless, counting up across games) and `type`.
 | `trap_found` | `actor, pos, trap, name` | a trap on a door was found (passive Perception or a search); the tile becomes `DOOR_TRAPPED` |
 | `trap_disarmed` | `actor, pos, trap, name` | the trap is made safe |
 | `secret_found` | `actor, pos` | a hidden door was found; the tile becomes `DOOR_SECRET` |
+| `peddler_met` | `level, room, name, pos, where` | 0.11.0 T3: the peddler is there (`where` `stairs`: a door opened onto the stairs-down room; `landing`: the party arrived on a new level); `name` the world's peddler (`data/settings/<id>.json` `peddler`), `pos` the square the figure is drawn on; the GM voices it (T5) |
+| `shop_buy` / `shop_sell` | `actor, key, price_cp, level` | 0.11.0 T3: a hero bought from or sold to the peddler (`scripts/core/shop.gd`); with the item contract's `gold {actor, cp, from: "peddler"}` and `item_gained {actor, key, n, from: "peddler"}` / `item_lost {actor, key, n, to: "peddler"}` |
 | `secret_hinted` | `actor, room` | the GM hinted at a secret door here (`hint_secret`): searches here have Advantage |
 | `search` | `actor, room, natural, rolls, mode, perception, investigation, found` | a hero searched its room (`found`: how many things turned up; their `secret_found` / `trap_found` events come just before it) |
 | `descend` | `actor, level, depth, pos` | the party went down the stairs: `level` counts from 1, `pos` is the landing's center; the old level is gone (the Presenter clears the screen), `spawned` for every hero follows |

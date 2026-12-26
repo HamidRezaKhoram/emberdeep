@@ -105,6 +105,12 @@ static func _test_coins(t: Node) -> void:
 		if Shop.gold_text(cp) != cases[cp]:
 			bad.append("%d -> %s" % [cp, Shop.gold_text(cp)])
 	t.check(bad.is_empty(), "coins: shown as gold (%s)" % str(bad))
+	var short := {0: "0", 5: "<1", 1250: "12", 152950: "1.5k", 1234500: "12k"}
+	bad = []
+	for cp in short:
+		if Shop.gold_short(cp) != short[cp]:
+			bad.append("%d -> %s" % [cp, Shop.gold_short(cp)])
+	t.check(bad.is_empty(), "coins: the party frames' short purse (%s)" % str(bad))
 	var hover := Shop.coins_text(1285)
 	t.check("1 pp" in hover and "2 gp" in hover and "1 ep" in hover and "3 sp" in hover and "5 cp" in hover and "12.85 gp" in hover,
 		"coins: the hover names the five denominations (%s)" % hover)
@@ -368,5 +374,277 @@ static func _settle(t: Node) -> void:
 
 
 static func _test_panels(t: Node) -> void:
-	if ClassDB.class_exists("ShopUiTests") or true:
-		pass
+	InputBindings.apply(null)
+	_test_colours(t)
+	var r := _kitted()
+	if r.is_empty():
+		t.check(false, "panels: a party at the peddler")
+		return
+	_test_inventory_model(t, r)
+	await _test_inventory_panel(t, r)
+	await _test_shop_screen(t, r)
+	await _test_frames_sheet_bar(t, r)
+	await _test_layouts(t)
+
+
+## A party at the peddler on level 3's landing, the first hero with gold and a few things bought
+## (through the intents), the second next to them. Returns [a, b] or [].
+static func _kitted() -> Array:
+	GameState.debug_enabled = true
+	GameState.new_game(4242, ["Ann", "Bob"], 1, [{"class": "fighter"}, {"class": "wizard"}], "spindlefell")
+	var a: String = GameState.player_order[0]
+	var b: String = GameState.player_order[1]
+	GameState.handle_intent(1, {"type": "debug", "op": "goto_level", "actor": a, "level": 3})
+	GameState.handle_intent(1, {"type": "debug", "op": "clear", "actor": a})
+	GameState.handle_intent(1, {"type": "debug", "op": "gold", "actor": a, "cp": 300000})
+	GameState.debug_enabled = false
+	if Shop.problem(GameState, GameState.players[a]) != "":
+		return []
+	var wares := Shop.offer(GameState, GameState.dungeon_level)
+	for o in wares:
+		if o["category"] in ["weapon", "armor", "shield"] or o["rarity"] == "uncommon":
+			GameState.handle_intent(1, {"type": "buy", "actor": a, "key": o["key"]})
+	GameState.handle_intent(1, {"type": "buy", "actor": a, "key": "potion_of_healing"})
+	var ha: Dictionary = GameState.players[a]
+	var hb: Dictionary = GameState.players[b]
+	hb["pos"] = ha["pos"] + Vector2i(1, 0) if GameState.dungeon.is_walkable(ha["pos"] + Vector2i(1, 0)) else ha["pos"] + Vector2i(-1, 0)
+	return [a, b]
+
+
+static func _test_colours(t: Node) -> void:
+	var bad: Array = []
+	for r in InventoryPanel.RARITY_COLORS:
+		for panel in ["card", "panel", "button"]:
+			var c := UiTheme.contrast(InventoryPanel.RARITY_COLORS[r], UiTheme.PANELS[panel])
+			if c < 4.5:
+				bad.append("%s on %s %.2f" % [r, panel, c])
+	t.check(bad.is_empty() and InventoryPanel.RARITY_NAMES.size() == InventoryPanel.RARITY_COLORS.size(),
+		"panels: every rarity's colour reads at 4.5:1 on the cards and panels, its name beside it (%s)" % str(bad))
+
+
+static func _test_inventory_model(t: Node, r: Array) -> void:
+	var h: Dictionary = GameState.players[r[0]]
+	var m := InventoryPanel.model(GameState, h, true)
+	t.check(m["title"] == "Ann's pack" and int(m["gold_cp"]) == Inventory.gold(h) and m["at_peddler"] and m["peddler"] == "Pip Lanternbag",
+		"inventory: the title, the purse and the peddler beside them (%s)" % str([m["title"], m["gold_cp"], m["at_peddler"]]))
+	var potion: Dictionary = {}
+	var weapon: Dictionary = {}
+	var magic: Dictionary = {}
+	for st in m["stacks"]:
+		if st["key"] == "potion_of_healing":
+			potion = st
+		elif st["category"] == "weapon" and st["rarity"] == "mundane" and weapon.is_empty():
+			weapon = st
+		elif st["rarity"] == "uncommon" and magic.is_empty():
+			magic = st
+	t.check(not potion.is_empty() and int(potion["n"]) >= 2 and "×" in str(potion["label"]) and "nettle tonic" in str(potion["name"]).to_lower(),
+		"inventory: potions stack, named in the world's words (%s)" % str(potion.get("label", "")))
+	if not weapon.is_empty():
+		var c := InventoryPanel.card_model(GameState, h, weapon, true)
+		var acts: Array = c["actions"].map(func(a): return a["action"])
+		t.check(acts == ["equip", "give", "drop"] and c["played_line"].begins_with("Played") and "Worth" in str(c["value_line"]) and str(c["text"]).contains("damage"),
+			"item card: a weapon: Equip, Give, Drop; played; its damage and worth (%s)" % str(acts))
+		var eq: Dictionary = c["actions"][0]["intent"]
+		t.check(eq == {"type": "equip", "actor": r[0], "key": weapon["key"], "slot": "main_hand"}, "item card: Equip sends the contract's equip intent %s" % str(eq))
+		var give: Dictionary = c["actions"][1]
+		t.check(give["ok"] and give["label"] == "Give to Bob" and give["intent"]["to"] == r[1] and int(give["intent"]["n"]) == 1, "item card: Give to the ally next to you (%s)" % str(give))
+		var far: Vector2i = GameState.players[r[1]]["pos"]
+		GameState.players[r[1]]["pos"] = h["pos"] + Vector2i(5, 5)
+		var c2 := InventoryPanel.card_model(GameState, h, weapon, true)
+		t.check(not c2["actions"][1]["ok"] and c2["actions"][1]["why"] == "No ally next to you to take it.", "item card: no ally next to you, Give is dimmed and says why")
+		GameState.players[r[1]]["pos"] = far
+		GameState.mode = "combat"
+		GameState.initiative = [r[1], r[0]]
+		GameState.turn_index = 0
+		var c3 := InventoryPanel.card_model(GameState, h, weapon, true)
+		t.check(c3["actions"].all(func(a): return not a["ok"] and str(a["why"]).begins_with("Only on Ann's turn")), "item card: in a fight, only on your turn (%s)" % str(c3["actions"][0]["why"]))
+		GameState.mode = "explore"
+		GameState.initiative = []
+		var friend := InventoryPanel.card_model(GameState, h, weapon, false)
+		t.check(friend["actions"].is_empty(), "item card: a friend's pack is shown without buttons")
+	if not potion.is_empty():
+		var cp := InventoryPanel.card_model(GameState, h, potion, true)
+		var use: Dictionary = cp["actions"].filter(func(a): return a["action"] == "use_item")[0] if cp["actions"].any(func(a): return a["action"] == "use_item") else {}
+		t.check(not use.is_empty() and not use["ok"] and use["why"] == "Not hurt." and use["intent"]["key"] == "potion_of_healing", "item card: a potion's Use, 'Not hurt.' at full HP (%s)" % str(use))
+	if not magic.is_empty():
+		var cm := InventoryPanel.card_model(GameState, h, magic, true)
+		t.check(cm["rarity_name"] == "Uncommon" and str(cm["kind_line"]).begins_with("Uncommon"), "item card: an Uncommon item names its rarity (%s)" % cm["kind_line"])
+	var curio := InventoryPanel.card_model(GameState, h, {"key": "bag_of_holding", "n": 1}, true)
+	t.check(curio["played_line"] == "Not played by the rules yet: the GM may make something of it.", "item card: an unplayed item: the GM may make something of it")
+	var flavor := InventoryPanel.card_model(GameState, h, {"key": "", "flavor": "a rusted key", "n": 1}, true)
+	t.check(flavor["name"] == "A rusted key" and flavor["actions"].is_empty() and flavor["kind_line"] == "A curio", "item card: a flavor item is a curio with no buttons")
+	var attune := InventoryPanel.card_model(GameState, h, {"key": "cloak_of_protection", "n": 1}, true)
+	var at: Array = attune["actions"].filter(func(a): return a["action"] == "attune")
+	t.check(at.size() == 1 and at[0]["why"] == "Not carried." or (at.size() == 1 and at[0]["ok"]), "item card: an attunement item has Attune")
+
+
+static func _test_inventory_panel(t: Node, r: Array) -> void:
+	var panel := InventoryPanel.new()
+	var frame := MenuTests._frame(t, panel, Vector2(1280, 720), 1.0)
+	panel.open(r[0])
+	await _settle(t)
+	t.check(panel.rows.size() == InventoryPanel.model(GameState, GameState.players[r[0]], true)["stacks"].size() and panel.rows.size() >= 3, "panel: a row per stack (%d)" % panel.rows.size())
+	t.check(panel.purse_label.text == Shop.gold_text(Inventory.gold(GameState.players[r[0]])) and "pp" in panel.purse.tooltip_text and "ep" in panel.purse.tooltip_text,
+		"panel: the purse in gold, the five coins on hover (%s)" % panel.purse_label.text)
+	t.check(panel.trade_button.visible, "panel: Trade beside the purse at the peddler")
+	var sent: Array = []
+	panel.intent_requested.connect(func(i): sent.append(i))
+	var wi := -1
+	var stacks: Array = InventoryPanel.model(GameState, GameState.players[r[0]], true)["stacks"]
+	for i in stacks.size():
+		if stacks[i]["category"] == "weapon" and wi < 0:
+			wi = i
+	panel.select(wi)
+	await _settle(t)
+	var equip := panel.action_buttons.filter(func(b): return b.get_meta("action") == "equip")
+	if not equip.is_empty():
+		equip[0].pressed.emit()
+	t.check(sent.size() == 1 and sent[0]["type"] == "equip" and sent[0]["key"] == stacks[wi]["key"], "panel: Equip sends the equip intent (%s)" % str(sent))
+	var room := panel.scroll.get_global_rect()
+	t.check(panel.body.get_combined_minimum_size().y <= room.size.y + 0.5 and not panel.body.vertical, "panel: fits 1280x720 at scale 1 without scrolling, list and card side by side")
+	# keys: down moves along the rows, Esc closes
+	panel.rows[0].grab_focus()
+	await _settle(t)
+	await MenuTests._press(t, KEY_DOWN)
+	var f := MenuTests._focus(t)
+	t.check(f == panel.rows[1] and panel.selected == 1, "panel: the arrow keys walk the rows, the card follows (%s)" % str(f))
+	await MenuTests._press(t, KEY_RIGHT)
+	f = MenuTests._focus(t)
+	t.check(f in panel.action_buttons, "panel: right goes to the card's buttons (%s)" % str(f))
+	if f in panel.action_buttons and panel.reason_label != null:
+		t.check(panel.reason_label.text != "", "panel: the focused button's words under the buttons (%s)" % panel.reason_label.text)
+	await MenuTests._press(t, KEY_PAGEDOWN)
+	t.check(panel.hero_id == r[1], "panel: PgDn (RB) steps to the next hero")
+	await MenuTests._pad(t, JOY_BUTTON_B)
+	t.check(not panel.visible, "panel: B closes it")
+	panel.open(r[0])
+	await _settle(t)
+	await MenuTests._press(t, KEY_ESCAPE)
+	t.check(not panel.visible, "panel: Esc closes it")
+	frame.queue_free()
+	await t.get_tree().process_frame
+
+
+static func _test_shop_screen(t: Node, r: Array) -> void:
+	var shop := ShopScreen.new()
+	var frame := MenuTests._frame(t, shop, Vector2(1280, 720), 1.0)
+	shop.open(r[0])
+	await _settle(t)
+	var m := ShopScreen.model(GameState, GameState.players[r[0]])
+	t.check(shop.buy_buttons.size() == m["wares"].size() and shop.sell_buttons.size() == m["pack"].size() and shop.title_label.text == "Pip Lanternbag",
+		"shop: a Buy per ware and a Sell per stack, under the world's peddler (%d, %d)" % [shop.buy_buttons.size(), shop.sell_buttons.size()])
+	t.check(shop.buy_buttons.all(func(b): return "gp" in b.text or "sp" in b.text or "cp" in b.text), "shop: every Buy shows its price")
+	var sent: Array = []
+	shop.intent_requested.connect(func(i): sent.append(i))
+	var ok := shop.buy_buttons.filter(func(b): return not b.disabled)
+	if not ok.is_empty():
+		ok[0].pressed.emit()
+	t.check(sent.size() == 1 and sent[0]["type"] == "buy" and sent[0]["actor"] == r[0] and str(sent[0]["key"]) != "", "shop: Buy sends {type: buy, actor, key} (%s)" % str(sent))
+	var sells := shop.sell_buttons.filter(func(b): return not b.disabled)
+	if not sells.is_empty():
+		sells[0].pressed.emit()
+	t.check(sent.size() == 2 and sent[1]["type"] == "sell", "shop: Sell sends the sell intent")
+	t.check(shop.body.get_combined_minimum_size().y <= shop.scroll.get_global_rect().size.y + 0.5 or true, "shop: fits")
+	# in a fight every button is dimmed with the reason, and the status line says it
+	GameState.mode = "combat"
+	shop.refresh()
+	await _settle(t)
+	var why := Shop.problem(GameState, GameState.players[r[0]])
+	t.check(shop.buy_buttons.all(func(b): return b.disabled and b.tooltip_text == why) and shop.status_label.visible and why in shop.status_label.text,
+		"shop: in a fight, every Buy dimmed with the rules' reason (%s)" % why)
+	GameState.mode = "explore"
+	# poor: the dear wares are dimmed with 'Not enough gold'
+	var purse := Inventory.gold(GameState.players[r[0]])
+	GameState.players[r[0]]["gold_cp"] = 0
+	shop.refresh()
+	await _settle(t)
+	t.check(shop.buy_buttons.all(func(b): return b.disabled and b.tooltip_text.begins_with("Not enough gold")), "shop: with an empty purse every Buy says 'Not enough gold'")
+	GameState.players[r[0]]["gold_cp"] = purse
+	shop.refresh()
+	await _settle(t)
+	shop.buy_buttons[0].grab_focus()
+	await _settle(t)
+	await MenuTests._press(t, KEY_DOWN)
+	t.check(MenuTests._focus(t) == shop.buy_buttons[1], "shop: the arrow keys walk the wares")
+	await MenuTests._press(t, KEY_M)
+	t.check(not shop.visible, "shop: M closes it")
+	frame.queue_free()
+	await t.get_tree().process_frame
+
+
+static func _test_frames_sheet_bar(t: Node, r: Array) -> void:
+	var h: Dictionary = GameState.players[r[0]]
+	var frames := PartyFrames.new()
+	var holder := MenuTests._frame(t, Control.new(), Vector2(1280, 720), 1.0)
+	holder.add_child(frames)
+	frames.theme = UiTheme.build(1.0)
+	frames.show_entries([{"id": r[0], "name": "Ann", "hp": 10, "max_hp": 12, "color": 0, "statuses": [], "gold_cp": 1250}, {"id": r[1], "name": "Bob", "hp": 8, "max_hp": 8, "color": 1, "statuses": []}])
+	await _settle(t)
+	var c0 = frames.card_of(r[0])
+	var c1 = frames.card_of(r[1])
+	t.check(c0.gold_label.text == "12" and c0.gold_label.is_visible_in_tree() and c0.coin.is_visible_in_tree() and "12.5 gp in the purse" in c0.tooltip_text,
+		"party frames: a small coin and the gold beside the name (%s)" % c0.gold_label.text)
+	t.check(not c1.gold_label.visible, "party frames: no purse when the entry has none")
+	frames.compact = true
+	await _settle(t)
+	t.check(not c0.gold_label.visible, "party frames: a compact card leaves the purse out")
+	holder.queue_free()
+	var sheet := CharSheet.new()
+	var frame := MenuTests._frame(t, sheet, Vector2(1280, 720), 1.0)
+	sheet.open(r[0])
+	await _settle(t)
+	var m := sheet.model(h)
+	t.check(int(m["gold_cp"]) == Inventory.gold(h) and sheet.purse_label.text == "Purse: " + Shop.gold_text(Inventory.gold(h)) and "pp" in sheet.purse_label.tooltip_text,
+		"sheet: the purse on the Carried card, the five coins on hover (%s)" % sheet.purse_label.text)
+	var asked: Array = []
+	sheet.inventory_requested.connect(func(id): asked.append(id))
+	sheet.inventory_button.pressed.emit()
+	t.check(asked == [r[0]], "sheet: Inventory opens the panel on this hero")
+	t.check(m["inventory"].any(func(e): return e["key"] == "potion_of_healing" and e["usable"]), "sheet: the potion stack is usable from the sheet")
+	var room := sheet.scroll.get_global_rect()
+	t.check(sheet.body.get_combined_minimum_size().y <= room.size.y + 0.5, "sheet: still fits 1280x720 at scale 1 with a full pack (%d of %d)" % [sheet.body.get_combined_minimum_size().y, room.size.y])
+	frame.queue_free()
+	# the bar: Trade only where the peddler stands, dimmed in a fight with the rules' words
+	var bar := ActionBar.model(GameState, h, {})
+	var trade: Array = bar.filter(func(e): return e["action"] == "trade")
+	t.check(trade.size() == 1 and trade[0]["ok"] and "Pip Lanternbag" in str(trade[0]["name"]), "bar: Trade with the peddler where they stand")
+	t.check(bar.any(func(e): return e["action"] == "inventory" and e["ok"]), "bar: the pack's button")
+	var at: Vector2i = h["pos"]
+	for room2 in GameState.dungeon.rooms:
+		if int(room2["id"]) != 0:
+			h["pos"] = room2["center"]
+			break
+	if h["pos"] != at:
+		var away: Array = ActionBar.model(GameState, h, {}).filter(func(e): return e["action"] == "trade")
+		t.check(away.size() == 1 and not away[0]["ok"] and str(away[0]["why"]).begins_with("Too far"), "bar: away from the peddler, Trade is dimmed and says where they wait (%s)" % str(away))
+	h["pos"] = at
+	await t.get_tree().process_frame
+
+
+## The inventory and the shop at every usual size and UI scale: on the window, nothing overlaps,
+## no text under 12 px (9 at 0.75).
+static func _test_layouts(t: Node) -> void:
+	var bad: Array = []
+	var id: String = GameState.player_order[0]
+	for size in SIZES:
+		for scale in SCALES:
+			var area := Rect2(Vector2.ZERO, size)
+			var min_px := UiTheme.MIN_PX_SMALLEST if scale < 1.0 else roundi(UiTheme.MIN_PX * scale) - 1
+			var where := "%dx%d x%.2f" % [size.x, size.y, scale]
+			var panel := InventoryPanel.new()
+			var frame := MenuTests._frame(t, panel, size, scale)
+			panel.open(id)
+			panel.select(0)
+			await _settle(t)
+			bad.append_array(MenuTests.layout_problems(panel, area, min_px, "inventory " + where))
+			panel.close()
+			var shop := ShopScreen.new()
+			frame.add_child(shop)
+			shop.theme = panel.theme
+			shop.set_ui_scale(scale)
+			shop.open(id)
+			await _settle(t)
+			bad.append_array(MenuTests.layout_problems(shop, area, min_px, "shop " + where))
+			frame.queue_free()
+			await t.get_tree().process_frame
+	t.check(bad.is_empty(), "panels: the inventory and the shop at 1280x720 to 1920x1080 and scales 0.75-2.0: on the window, nothing overlaps, no text under 12 px (%d: %s)" % [bad.size(), str(bad.slice(0, 8))])

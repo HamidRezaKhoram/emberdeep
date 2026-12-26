@@ -90,6 +90,22 @@ static func gold_text(cp: int) -> String:
 	return "%d cp" % cp
 
 
+## The purse in a few characters, for the party frames: whole gold pieces ("37"), thousands as
+## "1.5k" / "12k", "<1" under a gold piece (the coin beside it says gold; the tooltip has the sum).
+static func gold_short(cp: int) -> String:
+	@warning_ignore("integer_division")
+	var gp := maxi(0, cp) / 100
+	if gp >= 10000:
+		@warning_ignore("integer_division")
+		return "%dk" % (gp / 1000)
+	if gp >= 1000:
+		@warning_ignore("integer_division")
+		return "%d.%dk" % [gp / 1000, (gp % 1000) / 100]
+	if gp >= 1:
+		return str(gp)
+	return "<1" if cp > 0 else "0"
+
+
 ## The hover text: the five coins ("1 pp · 2 gp · 1 ep · 3 sp · 5 cp") and the gold it makes.
 static func coins_text(cp: int) -> String:
 	var c := coins(cp)

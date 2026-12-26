@@ -22,12 +22,15 @@ extends UiScreen
 signal use_requested(hero_id: String, item_index: int, target: String)
 ## The Long rest button (main.gd sends the long_rest intent).
 signal long_rest_requested(hero_id: String)
+## The Inventory button (0.11.0 T3: main.gd opens the InventoryPanel on that hero).
+signal inventory_requested(hero_id: String)
 signal closed
 
 const WIDTH := 1200.0      # the panel at UI scale 1, at most (a margin all round)
 const COLUMNS := 3
 const TILE_MIN := 100.0   # a tile of the strip at scale 1, at least
-const FEATURES_IN_COLUMN := 7   # a hero with no spells and more features than this: some go beside the attacks
+const FEATURES_IN_COLUMN := 7
+const CARRIED_ROWS := 3         # 0.11.0 T3: the Carried card's rows at most (the rest: the Inventory)   # a hero with no spells and more features than this: some go beside the attacks
 
 var hero_id := ""
 var panel: PanelContainer
@@ -43,6 +46,8 @@ var xp_bar: ProgressBar
 var xp_label: Label
 var status_label: Label
 var rest_button: Button
+var inventory_button: Button   # 0.11.0 T3: the whole pack, item cards, equip, attune, give, drop
+var purse_label: Label         # 0.11.0 T3: the gold on the Carried card (the five coins on hover)
 var prev_button: Button
 var next_button: Button
 var close_button: Button
@@ -87,11 +92,13 @@ func _init() -> void:
 	xp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	xp_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	status_label = note(names, "", "Status")   # conditions and resistances, their rules in the tooltip
+	inventory_button = button(header, "Inventory", func(): inventory_requested.emit(hero_id), "Small")
+	inventory_button.tooltip_text = "Everything carried, with item cards: equip, attune, use, give, drop (O)."
 	rest_button = button(header, "Long rest", func(): long_rest_requested.emit(hero_id), "Small")
 	prev_button = button(header, "‹ Hero", func(): _step(-1), "Small")
 	next_button = button(header, "Hero ›", func(): _step(1), "Small")
 	close_button = button(header, "Close", close, "Small")
-	for b in [rest_button, prev_button, next_button, close_button]:
+	for b in [inventory_button, rest_button, prev_button, next_button, close_button]:
 		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -481,11 +488,46 @@ func _skills_card(m: Dictionary, col: int) -> void:
 
 func _inventory_card(m: Dictionary, col: int) -> void:
 	var box := _card("Carried", col)
+	# 0.11.0 T3: the purse on the heading's line, as gold (the five coins on hover)
+	var head: Label = box.get_child(0)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 4)
+	box.add_child(top)
+	box.move_child(top, 0)
+	head.reparent(top, false)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var coin := TextureRect.new()
+	coin.texture = InventoryPanel.coin_texture(32)
+	coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	coin.mouse_filter = Control.MOUSE_FILTER_PASS
+	coin.custom_minimum_size = Vector2(16, 16) * ui_scale
+	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coin.tooltip_text = Shop.coins_text(int(m["gold_cp"]))
+	top.add_child(coin)
+	purse_label = label(top, "Purse: %s" % Shop.gold_text(int(m["gold_cp"])))
+	purse_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	purse_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	purse_label.tooltip_text = coin.tooltip_text
 	if m["inventory"].is_empty():
 		note(box, "Nothing yet.")
-	for it in m["inventory"]:
+	# the things you'd use first (potions), then the rest, at most CARRIED_ROWS: the whole pack
+	# is the Inventory's (so the sheet still fits 1280x720 with a full pack)
+	var shown: Array = m["inventory"].filter(func(e): return e["usable"]) + m["inventory"].filter(func(e): return not e["usable"])
+	var more := maxi(0, shown.size() - CARRIED_ROWS)
+	shown = shown.slice(0, CARRIED_ROWS)
+	for it in shown:
 		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
 		box.add_child(row)
+		var pic := TextureRect.new()   # 0.11.0 T3: the item's icon (T5's, or a stand-in square)
+		pic.texture = InventoryPanel.icon(str(it.get("key", "")), str(it.get("category", "")))
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.custom_minimum_size = Vector2(18, 18) * ui_scale
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(pic)
 		var l := label(row, it["name"])
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -499,6 +541,10 @@ func _inventory_card(m: Dictionary, col: int) -> void:
 				l.tooltip_text = it["why_not"]
 				l.mouse_filter = Control.MOUSE_FILTER_PASS
 				note(box, it["why_not"], "Caption")
+	if more > 0:
+		var rest := note(box, "…and %d more in the Inventory (%s)." % [more, Hints.keys_for("inventory").get_slice(" ", 0) if InputMap.has_action("inventory") else "O"], "Caption")
+		rest.tooltip_text = ", ".join(m["inventory"].slice(0).map(func(e): return str(e["name"])))
+		rest.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 # --- the numbers ----------------------------------------------------------------------
@@ -600,26 +646,25 @@ func model(h: Dictionary) -> Dictionary:
 		features.append("Nothing special yet: levels bring more")
 	out["features"] = features
 	var inventory: Array = []
-	var inv: Array = h.get("inventory", [])
 	var ally := GameState.dying_ally_next_to(h["pos"])
-	var by_name := {}   # the same thing twice is one line: "A potion of healing  ×2"
-	for i in inv.size():
-		var item := str(inv[i])
-		if by_name.has(item):
-			by_name[item]["count"] += 1
-			continue
-		var spec := GameData.consumable_named(item)
-		var entry := {"index": i, "item": item, "count": 1, "name": _cap(GameState.item_display_name(item)), "usable": spec != null, "use_label": "Use", "target": "", "why_not": ""}
+	for st in Shop.stacks(h):   # 0.11.0 T3: stacks, from 0.10.0's names or T2's {key, n}
+		var key := str(st["key"])
+		var item := key if key != "" else str(st.get("flavor", ""))
+		var it := GameData.item(key) if key != "" else {}
+		var spec: GameData.ConsumableSpec = GameData.consumables.get(key) if key != "" else null
+		var entry := {"index": int(st["index"]), "key": key, "item": item, "count": int(st["n"]), "name": Shop.item_name(GameState, key, str(st.get("flavor", ""))),
+			"category": str(it.get("category", "")), "rarity": str(it.get("rarity", "mundane")),
+			"usable": spec != null, "use_label": "Use", "target": "", "why_not": ""}
 		if spec != null:
 			if ally != "":
 				entry["use_label"] = "Give to %s" % GameState.players[ally]["name"]
 				entry["target"] = ally
 			entry["why_not"] = _why_not(h, ally)
-		by_name[item] = entry
 		inventory.append(entry)
 	for entry in inventory:
 		if int(entry["count"]) > 1:
 			entry["name"] += "  ×%d" % int(entry["count"])
+	out["gold_cp"] = Inventory.gold(h)
 	out["inventory"] = inventory
 	out["spells"] = {}
 	if Spellcasting.is_caster(h):

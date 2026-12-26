@@ -38,6 +38,7 @@ extends RefCounted
 ##   headless bot friends started for it; if they can't join in 30 s, a faked net section,
 ##   and the line says so)
 ##   0.10.0 T1 (scripts/debug/run_shots.gd): omens, end-win, end-wipe (`--ui-shots-only=run`)
+##   0.11.0 T3 (scripts/debug/shop_shots.gd): peddler, shop, inventory, item-card (`--ui-shots-only=shop`)
 
 
 static func run(main: Node, dir: String, scale: float) -> void:
@@ -89,6 +90,10 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		main._start_local()
 		await tree.create_timer(0.5).timeout
 		await SpellShots.run(main, shot)
+		tree.quit(0)
+		return
+	if "--ui-shots-only=shop" in OS.get_cmdline_user_args():   # only peddler, shop, inventory, item-card (ShopShots, 0.11.0 T3)
+		await ShopShots.run(main, shot)
 		tree.quit(0)
 		return
 	if "--ui-shots-only=run" in OS.get_cmdline_user_args():   # only omens, end-win, end-wipe (RunShots, 0.10.0 T1)
@@ -219,6 +224,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	await perf_shots(main, shot)   # perf-compact, perf-full (0.8.1 T1)
 	await MenuShots.run_game(main, shot)   # sheet-fit, pause-menu (0.9.0 T4)
 	await RunShots.run(main, shot)   # omens, end-win, end-wipe (0.10.0 T1)
+	await ShopShots.run(main, shot)   # peddler, shop, inventory, item-card (0.11.0 T3)
 	main._open_pause()
 	await shot.call("pause")
 	main.pause_menu._on_leave()

@@ -348,6 +348,7 @@ static func _open(p: Vector2i, hero: Dictionary) -> Dictionary:
 	if room.has("stairs"):
 		ev["stairs"] = room["stairs"]
 	gs._emit("door_open", ev)
+	Shop.on_room_opened(gs, room)   # 0.11.0 T3: the peddler by the stairs, as through a real door
 	return room
 
 

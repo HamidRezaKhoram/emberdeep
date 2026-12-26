@@ -803,6 +803,31 @@ A room's group of one kind shares one attitude, rolled by `weights` on the dunge
 room and kind (never the dice: the same on every peer and in every replay). Tune how often talking
 works with the weights; a kind left out of `creatures` never talks.
 
+## The peddler
+
+`data/rules/shop.json` (0.11.0 T3; `scripts/core/shop.gd`, ROADMAP 0.11.0 "The peddler"). The
+peddler stands in the stairs-down room of every level (once a door opens onto it) and in the
+landing (room 0) of every level below the first. Lists go by level of the deep (index 0 = level
+1); past the end, the last entry holds.
+
+| key | what |
+|---|---|
+| `sell_percent` | what the peddler pays back, in percent of the price (SRD 5.2.1 Selling Treasure: 50) |
+| `mundane` | how many wares of each equipment category (`weapon`, `armor`, `shield`, `ammunition`, `tool`, `gear`) |
+| `mundane_max_gp` | the dearest mundane ware per level, in gp (no plate on level 1) |
+| `always` | keys always for sale (the Potion of Healing) |
+| `common`, `uncommon` | how many Common and Uncommon magic items per level (no Uncommon on level 1; never Rare: those are the lair's) |
+| `magic_categories` | the magic item categories the peddler carries |
+| `peddler` | the classic dungeon's `{name, line}` ("a peddler"); each world names its own in its file (`peddler`, [settings/README](settings/README.md)) |
+
+The stock (`Shop.offer(gs, level) -> [{key, price_cp, name, category, rarity}]`) is drawn from
+the seed and the level on an RNG of its own (`hash("<seed>|shop|L<level>")`), never the dice, so
+every peer and replay sees the same wares, and nothing about it is saved; it never runs out.
+Prices are the catalogue's `value_cp` (T1: the SRD 5.2.1 price, or the Magic Item Rarities and
+Values table). World items (`<world>__key`) come up only in their own world, `classic__` in the
+classic dungeon. Coins are kept as copper (`gold_cp`) and shown as gold: `Shop.gold_text(cp)`
+("12.5 gp", "5 sp"), `Shop.coins(cp)` and `Shop.coins_text(cp)` (pp, gp, ep, sp, cp; the hover).
+
 ## Fingerprint
 
 `GameData.fingerprint` is a SHA-256 of all data files, the settings included (their words are

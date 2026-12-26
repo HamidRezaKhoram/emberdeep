@@ -67,6 +67,8 @@ var tooltip: MapTooltip
 var difficulty_pick: Variant = "standard"
 var _tooltip_more := false   # tooltip_more held: the long tooltip (MapTooltip.long_text)
 var sheet: CharSheet
+var inventory_panel: InventoryPanel   # 0.11.0 T3: the pack (J, the sheet's Inventory, the bar)
+var shop_screen: ShopScreen           # 0.11.0 T3: the peddler (U, the bar's Trade where they stand)
 var _mouse_screen := Vector2(-1, -1)   # where the pointer was last seen over the map
 var _refreshed_frame := -1     # the process frame of the last refresh GameState.changed asked for
 var _refresh_queued := false   # more changes came in that frame: one more refresh at its end
@@ -244,6 +246,7 @@ func _build_overlays(ui: CanvasLayer) -> void:
 	# the sheet took the stick's events while open: whether it is still pushed decides
 	# whether the next push opens it again (_just)
 	sheet.closed.connect(func(): _axis_down["sheet"] = InputBindings.axis_held("sheet"))
+	_build_treasure(ui)
 	pause_menu = PauseMenu.new()
 	ui.add_child(pause_menu)
 	pause_menu.resume_requested.connect(_close_pause)
@@ -844,6 +847,10 @@ func _apply_ui_scale() -> void:
 	if end_screen:   # 0.10.0 T1
 		end_screen.theme = theme
 		end_screen.set_ui_scale(ui_scale)
+	for screen in [inventory_panel, shop_screen]:   # 0.11.0 T3
+		if screen:
+			screen.theme = theme
+			screen.set_ui_scale(ui_scale)
 	map_view.hud_width = roundi(hud.side_width)
 	if dice_roller:
 		dice_roller.set_ui_scale(ui_scale)
@@ -919,7 +926,7 @@ func _refresh_glyphs() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not in_game or pause_menu.visible or settings_screen.visible or credits_screen.visible or sheet.visible:
+	if not in_game or pause_menu.visible or settings_screen.visible or credits_screen.visible or sheet.visible or _treasure_open():
 		return   # menus over the game take their own keys (Esc / B closes them)
 	fight.on_input(event)   # a press skips creatures' animation (and still does its job)
 	if (event.is_action_pressed("cancel") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)) and fight.cancel():
@@ -993,7 +1000,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The keys' actions in the order a press is read (the first that applies wins: a shared pad
 ## button, like Start for Shove and a new delve, goes to the one whose moment it is).
-const KEY_ACTIONS := ["fire", "sheet", "class_action", "class_action_2", "disengage", "class_action_3", "help_action", "shove", "parley",
+const KEY_ACTIONS := ["fire", "sheet", "inventory", "trade", "class_action", "class_action_2", "disengage", "class_action_3", "help_action", "shove", "parley",
 	"pause", "end_turn", "switch_hero", "use_item", "rest", "inspiration", "search", "talk", "restart", "quick_save", "quick_load", "save_replay"]
 
 
@@ -1032,6 +1039,10 @@ func _do_action(action: String) -> void:
 			_start_aim()
 		"sheet":
 			_open_sheet(_acting_id())
+		"inventory":
+			_open_inventory(_acting_id())   # 0.11.0 T3
+		"trade":
+			_open_shop(_acting_id())   # 0.11.0 T3
 		"class_action":
 			Net.send_intent(_class_intent(1))
 		"class_action_2":
@@ -1095,7 +1106,7 @@ func _do_action(action: String) -> void:
 
 ## A button of the action bar (a click, or the pad's focus and A): what its key does.
 func _on_bar_action(action: String) -> void:
-	if not in_game or pause_menu.visible or sheet.visible:
+	if not in_game or pause_menu.visible or sheet.visible or _treasure_open():
 		return
 	if not _aim.is_empty():
 		_end_aim()
@@ -1383,6 +1394,7 @@ func _on_state_changed() -> void:
 	mouse.invalidate()
 	if sheet.visible:
 		sheet.refresh()
+	_refresh_treasure()
 	var acting := _acting_id()
 	map_view.focus_id = acting
 	audio.focus_id = map_view.focus_id
@@ -1402,6 +1414,7 @@ func _on_state_changed() -> void:
 			"cond": cond, "acting": id == acting, "color": int(h.get("color", 0)), "statuses": StatusIcons.of(h),
 			"mine": int(h["owner"]) == Net.local_peer_id(), "token": map_view.hero_token(h),   # 0.9.0: the paper doll
 			"id": id, "temp_hp": int(h.get("temp_hp", 0)), "inspiration": Inspiration.has(h), "inspiration_armed": Inspiration.armed(h),
+			"gold_cp": Inventory.gold(h),   # 0.11.0 T3: the purse on the party frames
 			"concentrating": StatusIcons.concentrating(h.get("concentration", null)), "dead": h.get("dead", false),
 			"dying": {"successes": int(h.get("death_successes", 0)), "failures": int(h.get("death_failures", 0))} if GameState.is_dying(h) else {}})
 	var header := "Exploring" if GameState.mode == "explore" else "COMBAT, round %d" % GameState.round_num
@@ -1517,7 +1530,7 @@ func _set_hover(tile: Vector2i) -> void:
 func _refresh_mouse() -> void:
 	if mouse == null:
 		return
-	var menus := pause_menu.visible or settings_screen.visible or credits_screen.visible or sheet.visible
+	var menus := pause_menu.visible or settings_screen.visible or credits_screen.visible or sheet.visible or _treasure_open()
 	if not in_game or mouse.hover == MouseController.NO_TILE or menus or GameState.dungeon == null or mouse.walking():
 		map_view.path_preview = {}
 		tooltip.visible = false
@@ -1586,7 +1599,7 @@ func _mouse_process(delta: float) -> void:
 		mouse.tick(delta)
 	var vp := get_viewport()
 	var outside := not vp.get_visible_rect().has_point(vp.get_mouse_position()) and DisplayServer.get_name() != "headless"
-	if mouse.hover != MouseController.NO_TILE and (vp.gui_get_hovered_control() != null or menus or sheet.visible or outside):
+	if mouse.hover != MouseController.NO_TILE and (vp.gui_get_hovered_control() != null or menus or sheet.visible or _treasure_open() or outside):
 		_set_hover(MouseController.NO_TILE)
 
 
@@ -1605,10 +1618,91 @@ func _open_sheet(id: String) -> void:
 ## The sheet's Use button: the same intent as the potion key, for that hero and item.
 func _on_sheet_use(hero_id: String, index: int, target: String) -> void:
 	var intent := {"type": "use_item", "actor": hero_id, "item": index}
+	var key := _stack_key(hero_id, index)   # 0.11.0 T3: by key (the item contract), which 0.10.0's use_item takes too
+	if key != "":
+		intent = {"type": "use_item", "actor": hero_id, "key": key, "item": key}
 	if target != "":
 		intent["target"] = target
 	_note_action("use_item")
 	Net.send_intent(intent)
+
+
+# --- 0.11.0 T3: the inventory panel and the peddler ----------------------------------------------
+
+## The inventory panel and the shop screen, above the sheet (the panel opens from it).
+func _build_treasure(ui: CanvasLayer) -> void:
+	var mine := func(id: String) -> bool: return GameState.players.has(id) and int(GameState.players[id]["owner"]) == Net.local_peer_id()
+	inventory_panel = InventoryPanel.new()
+	ui.add_child(inventory_panel)
+	ui.move_child(inventory_panel, sheet.get_index() + 1)
+	inventory_panel.is_mine = mine
+	inventory_panel.intent_requested.connect(_send_item_intent)
+	inventory_panel.trade_requested.connect(func(id: String): inventory_panel.close(); _open_shop(id))
+	inventory_panel.closed.connect(_refresh_mouse)
+	shop_screen = ShopScreen.new()
+	ui.add_child(shop_screen)
+	ui.move_child(shop_screen, inventory_panel.get_index() + 1)
+	shop_screen.intent_requested.connect(_send_item_intent)
+	shop_screen.closed.connect(_refresh_mouse)
+	sheet.inventory_requested.connect(_open_inventory)
+
+
+func _treasure_open() -> bool:
+	return (inventory_panel != null and inventory_panel.visible) or (shop_screen != null and shop_screen.visible)
+
+
+func _refresh_treasure() -> void:
+	if inventory_panel != null and inventory_panel.visible:
+		inventory_panel.refresh()
+	if shop_screen != null and shop_screen.visible:
+		shop_screen.refresh()
+
+
+## A button of the inventory or the shop: its intent, for a hero of this player only (the host
+## refuses any other anyway).
+func _send_item_intent(intent: Dictionary) -> void:
+	var id := str(intent.get("actor", ""))
+	if not GameState.players.has(id) or int(GameState.players[id]["owner"]) != Net.local_peer_id():
+		return
+	if str(intent.get("type", "")) == "use_item":
+		_note_action("use_item")
+	Net.send_intent(intent)
+
+
+func _open_inventory(id: String) -> void:
+	if not GameState.players.has(id):
+		return
+	mouse.stop("sheet")
+	_new_repeater()
+	if not _aim.is_empty():
+		_end_aim()
+	spells.clear()
+	_set_hover(MouseController.NO_TILE)
+	inventory_panel.open(id)
+
+
+func _open_shop(id: String) -> void:
+	if not GameState.players.has(id):
+		return
+	if sheet.visible:
+		sheet.close()
+	mouse.stop("sheet")
+	_new_repeater()
+	if not _aim.is_empty():
+		_end_aim()
+	spells.clear()
+	_set_hover(MouseController.NO_TILE)
+	shop_screen.open(id)
+
+
+## The key of the stack whose first entry is at `index` in a hero's inventory, or "".
+func _stack_key(hero_id: String, index: int) -> String:
+	if not GameState.players.has(hero_id):
+		return ""
+	for st in Shop.stacks(GameState.players[hero_id]):
+		if int(st["index"]) == index:
+			return str(st["key"])
+	return ""
 
 
 ## "Action Surge 1/1", "Channel Divinity 2/2": a hero's level-feature uses for the party row.
