@@ -174,7 +174,7 @@ func _ready() -> void:
 			board.reload_art()
 			audio.reload_sounds()
 		add_child(debug)
-	var args := OS.get_cmdline_user_args()
+	var args := _apply_view_args(OS.get_cmdline_user_args())   # 0.13.0 T6: Settings > Display > View, --view=
 	PerfCounters.apply_args(args)   # --perf-log=FILE: a CSV row a second (docs/DEBUG.md)
 	if OS.is_debug_build():
 		dev_mode = DevMode.attach(self, args)   # F10 panel, --dev, --dev-shots, --dev-probe (docs/DEBUG.md)
@@ -399,6 +399,8 @@ func _on_setting_changed(section: String, key: String) -> void:
 				_apply_reduce_motion()
 			elif key == "show_fps":
 				perf.apply_settings(cfg)
+			elif key == "view":
+				apply_view(ViewSetting.from_cfg(cfg))
 			elif key == "colours":
 				Palette.apply(cfg)
 				board.redraw()
@@ -909,6 +911,46 @@ func set_board(b: BoardView) -> void:
 	remove_child(old)
 	old.queue_free()
 	b.refresh()
+
+
+## 0.13.0 T6: shows the game through view `v` ("2.5d" or "top_down", ViewSetting): a new board
+## of that kind in place of the current one (set_board), unless it is that kind already. A view
+## this build lacks (no 2.5D board yet) falls back to the top-down one. Local only: nothing is
+## recorded or sent. Returns the view now on screen.
+func apply_view(v: String) -> String:
+	var want := ViewSetting.usable(v)
+	if want != v:
+		print("VIEW %s is not in this build: %s" % [v, want])
+	if ViewSetting.view_of(board) != want:
+		set_board(ViewSetting.new_board(want))
+	ViewSetting.active = want
+	return want
+
+
+## At start: the view from `--view=` (this run only, never saved) or settings.cfg's [ui] view
+## (a test scene's main starts top-down whatever the player's file says, so tests don't depend
+## on it; `--view=` still picks).
+## A `--view=2.5d` picture run (--ui-shots, --dev-shots) in a build without the 2.5D board takes
+## no pictures (they would only repeat the top-down ones): it says so and quits 0. Returns the
+## arguments the rest of _ready() reads (none when it quits).
+func _apply_view_args(args: PackedStringArray) -> PackedStringArray:
+	for a in args:   # debug builds: another 2.5D board, e.g. the harness's STUB (res://tests/stub_board_3d_t6.gd)
+		if a.begins_with("--board3d=") and OS.is_debug_build():
+			ViewSetting.board_3d_path = a.trim_prefix("--board3d=")
+	var asked := ViewSetting.from_args(args)
+	var v := asked
+	if v == "":
+		v = ViewSetting.from_cfg(cfg) if get_tree().current_scene == self else ViewSetting.TOP_DOWN
+	if asked == ViewSetting.VIEW_25D and not ViewSetting.available(asked):
+		for a in args:
+			if a.begins_with("--ui-shots=") or a.begins_with("--dev-shots="):
+				print("VIEWSHOTS skipped view=2.5d: this build has no 2.5D board (%s)" % ViewSetting.board_3d_path)
+				get_tree().quit.call_deferred(0)
+				return PackedStringArray()
+	var on := apply_view(v)
+	if asked != "":
+		print("VIEW %s" % on)
+	return args
 
 
 func _show_game() -> void:

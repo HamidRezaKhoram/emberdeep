@@ -204,8 +204,9 @@ What it says:
   owner's UHD 630 check shows the headroom (T3 builds none).
 - Tokens lit or unlit cost the same; light them (shaded) so torchlight reaches the figures.
 
-**Budgets for 0.13.0's tracks** (T6 writes them into `tests/budgets.json` and `bench.gd`; the
-measured numbers above have 2-4x headroom, as the other budgets do):
+**Budgets for 0.13.0's tracks** (in `tests/budgets.json` as `view25d_*`, measured by
+`scripts/bench.sh --view=2.5d`, below; the measured numbers above have 2-4x headroom, as the
+other budgets do):
 
 | Budget | Value | Spike |
 |---|---|---|
@@ -218,7 +219,49 @@ measured numbers above have 2-4x headroom, as the other budgets do):
 | shadowed lights | 0 | |
 
 The real target stays 60 fps (p95 under 16.7 ms) on the owner's Intel UHD 630 at 1280x720 in a
-six-hero fight, with 0.8.1's overlay and `--perf-log` (the owner's check). Badges, rings and status
+six-hero fight, with 0.8.1's overlay and `--perf-log` (the owner's check).
+
+### Measuring them: `scripts/bench.sh --view=2.5d` (0.13.0 T6)
+
+The headless bench can't count draw calls or time frames (Godot's headless renderer draws
+nothing), so the 2.5D budgets have a pass of their own, in a window (under `xvfb-run` when
+there is no `$DISPLAY`; CI installs xvfb and Mesa), in the Compatibility renderer at 1280x720:
+
+```
+scripts/bench.sh                  # the headless budgets, then the 2.5D ones if the build has the 2.5D board
+scripts/bench.sh --view=2.5d      # only the 2.5D ones (CI runs this step on its own)
+scripts/bench.sh --view=top_down  # only the headless ones
+scripts/bench.sh --view=2.5d --board3d=res://tests/stub_board_3d_t6.gd   # the harness on its STUB
+```
+
+`tests/bench.gd` hands `--view=2.5d` to `tests/bench_25d.gd` (`Bench25D`): the bench's 300-room
+dungeon (seed 4242, the doors opened in order and the rooms filled, as the headless bench does),
+six heroes in the middle room, sleeping creatures added around them until about 40 figures stand
+in view, the path preview and the aiming overlay set. Each budget is one line of
+`tests/budgets.json`:
+
+| Key | Budget | What is measured |
+|---|---|---|
+| `view25d_build_ms` | 300 | a new level's board: `add_child()` and its first `refresh()` (the whole level built then, not over later frames) |
+| `view25d_board_nodes` | 3,000 | every node under the board after that (chunks, lights, figures, the 2D overlay) |
+| `view25d_draw_calls` | 250 | the most draw calls in one of 240 frames of that view (`RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME`), after the camera settles |
+| `view25d_frame_p95_ms` | 33 | the 95th percentile of those frames (llvmpipe: a regression guard) |
+| `view25d_lights_per_chunk` | 8 | the most omni and spot lights whose range touches one mesh instance (a chunk); the most on a figure is in the note |
+| `view25d_shadowed_lights` | 0 | visible lights with `shadow_enabled` anywhere in the scene |
+| `view25d_door_ms` | 4 | the board's `refresh()` after a door opens, the room filled first and not timed: the average of 20 (median and max in the note) |
+
+It also prints the top-down map's draw calls and frame p95 in the same view (`info` lines, no
+budget). With no `scripts/view3d/board_3d.gd` in the build every 2.5D line is a `skip` and the
+pass succeeds, so branches before T1 pass; the integrator's run measures the real board.
+
+The harness on its STUB (`tests/stub_board_3d_t6.gd`: the spike's 16x16 MultiMesh chunks, a
+torch and a billboard per hero, a billboard per drawn creature, no fog, overlays or cutaway;
+not the 2.5D board), 2026-12-26, Linux container, xvfb, Mesa llvmpipe: build 145 ms, 1,857 board
+nodes (487 creatures on the level, every one a Sprite3D), 85 draw calls with 46 figures drawn,
+frame p95 20.1 ms (avg 16.5), 6 lights on the busiest chunk, 0 shadowed lights, a door 3.5 ms
+average (median 3.5, max 5.1: the stub rebuilds every figure on each refresh). The top-down map
+in the same view: 590 draw calls, frame p95 22.2 ms. These check that the harness measures; the
+2.5D board's own numbers come with T1-T4. Badges, rings and status
 icons should not be a `Sprite3D` each (40 tokens with three each would add 120 draw calls): draw
 them on the 2D overlay at `token_anchor()` or bake them into the token's own texture.
 

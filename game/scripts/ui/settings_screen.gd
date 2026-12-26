@@ -11,7 +11,8 @@ extends UiScreen
 ## Right goes into its page. Sections (SECTIONS):
 ##   Game master    who tells the story, Claude's model and effort, a local model's URL and name
 ##   Privacy        what leaves this computer, the API key, the settings folder
-##   Display        text and HUD size, UI font, Show FPS, follow turns
+##   Display        the view (2.5D or top-down, 0.13.0: ViewSetting), text and HUD size,
+##                  UI font, Show FPS, follow turns
 ##   Accessibility  reduce motion, colours, first-run hints
 ##   Sound          five volumes
 ##   Controls       held moves, click to move, enemy turns, risky moves, button pictures and
@@ -81,6 +82,7 @@ var glyphs_option: OptionButton
 var rebind_button: Button
 var rebind: RebindScreen
 var fight := FightSettings.new()   # follow turns, enemy turn speed, risky-move question (T3)
+var view := ViewSetting.new()   # Display > View: 2.5D or top-down ([ui] view; 0.13.0 T6)
 var port_spin: SpinBox
 var back_button: Button
 var _loading := false
@@ -376,6 +378,7 @@ func _build_sound(content: Control) -> void:
 
 func _build_display(content: Control) -> void:
 	var box := _section(content, "display")
+	view.add_display(self, box, _put)
 	scale_slider = _slider(box, "Text and HUD size", 0.75, 2.0, 0.05, func(x): return "%.2fx" % x, func(x):
 		cfg.set_value("ui", "scale", snappedf(x, 0.01))
 		_scale_timer.start(),   # applied when the slider rests, so it doesn't resize under the pointer
@@ -562,6 +565,7 @@ func _load_values() -> void:
 	font_option.select(maxi(0, UiTheme.font_index(str(cfg.get_value("ui", "font", UiTheme.DEFAULT_UI_FONT)))))
 	glyphs_option.select(Glyphs.overrides_index(str(cfg.get_value("controls", "glyphs", "auto"))))
 	fight.load_values(cfg)
+	view.load_values(cfg)
 	port_spin.value = Settings.net_port(cfg)
 	_loading = false
 	_update_privacy()

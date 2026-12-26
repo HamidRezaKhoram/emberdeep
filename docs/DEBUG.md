@@ -58,6 +58,21 @@ A secret door or stairs made in the dev mode (Spawn) can't be rebuilt from the s
 made after one won't load; everything else (jumps, rooms found, levels, locks, traps, god mode)
 keeps saves loadable.
 
+### Pictures of both views: `scripts/view-shots.sh` (0.13.0)
+
+```bash
+scripts/view-shots.sh build/viewshots [--view=top_down|2.5d] [--ui-only|--dev-only] [--before=DIR]
+```
+
+takes `--ui-shots` and `--dev-shots` (the command below) once per view, with `--view=` and
+Godot's `--fixed-fps 60` at 1280x720 (xvfb-run when there is no `$DISPLAY`), each run from an
+empty user:// of its own, into `build/viewshots/<view>/{ui,dev}/` with a log beside each. The
+runs print `UISHOTS view=…` / `DEVSHOTS view=…` first; a build without the 2.5D board skips the
+2.5D runs. `--before=DIR` (a folder with `ui/` and `dev/`, or `top_down/ui` and `top_down/dev`, from
+the same command on the code before) compares the top-down pictures with
+`scripts/compare-shots.py` and the noise files in `scripts/shots-noise/`: 0.13.0 must not
+change them (the Settings screen's Display section, which gained the View row, aside).
+
 ### Pictures of all of it: `--dev-shots`
 
 ```bash
@@ -122,6 +137,7 @@ Put these after `--`, e.g. `"$GODOT" --path game -- --play --seed=42 --heroes=2 
 | `--dev [--dev-level=N] [--world=ID] [--seed=N]` | the dev mode's sandbox (above): the four classes at level N (1-5) in the dev arena, the dev panel open |
 | `--dev-shots=DIR [--ui-scale=S]` | in a window: the sandbox, then a picture of every dev tab, gallery page and effect, then quit (above) |
 | `--dev-probe` | print `DEV=on tabs=...` (debug build) or `DEV=off` (release build) and quit |
+| `--view=top_down\|2.5d` | 0.13.0: the board for this run only, whatever Settings > Display > View says (never written to `settings.cfg`): for `--ui-shots`, `--dev-shots`, `--smoke`, the bots and `--play`. A build without the 2.5D board prints `VIEW 2.5d is not in this build: top_down` and goes on top-down, except a picture run (`--ui-shots`, `--dev-shots`), which prints `VIEWSHOTS skipped view=2.5d` and quits 0. Both views' pictures: `scripts/view-shots.sh OUT [--before=DIR]` (below). `--board3d=res://…` (debug builds) takes the 2.5D board from another script, e.g. the bench's STUB `res://tests/stub_board_3d_t6.gd`, to try a run before the 2.5D board is merged |
 | `--play` | skip the menu: start a local game at once |
 | `--seed=N`, `--heroes=N` | with `--play` |
 | `--class=ID`, `--species=ID`, `--background=ID` | pick the menu's hero (ids from `data/rules/heroes.json`; unknown ones fall back), e.g. `--play --class=rogue`; also with `--host` / `--join` |

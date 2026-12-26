@@ -10,6 +10,11 @@ var failures := 0
 func _ready() -> void:
 	budgets = JSON.parse_string(FileAccess.get_file_as_string("res://tests/budgets.json"))
 	GameState.debug_enabled = false
+	if ViewSetting.from_args(OS.get_cmdline_user_args()) == ViewSetting.VIEW_25D:
+		await Bench25D.run(self)   # 0.13.0 T6: the 2.5D view's budgets, in a window (scripts/bench.sh --view=2.5d)
+		print("\nbench 2.5d: %d over budget" % failures)
+		get_tree().quit(1 if failures > 0 else 0)
+		return
 	GameState.new_game(4242, ["Ann", "Bob"], 1)
 	var hid: String = GameState.player_order[0]
 	var d: DungeonGenerator = GameState.dungeon
@@ -304,6 +309,16 @@ func _ready() -> void:
 
 	print("\nbench: %d over budget" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## A number shown beside the budgets, with none of its own.
+func info(key: String, value: float, note: String) -> void:
+	print("info %-20s %10.4f  %s" % [key, value, note])
+
+
+## A budget that could not be measured here (and why): it passes, the line says so.
+func skip(key: String, note: String) -> void:
+	print("skip %-20s %10s  (budget %s)  %s" % [key, "-", str(budgets.get(key, "?")), note])
 
 
 ## `key` may name a budget inside another ("perf_overlay_ms.full").
