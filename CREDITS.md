@@ -73,6 +73,15 @@ checked entry by entry against the 5e-bits/5e-database dataset (MIT License, Cop
 own magic items, the classic dungeon's Lockwhisper Gloves and Ember Draught, the loot tables and
 every item's one-line `text` are original to Emberdeep.
 
+## Creatures
+
+The biomes' ten creatures (0.12.0: fungi, swarms, the Rust Monster, the Specter, the Giant Crab, the
+Sahuagin Warrior and two mephits) are SRD 5.2.1 stat blocks (CC-BY-4.0, [docs/LEGAL.md](docs/LEGAL.md)),
+checked against the 5e-bits/5e-database dataset (MIT License, Copyright (c) 2018-2020 Adrian Padua,
+Christopher Ward), copying none of its text. Their tokens are original pixel stand-ins drawn by
+`scripts/make-creature-tokens.py` with the shapes of `scripts/make-placeholders.py`; the worlds'
+names and lines for them and their instincts are original to Emberdeep.
+
 ## Button pictures
 
 The key and pad pictures in this build are drawn by the game itself (`game/scripts/ui/glyphs.gd`).

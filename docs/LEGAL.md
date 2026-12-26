@@ -93,6 +93,19 @@ attacks, Opportunity Attacks, Disengage, Bonus Actions, Reactions, spell attack 
 read in the same conversion of the SRD 5.2.1 (Playing the Game, Rules Glossary, Spells, Classes,
 Equipment); recheck against the SRD 5.2.1 PDF before release, like the monsters.
 
+0.12.0 track T5 adds ten SRD 5.2.1 stat blocks of CR 1/8 to 1 for the biomes (`biome_only`: met
+only where a biome's creature weights name them): Violet Fungus, Swarm of Bats, Swarm of Rats, Swarm
+of Insects, Rust Monster, Specter, Giant Crab, Sahuagin Warrior (key `sahuagin`), Ice Mephit and
+Steam Mephit, under their SRD names, each with its saves, defenses and traits. Written in December
+2026 from the SRD 5.2.1 and checked number by number against the **5e-bits/5e-database** dataset's
+`src/2024/en/5e-SRD-Monsters.json` (github.com/5e-bits/5e-database, MIT License, Copyright (c)
+2018-2020 Adrian Padua, Christopher Ward, as for the items below; nothing of its text copied). Their
+`_srd` pages are estimated from that dataset's order (it follows the SRD's) and every entry is
+marked `_check: true`: recheck the pages against the PDF before release. The Shrieker Fungus (CR 0,
+below the depth caps) and a Winter Wolf pup (not in the SRD 5.2.1) were left out. The worlds' names,
+descriptions and voices for them, their instincts and the stand-in tokens
+(`scripts/make-creature-tokens.py`) are original.
+
 0.10.0 adds five SRD 5.2.1 stat blocks of CR 3 for the lairs (`lair: true`): Owlbear, Green Hag,
 Wight, Winter Wolf and Hobgoblin Captain, read in December 2026 at rules.omnisgm.com (the SRD 5.2.1
 conversion, CC-BY-4.0), under their SRD names; the worlds' names for them ("Housekeeper of the

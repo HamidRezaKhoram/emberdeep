@@ -155,6 +155,7 @@ scripts/playtest.sh --seeds=1 --first-seed=7 --sizes=3 --games --log   # one gam
 scripts/playtest.sh --set=encounters.monster_chance=0.35 --set='starting_items=["a potion of healing"]'
 scripts/playtest.sh --seeds=50 --sizes=3,4 --difficulty=story          # 0.10.0: a preset (story, standard, grim)
 scripts/playtest.sh --difficulty=custom:encounter_share=0.9,mercy=1   # or custom sliders
+scripts/playtest.sh --new-creatures                  # 0.12.0: the biomes' creatures in every room's mix
 ```
 
 Flags: `--seeds=N`, `--first-seed=S`, `--sizes=2,3,4`, `--bot=sensible|naive`, `--no-rest`,
@@ -163,7 +164,12 @@ column's threshold, default 8), `--games` (a line per game), `--log` (with `--ga
 `--set=path.to.key=JSON` (try a `balance.json` value without editing the file; repeatable),
 `--difficulty=` (0.10.0: the delve's difficulty, [DATA.md](DATA.md#difficulty); the bots' GM is
 the offline storyteller, and only its answer to `hero_down`, the GM's mercy, is applied, since every
-other offline reply is narration; the table then adds the mercies a game). A
+other offline reply is narration; the table then adds the mercies a game), `--new-creatures`
+(0.12.0 T5: the biomes' `biome_only` creatures join every room's even pick, for a survival check
+before the biomes' weights bring them in). Under the table, **BIOMES** (0.12.0 T5) gives one row per
+biome: fights, median and p90 rounds, the share of fights in 2-4 rounds, wipes, deaths and the
+creatures that killed there, the creatures met most; a fight's biome is its room's `region`
+(T1's rooms carry it), else `Biomes.of()` for the level. A
 game that hits the step cap prints a `PLAYTEST loop` line with the last inputs, for bot bugs.
 
 - Each party size plays every class mix: each class leads once and the others follow in file

@@ -39,6 +39,13 @@
       ]
     },
     {
+      "heading": "Creatures",
+      "text": [
+        "The biomes' creatures (fungi, swarms, the Rust Monster, the Specter, the Giant Crab, the Sahuagin Warrior, the Ice and Steam Mephits) are SRD 5.2.1 stat blocks (CC-BY-4.0, credited above), checked against the 5e-bits/5e-database dataset (MIT License, Copyright (c) 2018-2020 Adrian Padua, Christopher Ward), none of its text copied.",
+        "Their tokens are original pixel-art stand-ins drawn for Emberdeep by scripts/make-creature-tokens.py; the worlds' names for them and their instincts are our own."
+      ]
+    },
+    {
       "heading": "Heroes' looks",
       "text": [
         "The paper-doll heroes are original stand-ins drawn for the game. Their skin ramp takes its ten tones from:"

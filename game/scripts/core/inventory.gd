@@ -813,8 +813,20 @@ static func _numbers(hero: Dictionary) -> Dictionary:
 	var base_speed: int = (sp.speed / feet) if sp != null else int(GameData.balance.speed_tiles)
 	if speed_min > 0:
 		speed = maxi(speed, speed_min / feet - base_speed)
+	ac -= wear_of(hero, "armor")   # 0.12.0 T5: rust or acid on the armour (Traits.wear_gear)
 	return {"ac": ac, "mod": mod, "weapon": kit.weapon, "weapon_name": w.name if w else "", "damage_type": w.damage_type if w else "",
-		"damage": (w.damage if w else "1d4") + ("%+d" % mod if mod != 0 else ""), "con": Rules.ability_modifier(int(ab.get("con", 10))), "speed": speed}
+		"damage": (w.damage if w else "1d4") + ("%+d" % mod if mod != 0 else ""), "con": Rules.ability_modifier(int(ab.get("con", 10))), "speed": speed,
+		"to_hit": -wear_of(hero, "main_hand")}
+
+
+## 0.12.0 T5: the penalty the gear in `slot` has taken (a stack's `worn`: a Rust Monster's
+## Antennae; Traits.wear_gear), 0 for none: armour offers that much less AC, a weapon that much
+## less to hit.
+static func wear_of(hero: Dictionary, slot: String) -> int:
+	var eq = hero.get("equipped")
+	if typeof(eq) != TYPE_DICTIONARY or not eq.has(slot):
+		return 0
+	return int(stack_of(hero, str(eq[slot])).get("worn", 0))
 
 
 ## Brings the hero's numbers in line with what it holds, wears, is attuned to and has drunk, by
@@ -832,7 +844,7 @@ static func _regear(hero: Dictionary, before: Dictionary = {}) -> void:
 	if before.is_empty() or after.is_empty():
 		return
 	hero["ac"] = int(hero.get("ac", 10)) + int(after["ac"]) - int(before["ac"])
-	hero["attack_bonus"] = int(hero.get("attack_bonus", 0)) + int(after["mod"]) - int(before["mod"])
+	hero["attack_bonus"] = int(hero.get("attack_bonus", 0)) + int(after["mod"]) - int(before["mod"]) + int(after.get("to_hit", 0)) - int(before.get("to_hit", 0))
 	if after["weapon"] != before["weapon"] or int(after["mod"]) != int(before["mod"]):
 		hero["damage"] = after["damage"]
 		hero["weapon"] = after["weapon_name"]

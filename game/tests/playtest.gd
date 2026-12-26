@@ -3,6 +3,7 @@ extends Node
 ## Whole runs (0.10.0): --runs=short|standard|long plays each game until the delve is won or lost.
 ## Run: scripts/playtest.sh [--seeds=N] [--first-seed=S] [--sizes=2,3,4] [--bot=sensible|naive]
 ##      [--no-rest] [--rooms=12] [--survive=8] [--games] [--log] [--species=suggested] [--set=encounters.monster_chance=0.4 ...]
+##      [--new-creatures] (0.12.0: the biomes' creatures in every room's mix; a per-biome table is always printed)
 ## The bots' heroes rotate over every species (Playtest.bot_choice()); --species=suggested plays each class's own.
 ## --set tries a balance.json value without editing the file (dotted path = JSON value).
 ## Deterministic: the same flags and data give the same table. See docs/TESTING.md.
@@ -46,6 +47,8 @@ func _ready() -> void:
 			bot.world = a.trim_prefix("--world=")
 		elif a == "--species=suggested":
 			bot.species_mix = false   # each class's suggested species (0.8.0's bots)
+		elif a == "--new-creatures":
+			GameData.pool_all = true   # 0.12.0 T5: the biomes' creatures join every room's even pick (biome_only)
 		elif a.begins_with("--difficulty="):
 			bot.difficulty = Playtest.parse_difficulty(a.trim_prefix("--difficulty="))   # 0.10.0: story, standard, grim, custom:knob=v,...
 	var overrides: Array = []
@@ -70,9 +73,9 @@ func _ready() -> void:
 						print("  [%s] %s" % [e["kind"], e["text"]])
 	print("PLAYTEST bot=%s rest=%s species=%s difficulty=%s seeds=%d..%d sizes=%s goal=%d rooms data=%s%s (%.1f s)" % [
 		bot.style, bot.rest, "mix" if bot.species_mix else "suggested", Difficulty.describe(Difficulty.resolve(bot.difficulty)), first, first + seeds - 1, sizes, bot.room_goal, GameData.fingerprint.left(12),
-		"" if overrides.is_empty() else " set=" + " ".join(overrides), (Time.get_ticks_msec() - t) / 1000.0])
+		("" if overrides.is_empty() else " set=" + " ".join(overrides)) + (" new-creatures" if GameData.pool_all else ""), (Time.get_ticks_msec() - t) / 1000.0])
 	print(Playtest.table(games, survive))
-	print("BIOMES (0.12.0: fights by the level's biome)")
+	print("BIOMES (each fight's room region; Biomes.of() for the level where a room has none)")
 	print(Playtest.biome_table(games))
 	if bot.run_length != "":
 		print("RUNS length=%s (%d levels)" % [bot.run_length, Run.levels_of(bot.run_length)])

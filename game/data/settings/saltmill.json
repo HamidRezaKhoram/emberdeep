@@ -295,6 +295,66 @@
       "description": "The captain of the Northwife's guard, armoured in black iron.",
       "instinct": "to obey the Northwife, and to win every contest",
       "voice": "terse, proud, never repeats an order"
+    },
+    "violet_fungus": {
+      "name": "grave-cap",
+      "description": "A violet mushroom of the ice graves that grows on the frozen dead and reaches for the living.",
+      "instinct": "to grow where the dead lie and wither the warm",
+      "voice": "a frozen creak"
+    },
+    "swarm_of_bats": {
+      "name": "dusk-flock",
+      "description": "Bats that live among the mill's roots and wake in a rush when a light passes.",
+      "instinct": "to swarm whoever carries the light",
+      "voice": "a flurry of leather wings"
+    },
+    "swarm_of_rats": {
+      "name": "salt-rat swarm",
+      "description": "Salt rats in their hundreds, white with crust, pouring out of the heaps.",
+      "instinct": "to strip a traveller's pack and then the traveller",
+      "voice": "a crackling tide of squeaks"
+    },
+    "swarm_of_insects": {
+      "name": "mire-swarm",
+      "description": "Midges and black flies from the bogs above, wintering in the mill's warm roots.",
+      "instinct": "to bite until the warm thing goes",
+      "voice": "a high thin whine"
+    },
+    "rust_monster": {
+      "name": "copper-hound",
+      "description": "A beast that sniffs out the mill's metal like a hound and eats nails, locks and blades alike; the smiths sing charms against it.",
+      "instinct": "to eat the silver and the steel of anyone who brings them below",
+      "voice": "a snuffling song of its own"
+    },
+    "specter": {
+      "name": "unsung ghost",
+      "description": "A singer who lost the contest and died without a grave-song; it wants the breath it lacked.",
+      "instinct": "to take the breath of those who sing",
+      "voice": "a broken verse with no end"
+    },
+    "giant_crab": {
+      "name": "river-crab",
+      "description": "A black crab from the black river, as wide as a quern-stone.",
+      "instinct": "to pinch and drag toward the water",
+      "voice": "a clack like a millwheel"
+    },
+    "sahuagin": {
+      "name": "river-reaver",
+      "description": "Fish-folk of the black river, the Northwife's ferrymen and her hunters.",
+      "instinct": "to ferry no one and hunt what bleeds",
+      "voice": "a gurgling chant"
+    },
+    "ice_mephit": {
+      "name": "frost-imp",
+      "description": "A sprite of the nine-month winter, kept in the ice graves to watch over the dead.",
+      "instinct": "to freeze trespassers and laugh at their chattering teeth",
+      "voice": "a crackling titter"
+    },
+    "steam_mephit": {
+      "name": "sauna-imp",
+      "description": "A scalding spirit from the steam-house under the mill, cross at being woken.",
+      "instinct": "to scald, and then sulk",
+      "voice": "a long hiss and a grumble"
     }
   },
   "monster_wishlist": [

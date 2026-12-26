@@ -535,6 +535,20 @@ static func setting(id: String) -> WorldSetting:
 	return settings.get(id)
 
 
+## 0.12.0 T5: the playtest's --new-creatures switch (a test tool's, never set in play): the
+## creatures met only in their biomes join the even pick too (in_common_pool()).
+static var pool_all := false
+
+
+## Whether creature `key` may be picked by an ordinary room's encounter roll when no biome weights
+## say otherwise (GameState.roll_monster_group): never a lair's dread creature (0.10.0), and a
+## creature met only in its biomes (`biome_only`, 0.12.0 T5) only when a biome's monster_weights
+## name it (T1) or the playtest's --new-creatures puts it in the mix (pool_all).
+static func in_common_pool(key: String) -> bool:
+	var sp: MonsterSpec = monsters.get(key)
+	return sp != null and not sp.lair and (pool_all or not sp.biome_only)
+
+
 ## What a creature wants, for the GM: the setting's instinct, else the default one, else "".
 static func instinct(key: String, world: WorldSetting = null) -> String:
 	ensure_loaded()
@@ -1793,6 +1807,12 @@ class MonsterSpec:
 	var attacks: Array = []
 	var multiattack: Array[String] = []
 	var lair := false          # 0.10.0 T1: a dread creature, met only in a lair (never in an ordinary room)
+	## 0.12.0 T5: met only where a biome's monster_weights name it (data/rules/biomes.json): the
+	## even pick among every creature under the CR cap (no weights) leaves it out (in_common_pool()).
+	var biome_only := false
+	## 0.12.0 T5: the stat block's traits the engine doesn't play, [{id, name, why}] (monsters.json
+	## traits.<key>.unplayed), so the data says what is left out and why (docs/DATA.md lists them).
+	var unplayed: Array = []
 	var hit_extras := false    # extra damage on a hit (advantage_damage or an attack's plus): Traits' fast path
 	var riders := false        # an attack with a rider
 
@@ -1807,6 +1827,7 @@ class MonsterSpec:
 		attack_bonus = r.int_("attack_bonus", 0, -10, 30)
 		damage = r.dice("damage", "1d4")
 		lair = r.bool_("lair", false) if r.data.has("lair") else false
+		biome_only = r.bool_("biome_only", false) if r.data.has("biome_only") else false
 		if r.data.has("ranged"):
 			var rr := r.child("ranged")
 			var rg := rr.range_("range", Vector2i(80, 320), 5, 2000)
@@ -1864,8 +1885,14 @@ class MonsterSpec:
 					t["except"] = tr.strings("except", ["radiant"]) if tr.data.has("except") else []
 				elif id == "stench":
 					t["dc"] = tr.int_("dc", 10, 1, 30)
+				else:
+					TrickRules.read_trait_0_12(tr, id, t)   # 0.12.0 T5: swarm, rust_metal, life_drain, death_burst, breath ...
 				traits.append(t)
 				trait_ids[id] = t
+		if r.data.has("unplayed"):
+			for i in r.array("unplayed").size():
+				var ur := _Reader.new(r.data["unplayed"][i], "%s.unplayed[%d]" % [r.path, i], r.errors)
+				unplayed.append({"id": ur.str_("id", ""), "name": ur.str_("name", ""), "why": ur.str_("why", "")})
 		if r.data.has("attacks"):
 			var list := r.array("attacks")
 			for i in list.size():
@@ -2051,7 +2078,8 @@ class ClassLevels:
 ## and the readers of monsters.json attacks. Plain dictionaries, checked here.
 class TrickRules:
 	const SIZES: Array[String] = ["tiny", "small", "medium", "large", "huge", "gargantuan"]
-	const TRAITS: Array[String] = ["pack_tactics", "nimble_escape", "advantage_damage", "undead_fortitude", "stench"]
+	const TRAITS: Array[String] = ["pack_tactics", "nimble_escape", "advantage_damage", "undead_fortitude", "stench",
+		"swarm", "rust_metal", "life_drain", "blood_frenzy", "blurred_form", "death_burst", "breath"]   # 0.12.0 T5: the biomes' creatures
 	const MASTERIES: Array[String] = ["cleave", "graze", "nick", "push", "sap", "slow", "topple", "vex"]
 	## Conditions a creature's rider may give (the ones the conditions engine plays).
 	const RIDER_CONDITIONS: Array[String] = ["prone", "poisoned", "paralyzed", "grappled", "restrained", "frightened", "incapacitated", "blinded"]
@@ -2163,6 +2191,42 @@ class TrickRules:
 		return out
 
 	## One creature attack of monsters.json `traits.<key>.attacks`, checked.
+	## 0.12.0 T5: the numbers of the biomes' creatures' traits (monsters.json traits; docs/DATA.md
+	## "Creature traits"), read into `t` ({id}). Played by Traits (scripts/core/traits.gd).
+	static func read_trait_0_12(tr: _Reader, id: String, t: Dictionary) -> void:
+		match id:
+			"swarm":
+				t["bloodied_damage"] = tr.dice("bloodied_damage", "1d4")
+			"rust_metal":
+				t["dc"] = tr.int_("dc", 11, 1, 30)
+				t["ability"] = tr.str_("ability", "dex")
+				t["uses"] = tr.int_("uses", 2, 0, 4)
+				t["reaction"] = tr.bool_("reaction", true) if tr.data.has("reaction") else true
+				t["armor_floor"] = tr.int_("armor_floor", 10, 0, 20)
+				t["weapon_floor"] = tr.int_("weapon_floor", -5, -20, 0)
+				t["metal_armor"] = tr.strings("metal_armor", []) if tr.data.has("metal_armor") else []
+				t["nonmetal_weapons"] = tr.strings("nonmetal_weapons", []) if tr.data.has("nonmetal_weapons") else []
+				# (each key is a catalogue armour or weapon: tests/test_creatures.gd checks it)
+				if not t["ability"] in Rules.ABILITIES:
+					tr.fail("ability", "'%s' is not an ability" % t["ability"])
+					t["ability"] = "dex"
+			"life_drain":
+				t["attack"] = tr.str_("attack", "attack") if tr.data.has("attack") else "attack"
+			"death_burst", "breath":
+				t["ability"] = tr.str_("ability", "con")
+				if not t["ability"] in Rules.ABILITIES:
+					tr.fail("ability", "'%s' is not an ability" % t["ability"])
+					t["ability"] = "con"
+				t["dc"] = tr.int_("dc", 10, 1, 30)
+				t["dice"] = tr.dice("dice", "2d4")
+				t["damage_type"] = tr.damage_type("damage_type", "fire")
+				if id == "breath":
+					t["name"] = tr.str_("name", "Breath")
+					t["feet"] = tr.int_("feet", 15, 5, 120)
+					t["recharge"] = tr.int_("recharge", 6, 2, 6)
+					if tr.data.has("slow_feet"):
+						t["slow_feet"] = tr.int_("slow_feet", 10, 5, 60)
+
 	static func read_attack(r: _Reader) -> Dictionary:
 		var a := {"id": r.str_("id", "attack"), "name": r.str_("name", "attack"), "attack_bonus": r.int_("attack_bonus", 0, -10, 30),
 			"damage": r.dice("damage", "1d4"), "damage_type": r.str_("damage_type", "")}
