@@ -1,6 +1,6 @@
 {
-  "_note": "Map generation. Changing anything here changes the map a seed produces, so bump generator_version: saves made with another version are refused (docs/MAP_GENERATION.md). v2 adds door kinds, stairs down and levels; a v1 save is migrated (save format 8) and its doors stay plain.",
-  "generator_version": 2,
+  "_note": "Map generation. Changing anything here (or in data/rules/biomes.json) changes the map a seed produces, so bump generator_version: saves made with another version are refused (docs/MAP_GENERATION.md). v2 adds door kinds, stairs down and levels; a v1 save is migrated (save format 8) and its doors stay plain. v3 (0.12.0 T1) adds biomes: every room carries its level's biome as its region (scripts/world/biomes.gd), and the biome weighs room kinds, traps and the locked/trapped share of a door's odds (data/rules/biomes.json); the layout and the secret doors are v2's, so a v2 save is migrated (SaveGame.check) and keeps its saved doors. v2 replays are refused (another generator).",
+  "generator_version": 3,
   "start_room": {"position": [-3, -3], "size": [7, 6], "kind": "entrance hall"},
   "max_attempts": 8,
   "shrink_after": 4,

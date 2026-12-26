@@ -86,14 +86,16 @@ See [RESEARCH.md](RESEARCH.md#3-map-generation-as-you-go).
 
 1. **Room shapes:** L-shapes, circles, pillared halls, caves via cellular automata inside the
    room's footprint, WFC set pieces from hand-made tiles.
-2. **Regions and themes:** depth bands (sewers → crypts → caverns → ruined city) that change
-   tiles, room kinds, monster tables and the GM's tone.
+2. **Regions and themes:** done (generator v3, 0.12.0 biomes): each level is one biome of its
+   world (`scripts/world/biomes.gd`, [DATA.md](DATA.md#biomes)); every room carries it as its
+   `region`, which picks the tiles (`art/regions/<biome>/tiles/`), weighs room kinds, creatures,
+   traps and the locked/trapped share of the doors, and sets the music and the GM's words.
 3. **Loops:** sometimes join a new room to a nearby existing one (a second door) so the map is
    not a pure tree. Needs a check for corridor paths through void.
 4. **GM hooks:** the GM can tag an unexplored door with a theme ("smells of incense"); the
    generator uses it to pick the room kind and contents.
 5. **Stairs:** done (generator v2, see [Doors](#doors)): one stair per level, a new map per level
-   from the seed and the level index, one level loaded. Open: stairs back up, regions by level.
+   from the seed and the level index, one level loaded; each level its biome (0.12.0). Open: stairs back up.
 6. **Doors as gameplay:** done (generator v2): locked, trapped, secret ([Doors](#doors)). Open:
    keys, the Falling Net (needs the Restrained condition), traps in rooms, not only on doors.
 7. **Art:** replace shape drawing with a TileMapLayer + autotiled walls; light radius and
@@ -104,4 +106,8 @@ See [RESEARCH.md](RESEARCH.md#3-map-generation-as-you-go).
 Because the room behind a door depends only on (seed, level, door position), a save needs only
 the seed, the level and `opened_doors` in order to rebuild the map exactly, plus the records of
 the doors not yet opened (`doors`: a lock picked, a trap found, a secret door found). Monsters, items and heroes are
-saved separately. (Changing the generator breaks old saves, so version the generator.)
+saved separately. (Changing the generator breaks old saves, so version the generator.) Generator
+v3 (0.12.0 biomes) keeps v2's layout and secret doors: a biome only relabels room kinds (the same
+one draw), weighs traps (the door's own RNG) and shares out a door's locked and trapped odds, so a
+v2 save is migrated (`SaveGame.check()`) and rebuilds tile for tile with its saved door records
+put back over the rebuilt ones.

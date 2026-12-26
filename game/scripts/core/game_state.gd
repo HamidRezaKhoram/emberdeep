@@ -145,6 +145,7 @@ func new_game(seed_value: int, hero_names: Array, owner_peer: int = 1, choices: 
 	dungeon = Run.generator(run_length, world_seed, 0)
 	GameData.ensure_loaded()
 	setting_id = resolve_setting(setting, dungeon)
+	dungeon.world_id = setting_id   # 0.12.0 T1: the world picks the level's biome
 	secrets_known = []
 	memory = []
 	threat = 0
@@ -752,6 +753,7 @@ func apply_snapshot(s: Dictionary, fresh: bool = false) -> void:
 	game_over = bool(s.get("game_over", false))
 	if s.has("map"):
 		dungeon = DungeonGenerator.new(world_seed, dungeon_level)
+		dungeon.world_id = setting_id   # 0.12.0 T1 (the rooms carry their region already)
 		dungeon.from_dict(s["map"])
 		map_version = int(s.get("map_version", 0))
 	_rebuild_indexes()
@@ -880,6 +882,7 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 		saved_length = Run.clamp_length(saved_length)
 	var gen := Run.generator(saved_length, int(d["seed"]), lvl)
 	gen.legacy_openings = int(d.get("legacy_openings", d["opened_doors"].size() if not d.has("level") else -1))
+	gen.world_id = str(d.get("setting", "")) if GameData.setting(str(d.get("setting", ""))) != null else ""   # 0.12.0 T1: the level's biome
 	gen.create_start_room()
 	for p in d["opened_doors"]:
 		gen.open_door(p)
@@ -896,6 +899,8 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 			for k in ["lock", "trap", "trap_found", "secret", "found"]:
 				if saved_doors[p].has(k):
 					rec[k] = saved_doors[p][k]
+				elif k != "secret" and gen.doors[p].has(k):
+					rec[k] = "" if k == "trap" else false   # 0.12.0: the saved record wins in full (a v2 save's doors under v3's odds)
 			if str(rec.get("trap", "")) != "" and GameData.trap(str(rec["trap"])) == null:
 				rec["trap"] = ""   # a trap this game doesn't know: gone
 			if bool(rec.get("secret", false)) != bool(gen.doors[p].get("secret", false)):
@@ -2336,7 +2341,7 @@ func _populate_room(room: Dictionary) -> void:
 		Run.fill_lair(self, room, rng)   # 0.10.0 T1: the delve's heart
 		Loot.populate(self, room)   # 0.11.0 T4: the lair's hoard
 		return
-	var group := roll_monster_group(rng, int(room["depth"]), party_levels())
+	var group := roll_monster_group(rng, int(room["depth"]), party_levels(), str(room.get("region", "")))
 	if group.has("leader"):
 		_spawn_monster(group["leader"], room, rng, false)   # a mixed group: its leader first
 	for i in group.get("count", 0):
@@ -2395,7 +2400,10 @@ func encounter_budget(depth: int, levels: Array, breather: bool = false) -> floa
 ## group, one for an empty room. A party at the leaders' level draws once more before the
 ## kind (led or not); a led room then draws its leader and its minions' kind in place of
 ## the kind (and the kind too if no minion fits: the room falls back to one kind).
-func roll_monster_group(rng: RandomNumberGenerator, depth: int, levels: Array) -> Dictionary:
+##
+## 0.12.0 T1: `biome` (the room's region) weighs the kinds (Biomes monster_weights): a weight only
+## changes which kind among those that fit comes up (the same one draw), never the budget.
+func roll_monster_group(rng: RandomNumberGenerator, depth: int, levels: Array, biome: String = "") -> Dictionary:
 	var b := GameData.balance
 	if rng.randf() >= Difficulty.monster_chance(self):   # encounters.monster_chance, or the difficulty's
 		return {}
@@ -2413,11 +2421,11 @@ func roll_monster_group(rng: RandomNumberGenerator, depth: int, levels: Array) -
 	if b.leader_from_level > 0 and party_level >= b.leader_from_level and most >= 2:
 		var led := rng.randf() < b.leader_chance and not breather
 		if led:
-			var g := _led_group(rng, allowed, budget, most, b.min_spend_for(party_level))
+			var g := _led_group(rng, allowed, budget, most, b.min_spend_for(party_level), biome)
 			if not g.is_empty():
 				g.merge(base)
 				return g
-	var key: String = _pick_kind(rng, allowed, budget, most, b.min_spend_for(party_level))
+	var key: String = _pick_kind(rng, allowed, budget, most, b.min_spend_for(party_level), biome)
 	var xp: int = GameData.monsters[key].xp
 	var count := _count_for(xp, budget, most)
 	var out := {"key": key, "count": count, "xp": xp * count}
@@ -2433,7 +2441,7 @@ static func _count_for(xp: int, budget: float, most: int) -> int:
 ## One kind of `allowed` for a group of at most `most` on `budget` (one draw): evenly among
 ## those whose group spends at least `min_spend` of the budget, else those spending the most;
 ## if none is affordable, the cheapest.
-func _pick_kind(rng: RandomNumberGenerator, allowed: Array, budget: float, most: int, min_spend: float) -> String:
+func _pick_kind(rng: RandomNumberGenerator, allowed: Array, budget: float, most: int, min_spend: float, biome: String = "") -> String:
 	var options: Array = allowed.filter(func(k): return GameData.monsters[k].xp <= budget + 0.0001)
 	if options.is_empty():
 		var cheapest: int = allowed.map(func(k): return GameData.monsters[k].xp).min()
@@ -2447,30 +2455,36 @@ func _pick_kind(rng: RandomNumberGenerator, allowed: Array, budget: float, most:
 			var best: int = options.map(func(k): return spend.call(k)).max()
 			enough = options.filter(func(k): return spend.call(k) == best)
 		options = enough
-	return options[rng.randi() % options.size()]
+	return str(_biome_pick(rng, options, biome))
 
 
 ## A leader and its minions on `budget` (two draws): the leader is one of the strongest
 ## kinds (highest CR) costing at most leaders.share of the budget; the minions, of a kind
 ## with a lower CR (picked as _pick_kind does, on what is left), fill the rest, the group
 ## staying within `most`. {} when no leader or no minion fits.
-func _led_group(rng: RandomNumberGenerator, allowed: Array, budget: float, most: int, min_spend: float) -> Dictionary:
+func _led_group(rng: RandomNumberGenerator, allowed: Array, budget: float, most: int, min_spend: float, biome: String = "") -> Dictionary:
 	var b := GameData.balance
 	var leaders: Array = allowed.filter(func(k): return GameData.monsters[k].xp <= budget * b.leader_share + 0.0001)
 	if leaders.is_empty():
 		return {}
 	var top: float = leaders.map(func(k): return GameData.monsters[k].cr).max()
 	leaders = leaders.filter(func(k): return absf(GameData.monsters[k].cr - top) < 0.0001)
-	var leader: String = leaders[rng.randi() % leaders.size()]
+	var leader: String = str(_biome_pick(rng, leaders, biome))
 	var lxp: int = GameData.monsters[leader].xp
 	var rest := budget - lxp
 	var minions: Array = allowed.filter(func(k): return GameData.monsters[k].cr < top - 0.0001 and GameData.monsters[k].xp <= rest + 0.0001)
 	if minions.is_empty():
 		return {}
-	var key := _pick_kind(rng, minions, rest, most - 1, min_spend)
+	var key := _pick_kind(rng, minions, rest, most - 1, min_spend, biome)
 	var xp: int = GameData.monsters[key].xp
 	var count := _count_for(xp, rest, most - 1)
 	return {"key": key, "count": count, "leader": leader, "leader_xp": lxp, "xp": xp * count + lxp}
+
+
+## One monster key of `options` by the biome's weights (0.12.0 T1; one draw; "" biome: even).
+func _biome_pick(rng: RandomNumberGenerator, options: Array, biome: String) -> Variant:
+	var w: Array = Biomes.weights_of(biome, "monsters", setting_id) if biome != "" else [{}, 1.0]
+	return Biomes.pick(rng, options, w[0], w[1])
 
 
 ## Places a creature in a room. `awake` creatures join (or start) the fight at once;
@@ -3045,8 +3059,10 @@ func _intent_descend(hero: Dictionary, sender: int, confirm: bool) -> void:
 ## The next level: a new map from the seed and the level index (only one level is ever
 ## loaded); heroes keep everything they have, creatures and items left above are gone.
 func _descend(hero: Dictionary) -> void:
+	var from_biome := dungeon.biome()
 	dungeon_level += 1
 	dungeon = Run.generator(run_length, world_seed, dungeon_level)
+	dungeon.world_id = setting_id   # 0.12.0 T1: the world picks the level's biome
 	var start := dungeon.create_start_room()
 	map_version += 1
 	monsters.clear()
@@ -3064,6 +3080,7 @@ func _descend(hero: Dictionary) -> void:
 	for e in memory:
 		e["room"] = -1   # room ids start again on every level
 	_emit("descend", {"actor": hero["id"], "level": dungeon_level + 1, "depth": int(start["depth"]), "pos": start["center"]})
+	_biome_changed(from_biome)
 	for id in player_order:
 		var h: Dictionary = players[id]
 		h["pos"] = _free_tile_near(start["center"])
@@ -3081,6 +3098,15 @@ func _descend(hero: Dictionary) -> void:
 	facts["level"] = dungeon_level + 1
 	facts["arrived_by"] = "the stairs down"
 	gm_event.emit({"kind": "room_revealed", "text": "A new area is revealed: " + JSON.stringify(facts), "actor": hero["id"], "chain": 0})
+
+
+## 0.12.0 T1: `biome_changed {from, to, level}` when the party arrives on a level whose biome
+## (DungeonGenerator.biome(), the rooms' region) differs from the one above; T2 narrates it, T4
+## crossfades. Recorded with the descend, so replays and peers see it too.
+func _biome_changed(from_biome: String) -> void:
+	var to := dungeon.biome()
+	if to != from_biome:
+		_emit("biome_changed", {"from": from_biome, "to": to, "level": dungeon_level + 1})
 
 
 ## A line from the world for a door kind ("locked", "trapped", "secret", "stairs"), picked

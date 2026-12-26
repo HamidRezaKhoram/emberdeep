@@ -354,9 +354,9 @@ static func band_for_depth(depth: int) -> String:
 	return id
 
 
-## The biome of a room ("" until 0.12.0 gives rooms one).
+## The biome of a room: its `region` (0.12.0 T1, DungeonGenerator; "" for a room built before).
 static func biome_of(room: Dictionary) -> String:
-	return str(room.get("biome", ""))
+	return str(room.get("region", room.get("biome", "")))
 
 
 ## One roll on table `band` for room `room_id`: [{key, n} | {gold_cp}], on the dungeon's RNG

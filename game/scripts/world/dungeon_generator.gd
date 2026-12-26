@@ -14,6 +14,11 @@ extends RefCounted
 ## `doors` holds the truth ({room, dir, lock, trap, trap_found, secret, found}); the tile
 ## shows what the party knows (door_tile()). Stairs down are one room's center tile.
 ## Levels: level n > 0 seeds every RNG with "L<n>|", so each level is its own map.
+## Biomes (generator v3, 0.12.0 T1): each level is one biome (Biomes.of(world_id, level + 1,
+## seed), pure), every room carries it as its `region`, and the biome weighs the room kinds
+## (the same one draw of the layout RNG), the traps (the same one draw of the door's own RNG)
+## and how a door's locked + trapped odds are shared out (its secret odds are the band's), so a
+## v2 map rebuilds tile for tile once the saved door records are put back (SaveGame migrates).
 
 enum Tile { VOID = 0, FLOOR = 1, WALL = 2, DOOR_UNEXPLORED = 3, DOOR_OPEN = 4, RUBBLE = 5,
 	DOOR_LOCKED = 6, DOOR_TRAPPED = 7, DOOR_SECRET = 8, STAIRS_DOWN = 9 }
@@ -37,6 +42,12 @@ var stairs := NO_STAIRS         # the stairs down on this level, once a room has
 ## `lair: true`). Set before create_start_room().
 var lair_level := false
 var lair_room := -1             # the lair's room id, once built
+## 0.12.0 T1: the delve's world ("" for the classic dungeon): with the level and the seed it
+## picks this level's biome. Set before create_start_room() (GameState sets it).
+var world_id := ""
+## false: the v2 rules (rooms and traps drawn evenly, the band's door odds), for tests that
+## show a v3 map is a v2 map with other labels. Rooms still carry their region.
+var biome_rules := true
 ## Saves from generator v1 (migrated, save format 9): the first `legacy_openings` door
 ## openings (and the start room) build v1 rooms, with plain doors and no stairs, so the
 ## old map rebuilds tile for tile. -1: none (every new game).
@@ -53,6 +64,11 @@ func _init(seed_value: int = 1, level_index: int = 0) -> void:
 	world_seed = seed_value
 	level = maxi(0, level_index)
 	GameData.ensure_loaded()
+
+
+## This level's biome (0.12.0 T1): a pure function of the world, the level and the seed.
+func biome() -> String:
+	return Biomes.of(world_id, level + 1, world_seed)
 
 
 func rng_for(key: String) -> RandomNumberGenerator:
@@ -301,7 +317,7 @@ func _index_room(room: Dictionary) -> void:
 func _carve_room(rect: Rect2i, depth: int, kind: String) -> Dictionary:
 	var room := {
 		"id": rooms.size(), "rect": rect, "depth": depth, "kind": kind,
-		"center": rect.position + rect.size / 2, "entry": Vector2i.ZERO,
+		"center": rect.position + rect.size / 2, "entry": Vector2i.ZERO, "region": biome(),
 	}
 	for x in range(rect.position.x - 1, rect.end.x + 1):
 		for y in range(rect.position.y - 1, rect.end.y + 1):
@@ -348,6 +364,8 @@ func _roll_kind(p: Vector2i, rec: Dictionary, rel_depth: int) -> void:
 	if rel_depth <= 0 and level == 0:
 		return   # the entrance hall's doors are always plain
 	var band := GameData.dungeon.door_band(depth)
+	if biome_rules:
+		band = Biomes.door_odds(band, biome(), world_id)   # 0.12.0: the biome shares out locked and trapped
 	var rng := rng_for("doorkind:%d,%d" % [p.x, p.y])
 	var r := rng.randf()
 	var locked := float(band["locked"])
@@ -358,7 +376,8 @@ func _roll_kind(p: Vector2i, rec: Dictionary, rel_depth: int) -> void:
 		var options := GameData.traps_at(depth)
 		if options.is_empty():
 			return
-		var id: String = options[rng.randi() % options.size()]
+		var tw: Array = Biomes.weights_of(biome(), "traps", world_id) if biome_rules else [{}, 1.0]
+		var id: String = str(Biomes.pick(rng, options, tw[0], tw[1]))   # one draw, as the even pick was
 		rec["trap"] = id
 		if GameData.trap(id).on_lock:
 			rec["lock"] = true
@@ -424,7 +443,8 @@ func _build(p: Vector2i, d: Vector2i, plan: Dictionary, parent: Dictionary, rng:
 	_erase_door(p)
 	var depth: int = int(parent["depth"]) + 1
 	var rules := GameData.dungeon
-	var kind: String = rules.room_kinds[rng.randi() % rules.room_kinds.size()]
+	var rw: Array = Biomes.weights_of(biome(), "rooms", world_id) if biome_rules else [{}, 1.0]
+	var kind: String = str(Biomes.pick(rng, Array(rules.room_kinds), rw[0], rw[1]))   # 0.12.0: the biome's kinds, one draw as before
 	var room := _carve_room(plan["rect"], depth, kind)
 	var entry: Vector2i = plan["entry"]
 	tiles[entry] = Tile.DOOR_OPEN

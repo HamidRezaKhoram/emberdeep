@@ -72,6 +72,8 @@ func _ready() -> void:
 		bot.style, bot.rest, "mix" if bot.species_mix else "suggested", Difficulty.describe(Difficulty.resolve(bot.difficulty)), first, first + seeds - 1, sizes, bot.room_goal, GameData.fingerprint.left(12),
 		"" if overrides.is_empty() else " set=" + " ".join(overrides), (Time.get_ticks_msec() - t) / 1000.0])
 	print(Playtest.table(games, survive))
+	print("BIOMES (0.12.0: fights by the level's biome)")
+	print(Playtest.biome_table(games))
 	if bot.run_length != "":
 		print("RUNS length=%s (%d levels)" % [bot.run_length, Run.levels_of(bot.run_length)])
 		print(Playtest.run_table(games))
