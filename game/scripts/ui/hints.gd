@@ -36,6 +36,11 @@ const DONE_BY := {
 	"help": ["help_action"],
 }
 
+## The button each hint points at (button_for()).
+const BUTTONS := {"end_turn": "end_turn", "potion": "use_item", "fire": "fire", "cast": "spell_1", "examine": "examine",
+	"class_action": "class_action", "disengage": "disengage", "turn_undead": "class_action_2", "help": "help_action",
+	"stairs": "search", "search": "search", "talk": "talk", "switch_hero": "switch_hero", "sheet": "sheet"}
+
 var cfg: ConfigFile
 
 
@@ -174,49 +179,55 @@ static func template(id: String) -> String:
 	match id:
 		"move":
 			if Glyphs.device != "keyboard":
-				return "Walk with {{move}}. Step through a closed door to see what lies beyond it."
-			return "Walk with {{move}} (or the arrow keys, D-pad or stick). Step through a closed door to see what lies beyond it."
+				return "Walk with {{move}}. Walk through a closed door to open it."
+			return "Walk with {{move}} (or the arrow keys, or a click). Walk through a closed door to open it."
 		"attack":
-			return "A fight! On your turn, walk into a foe to strike it. Walk into a fallen friend to help them up."
+			return "A fight! On your turn, walk into a foe to strike it, or into a fallen friend to help them up."
 		"end_turn":
-			return "Done for this round? {{end_turn}} ends your turn and passes it on."
+			return "Done for this round? {{end_turn}} ends your turn."
 		"potion":
-			return "You're hurt. {{use_item}} drinks a potion (a bonus action: you can still attack); next to a fallen friend, it gives the potion to them."
+			return "You're hurt. {{use_item}} drinks a potion (a bonus action); next to a fallen friend, it gives it to them."
 		"fire":
-			return "A foe in sight! {{fire}} aims your shot or cantrip; the move keys or {{switch_hero}} pick the foe, {{fire}} again lets fly, {{cancel}} puts it away."
+			return "A foe in sight! {{fire}} aims; {{fire}} again lets fly, {{cancel}} puts it away."
 		"cast":
 			if Glyphs.device != "keyboard":
-				return "Spells: {{spell_menu}} opens your spell wheel; pick one with {{end_turn}}, aim with {{move}}, {{fire}} casts. The map shows who it would catch."
-			return "Spells: {{spell_1}} to {{spell_9}} (or a click on the spell bar) picks one; aim with {{move}} or the mouse, {{fire}} casts. The map shows who it would catch."
+				return "{{spell_menu}} opens your spells: {{end_turn}} picks one, {{move}} aims, {{fire}} casts."
+			return "Spells: {{spell_1}} to {{spell_9}} (or a click) picks one; {{fire}} casts it where you aim."
 		"examine":
-			return "Not sure what you face? {{examine}} (or a right-click) looks closer at a creature: how hurt it is, its conditions, the tricks you've seen it use."
+			return "{{examine}} (or a right-click) looks closer: how hurt a creature is, and its tricks."
 		"class_action":
-			return "Hard pressed? {{class_action}}: Second Wind, a bonus action, gives back 1d10 + your level in HP. Twice a delve; a short rest gives one back."
+			return "Hard pressed? {{class_action}}: Second Wind, a bonus action, gives back 1d10 + your level in HP."
 		"disengage":
-			return "Stepping away from a foe gives it a free swing (an opportunity attack). {{disengage}} Disengages, using your action, so you can slip away and shoot from afar."
+			return "Stepping away gives a foe a free swing. {{disengage}} Disengages first (your action)."
 		"grappled":
-			return "You're grabbed (Grappled: Speed 0). Walk away with {{move}} to struggle free (your action), or fight the one holding you."
+			return "You're Grappled (Speed 0). Walk away with {{move}} to struggle free (your action)."
 		"turn_undead":
-			return "The dead walk! {{class_action_2}} raises your holy symbol: Turn Undead makes them save or flee (a Channel Divinity use)."
+			return "The dead walk! {{class_action_2}}: Turn Undead makes them save or flee."
 		"help":
-			return "A friend is fighting the same foe. {{help_action}} Helps (your action): their next attack on it has Advantage. {{shove}} shoves it Prone instead of an attack."
+			return "{{help_action}} Helps: your friend's next attack on that foe has Advantage. {{shove}} shoves it Prone."
 		"door_lock":
-			return "A locked door. Walk into it to try the lock: a hero with Thieves' Tools picks it quietly, anyone else forces it with Strength (Athletics), and forcing is loud."
+			return "A locked door: walk into it to pick the lock (Thieves' Tools) or force it (loud)."
 		"trap":
-			return "You found a trap on that door. Walk into the door to make it safe before you go through."
+			return "You found a trap on that door: walk into it to make it safe."
 		"stairs":
-			return "Stairs down! Gather the party in this room, then {{search}} takes everyone to the next level, deeper and more dangerous."
+			return "Stairs down! Gather the party here, then {{search}} takes everyone deeper."
 		"search":
-			return "Rooms can hide doors and traps. {{search}} searches the room you stand in (each hero once)."
+			return "{{search}} searches this room for hidden doors and traps (each hero once)."
 		"talk":
-			return "{{talk}} lets you speak to the game master: say what you do, or ask what you see."
+			return "{{talk}}: tell the game master what you do, or ask what you see."
 		"switch_hero":
 			return "{{switch_hero}} passes the candle to your next hero."
 		"click":
-			return "You can play with the mouse too: click a square to walk there (the dots show the way), click a foe to attack or aim, right-click to stop. Hover a creature to see how it fares."
+			return "You can play with the mouse too: click a square to walk, a foe to strike; right-click stops."
 		"sheet":
-			return "{{sheet}} (or a click on your hero) opens the character sheet: abilities, attacks, skills and what you carry."
+			return "{{sheet}} (or a click on your card) opens your character sheet."
 	return ""
+
+
+## The action bar's button a hint teaches (0.9.0 T2: hints are callouts over it), "" for a hint
+## about the map (walking, a door) that sits over the bar's middle.
+static func button_for(id: String) -> String:
+	return str(BUTTONS.get(id, ""))
 
 
 ## "Space (pad A)": the first key and first controller button of an action, while the

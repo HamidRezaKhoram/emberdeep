@@ -117,10 +117,25 @@ func _place() -> void:
 	var base := BASE_SIZE
 	var s := clampf(_scale_for(_lift), minf(9.0 / LINE_PX, _ui_scale), _ui_scale)
 	scale = Vector2(s, s)
-	offset_left = MARGIN
+	if right_inset >= 0.0:   # 0.9.0 T2: the bottom-right corner, over the action bar's band
+		anchor_left = 1.0
+		anchor_right = 1.0
+		offset_left = -MARGIN - right_inset - base.x * s
+	else:
+		anchor_left = 0.0
+		anchor_right = 0.0
+		offset_left = MARGIN
 	offset_top = -MARGIN - _lift - base.y * s
 	offset_right = offset_left + base.x
 	offset_bottom = offset_top + base.y
+
+
+## 0.9.0 T2: the roller sits at the right (this far from the edge) instead of the left, where
+## the party frames and the examine panel live; -1: the bottom-left corner.
+var right_inset := -1.0:
+	set(v):
+		right_inset = v
+		_place()
 
 
 func _init() -> void:

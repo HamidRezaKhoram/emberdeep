@@ -496,17 +496,23 @@ static func _test_mouse_in_the_game(t: Node) -> void:
 	var hud: Hud = main.hud
 	main.hud.show_hint("move", Hints.text("move"))
 	await t._settle()
-	var spots := {"party": hud.party_scroll, "log": hud.log_label, "help": hud.help_label, "text box": hud.input_line, "hint": hud.hint_panel, "banner": hud.banner}
+	# 0.9.0: the HUD at the edges: a party frame (it opens the sheet), the story page, the talk
+	# box, the hint callout, the banner, where you are, the action bar's edge
+	var spots := {"party": hud.party_frames.cards()[0], "log": hud.log_label, "text box": hud.input_line, "hint": hud.hint_panel, "banner": hud.banner,
+		"where": hud.where_panel, "bar": hud.action_bar._panels[0]}
 	var leaked: Array = []
 	for k in spots:
-		await _click_at(t, (spots[k] as Control).get_global_rect().get_center())
-		await _click_at(t, (spots[k] as Control).get_global_rect().position + Vector2(3, 3))
+		var r := (spots[k] as Control).get_global_rect()
+		await _click_at(t, r.get_center() if k != "bar" else r.position + Vector2(2, 2))
+		await _click_at(t, r.position + Vector2(2, 2))
 		for f in 4:
 			main.mouse.tick(0.2)
 			await t.get_tree().process_frame
 		if _moves_so_far() != moves or main.mouse.walking() or GameState.players[id]["pos"] != start:
 			leaked.append(k)
 		main.input_line.release_focus()
+		if main.sheet.visible:
+			main.sheet.close()
 	t.check(leaked.is_empty(), "clicks on the HUD never move a hero %s" % str(leaked))
 	# a click on the map walks there, along the preview
 	var goal := UiShots.far_floor(id, 4)

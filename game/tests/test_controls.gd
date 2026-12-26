@@ -214,7 +214,7 @@ static func _test_device_follows_input(t: Node) -> void:
 	pad.button_index = JOY_BUTTON_A
 	pad.pressed = true
 	t.check(Glyphs.note_event(pad) and Glyphs.current() == "xbox" and heard[0] == 1, "a pad button switches the pictures to the pad (an unnamed pad reads as Xbox)")
-	t.check(Hints.keys_for("end_turn") == "A" and Glyphs.plain("{{use_item}}") == "RB", "and the words too (%s, %s)" % [Hints.keys_for("end_turn"), Glyphs.plain("{{use_item}}")])
+	t.check(Hints.keys_for("end_turn") == "A" and Glyphs.plain("{{bar_next}}") == "RB", "and the words too (%s, %s)" % [Hints.keys_for("end_turn"), Glyphs.plain("{{bar_next}}")])
 	t.check(not Glyphs.note_event(pad) and heard[0] == 1, "the same device again changes nothing")
 	var wobble := InputEventJoypadMotion.new()
 	wobble.axis = JOY_AXIS_LEFT_X
@@ -506,7 +506,7 @@ static func _test_rebind_keyboard_and_mouse(t: Node) -> void:
 	t.check(not screen.capturing() and screen.visible and InputBindings.slots("rest", "key") == ["key:Z"], "Esc cancels and leaves the binding as it was")
 	await t._press(KEY_ENTER)
 	await t._press(KEY_K)
-	t.check(InputBindings.slots("rest", "key") == ["key:K"] and str(screen.cfg.get_value("input", "rest", "")) == "key:K, joy_button:left_shoulder", "a free key binds at once and is saved (%s)" % screen.cfg.get_value("input", "rest", ""))
+	t.check(InputBindings.slots("rest", "key") == ["key:K"] and str(screen.cfg.get_value("input", "rest", "")) == "key:K", "a free key binds at once and is saved (%s)" % screen.cfg.get_value("input", "rest", ""))
 	await t._press(KEY_ENTER)
 	await t._press(KEY_BACKSPACE)
 	t.check(InputBindings.slots("rest", "key").is_empty(), "Backspace while listening clears the slot")

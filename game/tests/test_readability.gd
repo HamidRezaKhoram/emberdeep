@@ -271,20 +271,20 @@ static func _test_turn_bar_layout(t: Node) -> void:
 			var dcfg := ConfigFile.new()
 			dcfg.set_value("ui", "scale", scale)
 			var dice := DiceRoller.create(frame, Presenter.new(), dcfg)
-			hud.bottom_reserve_changed.connect(dice.set_lift)
+			hud.attach_dice(dice)
 			await t._settle()
 			hud._relayout()
 			await t._settle()
-			dice.set_top_limit(hud.top_reserve())
+			dice.set_top_limit(hud.dice_top_limit())
 			dice.set_lift(hud.bottom_reserve())
 			var where := "%dx%d scale %.2f" % [size.x, size.y, scale]
 			var area := Rect2(Vector2.ZERO, size)
 			var bar := hud.turn_bar.get_global_rect()
 			var map_area := Rect2(Vector2.ZERO, Vector2(size.x - hud.side_width, size.y))
-			var rects := {"bar": bar, "banner": hud.banner.get_global_rect(), "confirm": hud.confirm_panel.get_global_rect(), "side": hud.side.get_global_rect()}
+			var rects: Dictionary = hud.blocks()   # 0.9.0: the HUD at the edges
 			if hud.hint_holder.visible:
 				problems.append("the hint shows under the question at %s" % where)   # it waits while the question is up
-			dice.yielding = not dice.fits_with(0.0)   # as FightView does with the question up
+			dice.yielding = not dice.fits_with(hud.dice_lift(false))   # as FightView does: no room, it steps aside
 			if dice.footprint().size != Vector2.ZERO:
 				rects["dice"] = dice.footprint()
 			if not t._inside(bar, map_area):
@@ -292,7 +292,7 @@ static func _test_turn_bar_layout(t: Node) -> void:
 			var keys := rects.keys()
 			for i in keys.size():
 				if not t._inside(rects[keys[i]], area):
-					problems.append("%s off screen at %s" % [keys[i], where])
+					problems.append("%s %s off screen at %s" % [keys[i], rects[keys[i]], where])
 				for j in range(i + 1, keys.size()):
 					if rects[keys[i]].grow(-0.5).intersects(rects[keys[j]].grow(-0.5)):
 						problems.append("%s overlaps %s at %s" % [keys[i], keys[j], where])
@@ -310,11 +310,14 @@ static func _test_turn_bar_layout(t: Node) -> void:
 			if chips != 12:
 				problems.append("%d chips at %s" % [chips, where])
 			hud.show_confirm("")
-			dice.yielding = false
+			dice.yielding = not dice.fits_with(hud.dice_lift(false))
 			await t._settle()
 			var hint := hud.hint_panel.get_global_rect()
-			dice.set_top_limit(hud.top_reserve())
+			dice.set_top_limit(hud.dice_top_limit())
 			dice.set_lift(hud.bottom_reserve())
+			for k in hud.blocks():
+				if k != "hint" and hud.blocks()[k].grow(-0.5).intersects(hint.grow(-0.5)):
+					problems.append("the hint callout overlaps %s at %s" % [k, where])
 			if not dice.fits_with(hud.hint_height()):
 				hud.yield_hint(true)   # as FightView does while a roll shows: the hint steps aside
 				await t._settle()
@@ -323,7 +326,7 @@ static func _test_turn_bar_layout(t: Node) -> void:
 					problems.append("no room for the roller and the hint shows anyway at %s" % where)
 			var die := dice.footprint()
 			if (hud.hint_holder.visible and die.intersects(hint)) or die.intersects(bar) or die.intersects(hud.banner.get_global_rect()) or not t._inside(die, area):
-				problems.append("the dice roller %s covers the hint, bar or banner at %s" % [die, where])
+				problems.append("the dice roller %s covers the hint %s (%s), bar %s or banner %s at %s" % [die, hint, hud.hint_holder.visible, bar, hud.banner.get_global_rect(), where])
 			if roundi(DiceRoller.LINE_PX * dice.scale.x) < 9:
 				problems.append("the roller's text under 9 px at %s" % where)
 			hud.yield_hint(false)
@@ -354,13 +357,14 @@ static func _test_font_sizes(t: Node) -> void:
 		hud.show_confirm("End the turn with 6 moves and the action unused?")
 		hud.show_hint("move", Hints.text("move"))
 		hud.show_host("Hosting on port 24565")
-		hud.help_label.text = InputBindings.help_text_wrapped()
+		hud.show_where("The Hollow Hill  ·  Level 2")
 		var entries: Array = []
 		for i in 12:
 			entries.append({"id": "x%d" % i, "name": "Goblin %d" % i, "hero": i < 2, "color": Color.WHITE, "hp": 5, "max_hp": 10, "bloodied": true,
 				"down": false, "dead": false, "acting": i == 0, "next": i == 1, "yours": i == 0, "hot_seat": true, "key": "", "cls": ""})
 		hud.turn_bar.show_entries(entries, 3)
-		hud.log_label.append_text("The goblin hisses. [i]Cold air spills down the stair.[/i]\n")
+		hud.log_label.add_entry({"kind": "combat", "text": "The goblin hisses."})
+		hud.log_label.add_entry({"kind": "gm", "text": "Cold air spills down the stair."})
 		await t._settle()
 		var small: Array = []
 		var seen := 0

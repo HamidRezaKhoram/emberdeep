@@ -401,19 +401,17 @@ static func world_line() -> String:
 func blockers() -> Array:
 	var out: Array = []
 	if hud != null and hud.is_visible_in_tree():
-		for c in [hud.side, hud.turn_bar, hud.banner, hud.confirm_panel, hud.hint_panel, hud.spell_bar, hud.examine]:
-			if c != null and (c as Control).is_visible_in_tree():
-				out.append((c as Control).get_global_rect())
+		out.append_array(hud.blocks().values())   # 0.9.0 T2: the HUD at the edges
 	if dice != null and dice.is_visible_in_tree():
 		out.append(dice.call("footprint") if dice.has_method("footprint") else dice.get_global_rect())
 	return out
 
 
-## The map area: the HUD's rectangle (the window, in a game) left of its side panel.
+## The map area: the HUD's rectangle (the window, in a game) left of its story page.
 func map_area() -> Rect2:
 	if hud != null and hud.is_visible_in_tree():
 		var r := hud.get_global_rect()
-		r.size.x = maxf(0.0, hud.side.get_global_rect().position.x - r.position.x)
+		r.size.x = maxf(0.0, r.size.x - hud.side_width)
 		return r
 	return Rect2(Vector2.ZERO, root.size)
 

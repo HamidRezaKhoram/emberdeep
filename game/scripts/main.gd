@@ -5,7 +5,8 @@ extends Node
 ##   SettingsScreen (settings_screen.gd)  GM provider and privacy, volumes, UI scale, hints, controls, port
 ##   PauseMenu (pause_menu.gd)        Esc in a game: Resume, Settings, Credits, Leave game
 ##   CreditsScreen (credits_screen.gd)  attributions and licenses (from the title and the pause menu)
-##   Hud (hud.gd)                     side panel (party, log, text box, keys), turn banner, hints
+##   Hud (hud.gd)                     the HUD at the edges (0.9.0 T2): party frames, action bar and pips,
+##                                    story page and talk box, turn bar, banner, where you are, hint callouts
 ##   Hints (hints.gd)                 which first-run hint to show, remembered in settings
 ##   CharSheet (char_sheet.gd)        I / pad right stick up / a click on your hero: sheet and inventory
 ##   MapTooltip (map_tooltip.gd)      the note beside the mouse over the map
@@ -79,7 +80,8 @@ var status_label: Label    # the HUD's text form (hidden); NETHUD prints its fir
 var log_label: NarrationLog
 var dice_roller: DiceRoller
 var input_line: LineEdit
-var help_label: RichTextLabel
+## The room the story page last opened a chapter for ([level, room id]).
+var _chapter_room := []
 
 
 func _ready() -> void:
@@ -112,7 +114,7 @@ func _ready() -> void:
 	_build_hud(ui)
 	dice_roller = DiceRoller.create(ui, map_view.presenter, cfg)   # over the map, under the menus
 	dice_roller.visible = false   # in a game only (_show_game)
-	hud.bottom_reserve_changed.connect(dice_roller.set_lift)   # above the hint box when one shows
+	hud.attach_dice(dice_roller)   # bottom-right, above the action bar (and the hint, when it shares the corner)
 	_build_overlays(ui)
 	fight = FightView.new()
 	add_child(fight)
@@ -551,7 +553,8 @@ func _return_to_menu(reason: String) -> void:
 	pause_menu.close()
 	settings_screen.visible = false
 	credits_screen.visible = false
-	log_label.clear()
+	log_label.clear_entries()
+	_chapter_room = []
 	title.clear_lan_games()   # stale entries; live hosts re-announce within a second
 	controlled_id = ""
 	spells.clear()
@@ -617,8 +620,10 @@ func _build_hud(ui: CanvasLayer) -> void:
 	input_line.editing_toggled.connect(func(on: bool):
 		if not on:
 			input_line.release_focus())
-	help_label = hud.help_label
-	hud.show_help(Glyphs.help_line({}))
+	hud.action_pressed.connect(_on_bar_action)
+	hud.party_picked.connect(func(id: String):
+		if in_game:
+			_open_sheet(id))
 	tooltip = MapTooltip.new()
 	ui.add_child(tooltip)
 	hud.side_width_changed.connect(func(w: float): map_view.hud_width = roundi(w))
@@ -702,7 +707,6 @@ func _refresh_glyphs() -> void:
 		return
 	hud.refresh_glyphs()
 	if in_game:
-		hud.show_help(Glyphs.help_line(_help_context()))
 		if hud.hint_id() != "":
 			hud.show_hint(hud.hint_id(), Hints.template(hud.hint_id()))   # the words change with the device too
 
@@ -743,6 +747,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _aim.is_empty():
 		_aim_input(event)
 		return
+	if not spells.casting() and not hud.radial.visible and _bar_input(event):   # 0.9.0: LB/RB walk the action bar
+		get_viewport().set_input_as_handled()
+		return
 	if spells.on_input(event):   # the spell keys and wheel, the cast mode, examine (SpellView)
 		get_viewport().set_input_as_handled()
 		return
@@ -780,54 +787,138 @@ func _unhandled_input(event: InputEvent) -> void:
 	for action in ["end_turn", "switch_hero", "use_item", "talk", "class_action", "class_action_2", "class_action_3", "disengage", "help_action", "shove", "sheet", "search"]:
 		if event.is_action_pressed(action):
 			_note_action(action)
-	if event.is_action_pressed("fire"):
-		_start_aim()
-	elif event.is_action_pressed("sheet"):
-		_open_sheet(_acting_id())
-	elif event.is_action_pressed("class_action"):
-		Net.send_intent(_class_intent(1))
-	elif event.is_action_pressed("class_action_2"):
-		Net.send_intent(_class_intent(2))
-	elif event.is_action_pressed("disengage"):
-		Net.send_intent({"type": "disengage", "actor": _acting_id()})
-	elif event.is_action_pressed("class_action_3"):
-		Net.send_intent(_class_intent(3))
-	elif event.is_action_pressed("help_action") and GameState.mode == "combat":   # its pad button is a rest's out of a fight
-		Net.send_intent({"type": "help", "actor": _acting_id()})   # the host picks the foe (Traits.help_target)
-	elif event.is_action_pressed("shove") and GameState.mode == "combat" and not GameState.game_over:   # its pad button starts a new delve after a wipe
-		Net.send_intent({"type": "shove", "actor": _acting_id()})  # the foe in reach, knocked Prone
-	elif event.is_action_pressed("pause"):
-		_open_pause()
-	elif event.is_action_pressed("end_turn"):
-		_end_turn()
-	elif event.is_action_pressed("switch_hero"):
-		_cycle_hero()
-	elif event.is_action_pressed("use_item"):
-		_use_potion()
-	elif event.is_action_pressed("rest"):
-		Net.send_intent({"type": "rest", "actor": _acting_id()})
-	elif event.is_action_pressed("inspiration"):
-		_toggle_inspiration()
-	elif event.is_action_pressed("search"):
-		_search_or_descend()
-	elif event.is_action_pressed("talk") and not (event is InputEventJoypadButton and tooltip.visible):   # pad Y over a tooltip: its long size (tooltip_more)
-		input_line.grab_focus.call_deferred()   # deferred: the same key must not also submit the box
-	elif event.is_action_pressed("restart") and GameState.game_over and Net.is_authority():
-		if Net.is_online():
-			_restart_online()
-		else:
-			_start_local()
-	elif event.is_action_pressed("quick_save") and Net.is_authority():
-		var err := SaveGame.write(SaveGame.QUICK, {"gm_history": gm.history if gm else [], "gm_story": gm.story if gm else []})
-		GameState.add_log("system", "Saved." if err.is_empty() else "Could not save: " + err)
-	elif event.is_action_pressed("quick_load") and not Net.is_online():
-		_load_quicksave()
-	elif event.is_action_pressed("save_replay") and Net.is_authority():
-		var path := Replay.save()
-		GameState.add_log("system", "Replay saved to %s" % ProjectSettings.globalize_path(path) if path != "" else "Nothing to save as a replay.")
-	else:
+	for action in KEY_ACTIONS:
+		if event.is_action_pressed(action) and _key_applies(action, event):
+			_do_action(action)
+			get_viewport().set_input_as_handled()
+			return
+
+
+## The keys' actions in the order a press is read (the first that applies wins: a shared pad
+## button, like Start for Shove and a new delve, goes to the one whose moment it is).
+const KEY_ACTIONS := ["fire", "sheet", "class_action", "class_action_2", "disengage", "class_action_3", "help_action", "shove",
+	"pause", "end_turn", "switch_hero", "use_item", "rest", "inspiration", "search", "talk", "restart", "quick_save", "quick_load", "save_replay"]
+
+
+## Whether a pressed key's action is this moment's (KEY_ACTIONS).
+func _key_applies(action: String, event: InputEvent) -> bool:
+	match action:
+		"help_action":
+			return GameState.mode == "combat"
+		"shove":
+			return GameState.mode == "combat" and not GameState.game_over   # its pad button starts a new delve after a wipe
+		"talk":
+			return not (event is InputEventJoypadButton and tooltip.visible)   # pad Y over a tooltip: its long size (tooltip_more)
+		"restart":
+			return GameState.game_over and Net.is_authority()
+		"quick_save", "save_replay":
+			return Net.is_authority()
+		"quick_load":
+			return not Net.is_online()
+	return true
+
+
+## Does what action's key does: the keys (KEY_ACTIONS) and the action bar's buttons
+## (_on_bar_action) both come here, so a click and a key can never differ.
+func _do_action(action: String) -> void:
+	match action:
+		"fire":
+			_start_aim()
+		"sheet":
+			_open_sheet(_acting_id())
+		"class_action":
+			Net.send_intent(_class_intent(1))
+		"class_action_2":
+			Net.send_intent(_class_intent(2))
+		"class_action_3":
+			Net.send_intent(_class_intent(3))
+		"disengage":
+			Net.send_intent({"type": "disengage", "actor": _acting_id()})
+		"help_action":
+			Net.send_intent({"type": "help", "actor": _acting_id()})   # the host picks the foe (Traits.help_target)
+		"shove":
+			Net.send_intent({"type": "shove", "actor": _acting_id()})  # the foe in reach, knocked Prone
+		"pause":
+			_open_pause()
+		"end_turn":
+			_end_turn()
+		"switch_hero":
+			_cycle_hero()
+		"use_item":
+			_use_potion()
+		"rest":
+			Net.send_intent({"type": "rest", "actor": _acting_id()})
+		"inspiration":
+			_toggle_inspiration()
+		"search":
+			_search_or_descend()
+		"talk":
+			hud.story_page.set_folded(false)
+			input_line.grab_focus.call_deferred()   # deferred: the same key must not also submit the box
+		"restart":
+			if Net.is_online():
+				_restart_online()
+			else:
+				_start_local()
+		"quick_save":
+			var err := SaveGame.write(SaveGame.QUICK, {"gm_history": gm.history if gm else [], "gm_story": gm.story if gm else []})
+			GameState.add_log("system", "Saved." if err.is_empty() else "Could not save: " + err)
+		"quick_load":
+			_load_quicksave()
+		"save_replay":
+			var path := Replay.save()
+			GameState.add_log("system", "Replay saved to %s" % ProjectSettings.globalize_path(path) if path != "" else "Nothing to save as a replay.")
+		"examine":
+			if hud.examine.visible:
+				hud.examine.close()
+			else:
+				spells.examine_near()
+				_note_action("examine")
+		"spell_menu":
+			spells.open_radial()
+		_:
+			if action.begins_with("spell_"):
+				spells.start(action.trim_prefix("spell_").to_int() - 1)
+
+
+## A button of the action bar (a click, or the pad's focus and A): what its key does.
+func _on_bar_action(action: String) -> void:
+	if not in_game or pause_menu.visible or sheet.visible:
 		return
-	get_viewport().set_input_as_handled()
+	if not _aim.is_empty():
+		_end_aim()
+	if spells.casting() and not action.begins_with("spell_"):
+		spells.clear()
+	mouse.stop("bar")
+	_note_action(action)
+	_do_action(action)
+
+
+## The pad walks the action bar (LB/RB: bar_prev / bar_next); A presses the focused button, B
+## or a move leaves it. True when the event was the bar's.
+func _bar_input(event: InputEvent) -> bool:
+	var bar: ActionBar = hud.action_bar
+	if not bar.visible:
+		return false
+	if _just(event, "bar_next") or _just(event, "bar_prev"):
+		bar.walk(1 if event.is_action_pressed("bar_next") else -1)
+		return true
+	if bar.focus_index < 0:
+		return false
+	if event is InputEventJoypadButton and event.is_action_pressed("end_turn"):   # pad A: press the focused button
+		var action := bar.focused_action()
+		bar.unfocus()
+		if action != "":
+			_on_bar_action(action)
+		return true
+	if _just(event, "cancel"):
+		bar.unfocus()
+		return true
+	for a in InputBindings.MOVES:
+		if event.is_action_pressed(a):
+			bar.unfocus()   # a move leaves the bar (and still moves)
+			return false
+	return false
 
 
 func _process(delta: float) -> void:
@@ -1072,7 +1163,10 @@ func _on_state_changed() -> void:
 			"second_wind": int(h.get("second_wind", 0)) if Character.second_wind_max(h) > 0 else -1, "second_wind_max": Character.second_wind_max(h),
 			"level": int(h.get("level", 1)), "xp": int(h.get("xp", 0)), "xp_next": Character.next_level_xp(h), "uses": _feature_uses(h),
 			"cond": cond, "acting": id == acting, "color": int(h.get("color", 0)), "statuses": StatusIcons.of(h),
-			"mine": int(h["owner"]) == Net.local_peer_id(), "token": map_view.hero_token(h)})   # 0.9.0: the paper doll
+			"mine": int(h["owner"]) == Net.local_peer_id(), "token": map_view.hero_token(h),   # 0.9.0: the paper doll
+			"id": id, "temp_hp": int(h.get("temp_hp", 0)), "inspiration": Inspiration.has(h), "inspiration_armed": Inspiration.armed(h),
+			"concentrating": StatusIcons.concentrating(h.get("concentration", null)), "dead": h.get("dead", false),
+			"dying": {"successes": int(h.get("death_successes", 0)), "failures": int(h.get("death_failures", 0))} if GameState.is_dying(h) else {}})
 	var header := "Exploring" if GameState.mode == "explore" else "COMBAT, round %d" % GameState.round_num
 	var cur := GameState.current_actor()
 	if GameState.players.has(cur):
@@ -1081,7 +1175,11 @@ func _on_state_changed() -> void:
 	if GameState.game_over:
 		header = "The party has fallen. " + ("Press R to start a new delve." if Net.is_authority() else "The host can start a new delve.")
 	hud.show_banner(_banner_text(acting), GameState.mode == "combat" and not GameState.game_over)
-	hud.show_help(Glyphs.help_line(_help_context()))
+	hud.show_where(_where_text())
+	_note_chapter(acting)
+	var me: Dictionary = GameState.players.get(acting, {})
+	hud.show_actions(me if int(me.get("owner", -1)) == Net.local_peer_id() else {}, {"own_heroes": _own_heroes().size()},
+		spells.cast.slot if spells.casting() else -1)
 	if not _aim.is_empty():
 		_update_aim()   # after the banner: the aim's own line replaces it
 	spells.refresh()   # the spell bar; while casting, the cast's own banner replaces the turn's
@@ -1309,29 +1407,51 @@ func _potion_display_name() -> String:
 	return ""
 
 
-## The current-turn banner over the map: whose move it is, in words for this player.
+## The current-turn banner: short, whose move it is ("Your turn · Mara", "Tobin's turn",
+## "Goblin A acts", "Exploring"); the turn's resources are the action bar's pips (0.9.0 T2).
 func _banner_text(acting: String) -> String:
 	if GameState.game_over:
-		return "The party has fallen. " + ("Press %s for a new delve." % Glyphs.tag("restart") if Net.is_authority() else "The host can start a new delve.")
+		return "The party has fallen  ·  " + ("%s: a new delve" % Glyphs.tag("restart") if Net.is_authority() else "the host can start a new delve")
 	var cur := GameState.current_actor()
 	if GameState.mode != "combat":
 		var lead: String = GameState.players[acting]["name"] if GameState.players.has(acting) else ""
-		var mine := GameState.player_order.filter(func(id): return int(GameState.players[id]["owner"]) == Net.local_peer_id())
-		return "Exploring" + ("  ·  you are %s" % lead if lead != "" and mine.size() > 1 else "")
-	var text := "Round %d  ·  " % GameState.round_num
+		return "Exploring" + ("  ·  %s" % lead if lead != "" and _own_heroes().size() > 1 else "")
 	if GameState.players.has(cur):
 		var h: Dictionary = GameState.players[cur]
-		var ours := int(h["owner"]) == Net.local_peer_id()
-		var moves := int(h["moves_left"])
-		text += ("Your turn, %s" if ours else "%s's turn") % h["name"]
-		text += ": %d move%s%s%s%s%s" % [moves, "" if moves == 1 else "s", ", attack ready" if GameState.can_attack(h) else "",
-			", bonus action ready" if ours and GameState.bonus_action_useful(h) else "", ", disengaged" if h.get("disengaged", false) else "",
-			", Action Surge ready (%s)" % Glyphs.tag("class_action_2") if ours and not h["has_action"] and int(h.get("action_surge", 0)) > 0 else ""]
-	elif GameState.monsters.has(cur):
-		text += "%s moves" % GameState.monsters[cur]["name"]
-	else:
-		text += "the foes move"
-	return text
+		return ("Your turn  ·  %s" if int(h["owner"]) == Net.local_peer_id() else "%s's turn") % h["name"]
+	if GameState.monsters.has(cur):
+		var m: Dictionary = GameState.monsters[cur]
+		var letter := TurnBar.letter_of(cur)
+		return "%s%s acts" % [str(m["name"]).capitalize(), " " + letter if letter != "" else ""]
+	return "The foes move"
+
+
+## This player's heroes, in party order.
+func _own_heroes() -> Array:
+	return GameState.player_order.filter(func(id): return int(GameState.players[id]["owner"]) == Net.local_peer_id())
+
+
+## Where the party is, top-left: the world and the level ("The Hollow Hill  ·  Level 2").
+func _where_text() -> String:
+	if GameState.dungeon == null:
+		return ""
+	var w := GameState.world()
+	return "%s  ·  Level %d" % [w.name if w != null else "The deep", GameState.dungeon_level + 1]
+
+
+## A chapter heading on the story page when the acting hero walks into a room it hadn't stood
+## in last (the room's name in this world's words).
+func _note_chapter(acting: String) -> void:
+	if not GameState.players.has(acting) or GameState.dungeon == null:
+		return
+	var rid := GameState.dungeon.room_at(GameState.players[acting]["pos"])
+	if rid < 0:
+		return
+	var key := [GameState.dungeon_level, rid]
+	if key == _chapter_room:
+		return
+	_chapter_room = key
+	log_label.chapter(GameState.room_name(GameState.dungeon.rooms[rid]))
 
 
 ## E (pad left stick): on the stairs, take the party down; anywhere else, search the room.
@@ -2020,7 +2140,8 @@ func _smoke_mouse_target(on_screen: bool = true) -> Vector2i:
 	view.size.x -= hud.side_width
 	var best := MouseController.NO_TILE
 	for door in GameState.dungeon.doors:
-		if GameState.dungeon.revealed.has(door) and (not on_screen or view.grow(-24).has_point(map_view.tile_to_screen(door))):
+		var at: Vector2 = map_view.tile_to_screen(door)
+		if GameState.dungeon.revealed.has(door) and (not on_screen or (view.grow(-24).has_point(at) and not hud.covers(at))):
 			var path := mouse.find_path(hero["pos"], door, id)
 			if not path.is_empty() and (best == MouseController.NO_TILE or path.size() < mouse.find_path(hero["pos"], best, id).size()):
 				best = door

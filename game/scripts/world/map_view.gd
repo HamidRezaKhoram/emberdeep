@@ -675,6 +675,9 @@ class _TokenLayer:
 			draw_rect(Rect2(at * TILE, Vector2(TILE, TILE)).grow(3), Color(UiTheme.CANDLE, 0.9), false, 2.0)
 		if alpha >= 1.0 and GameState.monsters.has(id):
 			_draw_statuses(at, GameState.monsters[id])
+			var letter := TurnBar.letter_of(id)   # 0.9.0 T2: "Goblin A", as on its turn-bar chip
+			if letter != "":
+				TurnBar.draw_letter(self, at * TILE + Vector2(0, TILE - 11), letter, 11.0)
 
 	## Status icons (StatusIcons: conditions, Concentration) along the top of a token, small
 	## enough to leave its face clear; the tooltip names them.

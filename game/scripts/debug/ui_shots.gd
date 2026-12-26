@@ -23,6 +23,8 @@ extends RefCounted
 ##   0.9.0 T3 (scripts/debug/intent_shots.gd): intents (the foes' intent icons and a short
 ##   tooltip), tooltip-keyword (the long tooltip, its keywords and their rules)
 ##   (`--ui-shots-only=intents`: just these)
+##   0.9.0 T2 (scripts/debug/hud_shots.gd): hud-explore, hud-combat, actionbar, actionbar-pad,
+##   story-folded (`--ui-shots-only=hud`: just these)
 ##   0.9.0 T5 (scripts/debug/looks_shots.gd): creator-looks, party-looks, looks-gallery,
 ##   sheet-looks (`--ui-shots-only=looks`: just these)
 ##   0.8.1 T1 (the performance overlay, perf_shots()): perf-compact (Show FPS's corner readout
@@ -50,6 +52,10 @@ static func run(main: Node, dir: String, scale: float) -> void:
 		print("UISHOT %s" % path)
 	if "--ui-shots-only=looks" in OS.get_cmdline_user_args():   # only creator-looks ... sheet-looks (LooksShots, 0.9.0 T5)
 		await LooksShots.run(main, shot)
+		tree.quit(0)
+		return
+	if "--ui-shots-only=hud" in OS.get_cmdline_user_args():   # only hud-explore ... story-folded (HudShots, 0.9.0 T2)
+		await HudShots.run(main, shot)
 		tree.quit(0)
 		return
 	if "--ui-shots-only=spells" in OS.get_cmdline_user_args():   # only spellbar ... examine-hero (SpellShots)
@@ -169,6 +175,7 @@ static func run(main: Node, dir: String, scale: float) -> void:
 	await condition_shots(main, shot)   # conditions-live, sheet-conditions (0.8.0 T1)
 	await SpellShots.run(main, shot)   # spellbar, radial, aoe-cone, aoe-allies, aoe-line, cast-creature, cover, conditions, examine, examine-hero (0.8.0 T4)
 	await IntentShots.run(main, shot)   # intents, tooltip-keyword (0.9.0 T3)
+	await HudShots.run(main, shot)   # hud-explore, hud-combat, actionbar, actionbar-pad, story-folded (0.9.0 T2)
 	await perf_shots(main, shot)   # perf-compact, perf-full (0.8.1 T1)
 	main._open_pause()
 	await shot.call("pause")

@@ -1,0 +1,78 @@
+class_name HudShots
+extends RefCounted
+## 0.9.0 T2's pictures for `--ui-shots` (debug builds; docs/DEBUG.md), the HUD at the edges:
+##   hud-explore    a 3-hero game in its first room: where you are, the party frames, the bar,
+##                  the story page, the first hint as a callout over the map's bottom
+##   hud-combat     FightShots' set-piece fight of twelve on the Fighter's turn: the turn bar of
+##                  40 px chips with letters and HP bars, the banner, the pips, no hint
+##   actionbar      the level 5 Wizard's turn: spells as slots of the bar, a dimmed button's
+##                  tooltip saying why (the rules' reason)
+##   actionbar-pad  the same bar as an Xbox pad shows it, LB/RB walking the focus to a button
+##   story-folded   the story page folded to its tab, with the new-words dot
+## `--ui-shots-only=hud` takes only these. A picture tool only: the arena is set up directly.
+
+
+static func run(main: Node, shot: Callable) -> void:
+	var tree: SceneTree = main.get_tree()
+	main.hints.reset()
+	main.seed_edit.text = "4242"
+	main.heroes_spin.value = 3
+	main.provider_option.select(0)
+	main._start_local()
+	await tree.create_timer(0.6).timeout
+	UiShots.hover(main, GameState.players[main._acting_id()]["pos"])
+	await shot.call("hud-explore")
+	# the fight of twelve, the Fighter's turn, the hints done (a player who knows the game)
+	for id in Hints.ORDER:
+		main.hints.mark_done(id)
+	FightShots.stage(main)
+	main._on_state_changed()
+	await tree.create_timer(0.8).timeout
+	_away(main)
+	await shot.call("hud-combat")
+	# the Wizard's turn: spells in the bar; a dimmed button's tooltip (Help: no foe within 5 ft)
+	var iso := str(GameState.player_order[3])
+	SpellShots.make_caster(GameState.players[iso])
+	SpellShots._turn(main, iso)
+	await tree.create_timer(0.4).timeout
+	var bar: ActionBar = main.hud.action_bar
+	var dim: Control = null
+	for action in ["help_action", "shove", "rest", "use_item"]:
+		var b := bar.button_of(action) as ActionBar.Btn
+		if b != null and not b.ok():
+			dim = b
+			break
+	if dim != null:
+		var ev := InputEventMouseMotion.new()
+		ev.position = dim.get_global_rect().get_center()
+		ev.global_position = ev.position
+		main.get_viewport().push_input(ev, true)
+		await tree.create_timer(1.1).timeout
+	await shot.call("actionbar")
+	_away(main)
+	# the pad: Xbox pictures, the focus walked onto the potion with RB
+	Glyphs._set_device("xbox", "xbox")
+	main.hud.refresh_glyphs()
+	main._on_state_changed()
+	var list := bar.buttons()
+	var to := list.find(bar.button_of("use_item"))
+	for i in maxi(1, to + 1):
+		bar.walk(1)
+	await shot.call("actionbar-pad")
+	bar.unfocus()
+	Glyphs._set_device("keyboard", "xbox")
+	main.hud.refresh_glyphs()
+	# the story page folded, something said since: the dot
+	main.hud.story_page.set_folded(true)
+	GameState.add_log("gm", "Somewhere below, a door slams, and the goblins laugh.")
+	main._on_state_changed()
+	await shot.call("story-folded")
+	main.hud.story_page.set_folded(false)
+
+
+## Moves the pointer off the HUD and the map's creatures (no tooltip in the picture).
+static func _away(main: Node) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = Vector2(4, main.get_viewport().get_visible_rect().size.y * 0.45)
+	ev.global_position = ev.position
+	main.get_viewport().push_input(ev, true)

@@ -85,6 +85,7 @@ func _ready() -> void:
 	_test_settings_roundtrip()
 	await _test_ui_screens()
 	await _test_hud_layout()
+	await HudTests.run(self)   # the HUD at the edges: layout, coverage, words, the bar, the story page (0.9.0 T2): tests/test_hud.gd
 	await _test_keyboard_only()
 	await MouseTests.run(self)   # mouse play and the character sheet: tests/test_mouse.gd
 	await ControlsTests.run(self)   # palette, button pictures, rebinding: tests/test_controls.gd
@@ -1495,8 +1496,10 @@ static func _cr_text(cr: float) -> String:
 func _test_input_bindings() -> void:
 	var errs := InputBindings.apply(null)
 	check(errs.is_empty(), "default bindings load without errors %s" % str(errs))
-	for action in ["move_up", "move_down", "move_left", "move_right", "end_turn", "switch_hero", "use_item", "rest", "talk", "cancel", "restart"]:
+	for action in ["move_up", "move_down", "move_left", "move_right", "end_turn", "switch_hero", "talk", "cancel", "restart"]:
 		check(InputMap.has_action(action) and InputMap.action_get_events(action).size() >= 2, "%s has keyboard and controller bindings" % action)
+	for action in ["use_item", "rest", "help_action"]:   # 0.9.0: on a pad, the action bar (LB/RB walk it, A presses)
+		check(InputMap.has_action(action) and InputBindings.pad_via.get(action, "") == "bar_next", "%s has its key and the bar's way on a pad" % action)
 	var w := InputBindings.parse("key:W") as InputEventKey
 	check(w != null and w.physical_keycode == KEY_W and w.keycode == KEY_NONE, "letters bind by physical key")
 	var sp := InputBindings.parse("key:Space") as InputEventKey
@@ -2640,14 +2643,13 @@ func _test_ui_screens() -> void:
 
 
 ## The HUD's blocks never overlap and stay on screen, at every size and UI scale, with
-## a big party, a hosting line, a long banner, a hint and a full log.
+## a big party, a hosting line, a long banner, a hint and a full story page (0.9.0: the HUD at
+## the edges; tests/test_hud.gd holds the pass criteria and the fight of twelve).
 func _test_hud_layout() -> void:
 	var problems: Array = []
-	var long_party: Array = []
+	CombatTests._arena(["fighter", "rogue", "cleric", "wizard", "fighter", "rogue"])
 	for i in 6:
-		long_party.append({"name": "Bartholomew Underhill %d" % i, "title": "Halfling Rogue", "hp": 3 + i, "max_hp": 12, "ac": 14,
-			"potions": i % 3, "potion_name": "a horn of honey-ale from the sauna house", "hit_dice": i % 2,
-			"cond": "ok" if i != 2 else "unconscious, stable", "acting": i == 1, "mine": true})
+		GameState.players[GameState.player_order[i]]["name"] = "Bartholomew Underhill %d" % i
 	for size in UI_SIZES:
 		for scale in UI_SCALES:
 			for party_size in [1, 6]:
@@ -2657,46 +2659,24 @@ func _test_hud_layout() -> void:
 				var dcfg := ConfigFile.new()
 				dcfg.set_value("ui", "scale", scale)
 				var dice := DiceRoller.create(frame, Presenter.new(), dcfg)
-				hud.bottom_reserve_changed.connect(dice.set_lift)
+				hud.attach_dice(dice)
+				hud.show_where("The Saltmill of the North  ·  Level 3")
 				hud.show_host("Hosting on port 24565 · friends join at 192.168.1.20 or 10.0.0.7 (5 friends connected)" if party_size > 1 else "")
-				hud.show_party(long_party.slice(0, party_size))
-				hud.show_banner("Round 12  ·  Your turn, Bartholomew Underhill: 6 moves, attack ready", true)
+				hud.show_party(HudTests._party(str(GameState.player_order[1])).slice(0, party_size))
+				hud.show_banner("Exploring  ·  Bartholomew Underhill 1", false)
+				hud.show_actions(GameState.players[GameState.player_order[1]], {"own_heroes": party_size})
 				hud.show_hint("move", Hints.text("move"))
-				hud.help_label.text = InputBindings.help_text_wrapped()
 				for i in 60:
-					hud.log_label.append_text("Line %d of the story so far, long enough to wrap in the side panel.\n" % i)
+					hud.log_label.add_entry({"kind": "system", "text": "Line %d of the story so far, long enough to wrap on the story page." % i})
 				await _settle()
-				var area := Rect2(Vector2.ZERO, size)
+				hud._relayout()
+				await _settle()
 				var where := "%dx%d scale %.2f party %d" % [size.x, size.y, scale, party_size]
-				var blocks := {"party": hud.party_scroll, "log": hud.log_label, "input": hud.input_line, "help": hud.help_label}
-				if hud.host_label.visible:
-					blocks["host"] = hud.host_label   # the hosting line: never scrolled away with the party
-				var rects := {}
-				for k in blocks:
-					rects[k] = blocks[k].get_global_rect()
-					if not _inside(rects[k], area):
-						problems.append("%s off screen (%s) at %s" % [k, rects[k], where])
-				var keys := rects.keys()
-				for a in keys.size():
-					for b in range(a + 1, keys.size()):
-						var ra: Rect2 = rects[keys[a]].grow(-0.5)
-						var rb: Rect2 = rects[keys[b]].grow(-0.5)
-						if ra.size.x > 0 and ra.size.y > 0 and rb.size.x > 0 and rb.size.y > 0 and ra.intersects(rb):   # an empty block (no text yet) overlaps nothing
-							problems.append("%s overlaps %s at %s" % [keys[a], keys[b], where])
-				var side := hud.side.get_global_rect()
-				var banner := hud.banner.get_global_rect()
-				var hint := hud.hint_panel.get_global_rect()
-				if banner.intersects(side) or hint.intersects(side) or banner.intersects(hint):
-					problems.append("banner/hint/side overlap at %s" % where)
-				if not _inside(banner, area) or not _inside(hint, area):
-					problems.append("banner or hint off screen at %s" % where)
-				var die := dice.footprint()
-				if die.intersects(hint) or die.intersects(side) or not _inside(die, area):
-					problems.append("dice roller %s covers the hint %s or the side panel, or leaves the screen, at %s" % [die, hint, where])
-				if rects["log"].size.y < Hud.LOG_MIN * scale - 1.0:
-					problems.append("log squeezed to %d px at %s" % [rects["log"].size.y, where])
-				if side.size.x > size.x * Hud.SIDE_MAX_SHARE + 1.0:
-					problems.append("side panel too wide at %s" % where)
+				problems.append_array(HudTests._blocks_problems(self, hud, dice, size, where))
+				if hud.story_page.size.x > size.x * Hud.STORY_MAX_SHARE + 1.0:
+					problems.append("story page too wide at %s" % where)
+				if hud.story_page.log_label.size.y < 40.0 * scale:
+					problems.append("story squeezed to %d px at %s" % [hud.story_page.log_label.size.y, where])
 				frame.queue_free()
 	check(problems.is_empty(), "HUD blocks never overlap or leave the screen: %s" % str(problems.slice(0, 6)))
 

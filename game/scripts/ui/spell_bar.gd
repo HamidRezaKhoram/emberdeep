@@ -8,6 +8,11 @@ extends PanelContainer
 ## (AreaPreview.draw_mini); a click picks it (`picked`), as its key does; main.gd opens the
 ## cast mode. Hidden for heroes with no spells. View only (DESIGN_NOTES B4: show the odds).
 ##
+## 0.9.0 T2: the bar folds into the action bar (ActionBar, `in_action_bar`): its slots are
+## buttons of the same bar, drawn the same way (ActionBar.draw_button: the spell's icon by what
+## it does, its level at the corner, its key), `slot_side` px square; the slots-left pips move
+## under the action bar (ResourcePips). Standing alone (tests, the dev gallery) it is 0.8.0's.
+##
 ## Fits any width: slots share what the map area allows, up to SLOT_WIDTH each at the UI
 ## scale; when they get too narrow for names, the names go and the keys and levels stay (the
 ## tooltip still names each one). Text never goes under UiTheme.SMALL.
@@ -28,6 +33,17 @@ var slot_line: Dictionary = {}   # SpellUi.slots(): {level: [left, max]}
 var concentration := ""     # what the hero concentrates on, "" for nothing
 var row: HBoxContainer
 var pips: _Pips
+## 0.9.0 T2: a part of the action bar (no panel, no pips of its own, square slots).
+var in_action_bar := false:
+	set(v):
+		in_action_bar = v
+		theme_type_variation = "Bare" if v else "Banner"
+		if pips:
+			pips.visible = not v
+## The slots' side in the action bar (ActionBar sets it).
+var slot_side := 40.0
+## Where the slots go in the action bar (its grid, which places them); null: the bar's own row.
+var slot_parent: Control
 var _slots: Array = []
 
 
@@ -55,6 +71,9 @@ func show_hero(hero: Dictionary, list: Array = []) -> void:
 	entries = list if not list.is_empty() else (SpellUi.entries(hero) if not hero.is_empty() else [])
 	visible = not entries.is_empty()
 	if not visible:
+		for sl in _slots:
+			sl.visible = false   # in the action bar the slots live outside this node
+		slot_line = {}
 		return
 	slot_line = SpellUi.slots(hero)
 	var conc = hero.get("concentration", null)
@@ -119,6 +138,14 @@ func _layout() -> void:
 	var n := maxi(1, entries.size())
 	var sep := maxf(1.0, roundf(3.0 * s))
 	row.add_theme_constant_override("separation", int(sep))
+	if in_action_bar:
+		for sl in _slots:
+			sl.ui_scale = s
+			sl.in_bar = true
+			sl.queue_redraw()   # ActionBar places and sizes them
+		pips.visible = false
+		reset_size()
+		return
 	var pad := get_theme_stylebox("panel").get_minimum_size().x if has_theme_stylebox("panel") else 0.0
 	var avail := max_width - pad - sep * n - 2.0
 	var w := floorf(minf(SLOT_WIDTH * s, avail / n))
@@ -139,7 +166,7 @@ func _layout() -> void:
 func _make_slot(i: int) -> _Slot:
 	var s := _Slot.new()
 	s.mouse_filter = Control.MOUSE_FILTER_STOP
-	row.add_child(s)
+	(slot_parent if slot_parent != null else row).add_child(s)
 	s.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			picked.emit(i)
@@ -173,9 +200,25 @@ class _Slot:
 	var lit := false
 	var show_name := true
 	var ui_scale := 1.0
+	var in_bar := false     # drawn as an action bar button (0.9.0 T2)
+	var focused := false    # the pad's focus walking the action bar
+	var _hover := false
+
+	func _init() -> void:
+		mouse_entered.connect(func(): _hover = true; queue_redraw())
+		mouse_exited.connect(func(): _hover = false; queue_redraw())
 
 	func _draw() -> void:
 		if entry.is_empty():
+			return
+		if in_bar:
+			var lvl := int(entry.get("level", 0))
+			var icon_name := ActionBar.spell_icon(entry)
+			ActionBar.draw_button(self, Rect2(Vector2.ZERO, size), ActionBar.icon(icon_name), icon_name, ActionBar.glyph_binding(key),
+				state.get("ok", false), lit, focused, _hover, ui_scale, "C" if lvl == 0 else str(lvl))
+			if entry.get("concentration", false):   # a small ring at the upper left: a Concentration spell
+				var rr := maxf(3.0, size.y * 0.09)
+				draw_arc(Vector2(rr + 3.0, rr + 3.0), rr, 0, TAU, 12, StatusIcons.TINTS["concentration"], maxf(1.0, ui_scale), true)
 			return
 		var r := Rect2(Vector2.ZERO, size)
 		var ok: bool = state.get("ok", false)

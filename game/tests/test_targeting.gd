@@ -540,32 +540,27 @@ static func _test_spell_layout(t: Node) -> void:
 			var dcfg := ConfigFile.new()
 			dcfg.set_value("ui", "scale", scale)
 			var dice := DiceRoller.create(frame, Presenter.new(), dcfg)
-			hud.bottom_reserve_changed.connect(dice.set_lift)
+			hud.attach_dice(dice)
 			hud.show_banner("Fireball  ·  3rd-level slot  ·  DC 13 Dexterity save  ·  3 foes  ·  Goblin 55% fails ~19, Goblin 55% fails ~19\n{{fire}}: cast  ·  {{move}}: aim  ·  {{cancel}}: back", true)
 			hud.show_hint("move", Hints.text("move"))
-			hud.show_spells(wiz, 7)
+			hud.show_actions(wiz, {"own_heroes": 1}, 7)   # 0.9.0 T2: the spells are slots of the action bar
+			await t._settle()
+			hud._relayout()
 			await t._settle()
 			var where := "%dx%d x%.2f" % [size.x, size.y, scale]
 			var area := Rect2(Vector2.ZERO, size)
-			var side := hud.side.get_global_rect()
-			var bar := hud.spell_bar.get_global_rect()
-			var hint := hud.hint_panel.get_global_rect()
-			var banner := hud.banner.get_global_rect()
-			if not hud.spell_bar.visible or not t._inside(bar, area) or bar.intersects(side.grow(-0.5)):
-				problems.append("bar %s off screen or under the side panel at %s" % [bar, where])
-			if hud.hint_center.visible and bar.grow(-0.5).intersects(hint.grow(-0.5)):
-				problems.append("bar covers the hint at %s" % where)
-			if dice.footprint().grow(-0.5).intersects(bar.grow(-0.5)):
-				problems.append("the dice cover the bar at %s" % where)
+			var blocks: Dictionary = hud.blocks()
+			var bar: Rect2 = blocks.get("action bar", Rect2())
+			if not hud.spell_bar.visible or not t._inside(bar, area):
+				problems.append("bar %s off screen at %s" % [bar, where])
+			problems.append_array(HudTests._blocks_problems(t, hud, dice, size, where))
 			for i in 9:
 				var sl: Control = hud.spell_bar.slot(i)
 				if sl == null or sl.size.x < 10.0 or not bar.encloses(sl.get_global_rect().grow(-0.5)):
 					problems.append("slot %d at %s" % [i + 1, where])
 			hud.show_examine(wiz["id"])
 			await t._settle()
-			var ex := hud.examine.get_global_rect()
-			if not t._inside(ex, area) or ex.grow(-0.5).intersects(side) or ex.grow(-0.5).intersects(banner) or ex.grow(-0.5).intersects(hud.hint_holder.get_global_rect()):
-				problems.append("examine %s overlaps the banner %s, the bottom %s or the side at %s" % [ex, banner, hud.hint_holder.get_global_rect(), where])
+			problems.append_array(HudTests._blocks_problems(t, hud, dice, size, where + " examine"))
 			hud.examine.close()
 			hud.radial.open(hud.spell_bar.entries, hud.spell_bar.states, 7)
 			await t._settle()

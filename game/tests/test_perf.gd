@@ -292,16 +292,16 @@ static func _busy_hud(t: Node, size: Vector2, scale: float, fight: bool) -> Arra
 	var dcfg := ConfigFile.new()
 	dcfg.set_value("ui", "scale", scale)
 	var dice := DiceRoller.create(frame, Presenter.new(), dcfg)
-	hud.bottom_reserve_changed.connect(dice.set_lift)
-	var party: Array = []
+	hud.attach_dice(dice)
+	CombatTests._arena(["fighter", "rogue", "cleric", "wizard", "fighter", "rogue"])
 	for i in 6:
-		party.append({"name": "Bartholomew Underhill %d" % i, "title": "Halfling Rogue", "hp": 3 + i, "max_hp": 12, "ac": 14,
-			"potions": i % 3, "potion_name": "a potion of healing", "hit_dice": i % 2, "cond": "ok", "acting": i == 1, "mine": true})
+		GameState.players[GameState.player_order[i]]["name"] = "Bartholomew Underhill %d" % i
 	hud.show_host("Hosting on port 24565 · friends join at 192.168.1.20 (5 friends connected)")
-	hud.show_party(party)
+	hud.show_where("The Hollow Hill  ·  Level 2")
+	hud.show_party(HudTests._party(str(GameState.player_order[1])))
+	hud.show_actions(GameState.players[GameState.player_order[1]], {"own_heroes": 6})
 	hud.show_banner("Round 12  ·  Your turn, Bartholomew Underhill: 6 moves, attack ready" if fight else "Exploring  ·  Bartholomew Underhill", fight)
 	hud.show_hint("move", Hints.text("move"))
-	hud.help_label.text = InputBindings.help_text_wrapped()
 	if fight:
 		var entries: Array = []
 		for i in 12:
@@ -327,7 +327,7 @@ static func _test_no_overlap(t: Node) -> void:
 				o.set_ui_scale(scale)
 				o.set_mode(PerfOverlay.COMPACT)
 				for i in 4:
-					parts[2].set_top_limit(hud.top_reserve())   # as FightView keeps the roller under the banner
+					parts[2].set_top_limit(hud.dice_top_limit())   # as FightView keeps the roller under the banner
 					await t.get_tree().process_frame
 				var r := Rect2(o.compact_panel.global_position, o.compact_panel.size)
 				var where := "%dx%d scale %.2f %s" % [size.x, size.y, scale, "fight" if fight else "explore"]
@@ -337,11 +337,10 @@ static func _test_no_overlap(t: Node) -> void:
 				var area := Rect2(Vector2.ZERO, size)
 				if not area.encloses(r):
 					problems.append("readout %s off screen at %s" % [r, where])
-				var blocks := {"side": hud.side, "turn bar": hud.turn_bar, "banner": hud.banner, "question": hud.confirm_panel, "hint": hud.hint_panel, "spell bar": hud.spell_bar, "examine": hud.examine}
+				var blocks: Dictionary = hud.blocks()   # 0.9.0: the HUD at the edges
 				for k in blocks:
-					var c: Control = blocks[k]
-					if c.is_visible_in_tree():
-						var br := c.get_global_rect()
+					if true:
+						var br: Rect2 = blocks[k]
 						if br.size.x > 0 and br.size.y > 0 and br.intersects(r.grow(-0.5)):
 							problems.append("readout %s over the %s %s at %s" % [r, k, br, where])
 				var die: Rect2 = parts[2].footprint()

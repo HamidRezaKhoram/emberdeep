@@ -84,11 +84,11 @@ func _texture_for(e: Dictionary) -> Texture2D:
 func _process(_delta: float) -> void:
 	if hud == null or not hud.visible:
 		return
-	map_view.top_reserve = hud.top_reserve()
+	map_view.top_reserve = hud.top_reserve() - hud.bottom_band()   # the camera centres the hero between the top band and the bar
 	if dice:
-		dice.set_top_limit(hud.top_reserve())
+		dice.set_top_limit(hud.dice_top_limit())   # 0.9.0: under the story page too
 		hud.yield_hint(dice.showing() and not dice.fits_with(hud.hint_height()))
-		dice.yielding = hud.confirm_panel.visible and not dice.fits_with(0.0)
+		dice.yielding = not dice.fits_with(hud.dice_lift(false))   # 0.9.0: no room under the story page (a big UI scale): it steps aside
 	var p: Presenter = map_view.presenter
 	if p.shown_actor != _shown or p.busy() != _busy:
 		_shown = p.shown_actor
