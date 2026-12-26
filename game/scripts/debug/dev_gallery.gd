@@ -242,7 +242,7 @@ static func stage_truth() -> Dictionary:
 # --- sounds --------------------------------------------------------------------------------
 
 ## Every sound name the game can play, as "sfx/<name>", "music/<track>",
-## "music/<world>/<track>", "ambience/<kind>", "ambience/<world>/<kind>", in groups.
+## "music/<world>/<track>", "ambience/<kind>", "ambience/<world>/<kind>", "ambience/<biome>" (0.12.0), in groups.
 static func sound_names() -> Array:
 	var seen := {}
 	var out: Array = []
@@ -315,6 +315,10 @@ static func sound_names() -> Array:
 	for w in worlds:
 		for k in kinds:
 			add.call(AudioDirector.ambience_stems(w, k)[0])
+	# 0.12.0 T4: each biome's ambience bed (ambience/<biome>; a world's override goes in ambience/<world>/)
+	for w in worlds:
+		for b in Biomes.all_for(w):
+			add.call(AudioDirector.bed_stems("", b)[0])
 	return out
 
 

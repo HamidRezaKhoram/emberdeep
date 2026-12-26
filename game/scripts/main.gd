@@ -123,6 +123,7 @@ func _ready() -> void:
 	map_view.presenter.began.connect(audio.on_began)
 	map_view.reduce_motion = Settings.reduce_motion(cfg)
 	GameState.log_added.connect(audio.on_log)
+	GameState.game_event.connect(audio.on_game_event)   # 0.12.0 T4: a new or loaded game's biome and music
 	var ui := CanvasLayer.new()
 	add_child(ui)
 	_build_menu(ui)
