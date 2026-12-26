@@ -119,6 +119,11 @@ Format 14 (0.10.0) also carries the Dragonborn's `breath_used` and the Tiefling'
 (the legacy spells cast without a slot since its long rest; absent when none): new keys of new
 species, nothing to migrate.
 
+Format 15 (0.11.0 T5): a hero may carry `gm_gifts`, the rooms (`"<level>:<room>"`) where the GM's
+`give_item` gave them something, so the limits (one a room, six a delve) hold across a save; absent
+on every older hero (none given), so the `14:` step adds nothing. The other 0.11.0 tracks add to the
+same format; the integrator chains their notes.
+
 Format 14 (0.10.0) is one format for two tracks. The delve's shape (T1) adds to `state`
 `run_length` (`"short"`, `"standard"`, `"long"`, or `""` for a delve with no goal), `run_state`
 (`{boss, felled, won, spoke, room}` once the lair is built) and `run_stats` (the end screen's

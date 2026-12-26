@@ -54,6 +54,16 @@ icons from [game-icons.net](https://game-icons.net) (CC BY 3.0); when it does, e
 credited here and in `game/data/credits.json` ("Icons made by {author}. Available on
 https://game-icons.net"), as the script prints and `game/art/ui/status/SOURCES.json` records.
 
+## Item icons and sounds
+
+The item icons in this build (`game/art/items/`: by key, family and category, 0.11.0) are original
+32x32 pixel-art stand-ins drawn for Emberdeep by `scripts/make-item-icons.py` from simple shapes in
+the action icons' style; no icon pack or third-party picture is used (game-icons.net could not be
+reached when they were made). The owner replaces any of them by saving a picture under the same
+name ([docs/ASSETS.md](docs/ASSETS.md#item-icons)). The item sounds (`item_pickup`, `coins`,
+`shop_buy`, `shop_sell`, `attune`, `equip`) are generated stand-ins from
+`scripts/make-placeholders.py`, recorded in `game/audio/STANDINS.json`.
+
 ## Button pictures
 
 The key and pad pictures in this build are drawn by the game itself (`game/scripts/ui/glyphs.gd`).

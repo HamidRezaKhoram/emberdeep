@@ -508,7 +508,7 @@ func fill_catalogue() -> void:
 	found.sort_custom(func(a, b):
 		var ra := ItemLookup.rarity_rank(str(a.get("rarity", "")))
 		var rb := ItemLookup.rarity_rank(str(b.get("rarity", "")))
-		return ra < rb or (ra == rb and str(a.get("name", "")) < str(b.get("name", ""))))
+		return ra < rb or (ra == rb and str(a.get("name", "")).to_lower() < str(b.get("name", "")).to_lower()))
 	catalogue_pick.clear()
 	for it in found:
 		catalogue_pick.add_icon_item(ItemIcons.texture(str(it["key"])), "%s · %s %s%s" % [str(it.get("name", "")), str(it.get("rarity", "")).replace("_", " "), str(it.get("category", "")),

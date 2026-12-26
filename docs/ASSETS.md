@@ -281,6 +281,48 @@ reports which files are missing or differ. `ActionBar.icon()` loads them; a miss
 as a plain stand-in disc so a button is never blank. To use your own, save them under the same
 names (any square size) and run `.tools/godot --headless --path game --import`.
 
+## Item icons
+
+`game/art/items/` (0.11.0 T5): the icons of the inventory, the shop, the item card, the loot mark
+and the dev panel, 32x32 with a transparent background (any square size works; they are scaled).
+`ItemIcons.texture(key)` (`scripts/view/item_icons.gd`) takes the first file that exists:
+
+1. `<key>.png`, the item's own icon, by its catalogue key (`potion_of_healing_greater.png`,
+   `longsword.png`, `cloak_of_protection.png`, `gp.png`); a world item (`hollow_hill__rowan_twist`)
+   also tries its key without the world (`rowan_twist.png`);
+2. `_family_<family>.png`, a shape shared by many keys, picked by words in the key
+   (`ItemIcons.FAMILIES`: anything with `sword` is a sword, `crossbow` before `bow`, `chain_mail`
+   heavy armour, `cloak_of_*` a cloak, `ring_*` a ring...);
+3. `_category_trinket.png` for a world's curio, then `_category_<category>.png` by the catalogue's
+   category (`weapon`, `armor`, `shield`, `tool`, `gear`, `coin`, `ammunition`, `pack`, `potion`,
+   `ring`, `rod`, `scroll`, `staff`, `wand`, `wondrous`);
+4. `_generic.png`, and should that be gone a plain drawn square: an item is never blank.
+
+**Dropping in real art (for the owner):** save a PNG under the item's key, `art/items/<key>.png`
+(the keys are in `data/srd/equipment.json`, `data/srd/magic_items.json` and the worlds' item
+tables; the dev panel's Spawn tab lists every item), or replace a `_family_` or `_category_` file
+to change every item that uses it; then run `.tools/godot --headless --path game --import` (debug
+F8 shows new art at once). Today's 147 files are original stand-ins drawn by
+`python3 -I scripts/make-item-icons.py` (Pillow: layered shapes in the action icons' style, each
+with a dark outline, drawn at 256 px, scaled down with a hard alpha edge so they read as pixel art;
+potions by strength in colour, weapons, armour by kind, scrolls, rings, wands, rods, staves, cloaks,
+boots, gloves, amulets, bags, coins by denomination, gear, kits, tools). The script records each
+drawing's SHA-256 in `art/items/ICONS.json` and never redraws a file whose bytes changed, so your
+own art is safe; `--check` lists what is missing, `--list` the names. game-icons.net could not be
+reached from the machine that built 0.11.0, so no third-party icon is used (the roadmap's
+fetch-item-icons.py became this script). The older floor pictures in the same folder
+(`a_potion_of_healing.png`, `item.png`, by item name) are the map's, from `make-placeholders.py`.
+
+## Item sounds
+
+0.11.0 T5: `item_pickup` (a find), `coins` (two variants), `shop_buy`, `shop_sell`, `attune` and
+`equip`, generated stand-ins from `make-placeholders.py` (`item_sfx()`) in the sound manifest.
+`AudioDirector.item_sounds()` maps the item contract's events to them: `item_gained` and
+`item_picked_up` play `item_pickup` (`shop_buy` when `from` is the shop), `gold` plays `coins`
+(`shop_sell` or `shop_buy` at the peddler), `equipped` `equip`, `attuned` `attune`; the shop's own
+event names (`bought`, `sold`, `item_bought`, `item_sold`) are mapped too. Replace any as in
+"Replacing a sound" above.
+
 ## Wall autotiles
 
 `tiles/wall_autotile.png` is **128×128**: 16 pieces of 32×32 in a 4×4 grid. Each wall picks
