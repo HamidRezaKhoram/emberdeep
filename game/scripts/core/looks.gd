@@ -252,6 +252,8 @@ static func describe(looks: Dictionary, species_name: String) -> String:
 	var who := species_name.to_lower() if species_name != "" else "hero"
 	bits.append(("a %s %s" % [height, who]) if height != "average" and has("height", height) else _article(who))
 	var skin := _name("skin", looks)
+	if skin.ends_with(" scales") and who != "dragonborn":
+		skin = skin.trim_suffix(" scales")   # a scale tone on another species reads as skin ("blue skin")
 	bits.append(skin if skin.ends_with("scales") else "%s skin" % skin)   # a Dragonborn's "red scales" (0.10.0)
 	var style := str(looks.get("hair_style", ""))
 	var hair := _name("hair", looks)

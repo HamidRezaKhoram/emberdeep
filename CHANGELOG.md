@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-26 - Treasure
+
 0.11.0, Treasure: items, loot, gold and the peddler (docs/ROADMAP.md 0.11.0), in five tracks: the
 item catalogue (T1), the items engine (T2), gold and the peddler (T3), loot and starting items (T4),
 the GM, icons, sounds and the dev panel (T5), integrated on `integrate11`. One save FORMAT 15 and

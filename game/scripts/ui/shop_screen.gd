@@ -222,6 +222,7 @@ static func model(gs: Node, h: Dictionary) -> Dictionary:
 		var key := str(st["key"])
 		var why := Shop.sell_problem(gs, h, key) if key != "" else "The peddler has no use for that."
 		var name := Shop.item_name(gs, key, str(st.get("flavor", "")))
+		name = name.left(1).to_upper() + name.substr(1)   # a curio's words start the row like every other name
 		pack.append({"key": key, "n": int(st["n"]), "name": name, "label": name + ("  ×%d" % int(st["n"]) if int(st["n"]) > 1 else ""),
 			"price_cp": Shop.sell_price(key), "price": Shop.gold_text(Shop.sell_price(key)), "ok": why == "", "why": why,
 			"category": str(GameData.item(key).get("category", "")) if key != "" else "", "flavor": str(st.get("flavor", ""))})

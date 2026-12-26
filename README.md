@@ -5,8 +5,8 @@ creatures and calls for rolls, and the **dungeon is built room by room as you op
 Rules follow the fifth-edition **SRD 5.2.1**. Play solo, hot-seat on one screen, or with
 friends over **LAN** (Steam lobbies planned). Built with **Godot 4.6**, with native executables for Linux, Windows and macOS.
 
-> Status: **0.10.0, playable with friends on a LAN** ([how](docs/PLAY_WITH_FRIENDS.md)). Still
-> bare: placeholder art, four SRD classes, nine species and your own look to pick at the start, levels 1-5, a lair to win at the bottom of each world, SRD monsters. See [docs/ROADMAP.md](docs/ROADMAP.md)
+> Status: **0.11.0, playable with friends on a LAN** ([how](docs/PLAY_WITH_FRIENDS.md)). Still
+> bare: placeholder art, four SRD classes, nine species and your own look to pick at the start, levels 1-5, a lair to win at the bottom of each world, the SRD items with about 50 that work in play, loot, gold and a peddler, SRD monsters. See [docs/ROADMAP.md](docs/ROADMAP.md)
 > and [CHANGELOG.md](CHANGELOG.md).
 >
 > **How the game plays right now** (the run, worlds, dungeon, heroes, combat, monsters, items,
