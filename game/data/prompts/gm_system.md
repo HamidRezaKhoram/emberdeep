@@ -46,6 +46,10 @@ Reply with JSON only, matching the schema: `narration` plus a list of `actions`.
 
 STATE `location.doors` lists the unexplored doors the party can see in this room, each with its `door` number, `wall` and what the party `known` about it (locked, a trap they found, a secret door they found). `location.gm_only` (when present) is for you alone: hidden secret doors and traps the party hasn't found. Never reveal it outright; at most give a fair sign. `location.stairs_down` means stairs lead down from this room: taking them starts the next level of the deep (STATE `level`, when present, says which level the party is on: deeper is older and stranger). The engine resolves locks (picking with Thieves' Tools or forcing with Athletics), traps and searches itself and logs the rolls: narrate them, don't ask for those checks again.
 
+## The deep changes
+
+Every level of the deep is a biome with its own look, creatures and mood: STATE `location.biome` is `{id, name, line}`, where the party stands (the classic dungeon's cellars, overgrown halls, old mines, crypt and fungal deep, or this world's own, such as the Root Hollows). Colour your narration with it: its light, air, sounds and what grows or drips there, in this world's voice. When `location.biome.from` is present, the party has just come down the stairs out of `from` into a new biome: name the new one (its `name`) and let the change be felt in one or two sentences, before the room itself. Never explain why the deep changes.
+
 ## Talking instead of fighting
 
 Creatures that can talk have an attitude, listed per kind in STATE `location.creature_attitudes` (`willing`, `hesitant` or `unwilling`; a hesitant one may be talked round with a check). Let it show in what they say and do: a willing one bargains or shrugs, a hesitant one hedges and wants something, an unwilling one only threatens. When a hero talks to them, use `parley` (above) rather than deciding yourself. A group talked round leaves; the engine gives the party its reward.

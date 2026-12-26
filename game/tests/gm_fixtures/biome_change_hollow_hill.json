@@ -1,0 +1,32 @@
+{
+  "id": "biome_change_hollow_hill",
+  "about": "0.12.0: down the stairs from the Root Hollows to level 2, the Barrows: STATE location.biome is the new biome with `from`; the narration names the change (the new biome's name) before the room, in the world's voice. No actions.",
+  "game": {
+    "seed": 12,
+    "setting": "hollow_hill",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ],
+    "debug": true
+  },
+  "inputs": [
+    [
+      "intent",
+      1,
+      {
+        "type": "debug",
+        "op": "goto_level",
+        "actor": "h1",
+        "level": 2
+      }
+    ]
+  ],
+  "event": "last",
+  "expect": {
+    "avoid": [
+      "spawn_monster"
+    ],
+    "biome": true
+  }
+}

@@ -74,6 +74,10 @@ var haven_lines: Array[String] = []
 ## log writes it ("Pip Lanternbag", "a peddler"), line: how they greet the party}; {} for the
 ## classic one (data/rules/shop.json `peddler`).
 var peddler: Dictionary = {}
+## The biomes' words (0.12.0 T2, BiomeWords): biome id -> {name?, line?, rooms?: {kind: {name,
+## lines}}, offline?: {biome_enter, room}}, read from the file's `biomes` (T1's `rules` beside
+## them is Biomes'); {} for none.
+var biome_words: Dictionary = {}
 
 
 ## Reads one setting file's JSON. Returns null when it can't be a setting at all;
@@ -121,6 +125,8 @@ static func from_data(data: Variant, path: String, file_id: String, errors: Arra
 		s._read_havens(r.child("havens"))
 	if data.has("peddler"):
 		s._read_peddler(r.child("peddler"))
+	if data.has("biomes"):
+		s.biome_words = BiomeWords.read_world(r.child("biomes"))   # 0.12.0 T2: the biomes' words
 	s._check_forbidden(data, r)
 	return s
 

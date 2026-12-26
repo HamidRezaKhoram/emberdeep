@@ -253,9 +253,10 @@ static func _test_world_names(t: Node) -> void:
 	GameState.game_event.connect(on_event)
 	t._bot_continue(60)
 	GameState.game_event.disconnect(on_event)
-	var named := not opened.is_empty() and opened.all(func(ev): return ev["name"] == w.room_name(ev["kind"]))
+	# (0.12.0: a room's biome may name its kind its own way: BiomeWords, by the room's region)
+	var named := not opened.is_empty() and opened.all(func(ev): return ev["name"] in [w.room_name(ev["kind"]), _biome_room_name(w, ev)])
 	t.check(named, "door_open events carry the world's room name (%d doors)" % opened.size())
-	var logged := GameState.log_entries.any(func(e): return "opens a door: " in str(e["text"]) and w.room_names.values().any(func(n): return str(e["text"]).ends_with(n + ".")))
+	var logged := GameState.log_entries.any(func(e): return "opens a door: " in str(e["text"]) and opened.any(func(ev): return str(e["text"]).ends_with(str(ev["name"]) + ".")))
 	t.check(logged, "the log names the room the world's way ('opens a door: Feasting Hall.')")
 	# A potion picked up or drunk is named the world's way in the log.
 	GameState.new_game(9, ["Ann"], 1, [], WORLD)
@@ -264,6 +265,10 @@ static func _test_world_names(t: Node) -> void:
 	h["hp"] = 1
 	GameState.handle_intent(1, {"type": "use_item", "actor": hid})
 	t.check(w.potion_name in str(GameState.log_entries.back()["text"]), "drinking a potion in a world uses its potion name")
+
+
+static func _biome_room_name(w: WorldSetting, ev: Dictionary) -> String:
+	return BiomeWords.room_name(w, str(GameState.dungeon.rooms[int(ev["room"])].get("region", "")), str(ev["kind"]))
 
 
 static func _test_world_replay(t: Node) -> void:
@@ -360,7 +365,10 @@ static func _test_offline_world_lines(t: Node) -> void:
 			var a := OfflineProvider.narrate(ev, w, GameState.dungeon)
 			same = same and a == OfflineProvider.narrate(ev, w, GameState.dungeon)
 			var line := OfflineProvider.room_line(GameState._room_facts(room), w, GameState.dungeon)
-			from_world = from_world and line in w.room_lines[room["kind"]] and a.begins_with(line)
+			# 0.12.0: the room's biome may have lines of its own for its kind, or add one of its air
+			var biome := BiomeWords.room_biome(GameState.dungeon, room, id)
+			var own: Array = w.room_lines[room["kind"]] + BiomeWords.room_lines(w, biome, str(room["kind"]))
+			from_world = from_world and own.any(func(l): return line.begins_with(str(l))) and a.begins_with(line)
 			picked[line] = true
 		t.check(from_world, "%s: offline room descriptions come from the setting" % id)
 		t.check(same, "%s: the same room is always described the same way" % id)
@@ -382,7 +390,7 @@ static func _test_offline_world_lines(t: Node) -> void:
 	# What the provider sends for the game in progress (it reads GameState's world and dungeon).
 	GameState.new_game(4242, ["Ann"], 1, [], WORLD)
 	var opening := OfflineProvider.narrate({"kind": "room_revealed", "text": GameState._describe_room(GameState.dungeon.rooms[0])}, GameState.world(), GameState.dungeon)
-	t.check(opening in w.room_lines["entrance hall"], "a Hollow Hill delve opens at the Green Door: %s" % opening)
+	t.check(w.room_lines["entrance hall"].any(func(l): return opening.begins_with(str(l))), "a Hollow Hill delve opens at the Green Door: %s" % opening)
 
 
 # --- the GM -------------------------------------------------------------------------------

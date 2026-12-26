@@ -620,6 +620,46 @@
         "music": "ice_graves",
         "ambience": "ice_graves",
         "dressing": ["ice", "bones"]
+      },
+      "name": "The Ice Graves",
+      "line": "Below the ninth lock lie the graves of those who sang the mill's first song, each sealed in clear ice. They sleep with their mouths open, as if they will sing again when the thaw comes.",
+      "rooms": {
+        "crypt": {
+          "name": "Singer's Grave",
+          "lines": [
+            "A singer lies sealed in clear ice, a kantele across their chest, their mouth open on a note nobody has heard for a hundred winters.",
+            "The ice is cut in steps around the grave, worn smooth by mourners' feet. On the top step is a bowl of salt and a heel of rye bread."
+          ]
+        },
+        "storeroom": {
+          "name": "Frost Cellar",
+          "lines": [
+            "Sacks of salt stand frozen together in a cellar where frost grows like fur on every wall.",
+            "Barrels of herring, of rye, of cloudberries, all frozen hard and every one stamped with the mill's mark."
+          ]
+        },
+        "hall": {
+          "name": "Hall of the Frozen Choir",
+          "lines": [
+            "Singers stand in two rows in this hall, frozen mid-song, their breath still hanging white before them.",
+            "Two benches face each other across a hearth of ice. Whoever sang here last, sang it cold."
+          ]
+        },
+        "shrine": {
+          "name": "Hearth of the Thaw",
+          "lines": [
+            "A hearth of sauna-stones in a ring of ice, and on it, very small, a fire that will not go out. The ice weeps around it.",
+            "Birch twigs lie bound in a bundle on the hearth, fresh and green, as if cut this morning above."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "Through the ninth lock and down into the Ice Graves, where the first singers sleep sealed in clear ice. The cold here is very old, and it listens for a song.",
+          "Your breath goes white and stays white: you are among the Ice Graves. Under the ice, mouths stand open on old songs, the words just out of hearing.",
+          "The Ice Graves begin, cold upon cold, grave upon grave. Somewhere far below, patient as winter, the mill is grinding."
+        ],
+        "room": ["Frost creeps along the wall as you watch, and draws a pattern like a word.", "A drip of meltwater falls from the roof and freezes before it lands."]
       }
     },
     "black_river": {
@@ -633,6 +673,56 @@
         "music": "black_river",
         "ambience": "black_river",
         "dressing": ["puddles", "ice"]
+      },
+      "name": "The Black River",
+      "line": "Deeper, a river runs through the dark that no map shows, black as pitch and slow as a funeral song. The old songs say it carries the dead, and that mothers come down to its banks with rakes.",
+      "rooms": {
+        "stair landing": {
+          "name": "River-Stair Landing",
+          "lines": [
+            "The stair ends at a jetty of black wood above water that makes no sound. Mooring rings run along it, and none of them holds a boat.",
+            "A lantern hangs on a post at the jetty's end, lit, and its light does not reach the water."
+          ]
+        },
+        "well room": {
+          "name": "Ferry Steps",
+          "lines": [
+            "Steps go down into the black water and on beneath it. A bell hangs on a post beside them, its rope worn thin by hands.",
+            "The river slides past the steps, slow and black. Things turn in it now and then that might be leaves."
+          ]
+        },
+        "cavern": {
+          "name": "Riverbank Cave",
+          "lines": [
+            "A long cave beside the river, its floor of black sand that keeps every footprint, and it keeps a great many.",
+            "The roof drips into the river with a sound like a slow count, and the count never comes out the same."
+          ]
+        },
+        "kennel": {
+          "name": "Swan-Reach",
+          "lines": [
+            "A reach of still water fenced with birch stakes, and on the stakes black feathers longer than your arm.",
+            "A nest of reeds as big as a boat, empty and still warm. Something sings near here in a voice that is not a bird's."
+          ]
+        },
+        "shrine": {
+          "name": "Mothers' Shrine",
+          "lines": [
+            "Rakes hang on the wall of this shrine, long-handled, their tines worn bright. Under each is a name, and under that a child's name.",
+            "Little boats of birch-bark sit on a ledge, each with a lock of hair in it, ready to be set on the water."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "Down to the Black River, where the water makes no sound and the far bank cannot be seen. The old song says what it carries, and the old song is not wrong.",
+          "The air turns damp and still. Here is the Black River, slow as a funeral song, and somewhere upstream a mother is wading with a rake.",
+          "You come down to the Black River, cold and still. A black swan rides the water far out, and it turns to watch you, patient as the mill."
+        ],
+        "room": [
+          "The river slides past without a sound, and the dark on the far side does not end.",
+          "A black feather drifts by on the air and settles on the water without a ripple."
+        ]
       }
     },
     "mill_deeps": {
@@ -646,6 +736,149 @@
         "music": "mill_deeps",
         "ambience": "mill_deeps",
         "dressing": ["ice", "rails"]
+      },
+      "name": "The Mill Deeps",
+      "line": "At the bottom, beside the black river, the mill grinds: salt on one side, grain on the other, coin on the third. Its roots go down into the stone like a tree's, and everything here shakes to its turning.",
+      "rooms": {
+        "stair landing": {
+          "name": "Last Lock Landing",
+          "lines": [
+            "The stair ends at the last lock, a copper door green with age, and the floor beyond it trembles with a steady turning.",
+            "Salt lies drifted in the corners of the landing like snow, and it tastes of tears and of the sea."
+          ]
+        },
+        "hall": {
+          "name": "Hall of the Millstones",
+          "lines": [
+            "Great millstones turn in the dark of this hall with no hand on them, grinding nothing into salt that pours away in a white river.",
+            "The noise here is not loud, but it is everywhere: in your teeth, in your boots, in the beat of your heart."
+          ]
+        },
+        "storeroom": {
+          "name": "Coin-Bins",
+          "lines": [
+            "Bins as tall as a house, one heaped with salt, one with grain, one with coins still warm from the grinding.",
+            "A shovel leans against the coin-bin, its handle carved with a warning: Take, and the mill takes back."
+          ]
+        },
+        "library": {
+          "name": "Hall of Making-Songs",
+          "lines": [
+            "These walls are carved from floor to roof with the song of how the mill was made: a swan's feather, a barren cow's milk, a grain of summer barley.",
+            "A kantele hangs on the wall with one string broken. Whoever sings the mill's own making here may bind it, the carvings say, or be ground."
+          ]
+        },
+        "barracks": {
+          "name": "Millhands' Sauna",
+          "lines": [
+            "A sauna of black logs, its stones still hot, its benches empty. Birch whisks hang by the door, dried to dust.",
+            "The steam here smells of birch and salt. Small clothes lie folded on the benches, as if the millhands only stepped out."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "Down into the Mill Deeps, where the mill is. You hear it before you see it: a grinding, slow and endless, that shakes salt from the roof like snow.",
+          "The floor trembles under you. These are the Mill Deeps, and the mill's roots run through the stone like a great tree's, turning, turning.",
+          "You come to the Mill Deeps at last, beside the black river. Salt, grain and coin pour out of the dark, and none of it is free."
+        ],
+        "room": ["Salt sifts down from the roof with every turn of the mill.", "The stone under your hand hums, warm, with the mill's slow grinding."]
+      }
+    },
+    "overgrown": {
+      "rules": {},
+      "name": "The Sown Wood",
+      "line": "Below the mill a wood grows in the dark, sown long ago by the boy who sowed the world's trees. Birch and rowan stand pale in a green half-light, and the ground smells of summer.",
+      "rooms": {
+        "stair landing": {
+          "name": "Birch-Stair Foot",
+          "lines": [
+            "The stair ends among birches, their trunks pale as candles in the dark.",
+            "Leaves have drifted on the landing, yellow and red, as if autumn came down the stair ahead of you."
+          ]
+        },
+        "cavern": {
+          "name": "Rowan Hollow",
+          "lines": [
+            "A hollow ringed with rowans, their berries red as embers, the ground beneath them bare and swept.",
+            "A clearing in the stone wood, and in it a stump with an axe in it and a cup of milk beside the axe."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come down into the Sown Wood, and it is summer: birch and rowan in a green half-light, warm earth underfoot, a cuckoo calling where no cuckoo should be.",
+          "Trees under the stone: the Sown Wood, planted by the sower of the first song. Its leaves turn toward your light like flowers to the sun.",
+          "Down into the Sown Wood. Birch bark gleams white in the dark, and the air smells of sauna-whisks and wet moss."
+        ],
+        "room": [
+          "A birch grows out of a crack in the floor, its bark white and peeling, its leaves rustling in no wind.",
+          "Moss lies deep and warm here, and cloudberries grow in it, ripe."
+        ]
+      }
+    },
+    "mines": {
+      "rules": {},
+      "name": "The Copper Workings",
+      "line": "Copperfell is a copper mountain, and here the old smiths dug for it, singing the ore out of the rock. The galleries glow green where the copper weeps, and the props still hum faintly with the songs.",
+      "rooms": {
+        "stair landing": {
+          "name": "Copper-Stair Foot",
+          "lines": [
+            "The stair ends in a dug gallery whose walls are streaked green and gold.",
+            "A bundle of birch torches leans by the stair, and one of them is still smouldering."
+          ]
+        },
+        "cavern": {
+          "name": "Singing Gallery",
+          "lines": [
+            "A long gallery dug along a copper vein; the pick-marks run in a rhythm, as if the diggers worked to a song.",
+            "Little copper cups stand on ledges along the wall, each half full of rainwater, each a different note when you flick it."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come into the Copper Workings, where smiths once sang the ore out of the mountain. Green copper weeps down the walls, and the props creak in time like a slow song.",
+          "Rails, picks and the green stain of copper: the Copper Workings. Iron was born here too, the song says, and it has a bad temper.",
+          "Down into the Copper Workings. The air tastes of pennies and birch smoke, and somewhere ahead a hammer rings once on an anvil."
+        ],
+        "room": [
+          "Copper weeps green down the wet rock and gathers in a bright pool.",
+          "A smith's mark is cut into a prop, a hammer, a swan, a closed eye, and the air tastes of pennies."
+        ]
+      }
+    },
+    "fungal_deep": {
+      "rules": {},
+      "name": "The Lantern Bog",
+      "line": "Below everything the black river spreads into a bog where pale caps glow like lanterns on the water. The old songs call it the last field, ploughed with a plough of iron over a field of snakes.",
+      "rooms": {
+        "stair landing": {
+          "name": "Bog-Stair Foot",
+          "lines": [
+            "The stair ends on a causeway of birch logs laid across glowing bog.",
+            "Lanterns of mushroom-light hang from posts along the causeway, and there are fewer posts than lanterns."
+          ]
+        },
+        "cavern": {
+          "name": "The Ploughed Field",
+          "lines": [
+            "A wide low cave whose floor is ploughed in furrows, the soil black and warm and stirring.",
+            "A plough lies abandoned at the field's edge, its share of iron, its handles wrapped in rags against the cold."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come down into the Lantern Bog, where the river spreads out and pale caps glow on the water like a hundred little lanterns. The ground is soft underfoot, and gives, and gives back.",
+          "Warm, wet air and a violet glow: the Lantern Bog, the last field of the old songs. Something long moves under the moss, a long way, and is still.",
+          "Down into the Lantern Bog. The caps on the water bob as you pass, as if bowing, and every one of them smells of rye bread and rot."
+        ],
+        "room": [
+          "Pale caps float on black water, each glowing like a lamp in a far window.",
+          "The warm moss here moves slowly, as if something long were turning over beneath it."
+        ]
       }
     }
   }

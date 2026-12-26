@@ -86,6 +86,7 @@ func _ready() -> void:
 	GMItemTests.run(self)   # items and the GM: give_item, STATE, item_found, the peddler, icons, item sounds, the dev panel's items (0.11.0 T5): tests/test_gm_items.gd
 	IntegrationTests.run(self)   # the 0.8.0 tracks together (conditions, spells, traits, the spell UI, the storyteller): tests/test_integration.gd
 	await GMTests.run(self)   # world memory, providers' retries and fallback, the GM eval: tests/test_gm.gd
+	await BiomeWordTests.run(self)   # the biomes' words: names, lines, rooms, STATE location.biome, the stairs' narration, the chapter heading (0.12.0 T2): tests/test_biome_words.gd
 	await ChargenTests.run(self)   # character creation by hand: rules, clamping, replays, hellos, the creator: tests/test_chargen.gd
 	await MenuTests.run(self)   # the menus: play card, creator steps, settings sections, the sheet that fits, pause (0.9.0 T4): tests/test_menus.gd
 	_test_hints()

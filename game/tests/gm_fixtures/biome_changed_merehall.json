@@ -1,0 +1,35 @@
+{
+  "id": "biome_changed_merehall",
+  "about": "0.12.0: a `biome_changed` event of its own (GameMaster.biome_changed_event, T1's {from, to, level}): the party is on level 2, the Sea-Caves, come down from the Howes. One to three sentences that name the Sea-Caves.",
+  "game": {
+    "seed": 8,
+    "setting": "merehall",
+    "heroes": [
+      "Ann",
+      "Bob"
+    ],
+    "debug": true
+  },
+  "inputs": [
+    [
+      "intent",
+      1,
+      {
+        "type": "debug",
+        "op": "goto_level",
+        "actor": "h1",
+        "level": 2
+      }
+    ]
+  ],
+  "event": {
+    "kind": "biome_changed",
+    "text": "The deep changes: {\"from\": \"howes\", \"to\": \"sea_caves\", \"level\": 2}"
+  },
+  "expect": {
+    "avoid": [
+      "spawn_monster"
+    ],
+    "biome": true
+  }
+}

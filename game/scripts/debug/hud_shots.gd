@@ -12,6 +12,8 @@ extends RefCounted
 ##   throw-aim      0.11.0 T2: the same fight, the Fighter aiming a flask of Alchemist's Fire (the
 ##                  action bar's Use or throw, M): the cast mode's preview on the foe, the DC
 ##   throw-spread   caltrops aimed at the floor next to the Fighter: the square they cover
+##   biome-stairs   0.12.0 T2: down the stairs to level 2: the story page's "Level 2 · <biome>"
+##                  heading and the narration naming the change of biome
 ## `--ui-shots-only=hud` takes only these. A picture tool only: the arena is set up directly.
 
 
@@ -72,6 +74,22 @@ static func run(main: Node, shot: Callable) -> void:
 	main._on_state_changed()
 	await _take(main, shot, "story-folded")
 	main.hud.story_page.set_folded(false)
+	await _biome_shot(main, shot)
+
+
+## 0.12.0 T2: `biome-stairs`: down the stairs to level 2 (the dev mode's goto_level, as a replay
+## allows it): the story page's heading "Level 2 · <the biome>" and the offline storyteller naming
+## the change.
+static func _biome_shot(main: Node, shot: Callable) -> void:
+	var tree: SceneTree = main.get_tree()
+	var was := GameState.debug_enabled
+	GameState.debug_enabled = true
+	GameState.handle_intent(1, {"type": "debug", "op": "goto_level", "actor": str(GameState.player_order[0]), "level": 2})
+	GameState.debug_enabled = was
+	main._on_state_changed()
+	await tree.create_timer(0.8).timeout
+	_away(main)
+	await _take(main, shot, "biome-stairs")
 
 
 ## 0.11.0 T2: the Fighter's Use or throw in the fight of twelve (main._use_gear(), the cast mode).

@@ -627,6 +627,49 @@
         "music": "root_hollows",
         "ambience": "root_hollows",
         "dressing": ["roots", "mushrooms"]
+      },
+      "name": "The Root Hollows",
+      "line": "Under the Court's halls the hill is held together by roots: the old thorn on its top reaches all the way down. Here the halls are bowers, the floors are moss, and the light is green and kindly, for now.",
+      "rooms": {
+        "chamber": {
+          "name": "Moss Bower",
+          "lines": [
+            "A bower woven of living roots, a bed of moss in it, and a cup of milk set out on a root-shelf. The milk is fresh.",
+            "Roots curl round this little room like the fingers of a cupped hand. It is warm, and it smells of hay."
+          ]
+        },
+        "hall": {
+          "name": "Hall of Hanging Roots",
+          "lines": [
+            "Roots hang from the ceiling of this long hall like banners, each tied with a ribbon of a different colour. They sway, though there is no wind.",
+            "Tables stand between the roots, laid for a feast for guests who are very small, or very far away."
+          ]
+        },
+        "storeroom": {
+          "name": "Root Larder",
+          "lines": [
+            "Hazelnuts, honeycomb and windfall apples are stored in hollows of the roots, each hollow sealed with a wax thumbprint.",
+            "Shelves of root hold jars of something gold, every one labelled in a tidy hand: For guests. Not for thieves."
+          ]
+        },
+        "kennel": {
+          "name": "Thorn Kennel",
+          "lines": [
+            "A kennel woven of thorn, its floor white with fur shed by hounds with red ears. A water bowl is full and still rocking.",
+            "Hooks for leashes, all empty. The thorns of the walls lean away from the door, as if something big pushed out."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "The Green Door lets you into the Root Hollows, where the hill's roots hold up its halls. The light is green, the moss is soft, and a bird you cannot see sings once, to say you have been noticed.",
+          "Roots thread the walls of the Root Hollows like the veins of a leaf. The air smells of new bread and turned earth, and both are a little too welcoming.",
+          "You step into the Root Hollows. Everything here is courteous: the roots lift out of your way, the moss hushes your boots to a whisper, and the hill waits to see whether you will be."
+        ],
+        "room": [
+          "A root shifts out of your way with a polite creak, and settles behind you.",
+          "Moss on the walls holds tiny white flowers that smell of honey and close as you pass."
+        ]
       }
     },
     "barrows": {
@@ -640,6 +683,56 @@
         "music": "barrows",
         "ambience": "barrows",
         "dressing": ["bones", "roots"]
+      },
+      "name": "The Barrows",
+      "line": "Deeper, the hill keeps its guests who never left: barrow on barrow, each with a stone at its door and a meal laid out that no one has touched. It is colder here, and the birdsong does not follow.",
+      "rooms": {
+        "stair landing": {
+          "name": "Grave-Stair Foot",
+          "lines": [
+            "The stair ends on a floor of packed earth, and the walls are stones set close as teeth. Every stone bears a name, and every name a date a century gone.",
+            "A lantern hangs at the stair's foot, lit, with a note tied to it: For the next guests. Mind your manners with the dead."
+          ]
+        },
+        "crypt": {
+          "name": "Guest-Barrow",
+          "lines": [
+            "A low barrow with a stone bed in it, and on the bed a guest in fine clothes, asleep a hundred years with a cup still in their hand.",
+            "Grave-goods ring the bed: a harp, a hound's collar, a pair of dancing shoes worn through. Taking a thing from a guest is very bad manners."
+          ]
+        },
+        "shrine": {
+          "name": "Mound of Offerings",
+          "lines": [
+            "A mound heaped with small gifts: buttons, bread crusts, coins, a child's tooth, each left by Lowmoss for someone who went down and did not come back.",
+            "Candles stand around the mound, and none of them have dripped, but all of them lean the same way: toward the door you came in by."
+          ]
+        },
+        "hall": {
+          "name": "Hall of the Long Sleep",
+          "lines": [
+            "Benches line this hall, and on them the Court's guests sleep sitting up, chins on chests, as if a feast went on too long.",
+            "The hall is quiet but for slow breathing: nobody here is dead, quite, and nobody here will wake easily, either."
+          ]
+        },
+        "chamber": {
+          "name": "Mourning Bower",
+          "lines": [
+            "A small dark bower hung with black cloth, a stool before a mirror that is turned to the wall.",
+            "Somebody sat here a long time and wept; the cushion is still damp."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "Down into the Barrows, where the hill keeps the guests who stayed. The air is cold and still, and the moss here is grey.",
+          "The birdsong stops at the stair. Below lie the Barrows: low doors, stone beds, and meals set out that no living tongue has tasted.",
+          "You come down into the Barrows. Stones with names on them stand along the way like mourners in the cold, and every one of them seems to be counting you."
+        ],
+        "room": [
+          "A stone by the door has a name on it, and in the quiet you can hear it still being carved, slowly, by nobody.",
+          "A plate of bread sits on a ledge, a century old and soft as this morning's."
+        ]
       }
     },
     "under_court": {
@@ -653,6 +746,152 @@
         "music": "under_court",
         "ambience": "under_court",
         "dressing": ["puddles", "webs"]
+      },
+      "name": "The Under-Court",
+      "line": "At the bottom of the hill the Court still keeps its old feast, under a sky of roots and silver water. Here the bargains are oldest, the courtesy strictest, and the cauldron waits for the dead.",
+      "rooms": {
+        "stair landing": {
+          "name": "Silver Stair Landing",
+          "lines": [
+            "The stair ends at the edge of silver water, still as a mirror, with stepping stones across it. The reflections in it are wearing other clothes.",
+            "Lamps on poles stand along the landing, burning a cold white light that makes your shadow look a hundred years younger."
+          ]
+        },
+        "hall": {
+          "name": "Hall of the Endless Feast",
+          "lines": [
+            "The feast still goes on here: music with no players, cups that fill as they are emptied, and empty chairs pulled out for you.",
+            "Long tables under a ceiling of roots, every place laid in gold. The chair at the head is empty, and nobody will say whose it is."
+          ]
+        },
+        "well room": {
+          "name": "Pool of the Cauldron",
+          "lines": [
+            "A dark round pool, silver at the edge and black in the middle. The water trembles as if something below it were boiling, very slowly.",
+            "Steps lead down into the pool and do not come up again. On the bottom step someone has left a pair of boots, neatly."
+          ]
+        },
+        "library": {
+          "name": "Hall of Old Bargains",
+          "lines": [
+            "Knotted cords hang from the ceiling in their thousands, each one a bargain the Court made and kept. The ones tied in red are not finished.",
+            "A long table holds a ledger as big as a door, open, its last line half written in green ink that is still wet."
+          ]
+        },
+        "barracks": {
+          "name": "Servants' Hall",
+          "lines": [
+            "Rows of tiny beds, each made perfectly, each with a green coat folded at its foot.",
+            "Bells hang on the wall, one for every room of the hill; now and then one rings, and no one answers it."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come down into the Under-Court, where the feast never ended. Music with no players drifts across the cold silver water, and a voice you cannot place says, very politely, that you are expected.",
+          "The Under-Court opens below you like a hall under a lake: roots for a roof, silver water for a floor, and somewhere in the middle a cauldron that steams in the cold.",
+          "Down at the bottom of the hill lies the Under-Court. The air is cold and sweet, the light is silver, and every courtesy you forgot above will be remembered here."
+        ],
+        "room": [
+          "Far off, a cup is set down with a soft click and the music changes key.",
+          "Cold silver water stands in the low places of the floor, and your reflection in it bows a moment after you do."
+        ]
+      }
+    },
+    "overgrown": {
+      "rules": {},
+      "name": "The Wildwood",
+      "line": "Below the Under-Court the hill forgets it was ever a hall. Whitethorn, moss and briar grow wild in the Wildwood, lit by flowers that close when they are looked at.",
+      "rooms": {
+        "stair landing": {
+          "name": "Thorn-Stair Foot",
+          "lines": [
+            "The stair ends in a tangle of whitethorn, and a gap in it has been cut neatly, at exactly your height.",
+            "Briars arch over the landing like a roof, hung with scraps of cloth from those who pushed through before you."
+          ]
+        },
+        "cavern": {
+          "name": "Bluebell Hollow",
+          "lines": [
+            "A hollow filled to the knee with bluebells that ring, very faintly, as you wade through.",
+            "The hollow's roof is all roots, and through a gap in them falls a light like a May morning."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "The stair comes down into the Wildwood, and the hill's halls are gone: only briar, moss and whitethorn, and a hound belling far off among the roots.",
+          "Green and wild and very old, the Wildwood grows under the hill as if a forest fell asleep here and dreamed itself downward. The air smells of may-blossom.",
+          "You step into the Wildwood. Flowers close as your light finds them, the air is soft with pollen, and the path behind you is already grown over."
+        ],
+        "room": [
+          "A whitethorn grows out of the wall here, in full white flower, and its sweet smell fills the air.",
+          "A hoofprint in the soft moss is fresh, and too small for any horse."
+        ]
+      }
+    },
+    "mines": {
+      "rules": {},
+      "name": "The Iron Seams",
+      "line": "Under the hill run seams of iron the Court will not touch, dug long ago by mortal hands for the bargain's sake. The hill-folk do not come here, and the place hums with a cold that is almost a welcome.",
+      "rooms": {
+        "stair landing": {
+          "name": "Iron-Stair Foot",
+          "lines": [
+            "The stair ends in a dug gallery, props of black oak holding up a ceiling streaked with rust.",
+            "A miner's lamp hangs at the stair's foot, with a horseshoe nailed above it, the luck turned up."
+          ]
+        },
+        "cavern": {
+          "name": "Red Seam Gallery",
+          "lines": [
+            "A long gallery that follows a seam of red iron, its floor ridged where carts once ran.",
+            "The walls are dug in arches, and each arch has a mark scratched in it: a cross, a nail, a little door with a line through it."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "Rails and pit-props under a fairy hill: the Iron Seams, dug by mortals for some old bargain. The hill's music cannot reach this far, and the quiet is almost friendly.",
+          "Cold iron in the walls, red as rust and old as the bargain: you are in the Iron Seams, where the Court's charms wear thin.",
+          "Down into the Iron Seams. The nails from Lowmoss feel warm in your pockets, as if they had come home."
+        ],
+        "room": [
+          "A vein of iron runs red through the rock, and the moss will not grow within a hand of it.",
+          "An old pick hangs on a nail, cold to the touch, a sprig of rowan tied to its handle."
+        ]
+      }
+    },
+    "fungal_deep": {
+      "rules": {},
+      "name": "The Pale Garden",
+      "line": "Deepest of all, where the hill's roots end, the Court grew a garden of pale things that glow. Nothing here was ever meant for mortal plates, and all of it smells like supper.",
+      "rooms": {
+        "stair landing": {
+          "name": "Garden-Stair Foot",
+          "lines": [
+            "The stair ends among beds of glowing caps laid out in tidy rows, with little slate labels in a green hand.",
+            "A gate of woven stalks stands open at the stair's foot, and a bell hangs on it, waiting to be rung."
+          ]
+        },
+        "cavern": {
+          "name": "Moon-Cap Hollow",
+          "lines": [
+            "A hollow lit violet by caps as tall as a child, their gills slowly breathing out a silver dust.",
+            "The floor is soft as bread and the air is warm. Little lights drift up from the caps and go out against the roof."
+          ]
+        }
+      },
+      "offline": {
+        "biome_enter": [
+          "You come down into the Pale Garden, where caps and stalks glow silver and violet in rows as neat as a kitchen garden's. A rake leans by the path; its tines are still wet.",
+          "The Pale Garden smells of supper: mushrooms in butter, bread, a little thyme. Nothing in it is for eating, and everything in it says otherwise.",
+          "Down where the roots end lies the Pale Garden. Its light is soft and violet, and the beds are tended by somebody who has only just stepped away."
+        ],
+        "room": [
+          "Glowing caps grow in a fairy ring here, and the moss inside it is trodden flat.",
+          "A pale stalk leans toward you, polite as a servant with a tray, smelling of warm bread."
+        ]
       }
     }
   }

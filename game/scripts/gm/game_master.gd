@@ -144,6 +144,7 @@ func build_message(event: Dictionary) -> String:
 	add_rules_state(summary, event)
 	add_run_state(summary)
 	add_item_state(summary, event)
+	add_biome_state(summary, event)
 	summary.merge(extra_state, true)
 	if not story.is_empty():
 		summary["story_so_far"] = story.duplicate()
@@ -195,6 +196,37 @@ static func add_item_state(summary: Dictionary, event: Dictionary) -> void:
 		var p = GameState.call("peddler_for_gm")
 		if typeof(p) == TYPE_DICTIONARY and not p.is_empty():
 			summary["peddler"] = p
+
+
+## The biome (0.12.0 T2; gm_system.md "The deep changes"): STATE `location.biome` {id, name,
+## line}, the biome of the acting hero's room (its region, else its level's: BiomeWords); on the
+## stairs' arrival into another biome (BiomeWords.change_of: the landing's room_revealed, or a
+## `biome_changed` event), `from` (the name of the biome left above), so the GM names the change.
+static func add_biome_state(summary: Dictionary, event: Dictionary) -> void:
+	var loc = summary.get("location")
+	if typeof(loc) != TYPE_DICTIONARY or GameState.dungeon == null:
+		return
+	var w := GameState.world()
+	var wid := w.id if w != null else ""
+	var actor := str(event.get("actor", ""))
+	var rid := GameState.dungeon.room_at(GameState.players[actor]["pos"]) if GameState.players.has(actor) else -1
+	var b := BiomeWords.state(w, BiomeWords.biome_of_room(GameState.dungeon, rid, wid))
+	if b.is_empty():
+		return
+	var change := BiomeWords.change_of(event, w, GameState.dungeon)
+	if not change.is_empty() and str(change["to"]) == str(b["id"]):
+		b["from"] = BiomeWords.biome_name(w, str(change["from"]))
+	loc["biome"] = b
+
+
+## The GM event for a change of biome on the stairs (0.12.0): T1's `biome_changed {from, to,
+## level}` as one event whose text carries them as JSON (BiomeWords.CHANGE_PREFIX). The landing's
+## own room_revealed already tells the change (BiomeWords.change_of), so raise this one only where
+## no room is revealed with it.
+static func biome_changed_event(actor: String, data: Dictionary) -> Dictionary:
+	var clean := {"from": str(data.get("from", "")).left(40), "to": str(data.get("to", "")).left(40),
+		"level": clampi(int(data.get("level", 1)) if typeof(data.get("level")) in [TYPE_INT, TYPE_FLOAT] else 1, 1, 99)}
+	return {"kind": "biome_changed", "text": BiomeWords.CHANGE_PREFIX + JSON.stringify(clean), "actor": actor, "chain": 0}
 
 
 ## The GM event for the end of a delve (0.10.0): the run track's `delve_over` facts

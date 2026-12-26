@@ -1,0 +1,33 @@
+{
+  "id": "biome_change_classic",
+  "about": "0.12.0: the classic dungeon, down to level 3, the Old Mines (from the Overgrown Halls): name the mines and let the change be felt (lamp-oil, props, rails).",
+  "game": {
+    "seed": 33,
+    "setting": "",
+    "heroes": [
+      "Ann",
+      "Bob",
+      "Cy"
+    ],
+    "debug": true
+  },
+  "inputs": [
+    [
+      "intent",
+      1,
+      {
+        "type": "debug",
+        "op": "goto_level",
+        "actor": "h1",
+        "level": 3
+      }
+    ]
+  ],
+  "event": "last",
+  "expect": {
+    "avoid": [
+      "spawn_monster"
+    ],
+    "biome": true
+  }
+}
