@@ -64,6 +64,15 @@ name ([docs/ASSETS.md](docs/ASSETS.md#item-icons)). The item sounds (`item_picku
 `shop_buy`, `shop_sell`, `attune`, `equip`) are generated stand-ins from
 `scripts/make-placeholders.py`, recorded in `game/audio/STANDINS.json`.
 
+## Items
+
+The item catalogue (`game/data/srd/equipment.json`, `magic_items.json`) is SRD 5.2.1 material by
+Wizards of the Coast LLC, CC-BY-4.0 (the attribution is in [docs/LEGAL.md](docs/LEGAL.md)); it was
+checked entry by entry against the 5e-bits/5e-database dataset (MIT License, Copyright (c)
+2018-2020 Adrian Padua, Christopher Ward), copying none of its text. The 100 curios, the worlds'
+own magic items, the classic dungeon's Lockwhisper Gloves and Ember Draught, the loot tables and
+every item's one-line `text` are original to Emberdeep.
+
 ## Button pictures
 
 The key and pad pictures in this build are drawn by the game itself (`game/scripts/ui/glyphs.gd`).

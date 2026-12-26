@@ -540,6 +540,17 @@ func hero_texture(cls: String) -> Array:
 	return [null, false] if v.is_empty() else [v[0], true]
 
 
+## A floor item's picture (0.11.0): coins a gold coin, a catalogue item T5's icon by its key
+## (ItemIcons), an old named item the art by its name.
+func floor_item_texture(it: Dictionary) -> Texture2D:
+	var key := str(it.get("key", ""))
+	if key == Inventory.GOLD_KEY:
+		return InventoryPanel.coin_texture(32)
+	if key != "" and not GameData.item(key).is_empty():
+		return ItemIcons.texture(key)
+	return item_texture(str(it.get("name", "")))
+
+
 func item_texture(item_name: String) -> Texture2D:
 	var v := art.first_textures(["items/" + item_name.to_lower().replace(" ", "_"), "items/item"])
 	return null if v.is_empty() else v[0]
@@ -558,7 +569,7 @@ class _TokenLayer:
 		var half := Vector2(TILE, TILE) / 2
 		for it in GameState.items:
 			if area.has_point(it["pos"]):
-				var tex: Texture2D = view.item_texture(str(it["name"]))
+				var tex: Texture2D = view.floor_item_texture(it)
 				if tex:
 					_draw_sprite(tex, Vector2(it["pos"]), Color.WHITE)
 				else:

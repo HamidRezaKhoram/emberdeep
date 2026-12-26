@@ -879,14 +879,18 @@ Greater strength 200. The cantrip and level 1 Spell Scrolls take the Adventuring
 and 50 gp. `value_cp` is `value_gp` × 100 (equipment: `cost_cp`). The shop sells at `value_cp` and
 buys at half (0.11.0 T3).
 
-**played.** `true` only for what the engine runs: today the 17 weapons of heroes.json, its four
-armours, the Shield, Thieves' Tools and the Potion of Healing (24). Everything else can be found,
-carried, sold and talked about. A track that makes an item work sets its `played` and adds a
-case to `tests/test_items.gd`.
+**played.** `true` exactly for what the engine runs (`Inventory.played()`; `tests/test_items_integration.gd`
+checks every item): every weapon and armour and the Shield (Character's rules play any of them),
+the five coins (they go to the purse), Thieves' Tools, the Healer's Kit, the thrown gear and every
+magic item `data/rules/items.json` gives an effect: 64 equipment and 46 magic items at the 0.11.0
+integration, and the worlds' items that play as one of them (`as`). Everything else can be found,
+carried, sold and talked about. Making an item work is an entry in items.json, its `played` here
+and a case in `tests/test_items.gd`.
 
 **Not in the SRD.** The ROADMAP names Gloves of Thievery and a Potion of Fire Breath among the
 playable items; neither is in the SRD 5.2.1 (they are in other books), so they are not in the
-catalogue. A world may add an original item of its own in their place.
+catalogue. The classic dungeon has two items of our own in their place, Lockwhisper Gloves and the
+Ember Draught (`loot.json` `classic_magic_items`, keyed `classic__`; [Loot](#loot)).
 
 **Checks** (each a load error, the entry left out): a lower_snake_case key, unique across both
 files; a name; a known category; `played` true or false; `_srd` starting `SRD 5.2.1 p.N` with a
@@ -914,9 +918,9 @@ weapons' damage, properties and mastery, armour's `ac_base`, `dex_cap`, `str_req
 | Key | What it says |
 |---|---|
 | `attunement_max` | 3 (SRD 5.2.1 Attunement) |
-| `coins` | copper per coin (cp 1, sp 10, ep 50, gp 100, pp 1000): a coin item gained is added to `gold_cp` |
+| `coins` | copper per coin, by the catalogue's keys (`copper_piece` 1 ... `platinum_piece` 1000): a coin item gained is added to `gold_cp` |
 | `legacy_names` | the item names inventories held before 0.11.0 and their keys ("a potion of healing": `potion_of_healing`) |
-| `kit_keys` | heroes.json armour ids the catalogue keys differently (`leather`: `leather_armor`) |
+| `kit_keys` | heroes.json armour ids the catalogue keys differently (empty: since the 0.11.0 integration both use T1's keys, `leather`, `studded_leather`, `chain_shirt`, `chain_mail`) |
 | `martial_weapons`, `training` | SRD 5.2.1 Weapon Proficiencies and Armor Training per class (`martial_light_finesse`: the Rogue's); equipping what a class isn't trained in is refused |
 | `str_penalty_ft`, `throw_range_ft` | Speed lost below an armour's Strength (10 ft); a flask's reach (20 ft) |
 | `thrown` | thrown gear: `save`, `dc` (`"dex_pb"`: 8 + Dex + PB), `damage`, `damage_type`, `only_types`, `burning`, `oiled`, or `spread` (a hazard on the floor: `area`, `save`, `dc`, `damage`, `prone`, `speed_zero`) |
@@ -966,9 +970,16 @@ treasure tables and no trinket table, so both are ours (DESIGN_NOTES 9.5).
 | `tables.<id>` | `{from_depth?, chance, finds, always?, entries}`. A table with `from_depth` is a depth band: a new room rolls on the last band whose `from_depth` is at most its depth. `secret` is rolled once more for a room behind a secret door (`dungeon.json` `doors.secret_item`), `lair` is the lair's hoard. `chance`: the share of rooms that hold anything; `finds`: how many weighted draws (a number or dice); `always`: entries every roll adds |
 | entries | `{kind, weight, ...}`: `coins {dice, unit}`; `item {key \| keys, n?}` (one of the keys, `n` a number or dice); `magic {rarity, category?, played?}` (any catalogue magic item of that rarity, not a world's; `played: true` only those the engine runs, falling back to any); `trinket` (the world's d20 curio table); `world {rarity?}` (the world's own magic items; none in the classic dungeon, where the draw is made on the other entries). Filters on any entry: `world` [setting ids, `classic` for none], `biome` [ids; rooms have no biome until 0.12.0, so such an entry never comes up yet], `min_level` (dungeon level) |
 | `classic_curios` | the classic dungeon's d20 trinket table: `{key, name, text}`, keyed `classic__<key>` |
+| `classic_magic_items` | the classic dungeon's own magic items in a world's `magic_items` format (0.11.0 integration: Lockwhisper Gloves, the Ember Draught; ours, not the SRD's) |
 
 Every world file's `items` is its own d20 trinket table and `magic_items` its own magic items
-([settings/README.md](settings/README.md)): 100 curios in all, 18 world magic items.
+([settings/README.md](settings/README.md)): 100 curios in all, 18 world magic items. They are
+registered in the catalogue while the data loads (`Loot.register_catalogue()` ->
+`GameData.register_items()`), so `GameData.item("<world>__<key>")` knows each; a world item with
+`as` plays as that item (`Inventory.magic()` follows it) and is `played` when it is. Loot lies on
+the floor as the items engine's floor items (`Inventory.floor_item()`; coins `{key: "gold",
+gold_cp}`) and is picked up by walking onto it or the `pick_up` intent. `Loot.problems()` lists any
+key loot.json, items.json, shop.json, the kits or balance.json name that the catalogue doesn't know.
 
 **Rolls.** A room's roll on a table draws on the dungeon's RNG `loot:<room id>:<table>`, and its
 finds are laid on free floor tiles with `loot-place:<room id>` (after the room's creatures, which

@@ -33,6 +33,7 @@
     {
       "heading": "Items",
       "text": [
+        "The item catalogue is SRD 5.2.1 material (CC-BY-4.0, credited above), checked against the 5e-bits/5e-database dataset (MIT License, Copyright (c) 2018-2020 Adrian Padua, Christopher Ward), none of its text copied. The 100 curios, the worlds' own magic items, the classic dungeon's Lockwhisper Gloves and Ember Draught, the loot tables and every item's line are our own.",
         "The item icons are original pixel-art stand-ins drawn for Emberdeep by scripts/make-item-icons.py, to be replaced by the owner's own; no icon pack is used.",
         "The item sounds (a pick-up, coins, the peddler's buy and sell, attuning, equipping) are generated stand-ins from scripts/make-placeholders.py."
       ]

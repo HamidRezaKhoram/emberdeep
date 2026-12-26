@@ -400,6 +400,13 @@ func _finish(ev: Dictionary) -> void:
 	match ev.get("type"):
 		"moved":
 			visual[ev["actor"]] = Vector2(ev["to"])
+		"item_picked_up":   # 0.11.0: a find gets its "new!" mark over the hero (a magic one in its rarity's colour)
+			if visual.has(ev.get("actor", "")):
+				var it := GameData.item(str(ev.get("key", "")))
+				var rarity := str(it.get("rarity", "mundane"))
+				var shown := str(it.get("name", ev.get("item", ""))).left(28)
+				_float({"pos": visual[ev["actor"]], "text": "new! %s" % shown, "t": FLOATER_SECONDS,
+					"color": InventoryPanel.RARITY_COLORS.get(rarity, HEAL_COLOR) if rarity != "mundane" else HEAL_COLOR})
 		"ranged_attack":
 			projectiles.clear()
 			_impact(ev)

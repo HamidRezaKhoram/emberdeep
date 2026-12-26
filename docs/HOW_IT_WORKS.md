@@ -709,17 +709,33 @@ Data: `game/data/rules/items.json`, `game/data/rules/loot.json` (0.11.0), each w
 
 ### What exists
 
+- **The catalogue** (0.11.0): every SRD 5.2.1 item, 185 pieces of equipment (`data/srd/equipment.json`)
+  and 304 magic items (`data/srd/magic_items.json`), plus each world's 20 curios and 4-5 magic
+  items of its own and the classic dungeon's (all ours). Any of them can be found, carried, given,
+  dropped, sold and talked about with the GM; the item card says whether the rules play it.
+- **Played** (the item card's "Played by the rules"): every weapon and armour and the Shield (they
+  set the attack, damage, Weapon Mastery, AC, Dex cap, Strength need and Stealth), coins (the
+  purse), Thieves' Tools, the Healer's Kit (stabilise), thrown gear (Alchemist's Fire, Holy Water,
+  Acid, Oil, Caltrops, Ball Bearings, with area previews) and 48 magic items: the potions of
+  healing in four strengths, Spell Scrolls (cantrip to level 3), weapons, armour and ammunition
+  +1 to +3, cloaks, rings, boots, wands, the Necklace of Fireballs and more (`data/rules/items.json`).
+  The classic dungeon's Lockwhisper Gloves and Ember Draught are ours (the SRD has no Gloves of
+  Thievery or Potion of Fire Breath).
 - **The Potion of Healing** (2d4 + 2 HP). In a world it is shown by the world's name for it (a horn
   of the jarl's own mead...), but it is the same potion.
 - **Curios** (0.11.0): 100 of our own, a d20 table per world and one for the classic dungeon ("a
   copper key, the eighth of nine", "a tiny stone shoe", "a jar of teeth, no two alike"). They sit in
-  your inventory and the GM can talk about them; none does anything.
-- **Coins, gear and magic items** (0.11.0): coins in the SRD's five kinds, SRD gear and simple
-  weapons, Common, Uncommon and (deep down) Rare magic items, and each world's own 4-5 magic items
-  ("Rowan-and-Red Ward", "The Barrow-Seax"). Until the 0.11.0 inventory (track T2) and the catalogue
-  (T1) are merged into this branch, what they do in play is theirs to add; here they are found,
-  carried and listed.
-- A hero's weapon and armour come from the class (and the Fighter's kit).
+  your pack and the GM can talk about them; none does anything.
+- **Gold:** coins in the SRD's five kinds, kept as copper and shown as gold (the five coins on hover).
+- **Wearing and attuning:** a hero wears one weapon in hand (two-weapon fighting isn't played), one
+  ranged weapon, armour and a shield; armour goes on and off only out of a fight. Up to three items
+  that need attunement: chosen out of a fight, learned on the next short rest.
+- **The peddler** stands at each stair landing below the first level and by the stairs down: it
+  sells at the SRD price and buys at half, out of a fight, never a priceless artifact.
+- **The inventory** (O, or the sheet's Inventory, or the bar): every stack with its icon, the purse,
+  an item card with Equip, Unequip, Attune, Use, Give (to the ally next to you) and Drop, each dimmed
+  with the rules' reason when it can't be done now. **Use or throw** (M) aims a scroll, a wand or a
+  flask; **Trade** (N) at the peddler.
 
 ### Starting items
 
@@ -743,11 +759,12 @@ hero creator's Done step **Reroll** rolls them there instead (the hero card show
 - A room behind a **secret door** always holds one more find, richer (one in six a potion).
 - **Rare** things only in the **lair's hoard** (its coins and three finds) or behind a secret door
   from **dungeon level 3**. The end screen lists the hoard, and what the party left behind.
-- The **GM** may place an item in your room (`place_item`, a name up to 48 characters). Its prompt
-  says that an item named exactly "a potion of healing" is a real potion, to be placed rarely;
-  anything else it places is flavour.
-- Walk onto an item to pick it up; coins go to the hero's purse. I (pad: right stick up) opens the
-  character sheet with your inventory and a **Use** button on potions.
+- The **GM** may place an item in your room (`place_item`, a name up to 48 characters; an item
+  named exactly "a potion of healing" is a real potion, anything else flavour), and since 0.11.0
+  give a hero a mundane or Common catalogue thing (`give_item`: one a room, six a delve; never
+  anything Uncommon or rarer, and never because a player asks for it).
+- Walk onto an item to pick it up (or `pick_up` the square next to you); coins go to the hero's
+  purse, a notable find gets a "new!" mark and the GM hears of it once.
 
 ---
 
@@ -998,8 +1015,12 @@ F10 the dev panel. **Chat commands:** `/spawn <monster> [count]`, `/heal`, `/cle
   falls; the end screen (won or lost) has the delve's numbers and the GM's closing paragraph, and
   the chronicle keeps it. Still open: the threat clock shows its omens but a full clock changes
   nothing in the rules.
-- **No loot economy.** No gold, shops, magic items, weapons or armour to find; one usable item (the
-  healing potion). The coins and keys are flavour. No random starting items.
+- ~~**No loot economy.**~~ Since 0.11.0 there are gold, the peddler, the whole SRD item list and
+  48 playable magic items. Still open: most of the 304 magic items are carried and sold but not
+  played (the item card says so); no encumbrance (cut); no two-weapon fighting; the peddler never
+  runs out and keeps nothing you sell; attuned items can't be given away until the bond ends;
+  the item icons are drawn stand-ins; the SRD pages in `_srd` are estimated and some numbers are
+  marked `_check` to read against the SRD 5.2.1 PDF.
 - **Spells, long rests, conditions, saves, cover and damage types** came in 0.8.0 (34 SRD spells,
   slots, Concentration). Several class features are listed but not played (Tactical Mind, Tactical Shift, Thief,
   Cunning Strike, Turn Undead, Life Domain, Sear Undead, Memorize Spell); Magic Initiate does

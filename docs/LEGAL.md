@@ -194,7 +194,21 @@ It is shown in the Credits screen and the README (above), and each file's `_note
 and licence. Every `text` (one line per item) is our own summary, not SRD wording; the numbers the
 engine reads (`bonus`, `heal`, `charges`, `sets_score`, save DCs) are the SRD's. The files hold
 nothing outside the SRD 5.2.1: two items the ROADMAP named, Gloves of Thievery and a Potion of Fire
-Breath, are in other books and not in the SRD, so they were left out.
+Breath, are in other books and not in the SRD, so they were left out (and so were three the items
+engine had guessed at: the Sentinel Shield, the Driftglobe and the Elixir of Health). In their place
+the classic dungeon has two items of **our own**, with our own names, words and numbers, never
+called SRD: Lockwhisper Gloves (+3 to Sleight of Hand and to Thieves' Tools checks) and the Ember
+Draught (a breath of fire at 15 ft, 3d6, twice), in `data/rules/loot.json` `classic_magic_items`
+and `data/rules/items.json` (each entry's `_ours` says so).
+
+### Our own items: curios and the worlds' magic items (0.11.0)
+
+The 100 curios (each world's d20 `items` table and the classic dungeon's `classic_curios` in
+`data/rules/loot.json`), the worlds' 18 magic items (`magic_items` in each `data/settings/*.json`)
+and the classic dungeon's two are original to Emberdeep: written for it, in the SRD's format, with
+no text from any book or game. A world item that "plays as" an SRD item (`as`) borrows only that
+item's rules, which are the SRD's (CC-BY-4.0, credited above). The loot tables and the starting
+gear table are ours too: the SRD 5.2.1 has no treasure tables and no trinket table.
 
 How it was checked (December 2026): the lists, names, rarities and attunement were compared
 entry by entry with the **5e-bits/5e-database** dataset's SRD 5.2 files

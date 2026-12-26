@@ -5,32 +5,92 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ## [Unreleased]
 
-### The items engine (0.11.0 T2)
-- **Inventory** (`scripts/core/inventory.gd`): a hero carries stacks `{key, n}` of the catalogue's
-  items, `gold_cp` (never below 0) and `equipped` (main hand, armour, shield, ranged); a new hero's
-  class kit is in its pack and in hand with the numbers it was built with. Intents `equip`,
-  `unequip`, `attune` (three at most, learned on a short rest), `use_item` (0.10.0's potion,
-  generalised), `give` (only to an ally within 5 feet; coins too), `drop`, `pick_up`, `throw`.
+0.11.0, Treasure: items, loot, gold and the peddler (docs/ROADMAP.md 0.11.0), in five tracks: the
+item catalogue (T1), the items engine (T2), gold and the peddler (T3), loot and starting items (T4),
+the GM, icons, sounds and the dev panel (T5), integrated on `integrate11`. One save FORMAT 15 and
+one PROTOCOL emberdeep/10 for all five; 0.10.0 saves load.
+
+### The item catalogue (T1)
+- `data/srd/equipment.json` (185 entries: the five coins, 38 weapons, 12 armours and the Shield,
+  tools, adventuring gear, ammunition, packs, with SRD 5.2.1 prices in copper and weights) and
+  `data/srd/magic_items.json` (304: every SRD 5.2.1 magic item, each strength or kind its own key,
+  rarity, attunement, the Magic Item Rarities and Values price, halved for consumables; artifacts
+  priceless). Every entry has its `_srd` page and a one-line text of our own.
+- `GameData.item(key)`, `items_by(filter)`, `item_named(name)`, `register_items(source, entries)`;
+  the load checks every entry and that heroes.json's kits agree with the catalogue.
+- `played` is exactly what the engine runs (110 SRD items, and the worlds' items that play as one).
+  Unplayed items can still be found, carried, sold and talked about with the GM.
+
+### The items engine (T2)
+- **Inventory** (`scripts/core/inventory.gd`): a hero carries stacks `{key, n}`, `gold_cp` (never
+  below 0) and `equipped` (main hand, armour, shield, ranged); a new hero's class kit is in its
+  pack and in hand with the numbers it was built with. Intents `equip`, `unequip`, `attune` (three
+  at most, learned on a short rest), `use_item` (0.10.0's potion, generalised), `give` (only to an
+  ally within 5 feet; coins too), `drop`, `pick_up`, `throw`.
 - **Gear changes the numbers** through Character's rules: SRD 5.2.1 armour AC and Dex caps,
   Strength requirements (-10 ft), Stealth Disadvantage, class training, a two-handed weapon and a
   shield, the weapon's damage, properties and Weapon Mastery.
-- **51 playable magic items** through the 0.8.0 hook points (`scripts/core/item_effects.gd`, one
+- **48 playable magic items** through the 0.8.0 hook points (`scripts/core/item_effects.gd`, one
   `Hooks.install()` line; `data/rules/items.json` magic): the four potions of healing, Spell
   Scrolls (cantrip to level 3, with the Arcana check), +1 Ammunition, Weapon and Armor +1/+2/+3,
-  Adamantine and Mithral Armor, Sentinel Shield, Cloak and Ring of Protection, Stone of Good Luck,
-  Bracers of Archery, Brooch of Shielding, Circlet of Blasting, Boots of Striding and Springing,
-  Boots and Cloak of Elvenkind, Eyes of the Eagle, Gloves of Thievery, Gauntlets of Ogre Power,
-  Headband of Intellect, Amulet of Health, Belt of Hill Giant Strength, Goggles of Night, a
-  Driftglobe, Periapt of Wound Closure, Wands of Magic Missiles and of the War Mage, Pearl of
-  Power, Javelin of Lightning, Flame Tongue, Rings of Free Action and of Resistance, Bag of
-  Holding, Dust of Sneezing and Choking, Potions of Fire Breath, Giant Strength (Hill),
-  Resistance and Heroism, Elixir of Health, Necklace of Fireballs; and thrown gear (Alchemist's
-  Fire with Burning, Holy Water, Acid, Oil, Caltrops and Ball Bearings as hazards on the floor)
-  and the Healer's Kit.
+  Adamantine and Mithral Armor, Cloak and Ring of Protection, Stone of Good Luck, Bracers of
+  Archery, Brooch of Shielding, Circlet of Blasting, Boots of Striding and Springing, Boots and
+  Cloak of Elvenkind, Eyes of the Eagle, Gauntlets of Ogre Power, Headband of Intellect, Amulet of
+  Health, Belt of Hill Giant Strength, Goggles of Night, Periapt of Wound Closure, Wands of Magic
+  Missiles and of the War Mage, Pearl of Power, Javelin of Lightning, Flame Tongue, Rings of Free
+  Action and of Resistance, Bag of Holding, Dust of Sneezing and Choking, Potions of Hill Giant
+  Strength, Resistance and Heroism, Necklace of Fireballs; thrown gear (Alchemist's Fire with
+  Burning, Holy Water, Acid, Oil, Caltrops and Ball Bearings as hazards on the floor) and the
+  Healer's Kit. The SRD 5.2.1 has no Gloves of Thievery or Potion of Fire Breath: the classic
+  dungeon has two of our own in their place, **Lockwhisper Gloves** (+3 to Sleight of Hand and
+  Thieves' Tools) and the **Ember Draught** (fire at 15 ft, 3d6, twice).
 - **Use or throw** (M, the action bar; pad: the bar): aim an item with 0.8.0's cast mode and its
-  area preview; the potion key (Q) works as before. The playtest bot equips better gear it holds.
-- Save FORMAT 15 and PROTOCOL emberdeep/10; 0.10.0 saves load (old item names become stacks).
-  A STUB catalogue (`scripts/core/item_catalogue_stub.gd`) stands in for T1's until the merge.
+  area preview; the potion key (Q) works as before. The bots equip better gear they pick up.
+
+### Gold and the peddler (T3)
+- **The peddler** on every stair landing and by the stairs down (each world's own figure, its words
+  in the world file): sells at the catalogue's price, buys back at half, never a priceless thing;
+  stock by level from the seed alone (no Rare: those are the lair's); nothing from afar or in a
+  fight. Intents `buy` and `sell`, events `peddler_met`, `shop_buy`, `shop_sell`.
+- **The inventory panel** (O, the sheet, the bar): stacks with icons, the purse (gold, the five
+  coins on hover), an item card with its rarity colour, its text, whether the rules play it, its
+  worth, and Equip / Unequip / Attune / Use / Give / Drop, dimmed with the rules' own reason. A long
+  pack scrolls in its own list.
+- **The shop screen** (N, the bar's coin button at the peddler): the wares with Buy, the pack with
+  Sell. Gold on the party frames and the sheet's Carried card.
+
+### Loot and starting items (T4)
+- `data/rules/loot.json`: weighted loot by depth band (coins, SRD gear, magic by rarity, the
+  world's curios and its own magic items), a secret door's table and the lair's hoard. **Rare
+  things only in the lair or behind a secret door from level 3.** The end screen lists the hoard.
+- **100 curios of our own**, a d20 table per world and the classic dungeon's, and **18 world magic
+  items** in the SRD's format ("The Barrow-Seax", "The Lamp That Needs No Oil"), some playing as an
+  SRD item. All are catalogue items (`<world>__<key>`, `classic__<key>`).
+- **Random starting items:** each hero rolls a trinket and a piece of useful gear from the seed and
+  its place in the party (the same on every peer and in replays), or the creator's Reroll; "Rolled
+  for you" on the hero card; New delve keeps the creator's roll.
+
+### The GM, icons, sounds and the dev panel (T5)
+- Each hero's gold and notable items in the GM's STATE, the peddler when the party stands by it;
+  the GM hears `item_found` (one per notable pickup) and `peddler_met`; its `give_item` action gives
+  a mundane or Common thing (one a room, six a delve; never a "+3 sword"); offline lines.
+- 147 original item icons (`art/items/`, `scripts/make-item-icons.py`) by key, family and category;
+  sounds `item_pickup`, `coins`, `shop_buy`, `shop_sell`, `attune`, `equip` (one per trade).
+- The dev panel's Spawn tab lists every item by rarity and category with its icon
+  (`spawn_item`, `gold`).
+
+### Numbers
+- Bots, Standard runs, seeds 1-50: 3 heroes win 31 % and 4 heroes 56 % (0.10.0: 30 % and 56 %);
+  1.2 Uncommon items per hero picked up by a run's end; no Rare item before level 3.
+
+### Testing
+- New test files `test_catalogue.gd`, `test_items.gd`, `test_shop.gd`, `test_loot.gd`,
+  `test_gm_items.gd` and `test_items_integration.gd` (where the tracks meet: every key any file
+  names is a catalogue item, played == what the engine runs, one item_found and one sound a
+  pickup, the shop's priceless refusal, New delve's kit roll). The replay fixtures are recorded
+  again; the won Short run is `run_short_won_s3`.
+- `--ui-shots` adds `peddler`, `shop`, `inventory`, `item-card`, `sheet-purse`, `starting-items`,
+  `starting-log`, `loot-new`, `throw-aim`, `throw-spread`; `--dev-shots` adds `dev-items`.
 
 ## [0.10.0] - 2026-12-26 - A delve with an ending
 
