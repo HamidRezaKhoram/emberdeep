@@ -122,15 +122,16 @@ static func run(hero: Dictionary, intent: Dictionary) -> void:
 		"give":
 			var item_name := str(intent.get("item", "")).strip_edges().left(48)
 			if item_name != "":
-				target["inventory"].append(item_name)
+				var st := Inventory.legacy_stack(item_name, gs.setting_id)   # 0.11.0 T2: a key or an old name, as a stack
+				Inventory.add(target, str(st["key"]), 1, {"name": st["name"]} if st.has("name") else {})
 				gs.add_log("system", "[debug] %s gets %s" % [target["name"], gs.item_display_name(item_name)])
 				gs._emit("pickup", {"actor": target["id"], "item": item_name, "pos": target["pos"]})
 		"take":
 			var i := int(intent.get("index", -1))
 			if i >= 0 and i < target["inventory"].size():
-				var gone = target["inventory"][i]
-				target["inventory"].remove_at(i)
-				gs.add_log("system", "[debug] %s loses %s" % [target["name"], gs.item_display_name(str(gone))])
+				var gone = Inventory.stacks(target)[i]
+				Inventory._take(target, str(gone["key"]), int(gone.get("n", 1)))   # 0.11.0 T2: the whole stack, unequipped
+				gs.add_log("system", "[debug] %s loses %s" % [target["name"], Inventory.display_name(gs, gone)])
 		"down":
 			_set_hp(target, 0)
 		"kill":

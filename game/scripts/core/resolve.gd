@@ -176,6 +176,9 @@ static func roll_attack(gs: Node, bonus: int, armor_class: int, test: Dictionary
 		ac = attack_rolled(gs, test, r, ac)
 	if test["auto_crit"] != "" and r["hit"]:
 		r["crit"] = true
+	if r["crit"] and str(test.get("no_crit", "")) != "":
+		r["crit"] = false   # 0.11.0 T2: Adamantine Armor (a "d20" provider sets no_crit): a Critical Hit is a normal hit
+		r["no_crit"] = str(test["no_crit"])
 	r["ac"] = ac
 	r["mode"] = int(test["mode"])
 	return r
@@ -947,6 +950,8 @@ static func combat_end(gs: Node) -> void:
 ## natural 1 counts as two failures, a natural 20 brings the hero back with 1 HP. Three
 ## successes: stable. Three failures: dead.
 static func death_save(gs: Node, hero: Dictionary) -> void:
+	if hero.has("item_fx") and ItemEffects.wound_closure(gs, hero):
+		return   # 0.11.0 T2: the Periapt of Wound Closure stabilizes a dying wearer at the start of its turn
 	var test := d20_test(gs, {"test": "death_save", "roller": hero, "target": {}, "preview": false})
 	var roll: Dictionary = gs.dice.d20(int(test["mode"]), Character.is_lucky(hero))
 	var n := int(roll["natural"])

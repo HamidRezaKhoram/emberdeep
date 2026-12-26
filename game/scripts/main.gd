@@ -2156,7 +2156,7 @@ func _bot_hero_line(id: String) -> String:
 	var h: Dictionary = GameState.players[id]
 	var conds: Array = h.get("conditions", []).map(func(c): return str(c.get("id", "?")))
 	return "hero=%s name=%s xp=%d level=%d hp=%d/%d items=%s conditions=%s away=%s" % [id, str(h["name"]).replace(" ", "_"), int(h.get("xp", 0)),
-		int(h.get("level", 1)), int(h["hp"]), int(h["max_hp"]), "+".join(h["inventory"].map(func(i): return str(i).replace(" ", "_"))) if not h["inventory"].is_empty() else "-",
+		int(h.get("level", 1)), int(h["hp"]), int(h["max_hp"]), "+".join(h["inventory"].map(func(i): return (str(i["key"]) + ("x%d" % int(i["n"]) if int(i.get("n", 1)) > 1 else "")) if typeof(i) == TYPE_DICTIONARY else str(i).replace(" ", "_"))) if not h["inventory"].is_empty() else "-",
 		"+".join(conds) if not conds.is_empty() else "-", h.get("away", false)]
 
 

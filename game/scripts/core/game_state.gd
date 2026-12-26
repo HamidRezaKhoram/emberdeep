@@ -280,6 +280,7 @@ func add_player(hero_name: String, owner_peer: int, choice: Variant = {}) -> Str
 	if str(pick.get("title", "")) != "":
 		hero["title"] = str(pick["title"])   # 0.10.0 T1: cosmetic, a hero who lived through a won delve (Run.clean_title())
 	hero["pos"] = _free_tile_near(dungeon.rooms[0]["center"] if dungeon and not dungeon.rooms.is_empty() else Vector2i.ZERO)
+	_outfit_new_hero(hero)   # 0.11.0 T2: stacks, gold_cp, the kit in hand (Inventory.outfit)
 	players[id] = hero
 	player_order.append(id)
 	_emit("spawned", {"actor": id, "pos": hero["pos"]})
@@ -288,6 +289,17 @@ func add_player(hero_name: String, owner_peer: int, choice: Variant = {}) -> Str
 	add_log("system", "%s the %s joins the party." % [hero["name"], Character.title(hero)])
 	changed.emit()
 	return id
+
+
+## 0.11.0 T2: a new hero's pack as stacks (the starting items' names: Inventory.legacy_stack) with
+## its class kit in hand (Inventory.outfit()): its numbers stay Character.build()'s.
+func _outfit_new_hero(hero: Dictionary) -> void:
+	var inv: Array = hero["inventory"]
+	hero["inventory"] = []
+	for item_name in inv:
+		var st := Inventory.legacy_stack(str(item_name), setting_id)
+		Inventory.add(hero, str(st["key"]), 1, {"name": st["name"]} if st.has("name") else {})
+	Inventory.outfit(hero)
 
 
 ## Why the host refuses a friend's hello for its hero, or "" (0.9.0): `raw_choice` is the
@@ -362,8 +374,8 @@ func handle_intent(sender: int, intent: Dictionary) -> void:
 		"end_turn":
 			if mode == "combat" and current_actor() == actor_id:
 				_advance_turn()
-		"use_item":
-			_intent_use_item(hero, intent)
+		"use_item", "equip", "unequip", "attune", "give", "drop", "pick_up", "throw":
+			Inventory.intent(self, hero, kind, intent)   # the items engine (0.11.0 T2): scripts/core/inventory.gd, item_effects.gd
 		"ranged":
 			_intent_ranged(hero, intent)
 		"second_wind":
@@ -514,10 +526,9 @@ func dying_ally_next_to(p: Vector2i) -> String:
 ## How many healing consumables (potions) a hero carries. For the HUD.
 func potion_count(hero: Dictionary) -> int:
 	var n := 0
-	for item_name in hero.get("inventory", []):
-		var spec := GameData.consumable_named(str(item_name))
-		if spec != null and spec.effect == "heal":
-			n += 1
+	for st in Inventory.stacks(hero):
+		if str(Inventory.magic(str(st["key"])).get("use", {}).get("kind", "")) == "heal":
+			n += int(st.get("n", 1))   # 0.11.0 T2: the potions of healing in all four strengths
 	return n
 
 
@@ -874,11 +885,13 @@ func load_save(d: Dictionary, owner_peer: int = 1) -> String:
 		players[id].erase("away")   # 0.10.0 T2: seats are given out again after a load (Net.start_resumed())
 		# Replays that start from an old save don't pass through SaveGame._migrate().
 		Character.upgrade_hero(players[id])
+		Inventory.upgrade_hero(players[id], str(d.get("setting", "")))   # 0.11.0 T2: format 14 and older: names as stacks, gold, the kit in hand
 	player_order = d["player_order"].duplicate()
 	monsters = d["monsters"].duplicate(true)
 	for id in monsters:
 		upgrade_monster(monsters[id])
 	items = d["items"].duplicate(true)
+	Inventory.upgrade_floor(items, str(d.get("setting", "")))   # 0.11.0 T2: old floor items get their key
 	mode = str(d["mode"])
 	initiative = d["initiative"].duplicate()
 	turn_index = int(d["turn_index"])
@@ -1114,72 +1127,9 @@ func _intent_move(hero: Dictionary, d: Vector2i) -> void:
 		_maybe_auto_end(hero)
 
 
-## {type: "use_item", actor, item?: inventory index | consumable id | item name, target?: hero id}
-## Drink a consumable, or give it to an adjacent hero (a dying one is revived).
-## Without `item`, the first consumable in the inventory. In combat it is only on the
-## actor's turn and uses their Bonus Action (SRD 5.2.1 Potion of Healing: "As a Bonus
-## Action, you can drink it or administer it to another creature within 5 feet");
-## outside combat it is free. Invalid requests change nothing but the log.
+## {type: "use_item", ...}: the items engine's (ItemEffects.use(): 0.11.0 T2). Kept for callers of 0.10.0.
 func _intent_use_item(hero: Dictionary, intent: Dictionary) -> void:
-	if int(hero["hp"]) <= 0:
-		return   # unconscious heroes can't act
-	if mode == "combat" and current_actor() != hero["id"]:
-		return
-	var inv: Array = hero["inventory"]
-	var index := -1
-	var want = intent.get("item")
-	match typeof(want):
-		TYPE_NIL:
-			for i in inv.size():
-				if GameData.consumable_named(str(inv[i])) != null:
-					index = i
-					break
-		TYPE_INT, TYPE_FLOAT:
-			if float(want) == floorf(float(want)) and int(want) >= 0 and int(want) < inv.size():
-				index = int(want)
-		TYPE_STRING:
-			for i in inv.size():
-				var c := GameData.consumable_named(str(inv[i]))
-				if c != null and (c.id == want or c.name == want):
-					index = i
-					break
-	var spec: GameData.ConsumableSpec = GameData.consumable_named(str(inv[index])) if index >= 0 else null
-	if spec == null:
-		add_log("system", "%s has nothing usable like that." % hero["name"] if want != null else "%s has no potion to use." % hero["name"])
-		return
-	var target: Dictionary = hero
-	var want_target = intent.get("target")
-	if want_target != null and str(want_target) != str(hero["id"]):
-		if typeof(want_target) != TYPE_STRING or not players.has(want_target):
-			return
-		target = players[want_target]
-		if _manhattan(target["pos"], hero["pos"]) != 1:
-			add_log("system", "%s can't reach %s from here." % [hero["name"], target["name"]])
-			return
-	if target.get("dead", false):
-		add_log("system", "It is too late for %s." % target["name"])
-		return
-	if int(target["hp"]) >= int(target["max_hp"]):
-		add_log("system", "%s is not hurt." % target["name"])
-		return
-	if mode == "combat":
-		if not hero.get("has_bonus_action", true):
-			add_log("system", "%s has already used their bonus action this turn." % hero["name"])
-			return
-		hero["has_bonus_action"] = false
-	inv.remove_at(index)
-	var r := dice.roll(spec.amount)
-	var rolled := maxi(1, int(r["total"]))
-	var was_down := int(target["hp"]) <= 0   # back on their feet: death saves reset
-	var gained := Resolve.heal(self, target, rolled, str(hero["id"]), spec.name, spec.id)
-	var rolled_text := "%d HP (rolled %s = %d)" % [gained, spec.amount, rolled]
-	if target["id"] == hero["id"]:
-		add_log("roll", "%s drinks %s and regains %s." % [hero["name"], item_display_name(spec.name), rolled_text])
-	else:
-		add_log("roll", "%s gives %s %s: %s regains %s%s." % [
-			hero["name"], target["name"], item_display_name(spec.name), target["name"], rolled_text, " and is back on their feet" if was_down else ""])
-	if mode == "combat":
-		_maybe_auto_end(hero)
+	Inventory.intent(self, hero, "use_item", intent)
 
 
 ## Why the party can't take a short rest now ("" if it can). For the UI and bots too.
@@ -1205,7 +1155,7 @@ func rest_problem() -> String:
 					return "It isn't safe to rest with the %s so close." % monsters[mid]["name"]
 	for hid in living_players():
 		if _hit_dice_to_spend(players[hid]) > 0 or int(players[hid].get("second_wind", 0)) < Character.second_wind_max(players[hid]) or _feature_uses_spent(players[hid]) \
-				or Spellcasting.short_rest_useful(players[hid]):
+				or Spellcasting.short_rest_useful(players[hid]) or Inventory.rest_useful(players[hid]):
 			return ""
 	return "No one is hurt enough to spend a Hit Point Die (or none are left)."
 
@@ -1764,6 +1714,11 @@ func _monster_turn(m: Dictionary) -> void:
 		if not _opportunity_attacks_on_monster(m, next) or mode != "combat":
 			return   # it fell to an opportunity attack (perhaps ending the fight)
 		move_monster(str(m["id"]), next)
+		if ItemEffects.stepped_on(self, m, next):   # 0.11.0 T2: caltrops, ball bearings
+			if not monsters.has(str(m["id"])) or mode != "combat":
+				_check_party_fallen()
+				return
+			break
 		i += 1
 		steps -= 1
 	if _manhattan(m["pos"], target["pos"]) == 1 and int(target["hp"]) > 0:
@@ -2310,6 +2265,7 @@ func _check_level_ups() -> void:
 		var h: Dictionary = players[id]
 		while not h.get("dead", false) and Character.can_level_up(h):
 			var r := Character.level_up(h)
+			Inventory.refresh(h)   # 0.11.0 T2: an item's ability score over the new one (Gauntlets of Ogre Power)
 			var ev := r.duplicate(true)
 			ev["actor"] = id
 			ev["xp"] = int(h["xp"])
@@ -2543,17 +2499,13 @@ func _remove_monster(id: String) -> void:
 func _place_item(item_name: String, room: Dictionary, rng: RandomNumberGenerator) -> void:
 	var p := _random_free_tile(room, rng)
 	if p != NO_TILE:
-		items.append({"id": "i%d" % _next_id, "name": item_name, "pos": p})
+		var st := Inventory.legacy_stack(item_name, setting_id)   # 0.11.0 T2: a floor item has its key and count; name stays for the view
+		items.append({"id": "i%d" % _next_id, "name": item_name, "pos": p, "key": st["key"], "n": 1})
 		_next_id += 1
 
 
 func _pick_up_items(hero: Dictionary) -> void:
-	for it in items.duplicate():
-		if it["pos"] == hero["pos"]:
-			hero["inventory"].append(it["name"])
-			items.erase(it)
-			add_log("system", "%s picks up %s." % [hero["name"], item_display_name(it["name"])])
-			_emit("pickup", {"actor": hero["id"], "item": it["name"], "pos": it["pos"]})
+	Inventory.walk_over(self, hero)   # 0.11.0 T2: stacks, coins, not the caltrops a hero spread
 
 
 func _apply_gm_action(a: Dictionary, event: Dictionary) -> void:
@@ -2766,6 +2718,7 @@ static func lock_option(hero: Dictionary) -> Dictionary:
 ## 10 + the hero's Wisdom (Perception) check bonus, +5 where the GM hinted (SRD 5.2.1
 ## Rules Glossary, Passive Perception: +5 with Advantage).
 static func passive_perception(hero: Dictionary, advantage: bool = false) -> int:
+	advantage = advantage or ItemEffects.passive_advantage(hero, "perception")   # 0.11.0 T2: Eyes of the Eagle, a Sentinel Shield
 	return 10 + Rules.check_modifier(hero, "wis", "perception") + (5 if advantage else 0)
 
 

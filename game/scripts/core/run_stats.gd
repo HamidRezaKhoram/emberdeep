@@ -118,7 +118,7 @@ func feed(ev: Dictionary) -> void:
 			if who in _pending:
 				_pending.erase(who)
 				d["revives"].append([str(ev.get("by", who)) if str(ev.get("by", "")) != "" else who, who])
-			if GameData.consumable_named(str(ev.get("item", ""))) != null and is_hero(ev.get("by", "")):
+			if (GameData.consumable_named(str(ev.get("item", ""))) != null or str(ev.get("item_id", "")).begins_with("potion_of_healing")) and is_hero(ev.get("by", "")):
 				_add("potions", ev["by"], 1)
 		"spell_cast":
 			_add("spells", ev.get("actor", "?"), 1)

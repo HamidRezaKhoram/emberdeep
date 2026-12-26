@@ -11,7 +11,7 @@ extends RefCounted
 ##   save file can hold data but never code. Compressed.
 ## - Written to a temporary file, then renamed: a crash mid-save can't destroy the old save.
 
-const FORMAT := 14   # 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none); S2 (the Dragonborn and the Tiefling) heroes may carry breath_used (a Dragonborn's Breath Weapon uses) and legacy_used ([spell ids] a Tiefling cast without a slot since its long rest), and a choice's ancestry may name a Draconic Ancestry or a Fiendish Legacy (absent for every older hero: nothing to migrate)
+const FORMAT := 15   # 15 (0.11.0 T2, the items engine): a hero's inventory is stacks {key, n, name?, base?, spell?, damage_type?, charges?} (was item names: the potion of healing became potion_of_healing, other names <world>__<words> keeping their name), and heroes carry gold_cp and equipped {main_hand?, armor?, shield?, ranged?} (their class kit, migrated), and may carry attuned, attune_pending, item_abilities, item_fx, item_speed, item_added, item_temp; floor items carry key and n (and may carry hazard, cells, by, gold_cp); monsters may carry burning and oiled. 14 (0.10.0): T1 state carries run_length ("" for no goal), run_state {boss, felled, won, spoke, room}, run_stats, and heroes may carry a lair title; T4 state may carry difficulty {id, values}, parley {group: failed|refused}, mercy_used (all optional: absent is standard, none); S2 (the Dragonborn and the Tiefling) heroes may carry breath_used (a Dragonborn's Breath Weapon uses) and legacy_used ([spell ids] a Tiefling cast without a slot since its long rest), and a choice's ancestry may name a Draconic Ancestry or a Fiendish Legacy (absent for every older hero: nothing to migrate)
 const DIR := "user://saves/"
 const EXT := ".sav"
 const QUICK := "quicksave"
@@ -184,7 +184,8 @@ static func load_slot(slot: String) -> Dictionary:
 ##   delve's shape (0.10.0 T1: run_length "" | short | standard | long, run_state {boss, felled,
 ##   won, spoke, room}, run_stats (RunStats' numbers so far); heroes may carry a cosmetic `title`;
 ##   an older save is a delve with no goal; 0.10.0 S2: the Dragonborn's breath_used and the
-##   Tiefling's legacy_used, absent on older heroes)
+##   Tiefling's legacy_used, absent on older heroes); 15 adds the items engine (0.11.0 T2: inventories of
+##   stacks, gold_cp, equipped; Inventory.upgrade_hero() and upgrade_floor())
 static func _migrate(data: Dictionary) -> Dictionary:
 	while int(data["format"]) < FORMAT:
 		match int(data["format"]):
@@ -316,6 +317,20 @@ static func _migrate(data: Dictionary) -> Dictionary:
 				# Difficulty and talking (0.10.0 T4): an older delve was standard, nobody had been
 				# talked to and the GM had shown no mercy; the keys are optional, so nothing to add.
 				data["format"] = 14
+			14:
+				# The items engine (0.11.0 T2): item names become stacks, every hero gets gold_cp 0 and its
+				# class kit in hand (Inventory.upgrade_hero), floor items their key (Inventory.upgrade_floor).
+				GameData.ensure_loaded()
+				var state = data.get("state", {})
+				if typeof(state) == TYPE_DICTIONARY:
+					var world := str(state.get("setting", ""))
+					if typeof(state.get("players")) == TYPE_DICTIONARY:
+						for id in state["players"]:
+							if typeof(state["players"][id]) == TYPE_DICTIONARY:
+								Inventory.upgrade_hero(state["players"][id], world)
+					if typeof(state.get("items")) == TYPE_ARRAY:
+						Inventory.upgrade_floor(state["items"], world)
+				data["format"] = 15
 			_:
 				break
 	return data

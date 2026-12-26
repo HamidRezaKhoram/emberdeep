@@ -2378,3 +2378,16 @@ class _Reader:
 			fail(key, "min %d is above max %d" % [v.x, v.y])
 			return default
 		return v
+
+
+# --- STUB (0.11.0 T2): T1's catalogue replaces these two (items-contract.md) ---------------------
+
+## STUB: any item of the catalogue by key ({} when unknown), with key, name, category, rarity
+## ("mundane" for equipment), value_cp, played. T1's game_data.gd implements the real one.
+static func item(key: String) -> Dictionary:
+	return ItemCatalogueStub.item(key)
+
+
+## STUB: the catalogue's items whose fields equal every key of `filter` (category, rarity, played, world).
+static func items_by(filter: Dictionary) -> Array:
+	return ItemCatalogueStub.items_by(filter)

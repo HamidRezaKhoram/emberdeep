@@ -184,6 +184,7 @@ static func _test_ranged_range_and_disadvantage(t: Node) -> void:
 	GameData.balance.sight_tiles = 80
 	var wizard_like := rogue.duplicate(true)
 	wizard_like["class_id"] = "cleric"   # Sacred Flame: 60 ft only
+	wizard_like.erase("equipped")   # 0.11.0: not the rogue's shortbow in hand
 	t.check(not GameState.ranged_check(wizard_like, near)["ok"], "beyond long range (a spell's only range): refused")
 	GameState.move_monster(near, FAR + Vector2i(2 + 6, 12))
 	var foe := _creature("goblin", Vector2i(3, 11))              # diagonal: within 5 feet
