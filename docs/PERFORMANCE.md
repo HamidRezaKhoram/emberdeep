@@ -150,6 +150,78 @@ box and day: 1802 rows, 170 checkpoints, 47 delves replayed) gave +2.4 MB/h stat
 -0.00 MB/h RSS after the warm-up (static 99.3 MB in the second fifth, 100.0 MB in the last).
 Judge the slope on an hour's soak, as the 0.5.0 one.
 
+## The 2.5D view's budgets (0.13.0 T0's spike)
+
+`game/tools/spike_25d/` (not exported) builds the 2.5D view's parts in the Compatibility renderer
+the game ships with (`project.godot`: `gl_compatibility`, the right one for an Intel UHD 630 and
+old laptops: OpenGL 3.3, and DESIGN_NOTES 9.8's choice), under xvfb at 1280x720, zoom 2 (a square
+64 px wide), and measures them:
+
+```
+xvfb-run -a .tools/godot --path game --resolution 1280x720 res://tools/spike_25d/spike_25d.tscn -- --out=$PWD/build/spike [--chunk=16] [--level-only]
+```
+
+**One room** (12x10 floor squares inside walls, a door, two pillars; floors and wall tops from the
+square tile PNGs, standing faces in the wall's colour; six torch `OmniLight3D`s, range 4.5; 40
+`Sprite3D` Y-billboards from the creature PNGs, lit; orthographic `Camera3D`), 2026-12-26, Mesa
+llvmpipe (software GL: frame times are a pessimistic stand-in for a real GPU, draw calls and
+the CPU's render time carry over):
+
+| Variant | Draw calls | Nodes | Frame avg / p95 (ms) | CPU render (ms) |
+|---|---|---|---|---|
+| MultiMesh per texture (chunked), pitch 50 / 55 / 60 | 55 / 55 / 55 | 63 | 13.1 / 15.6, 13.5 / 16.1, 13.4 / 16.0 | 1.4 |
+| the same, yaw 45 at pitch 55 | 53 | 63 | 13.6 / 16.0 | 1.4 |
+| a node per quad, pitch 55 | 312 | 320 | 11.5 / 13.3 | 2.5 |
+| MultiMesh, the six torches cast shadows | 134 | 63 | 26.7 / 29.7 | 2.9 |
+| a node per quad, shadows | 577 | 320 | 19.2 / 22.5 | 6.1 |
+| MultiMesh, unlit tokens | 55 | 63 | 13.0 / 15.4 | 1.3 |
+| MultiMesh, no lights at all | 55 | 57 | 6.5 / 7.1 | 1.2 |
+
+**The bench's 300-room dungeon** (seed 4242, doors opened in order as `tests/bench.gd` does: 308
+rooms, 21,249 revealed squares, 38,140 quads), pitch 55, a view over the middle with six hero
+torches, six fixed lights and 18 tokens:
+
+| Chunk side | Chunks | Board nodes | Build (ms) | A door's rebuild, median / max (ms) | Draw calls in view | Frame avg / p95 (ms) |
+|---|---|---|---|---|---|---|
+| 8 | 624 | 3,905 | 128 | 0.98 / 2.1 | 56 | 15.3 / 18.2 |
+| **16** | 202 | 1,355 | 102 | 1.27 / 2.3 | 44 | 16.2 / 18.9 |
+| 32 | 64 | 465 | 106 | 1.95 / 3.1 | 25 | 16.4 / 18.6 |
+
+What it says:
+
+- **MultiMesh, in 16x16 chunks** (one `MultiMeshInstance3D` per texture per chunk): 5.7x fewer
+  draw calls and half the CPU render time of a node per quad, a fifth of the nodes, and a door
+  rebuilds only the chunks its squares touch (1.3 ms median, flat with the map's size). Chunks
+  also keep each object's lights under the Compatibility renderer's limit (8 omni lights per
+  mesh, `rendering/limits/opengl/max_lights_per_object`): one MultiMesh for the whole level would
+  be one object lit by every torch on the level, and lights past 8 flicker out.
+- **Lights cost the frame, not draw calls:** six torches doubled llvmpipe's frame (6.5 to 13.5
+  ms) without adding a draw call (the Compatibility renderer lights in one pass).
+- **Shadows: no.** Each shadowed omni light is one more pass over every object it touches
+  (Compatibility's multi-pass shadows: 55 to 134 draw calls, CPU render 1.4 to 2.9 ms) plus its
+  own shadow map, and the frame doubled again; the billboards' shadows also read oddly. 0.13.0
+  ships the torches without shadows and the fog texture shades as today; revisit only if the
+  owner's UHD 630 check shows the headroom (T3 builds none).
+- Tokens lit or unlit cost the same; light them (shaded) so torchlight reaches the figures.
+
+**Budgets for 0.13.0's tracks** (T6 writes them into `tests/budgets.json` and `bench.gd`; the
+measured numbers above have 2-4x headroom, as the other budgets do):
+
+| Budget | Value | Spike |
+|---|---|---|
+| draw calls, 300-room bench view, 1280x720, zoom 2, six heroes, 40 tokens, overlays on | 250 | 44 (18 tokens) to 55 (40 tokens), before badges and overlays |
+| board nodes for a 300-room level (meshes, lights, tokens; not the 2D HUD) | 3,000 | 1,355 |
+| a door opening's 3D rebuild (T1: only the touched chunks) | 4 ms | 1.3 median, 2.3 max |
+| a new level's 3D board built (a new delve, the stairs, a load), part of the 0.5 s for a new level | 300 ms | 102 |
+| frame p95 in the spike room under xvfb llvmpipe (a regression guard, not the target) | 33 ms | 16 |
+| omni lights touching one chunk (the renderer's per-object limit) | 8 | 12 lights in view; the spike didn't count them per chunk (T3's test does) |
+| shadowed lights | 0 | |
+
+The real target stays 60 fps (p95 under 16.7 ms) on the owner's Intel UHD 630 at 1280x720 in a
+six-hero fight, with 0.8.1's overlay and `--perf-log` (the owner's check). Badges, rings and status
+icons should not be a `Sprite3D` each (40 tokens with three each would add 120 draw calls): draw
+them on the 2D overlay at `token_anchor()` or bake them into the token's own texture.
+
 ## Targets
 
 - 60 fps on a Steam Deck and on integrated graphics (Intel UHD 630 class), at 300+ rooms.
