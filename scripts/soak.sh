@@ -186,8 +186,11 @@ rejoin_check() {
   wait_until 20 bash -c "grep -qE '^NETSEAT back .* name=$name ' '$DIR/host.log'" || die "$name did not get their hero back"
   b="$(grep -E "^NETSEAT back .* name=$name " "$DIR/host.log" | tail -n 1)"
   [[ -n "$b" && -n "$was" ]] || die "no seat lines for $name"
-  for key in hero xp level items; do
+  for key in hero items; do
     [[ "$(field "$b" $key)" == "$(field "$was" $key)" ]] || fail "$name came back with another $key ($(field "$b" $key), was $(field "$was" $key))"
+  done
+  for key in xp level; do   # the party's XP keeps coming while a hero is away: never less
+    [[ "$(field "$b" $key)" -ge "$(field "$was" $key)" ]] 2>/dev/null || fail "$name came back with less $key ($(field "$b" $key), was $(field "$was" $key))"
   done
   RECLAIMS=$((RECLAIMS + 1))
   say "back  $name (peer $(peer_of "$name")): $(field "$b" hero), $(field "$b" xp) XP, level $(field "$b" level)"
@@ -275,8 +278,7 @@ while true; do
   fi
   SAVING=0
   if [[ $STAY -eq 1 && $SAVE_EVERY -gt 0 && $((K % SAVE_EVERY)) -eq 0 && $((SECONDS + 120)) -lt $DEADLINE ]]; then
-    echo "soak-$PORT" >"$DIR/save-$K"   # the host saves after this checkpoint and quits
-    SAVING=1
+    SAVING=1   # once this checkpoint is checked, the host saves and quits (save-K)
   fi
   wait_until 240 all_files "played-$K" "host $LIVE" || die "checkpoint $K: not every peer finished playing"
   touch "$DIR/check-$K"
@@ -316,6 +318,7 @@ while true; do
 
   # --stay: the host saved and quit; everyone quits; a new host continues the save and all rejoin.
   if [[ $SAVING -eq 1 ]]; then
+    echo "soak-$PORT" >"$DIR/save-$K"
     wait_until 30 all_files "saved-$K" "host" || die "checkpoint $K: the host did not save"
     sv="$(line host "NETSAVE ")"
     [[ "$(field "$sv" error)" == "-" ]] || die "checkpoint $K: the host's save failed ($sv)"

@@ -103,6 +103,7 @@ var _away_turn := ""                # host: the away hero's turn being passed or
 var _away_steps := 0
 var _away_clock := 0.0
 var _away_bot: Playtest = null      # host: plays away heroes when away_mode is "bot"
+var away_turns := 0                 # host: away heroes' turns passed or played to their end (tests, NETBOT)
 var _client_id := ""
 
 
@@ -499,6 +500,13 @@ func _rpc_hello(info: Variant) -> void:
 	_accepted[sender] = player_name
 	_peer_keys[sender] = key
 	if lobby_open:   # 0.10.0 T2: a seat at the table; the hero comes when the host starts
+		for p in _seat_order.duplicate():   # the same install back for the same saved hero: its old seat goes
+			if claim != "" and str(_seats[p]["claim"]) == claim:
+				_seats.erase(p)
+				_seat_order.erase(p)
+				_accepted.erase(p)
+				if multiplayer.get_peers().has(p):
+					multiplayer.multiplayer_peer.disconnect_peer(p)
 		_seats[sender] = {"name": player_name, "hero": hello_choice(info), "ready": false, "claim": claim}
 		_seat_order.append(sender)
 		_lobby_changed()
@@ -711,6 +719,7 @@ func drive_away() -> bool:
 	var end := {"type": "end_turn", "actor": cur}
 	if away_mode != "bot" or _away_steps > AWAY_STEPS_MAX:
 		GameState.handle_intent(1, end)
+		away_turns += 1 if GameState.current_actor() != cur or GameState.mode != "combat" else 0
 		return true
 	if _away_bot == null:
 		_away_bot = Playtest.new()
@@ -719,6 +728,7 @@ func drive_away() -> bool:
 	GameState.handle_intent(1, intent)
 	if [GameState.event_seq, GameState.log_seq] == before and GameState.current_actor() == cur:
 		GameState.handle_intent(1, end)
+	away_turns += 1 if GameState.current_actor() != cur or GameState.mode != "combat" else 0
 	return true
 
 

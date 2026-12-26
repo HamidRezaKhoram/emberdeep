@@ -1951,13 +1951,15 @@ func _bot_hero_line(id: String) -> String:
 
 
 ## `--gift=NAME` (host bot): when a hero named NAME joins, the host's dev ops give it 900 XP and
-## a potion (recorded debug inputs), so XP and items to come back to are not those of a new hero.
+## a potion (recorded debug inputs), so XP and items to come back to are not those of a new hero,
+## and spawn two goblins in the room where everyone starts, so a fight (and NAME's turn) comes.
 func _bot_gift_on_join(ev: Dictionary) -> void:
 	if ev.get("type") != "spawned" or not GameState.players.has(str(ev.get("actor", ""))):
 		return
 	var id := str(ev["actor"])
 	if str(GameState.players[id]["name"]) != _bot_gift or int(GameState.players[id]["owner"]) == 1:
 		return
+	_bot_gift = ""   # once: a hero is "spawned" again on every new level
 	(func():
 		var mine := ""
 		for hid in GameState.player_order:
@@ -1968,6 +1970,8 @@ func _bot_gift_on_join(ev: Dictionary) -> void:
 			return
 		GameState.handle_intent(1, {"type": "debug", "op": "set_xp", "actor": mine, "target": id, "xp": 900})
 		GameState.handle_intent(1, {"type": "debug", "op": "give", "actor": mine, "target": id, "item": "a potion of healing"})
+		# and a fight at once, in the room where everyone starts, so the friend's turn comes up
+		GameState.handle_intent(1, {"type": "debug", "op": "spawn", "actor": mine, "key": "goblin", "count": 2})
 		print("NETGIFT %s" % _bot_hero_line(id))).call_deferred()
 
 
@@ -2176,9 +2180,9 @@ func _print_netbot(round_no: int) -> void:
 		return "%d/%d/%s/%s" % [Character.max_hp_at(h, 1, h["abilities"]), int(h["ac"]), ".".join(Rules.ABILITIES.map(func(a): return str(h["abilities"][a]))), str(h.get("weapon", "")).replace(" ", "-")])
 	# 0.9.0: each hero's looks (skin.hair.hair_style.beard.mark.cloak.height) and the hash of the tokens this peer draws
 	var looks: Array = GameState.player_order.map(func(id): return ".".join(Looks.PARTS.map(func(p): return str(GameState.players[id].get("looks", {}).get(p, "-")))))
-	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d level=%d mode=%s game_over=%s controls_own=%s delves=%d view=%s state=%s heroes=%s builds=%s looks=%s tokens=%s party=[%s]" % [
+	print("NETBOT round=%d peer=%d authority=%s in_game=%s rooms=%d level=%d mode=%s game_over=%s controls_own=%s delves=%d away_turns=%d view=%s state=%s heroes=%s builds=%s looks=%s tokens=%s party=[%s]" % [
 		round_no, Net.local_peer_id(), Net.is_authority(), in_game, GameState.dungeon.rooms.size() if GameState.dungeon else 0, GameState.dungeon_level + 1,
-		GameState.mode, GameState.game_over, own, _bot_delves, GameState.view_hash(), state, "|".join(heroes), "|".join(builds), "|".join(looks),
+		GameState.mode, GameState.game_over, own, _bot_delves, Net.away_turns, GameState.view_hash(), state, "|".join(heroes), "|".join(builds), "|".join(looks),
 		HeroLooks.party_hash(GameState.players, GameState.player_order).left(16), "|".join(party)])
 	if _bot_record != "" and Net.is_authority():
 		var path := Replay.save("%s-%d.replay" % [_bot_record, round_no])

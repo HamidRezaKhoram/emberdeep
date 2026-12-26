@@ -11,10 +11,10 @@ extends RefCounted
 ##               the host also saves its recording as host-K.replay and prints SOAKREPLAY
 ##   NAME.leave  that friend says goodbye and quits (a clean leave)
 ##   stop        everyone stops; the host leaves, which sends the friends back to the menu
-##   save-K      (0.10.0 T2, `soak.sh --stay`; with check-K) after its checkpoint the host saves
-##               to the slot the file names (out of a fight, as main.gd --save-to does), writes
-##               host.saved-K and quits; the friends go back to the menu and quit; the script
-##               starts a host that continues the save (--resume) and the friends rejoin
+##   save-K      (0.10.0 T2, `soak.sh --stay`; once every peer has printed checkpoint K) the host
+##               saves to the slot the file names (out of a fight, as main.gd --save-to does),
+##               writes host.saved-K and quits; the friends go back to the menu and quit; the
+##               script starts a host that continues the save (--resume) and the friends rejoin
 ##
 ## The script kills friends with SIGKILL for crashes and starts new ones (`--soak-from=K`)
 ## between checkpoints for joins, so the game sees joins, leaves and crashes in every mode.
@@ -81,8 +81,13 @@ func run() -> void:
 	seen_map = GameState.map_version
 	print("SOAKREADY name=%s peer=%d k=%d" % [label, Net.local_peer_id(), k])
 	while true:
-		var got: String = await _wait_any(["go-%d" % k, "stop", "%s.leave" % label])
-		if got == "" or got == "stop" or got == "%s.leave" % label:
+		var got: String = await _wait_any(["go-%d" % k, "stop", "%s.leave" % label, "save-%d" % (k - 1)])
+		if got == "save-%d" % (k - 1) and host:   # 0.10.0 T2 (soak.sh --stay): save, then quit
+			main._bot_save_to = FileAccess.get_file_as_string(_path(got)).strip_edges()
+			main._bot_save()
+			_touch("host.saved-%d" % (k - 1))
+			break
+		if got == "" or got == "stop" or got == "%s.leave" % label or got.begins_with("save-"):
 			if got == "%s.leave" % label:
 				print("SOAKLEAVE name=%s peer=%d k=%d" % [label, Net.local_peer_id(), k])
 			break
@@ -104,11 +109,6 @@ func run() -> void:
 		_print_checkpoint()
 		seen_map = GameState.map_version
 		_touch("%s.checked-%d" % [label, k])
-		if host and FileAccess.file_exists(_path("save-%d" % k)):
-			main._bot_save_to = FileAccess.get_file_as_string(_path("save-%d" % k)).strip_edges()
-			main._bot_save()
-			_touch("host.saved-%d" % k)
-			break
 		k += 1
 	if host:
 		Net.leave()

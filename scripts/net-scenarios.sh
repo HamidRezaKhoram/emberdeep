@@ -398,9 +398,10 @@ scenario_lobby() {
 
 scenario_reconnect() {
   # shellcheck disable=SC2046
-  run host $(HOST_ARGS) --seed=42 --heroes=2 --bot=200 --wait-friends=1 --rounds=2 --gate="$DIR/gate" --await-drop --gift=Ann
+  # The gift also starts a fight in the first room (two goblins), so Ann's turn comes up at once.
+  run host $(HOST_ARGS) --seed=42 --heroes=2 --bot=300 --wait-friends=1 --rounds=2 --gate="$DIR/gate" --await-drop --gift=Ann
   sleep 2
-  run ann1 --join="$JOIN" --name=Ann --client-id=$ANN_ID --bot=200 --drop-on-turn=crash
+  run ann1 --join="$JOIN" --name=Ann --client-id=$ANN_ID --bot=400 --drop-on-turn=crash
   if ! wait_for ann1 "^NETDROP" 90; then fail "the friend never dropped"; return; fi
   local drop p gift away left
   drop="$(line ann1 "NETDROP")"
@@ -416,7 +417,6 @@ scenario_reconnect() {
   echo "  host: $left"
   [[ "$(field "$gift" hero)" == "$(field "$away" hero)" && "$(field "$away" xp)" -ge 900 ]] 2>/dev/null || fail "the away hero is not Ann's gifted hero ($away)"
   [[ "$(field "$left" away)" == "1" && "$(field "$left" heroes_left)" == "1" ]] || fail "the dropped friend's hero left the party ($left)"
-  [[ "$(field "$left" turn_owner)" != "$p" ]] || fail "the turn did not pass on from the dropped friend"
   # a cheating client: Ann's name, another install's id
   run mal --join="$JOIN" --name=Ann --client-id=$MAL_ID --bot
   wait_for mal "^NETMENU" 40 || fail "the cheating client was not answered"
@@ -432,12 +432,19 @@ scenario_reconnect() {
   touch "$DIR/gate-2"
   finish ann1=137
   q="$(field "$back" owner)"
-  [[ "$(seat_of "$back")" == "$(seat_of "$away")" ]] || fail "Ann came back as another hero: [$(seat_of "$back")] vs [$(seat_of "$away")]"
+  # the same hero: its id, its items, and every XP it had (a party's XP keeps coming while it is away)
+  [[ "$(field "$back" hero)" == "$(field "$away" hero)" && "$(field "$back" items)" == "$(field "$away" items)" \
+    && "$(field "$back" xp)" -ge "$(field "$away" xp)" && "$(field "$back" level)" -ge "$(field "$away" level)" ]] 2>/dev/null \
+    || fail "Ann came back as another hero: [$(seat_of "$back")] vs [$(seat_of "$away")]"
+  local at
+  at="$(field "$(line host "NETBOT round=1 ")" away_turns)"
+  echo "  host: away turns passed before the rejoin: $at"
+  [[ "${at:-0}" -ge 1 ]] || fail "the dropped friend's turn did not pass on"
   [[ "$(field "$back" away)" == "false" && "$q" != "$p" ]] || fail "the returning hero is not Ann's new connection's ($back)"
   echo " after the rejoin"
   agree "after the rejoin" host:2 ann2:1
   [[ "$AGREED_PARTY" == "Host/1|Companion 2/1|Ann/$q" ]] || fail "party after the rejoin should be [Host/1|Companion 2/1|Ann/$q], is [$AGREED_PARTY]"
-  [[ "$(lines host "NETPEER joined peer=" | grep -c ' name=Ann ' || true)" -eq 1 ]] || fail "Ann got a second hero"
+  [[ "$(lines host "NETPEER joined peer=" | grep ' name=Ann ' | sed 's/.* hero=\([^ ]*\).*/\1/' | sort -u | wc -l | tr -d ' ')" -eq 1 ]] || fail "Ann got a second hero"
   replay_ok 2
 }
 

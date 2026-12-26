@@ -355,7 +355,7 @@ func _show_seats(seats: Array) -> void:
 			mark.theme_type_variation = "Subheading"
 		else:
 			mark.text = "Not ready yet" + ("  ·  you" if mine else "")
-			mark.theme_type_variation = "Status"
+			mark.theme_type_variation = "BannerLabel"   # as big as Ready, in ink not candle: words and colour
 		var claim: Dictionary = s.get("claim", {}) if typeof(s.get("claim")) == TYPE_DICTIONARY else {}
 		e["claim"].visible = not claim.is_empty()
 		if not claim.is_empty():
