@@ -156,6 +156,17 @@ func _ready() -> void:
 	t = Time.get_ticks_usec()
 	mv.refresh()
 	report("map_full_paint_ms", _ms(t), "%d tiles" % d.revealed.size())
+	# 0.12.0 T3: the biome's floor dressing alone (part of the full paint above): a sprite on some
+	# floor tiles of a 300-room level, on its own layer
+	t = Time.get_ticks_usec()
+	mv.dressing_layer.clear()
+	var dressed := 0
+	for p in d.revealed:
+		var src: int = mv.dressing_cell(d, p)
+		if src >= 0:
+			mv.dressing_layer.set_cell(p, src, Vector2i.ZERO)
+			dressed += 1
+	report("dressing_paint_ms", _ms(t), "%d of %d tiles dressed (%s)" % [dressed, d.revealed.size(), mv.level_biome])
 	t = Time.get_ticks_usec()
 	var painted := 0
 	for k in 20:

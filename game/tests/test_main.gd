@@ -104,6 +104,7 @@ func _ready() -> void:
 	await _test_keyboard_only()
 	await MouseTests.run(self)   # mouse play and the character sheet: tests/test_mouse.gd
 	await ControlsTests.run(self)   # palette, button pictures, rebinding: tests/test_controls.gd
+	BiomeLookTests.run(self)   # how biomes look: palettes, stand-in tiles, the floors told apart, the contrast ladder, dressing, tints (0.12.0 T3): tests/test_biome_look.gd
 	ThemeTests.run(self)   # type scale, fonts, contrast, state colours, damage numbers, hit stop (0.9.0 T1): tests/test_theme.gd
 	_test_lighting_classification()
 	_test_light_overlay()

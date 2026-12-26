@@ -17,6 +17,14 @@ const TORCH_COLOR := Color(1.0, 0.72, 0.42)
 static var spent_usec := 0
 
 var reduce_motion := false
+## 0.12.0 T3: the biome's torchlight and the cold overlay over remembered tiles (BiomeLook,
+## set by MapView when a new map is drawn). View only.
+var torch_color := TORCH_COLOR:
+	set(v):
+		torch_color = v
+		for l in _torches:
+			l.color = v
+var remembered_color := Lighting.REMEMBERED_COLOR
 ## Tiles the party sees now (Lighting.visible_from); the map view reads it to hide
 ## creatures that are awake and out of sight.
 var seen: Dictionary = {}
@@ -97,7 +105,7 @@ func _repaint(d: DungeonGenerator, points: Array, sight: int) -> void:
 	if _area.size.x <= 0 or _area.size.y <= 0:
 		return
 	repaints += 1
-	var bytes := Lighting.paint(d, _area, seen, points, sight)
+	var bytes := Lighting.paint(d, _area, seen, points, sight, remembered_color)
 	if _image == null or _image.get_size() != _area.size:
 		_image = Image.create_from_data(_area.size.x, _area.size.y, false, Image.FORMAT_RGBA8, bytes)
 		_texture = ImageTexture.create_from_image(_image)
@@ -112,7 +120,7 @@ func _place_torches(points: Array, radii: Array = []) -> void:
 	while _torches.size() < points.size():
 		var l := PointLight2D.new()
 		l.texture = _torch_texture
-		l.color = TORCH_COLOR
+		l.color = torch_color
 		l.texture_scale = TORCH_RADIUS_TILES * TILE * 2.0 / _torch_texture.width
 		l.range_item_cull_mask = 1
 		add_child(l)
@@ -129,4 +137,6 @@ func _place_torches(points: Array, radii: Array = []) -> void:
 		if not reduce_motion:
 			# view-only wobble from the clock, never from the game's dice
 			flicker = 0.07 * sin(_clock * 9.3 + i * 1.7) + 0.05 * sin(_clock * 23.1 + i * 4.1)
-		l.energy = TORCH_ENERGY * (1.0 + flicker)
+		# 0.12.0 T3: a party's torches share their light (energy over the square root of how many),
+		# so four heroes together don't wash the floor out under their tokens (the contrast ladder)
+		l.energy = TORCH_ENERGY / sqrt(float(maxi(1, points.size()))) * (1.0 + flicker)

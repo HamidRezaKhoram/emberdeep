@@ -134,6 +134,9 @@ const TURN_SHARPNESS := 5.0
 const DEADZONE := 0.22
 
 var tile_layer := TileMapLayer.new()
+## 0.12.0 T3: the biome's floor dressing (BiomeLook), a layer above the tiles and under the
+## tokens, so a root or a puddle never covers a hero, a creature or an item. View only.
+var dressing_layer := TileMapLayer.new()
 var light := LightOverlay.new()
 var _tokens := _TokenLayer.new()
 var _effects := _EffectsLayer.new()
@@ -142,6 +145,10 @@ var _sources: Dictionary = {}    # Texture2D instance id -> TileSet source id
 var _fallbacks: Dictionary = {}  # Tile -> generated flat-color texture
 var _drawn_dungeon: DungeonGenerator
 var _clock := 0.0
+## 0.12.0 T3: the biome of the level on screen (BiomeLook.level_biome), the fallback for a
+## square outside any room and for rooms without a `region`; and the dressing's sources.
+var level_biome := ""
+var _dressing_sources: Dictionary = {}   # "id|biome|variant" -> TileSet source id
 
 
 func _ready() -> void:
@@ -155,6 +162,7 @@ func _ready() -> void:
 	intents.view = self
 	intents.light_mask = 0
 	add_child(tile_layer)
+	add_child(dressing_layer)
 	add_child(_tokens)
 	add_child(light)
 	add_child(intents)
@@ -180,6 +188,7 @@ func refresh() -> void:
 func reload_art() -> void:
 	art.clear()
 	intents.reload_art()
+	BiomeLook.clear()
 	_reset_tileset()
 	_drawn_dungeon = null
 	refresh()
@@ -367,13 +376,16 @@ func _update_tiles() -> void:
 	var d: DungeonGenerator = GameState.dungeon
 	if d == null:
 		tile_layer.clear()
+		dressing_layer.clear()
 		_drawn_dungeon = null
 		return
 	var changed: Array[Vector2i] = []
 	var everything := d.take_changes(changed)
 	if everything or d != _drawn_dungeon:
 		_drawn_dungeon = d
+		_apply_biome(d)
 		tile_layer.clear()
+		dressing_layer.clear()
 		for p in d.revealed:
 			_paint(d, p)
 		return
@@ -391,9 +403,15 @@ func _paint(d: DungeonGenerator, p: Vector2i) -> void:
 	var t := d.get_tile(p)
 	if not d.revealed.has(p) or not TILE_NAMES.has(t):
 		tile_layer.erase_cell(p)
+		dressing_layer.erase_cell(p)
 		return
 	var cell := cell_for(d, p)
 	tile_layer.set_cell(p, cell[0], cell[1])
+	var dress := dressing_cell(d, p)
+	if dress < 0:
+		dressing_layer.erase_cell(p)
+	else:
+		dressing_layer.set_cell(p, dress, Vector2i.ZERO)
 
 
 ## [source id, atlas coords] for the tile at p: the region's art, else the default art,
@@ -401,7 +419,7 @@ func _paint(d: DungeonGenerator, p: Vector2i) -> void:
 func cell_for(d: DungeonGenerator, p: Vector2i) -> Array:
 	var t := d.get_tile(p)
 	var name: String = TILE_NAMES[t]
-	var region := _region_at(d, p)
+	var region := _region_at(d, p, level_biome)
 	if t == DungeonGenerator.Tile.WALL:
 		var sheets := art.first_textures(_tile_stems(region, "wall_autotile"))
 		if not sheets.is_empty():
@@ -435,8 +453,8 @@ static func _tile_stems(region: String, name: String) -> Array:
 
 
 ## The region of the room at p, or of a room next to it (walls and doors belong to the
-## room they border). "" until rooms have regions (docs/CONTENT_PLAN.md, regions.json).
-static func _region_at(d: DungeonGenerator, p: Vector2i) -> String:
+## room they border): its biome (0.12.0), else `fallback` (the level's biome).
+static func _region_at(d: DungeonGenerator, p: Vector2i, fallback: String = "") -> String:
 	var rid := d.room_at(p)
 	if rid < 0:
 		for n in NEIGHBOURS_8:
@@ -444,8 +462,55 @@ static func _region_at(d: DungeonGenerator, p: Vector2i) -> String:
 			if rid >= 0:
 				break
 	if rid < 0:
-		return ""
-	return str(d.rooms[rid].get("region", ""))
+		return fallback
+	var r := str(d.rooms[rid].get("region", ""))
+	return r if r != "" else fallback
+
+
+## 0.12.0 T3: a new map (a new delve, the stairs, a load): its biome's torchlight and remembered
+## tint. View only.
+func _apply_biome(d: DungeonGenerator) -> void:
+	level_biome = BiomeLook.level_biome(d, GameState.setting_id)
+	light.torch_color = BiomeLook.torch_color(level_biome, GameState.setting_id)
+	light.remembered_color = BiomeLook.remembered_color(level_biome, GameState.setting_id)
+	light.mark_dirty()
+
+
+## The floor colour under square p as a torch lights it (its biome's BiomeLook.lit_floor()),
+## for the contrast ladder of what stands there.
+func floor_color_at(p: Vector2i) -> Color:
+	var d: DungeonGenerator = GameState.dungeon
+	if d == null:
+		return BiomeLook.lit_floor("")
+	return BiomeLook.lit_floor(_region_at(d, p, level_biome), GameState.setting_id)
+
+
+## The dressing layer's source for square p (BiomeLook.dressing_at: a sprite tinted with the
+## biome's accent), or -1 for none (no dressing there, or no picture for it).
+func dressing_cell(d: DungeonGenerator, p: Vector2i) -> int:
+	var biome := _region_at(d, p, level_biome)
+	var id := BiomeLook.dressing_at(d, p, biome, GameState.setting_id)
+	if id == "":
+		return -1
+	var variants := art.textures(BiomeLook.DRESSING_DIR + id)
+	if variants.is_empty():
+		return -1
+	var v := AssetLibrary.pick_variant(variants.size(), p, d.world_seed + 101)
+	var key := "%s|%s|%d" % [id, biome, v]
+	if _dressing_sources.has(key):
+		return _dressing_sources[key]
+	var tex: Texture2D = variants[v]
+	var img := tex.get_image()
+	if img == null or img.get_width() < TILE or img.get_height() < TILE:
+		_dressing_sources[key] = -1
+		return -1
+	var src := TileSetAtlasSource.new()
+	src.texture = ImageTexture.create_from_image(BiomeLook.tinted(img.get_region(Rect2i(0, 0, TILE, TILE)), BiomeLook.dressing_tint(biome, GameState.setting_id)))
+	src.texture_region_size = Vector2i(TILE, TILE)
+	src.create_tile(Vector2i.ZERO)
+	var id_src := dressing_layer.tile_set.add_source(src)
+	_dressing_sources[key] = id_src
+	return id_src
 
 
 func _reset_tileset() -> void:
@@ -453,6 +518,10 @@ func _reset_tileset() -> void:
 	ts.tile_size = Vector2i(TILE, TILE)
 	tile_layer.tile_set = ts
 	_sources.clear()
+	var dts := TileSet.new()
+	dts.tile_size = Vector2i(TILE, TILE)
+	dressing_layer.tile_set = dts
+	_dressing_sources.clear()
 
 
 ## The TileSet source for a texture, added the first time it's used. Every whole
@@ -570,8 +639,8 @@ class _TokenLayer:
 		for it in GameState.items:
 			if area.has_point(it["pos"]):
 				var tex: Texture2D = view.floor_item_texture(it)
-				if tex:
-					_draw_sprite(tex, Vector2(it["pos"]), Color.WHITE)
+				if tex:   # 0.12.0 T3: a dark icon over this biome's floor gets a candle-light rim
+					BiomeLook.draw_rimmed(self, tex, Rect2(Vector2(it["pos"]) * TILE, Vector2(TILE, TILE)), Color.WHITE, view.floor_color_at(it["pos"]), UiTheme.CANDLE)
 				else:
 					draw_circle(Vector2(it["pos"] * TILE) + half, 5, Color("ffd36b"))
 		ShopScreen.draw_peddlers(self, area, TILE)   # 0.11.0 T3: the peddler at the stair landings (view only)
@@ -610,7 +679,8 @@ class _TokenLayer:
 			var ring := c if not dead else Color("2a2a2a")
 			draw_set_transform(center + Vector2(0, TILE * 0.36), 0.0, Vector2(1.0, 0.38))
 			draw_circle(Vector2.ZERO, TILE * 0.42, Color(ring, 0.55))
-			draw_arc(Vector2.ZERO, TILE * 0.42, 0, TAU, 24, ring, 2.5)
+			# 0.12.0 T3: the ring's edge keeps 3:1 over this biome's floor (a dark blue lightened)
+			draw_arc(Vector2.ZERO, TILE * 0.42, 0, TAU, 24, ring if dead else BiomeLook.readable(ring, view.floor_color_at(Vector2i(at.round()))), 2.5)
 			draw_set_transform(Vector2.ZERO)
 			var mod := Color.WHITE
 			if dead:
@@ -636,6 +706,8 @@ class _TokenLayer:
 				c = c.darkened(0.6)
 			if flash:
 				c = Color("ff5040") if flash_color.a == 0.0 else flash_color
+			elif not dead and not down:
+				c = BiomeLook.readable(c, view.floor_color_at(Vector2i(at.round())))
 			draw_circle(center, TILE * 0.4, c)
 			draw_string(font, at * TILE + Vector2(0, TILE - 9), str(h["name"]).left(1), HORIZONTAL_ALIGNMENT_CENTER, TILE, 16, Color.BLACK)
 		# friends wear round rings, foes square ones (a cue besides colour: Palette.SECOND_CUE)
@@ -665,9 +737,13 @@ class _TokenLayer:
 			if flash:
 				mod = FLASH_MONSTER
 			mod.a = alpha
-			_draw_sprite(tex, at, mod)
+			# 0.12.0 T3: a creature too dark for this biome's floor (a shadow, a bat) gets a thin
+			# rim in the foes' colour, so it keeps 3:1 there (the contrast ladder)
+			var rim := Palette.FOE if awake else Palette.FOE.darkened(0.3)
+			rim.a = alpha
+			BiomeLook.draw_rimmed(self, tex, Rect2(at * TILE, Vector2(TILE, TILE)), mod, view.floor_color_at(Vector2i(at.round())), rim)
 		else:
-			var c := Palette.FOE if awake else Palette.FOE.darkened(0.5)
+			var c := BiomeLook.readable(Palette.FOE, view.floor_color_at(Vector2i(at.round()))) if awake else Palette.FOE.darkened(0.5)
 			if flash:
 				c = Color.WHITE
 			c.a = alpha

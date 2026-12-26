@@ -591,7 +591,7 @@ def items():
 
 def _line(im, x0, y0, x1, y1, c, w=2):
     """A thick straight stroke (for the status pictograms)."""
-    n = max(abs(x1 - x0), abs(y1 - y0), 1) * 2
+    n = int(max(abs(x1 - x0), abs(y1 - y0), 1)) * 2
     for k in range(n + 1):
         x = x0 + (x1 - x0) * k / n
         y = y0 + (y1 - y0) * k / n
@@ -604,6 +604,221 @@ def _ring(im, cx, cy, r, c, w=2):
             d = ((i + 0.5 - cx) ** 2 + (j + 0.5 - cy) ** 2) ** 0.5
             if r - w <= d <= r:
                 im.px[j][i] = c
+
+
+# --- 0.12.0 biomes: region tiles and floor dressing -------------------------------------------
+
+def _recolour_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("recolour_biome", Path(__file__).resolve().parent / "recolour-biome.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def region_tiles(base):
+    """art/regions/<biome>/tiles/: the grey stand-in tiles above, recoloured into each biome's
+    palette by scripts/recolour-biome.py's gradient map (Dead Cells' method)."""
+    rb = _recolour_module()
+    source = {n: base["tiles/" + n].px for n in rb.TILES if "tiles/" + n in base}
+    pal = rb.palettes()
+    out = {}
+    for b in rb.all_biomes():
+        for n, px in rb.recolour_set(source, pal[b]["palette"]).items():
+            im = Img(len(px[0]), len(px))
+            im.px = px
+            out["regions/%s/tiles/%s" % (b, n)] = im
+    return out
+
+
+def _g(v, a=255):
+    """A grey: the map tints grey dressing pixels with the biome's accent (BiomeLook)."""
+    return (v, v, v, a)
+
+
+def _walk(im, rng, x, y, dx, dy, n, c, w=2, wobble=0.6):
+    pts = []
+    for _ in range(n):
+        im.rect(int(x), int(y), w, w, c)
+        pts.append((x, y))
+        x += dx + rng.uniform(-wobble, wobble)
+        y += dy + rng.uniform(-wobble, wobble)
+        if not (0 <= x < S - 1 and 0 <= y < S - 1):
+            break
+    return pts
+
+
+def dress_roots(seed):
+    rng = random.Random("roots" + seed)
+    im = Img()
+    y0 = rng.uniform(6, 24)
+    dark, mid = (54, 36, 22, 220), (98, 68, 42, 225)
+    pts = _walk(im, rng, 0, y0 + 1, 1.0, rng.uniform(-0.3, 0.3), 22, dark, 3)
+    _walk(im, rng, 0, y0, 1.0, rng.uniform(-0.3, 0.3), 22, mid, 2)
+    for x, y in pts[4::6]:
+        _walk(im, rng, x, y, rng.uniform(0.2, 0.8), rng.choice([-0.9, 0.9]), 7, mid, 1)
+    return im
+
+
+def dress_vines(seed):
+    rng = random.Random("vines" + seed)
+    im = Img()
+    corner = rng.choice([(0, 0, 0.7, 1.0), (31, 0, -0.7, 1.0), (0, 31, 0.9, -0.8)])
+    pts = _walk(im, rng, corner[0], corner[1], corner[2], corner[3], 20, _g(120, 210), 1, 0.5)
+    for i, (x, y) in enumerate(pts[2::3]):
+        side = 2 if i % 2 else -2
+        im.oval(x + side, y, 1.8, 1.2, _g(176, 215))
+    return im
+
+
+def dress_rails(seed):
+    """A short run of track across the tile (rooms lay it along a row, so tiles join up)."""
+    im = Img()
+    wood, iron, shine = (84, 58, 34, 225), (112, 96, 84, 235), (150, 134, 120, 235)
+    for x in (1, 11, 21):
+        im.rect(x, 8, 5, 16, wood)
+        im.rect(x, 8, 5, 1, (110, 78, 48, 225))
+    for y in (10, 20):
+        im.rect(0, y, 32, 3, iron)
+        im.rect(0, y, 32, 1, shine)
+    return im
+
+
+def dress_bones(seed):
+    rng = random.Random("bones" + seed)
+    im = Img()
+    bone, shade = (150, 140, 120, 165), (96, 88, 74, 170)
+    for _ in range(rng.randint(1, 2)):
+        x0, y0 = rng.uniform(4, 14), rng.uniform(4, 26)
+        x1, y1 = x0 + rng.uniform(7, 12), y0 + rng.uniform(-5, 5)
+        _line(im, x0, y0, x1, y1, bone, 2)
+        for x, y in ((x0, y0), (x1, y1)):
+            im.oval(x, y - 1, 1.8, 1.8, bone)
+            im.oval(x, y + 1, 1.8, 1.8, bone)
+    if rng.random() < 0.5:
+        sx, sy = rng.uniform(18, 26), rng.uniform(18, 26)
+        im.oval(sx, sy, 3.5, 3, bone)
+        im.rect(int(sx) - 2, int(sy), 1, 1, shade)
+        im.rect(int(sx) + 1, int(sy), 1, 1, shade)
+    return im
+
+
+def dress_puddles(seed):
+    rng = random.Random("puddles" + seed)
+    im = Img()
+    cx, cy = rng.uniform(9, 23), rng.uniform(9, 23)
+    rx, ry = rng.uniform(6, 9), rng.uniform(3.5, 5)
+    im.oval(cx, cy, rx, ry, _g(150, 130))
+    im.oval(cx + 0.5, cy + 0.5, rx - 1.5, ry - 1.2, _g(96, 140))
+    im.rect(int(cx - rx / 2), int(cy - ry / 2), 4, 1, _g(225, 180))
+    im.rect(int(cx + rx / 3), int(cy + ry / 3), 2, 1, _g(200, 160))
+    return im
+
+
+def dress_mushrooms(seed):
+    rng = random.Random("mushrooms" + seed)
+    im = Img()
+    bx, by = rng.choice([(6, 24), (24, 24), (6, 8), (24, 8)])
+    for _ in range(rng.randint(2, 3)):
+        x, y = bx + rng.uniform(-4, 4), by + rng.uniform(-3, 3)
+        r = rng.uniform(2.0, 3.2)
+        im.rect(int(x) - 1, int(y), 2, 3, (170, 160, 140, 190))
+        im.oval(x, y, r, r * 0.7, _g(150, 200))
+        im.rect(int(x - r) + 1, int(y + r * 0.5), int(r * 2) - 1, 1, _g(90, 200))
+    return im
+
+
+def dress_ice(seed):
+    rng = random.Random("ice" + seed)
+    im = Img()
+    cx, cy = rng.uniform(8, 24), rng.uniform(8, 24)
+    for _ in range(4):
+        im.oval(cx + rng.uniform(-5, 5), cy + rng.uniform(-4, 4), rng.uniform(2.5, 5), rng.uniform(1.5, 3), _g(170, 110))
+    for _ in range(3):
+        im.rect(int(cx + rng.uniform(-6, 6)), int(cy + rng.uniform(-4, 4)), 1, 1, _g(235, 190))
+    _line(im, cx - 4, cy - 2, cx + 3, cy + 2, _g(210, 140), 1)
+    return im
+
+
+def dress_kelp(seed):
+    rng = random.Random("kelp" + seed)
+    im = Img()
+    for _ in range(rng.randint(2, 3)):
+        x = rng.uniform(3, 28)
+        y = 31.0
+        phase = rng.uniform(0, 6.28)
+        for k in range(rng.randint(10, 16)):
+            im.rect(int(x + 1.6 * math.sin(phase + k * 0.6)), int(y), 2, 1, _g(140, 200))
+            y -= 1
+    return im
+
+
+def dress_webs(seed):
+    rng = random.Random("webs" + seed)
+    im = Img()
+    cx, cy = rng.choice([(0, 0), (31, 0), (0, 31), (31, 31)])
+    sx, sy = (1 if cx == 0 else -1), (1 if cy == 0 else -1)
+    col = _g(200, 120)
+    for k in range(4):
+        a = (k + 0.5) / 4 * math.pi / 2
+        _line(im, cx, cy, cx + sx * 15 * math.cos(a), cy + sy * 15 * math.sin(a), col, 1)
+    for r in (5, 9, 13):
+        for k in range(12):
+            a = k / 11 * math.pi / 2
+            im.rect(int(cx + sx * r * math.cos(a)), int(cy + sy * r * math.sin(a)), 1, 1, col)
+    return im
+
+
+def dress_coal(seed):
+    rng = random.Random("coal" + seed)
+    im = Img()
+    bx, by = rng.uniform(6, 26), rng.uniform(6, 26)
+    for _ in range(rng.randint(4, 6)):
+        x, y = bx + rng.uniform(-6, 6), by + rng.uniform(-5, 5)
+        r = rng.uniform(1.4, 2.6)
+        im.oval(x, y, r, r * 0.8, (44, 36, 32, 235))
+        im.rect(int(x - r / 2), int(y - r / 2), 1, 1, (106, 94, 88, 235))
+    return im
+
+
+def dress_gold(seed):
+    """Gold veins in the rock of the floor (not coins: a coin on the floor is an item)."""
+    rng = random.Random("gold" + seed)
+    im = Img()
+    x, y = rng.uniform(2, 10), rng.uniform(4, 28)
+    pts = _walk(im, rng, x, y, 1.0, rng.uniform(-0.5, 0.5), 18, (118, 88, 30, 165), 1, 0.7)
+    for px_, py_ in pts[1::4]:
+        im.rect(int(px_), int(py_) - 1, 2, 2, (170, 134, 52, 175))
+    return im
+
+
+def dress_salt(seed):
+    rng = random.Random("salt" + seed)
+    im = Img()
+    bx, by = rng.uniform(6, 26), rng.uniform(6, 26)
+    for _ in range(rng.randint(3, 5)):
+        x, y = int(bx + rng.uniform(-6, 6)), int(by + rng.uniform(-5, 5))
+        h = rng.randint(2, 4)
+        im.rect(x, y - h, 2, h + 1, _g(160, 170))
+        im.rect(x + 2, y - h + 1, 1, h, _g(110, 170))
+    return im
+
+
+DRESSING = {"roots": dress_roots, "vines": dress_vines, "rails": dress_rails, "bones": dress_bones,
+            "puddles": dress_puddles, "mushrooms": dress_mushrooms, "ice": dress_ice, "kelp": dress_kelp,
+            "webs": dress_webs, "coal": dress_coal, "gold": dress_gold, "salt": dress_salt}
+
+
+def dressing():
+    """art/dressing/<id>.png (and _2, _3): small original sprites the map draws on floor tiles
+    from the seed (view only, BiomeLook). Grey pixels take the biome's accent; coloured ones
+    (roots, rails, bones, coal, gold, mushroom stems) keep theirs."""
+    out = {}
+    for name, fn in DRESSING.items():
+        count = 1 if name == "rails" else 3
+        for v in range(count):
+            out["dressing/" + name + ("" if v == 0 else "_%d" % (v + 1))] = fn(str(v))
+    return out
 
 
 STATUS = 24   # status icon size, px (art/ui/status/; StatusIcons scales them)
@@ -651,6 +866,8 @@ def art():
     files.update({"items/" + k: v for k, v in items().items()})
     files.update(status_icons())
     files.update(hero_layers())
+    files.update(region_tiles(files))   # 0.12.0 T3: each biome's tiles, recoloured
+    files.update(dressing())
     return {"art/%s.png" % k: v.png() for k, v in files.items()}
 
 
